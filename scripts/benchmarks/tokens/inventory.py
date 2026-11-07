@@ -64,20 +64,36 @@ def _files(root: Path, suffixes: tuple[str, ...]) -> list[Path]:
     return found
 
 
-def probe(project: Path) -> dict[str, Any]:
-    """Run harness/django_probe.py with the project's own interpreter and settings."""
+def settings_module(manage: Path) -> str:
+    """The settings module a project's manage.py names (``config.settings`` when it names none)."""
+    found = re.search(
+        r"""setdefault\(\s*["']DJANGO_SETTINGS_MODULE["']\s*,\s*["']([\w.]+)["']""",
+        manage.read_text(errors="ignore"),
+    )
+    return found.group(1) if found else "config.settings"
+
+
+def probe(
+    project: Path, python: Path | None = None, django_dir: Path | None = None,
+    settings: str = "config.settings",
+) -> dict[str, Any]:  # fmt: skip
+    """Run harness/django_probe.py with the project's own interpreter and settings.
+
+    The interpreter defaults to ``project/.venv``, the Django project to ``project`` itself.
+    """
+    django_dir = django_dir or project
     database = Path(tempfile.mkdtemp()) / "probe.sqlite3"
     env = {
         k: v for k, v in os.environ.items() if k not in ("VIRTUAL_ENV", "DJANGO_SETTINGS_MODULE")
     }
     env.update(
-        DJANGO_SETTINGS_MODULE="config.settings", DATABASE_URL=f"sqlite:///{database}",
+        DJANGO_SETTINGS_MODULE=settings, DATABASE_URL=f"sqlite:///{database}",
         KARNI_CACHE="locmem", DEBUG="True", SECRET_KEY="inventory-only-not-secret",
-        ALLOWED_HOSTS="*", PYTHONPATH=str(project),
+        ALLOWED_HOSTS="*", PYTHONPATH=str(django_dir),
     )  # fmt: skip
     result = subprocess.run(
-        [str(project / ".venv" / "bin" / "python"), str(PROBE)],
-        cwd=project, env=env, capture_output=True, text=True, check=False,
+        [str(python or project / ".venv" / "bin" / "python"), str(PROBE)],
+        cwd=django_dir, env=env, capture_output=True, text=True, check=False,
     )  # fmt: skip
     if result.returncode != 0:
         raise SystemExit(f"the probe failed in {project}:\n{result.stderr[-2000:]}")
@@ -85,12 +101,19 @@ def probe(project: Path) -> dict[str, Any]:
     return measured
 
 
-def measure_project(project: Path) -> dict[str, Any]:
+def measure_project(
+    project: Path, python: Path | None = None, django_dir: Path | None = None,
+    frontend: Path | None = None,
+) -> dict[str, Any]:  # fmt: skip
+    """Count what a finished project contains. The defaults suit the scaffolded layout:
+    ``project/.venv``, manage.py in ``project``, the frontend in ``project/frontend``."""
+    frontend = frontend or project / "frontend"
+    django_dir = django_dir or project
     tests = sum(
         len(re.findall(r"^\s*def test_", path.read_text(errors="ignore"), re.MULTILINE))
         for path in _files(project, (".py",))
     )
-    source = project / "frontend" / "src"
+    source = frontend / "src"
     screens = (
         [
             path
@@ -107,7 +130,7 @@ def measure_project(project: Path) -> dict[str, Any]:
         for path in _files(source, (".ts",))
     )
     return {
-        **probe(project),
+        **probe(project, python, django_dir, settings_module(django_dir / "manage.py")),
         "frontend_screens": len(screens),
         "project_tests": tests,
         "typed_api_client": typed,

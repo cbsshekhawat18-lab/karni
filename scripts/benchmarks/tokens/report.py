@@ -355,6 +355,49 @@ def render_sets(sets: list[DataSet]) -> str:
     return "\n".join(out)
 
 
+def render_oneline(all_rows: list[Row]) -> str:
+    """The one-line table: per task and condition, the cost, the time, the runs that passed
+    all three checks, and the range of each inventory figure over the runs."""
+    import inventory
+
+    rows, interrupted = split(all_rows)
+    if not rows:
+        return "No one-line runs yet." + (
+            f"\n\n{interrupted_note(interrupted)}" if interrupted else ""
+        )
+    out = [f"{len(rows)} completed one-line runs.", ""]
+    if interrupted:
+        out += [interrupted_note(interrupted), ""]
+    out += [
+        "| Task | Condition | Runs | Passed all three checks | Median cost (USD) "
+        "| Median wall time (s) |",
+        "|---|---|---:|---:|---:|---:|",
+    ]
+    grouped = cells(rows)
+    for (task, condition), group in grouped.items():
+        cost, wall = (
+            stats.spread([r.get("cost_usd", 0.0) for r in group]),
+            stats.spread([r.get("wall_seconds", 0.0) for r in group]),
+        )
+        assert cost is not None and wall is not None
+        ok = sum(1 for r in group if r.get("success"))
+        out.append(
+            f"| {task} | {condition} | {len(group)} | {ok} | {number(cost.median)} "
+            f"| {number(wall.median)} |"
+        )
+    out += ["", "### What the finished projects contain (range over the runs)", ""]
+    out += ["| Task | Condition | " + " | ".join(label for _, label in inventory.ROWS) + " |"]
+    out += ["|---|---|" + "---|" * len(inventory.ROWS)]
+    for (task, condition), group in grouped.items():
+        measured = [r["inventory"] for r in group if r.get("inventory")]
+        cells_text = [
+            inventory._range([m[key] for m in measured if key in m]) if measured else "-"
+            for key, _ in inventory.ROWS
+        ]
+        out.append(f"| {task} | {condition} | " + " | ".join(cells_text) + " |")
+    return "\n".join(out)
+
+
 def splice(page: str, section: str) -> str:
     """Replace what is between the markers (they must be there, once each)."""
     if page.count(START) != 1 or page.count(END) != 1 or page.index(START) > page.index(END):
@@ -371,9 +414,16 @@ def main(argv: list[str] | None = None) -> int:
         help="a data file; repeat as LABEL=PATH for plain, Karni before and Karni after",
     )  # fmt: skip
     parser.add_argument("--page", type=Path, default=PAGE)
+    parser.add_argument(
+        "--oneline", nargs="?", const=records.ONELINE_DATA_FILE, type=Path, metavar="PATH",
+        help="print the one-line table from data/oneline.jsonl (or PATH); touches no page",
+    )  # fmt: skip
     parser.add_argument("--n", type=int, default=5, help="completed runs wanted per cell (5)")
     parser.add_argument("--check", action="store_true", help="fail when the page is out of date")
     args = parser.parse_args(argv)
+    if args.oneline:
+        print(render_oneline(records.load(args.oneline)))
+        return 0
     page = args.page.read_text()
     given = parse_data_args(args.data)
     sets = [(label, records.load(path)) for label, path in given]

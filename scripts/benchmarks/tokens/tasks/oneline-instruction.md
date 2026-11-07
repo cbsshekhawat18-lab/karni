@@ -1,0 +1,1 @@
+Build it as a working web app in this empty folder: a Django backend with a REST API and a React frontend. When you are done, the backend must pass `python manage.py check`, apply its migrations, and the frontend must build.
