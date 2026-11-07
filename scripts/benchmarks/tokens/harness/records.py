@@ -82,6 +82,7 @@ class OnelineRecord(RunRecord):
     migrate_ok: bool = False
     inventory: dict[str, Any] = field(default_factory=dict)
     inventory_error: str = ""
+    python_used: str = ""  # "the run's venv", or the project's own venv (e.g. backend/.venv)
 
     def finish(self) -> None:
         """Set ``success``: the run ended by itself and all three acceptance parts passed."""

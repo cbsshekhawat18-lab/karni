@@ -923,3 +923,36 @@ def test_the_one_line_files_name_no_ai_tool() -> None:
         capture_output=True, text=True, check=False,
     )  # fmt: skip
     assert result.returncode == 0, result.stdout
+
+
+def test_the_oneline_checks_use_the_projects_own_venv(tmp_path: Path) -> None:
+    """An agent that installs Django into backend/.venv passes with that interpreter, not ours."""
+    oneline = _load("harness.oneline")
+    project = tmp_path / "project"
+    manage = project / "backend"
+    for venv in (manage / ".venv", project / "tools" / "venv"):
+        (venv / "bin").mkdir(parents=True)
+        (venv / "pyvenv.cfg").write_text("home = /usr/bin\n")
+        (venv / "bin" / "python").write_text("")
+    (project / "frontend" / "node_modules" / "x" / "bin").mkdir(parents=True)
+    (project / "frontend" / "node_modules" / "x" / "pyvenv.cfg").write_text("")
+    default = tmp_path / "run" / ".venv" / "bin" / "python"
+    assert oneline.project_python(project, manage, default) == manage / ".venv" / "bin" / "python"
+    assert oneline.project_python(tmp_path / "empty", manage, default) == default
+
+
+def test_the_inventory_counts_jsx_screens_as_well_as_tsx(tmp_path: Path) -> None:
+    """A JavaScript frontend's components count; its entry files (main, App) do not."""
+    src = tmp_path / "frontend" / "src"
+    (src / "components").mkdir(parents=True)
+    for name in (
+        "main.jsx",
+        "App.jsx",
+        "components/Cart.jsx",
+        "components/Orders.tsx",
+        "x.test.jsx",
+    ):
+        (src / name).write_text("export default function X() { return null }\n")
+    screens = inventory.screen_files(tmp_path / "frontend")
+    assert sorted(path.name for path in screens) == ["Cart.jsx", "Orders.tsx"]
+    assert inventory.screen_files(tmp_path / "missing") == []

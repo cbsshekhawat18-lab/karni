@@ -33,8 +33,8 @@ more: one kept run per app and condition (`run.py --keep --n 1`, the same model 
 each passing every acceptance test, measured by `scripts/benchmarks/tokens/inventory.py`. The
 project's own Django reports its API routes and the methods each answers, its sign-in and account
 routes outside the admin, the models in its admin and whether it serves an OpenAPI schema
-(`harness/django_probe.py`). Its files give the React screens (`.tsx` files other than `main.tsx`,
-`App.tsx`, tests and stories), the tests it ships with (the harness's acceptance tests are not
+(`harness/django_probe.py`). Its files give the React screens (`.tsx` and `.jsx` files other than
+`main` and `App`, tests and stories; a UI written in one `App` file counts as none), the tests it ships with (the harness's acceptance tests are not
 counted), a typed API client, a production Docker stack (`Dockerfile` and
 `docker-compose.prod.yml`) and rules for the coding agent (`AGENTS.md`). The data is in
 `data/inventory.json`, and the run records in `data/inventory.jsonl`.

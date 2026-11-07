@@ -13,6 +13,7 @@ against SQLite, and ``npm run build``. A run succeeds when all three pass.
 
 from __future__ import annotations
 
+import os
 import shutil
 from datetime import UTC, datetime
 from pathlib import Path
@@ -41,6 +42,35 @@ def start_for(condition: str) -> starts.Start:
     return starts.Start("plain", Path())
 
 
+SKIP_DIRS = {"node_modules", ".git", "dist", "build"}
+
+
+def project_python(project: Path, manage: Path, default: Path) -> Path:
+    """The python of a virtualenv the agent made inside the project, else ``default``.
+
+    An agent that installs Django into its own ``backend/.venv`` has a working project; the
+    checks must run with that interpreter, on both sides alike. Of several, the one nearest
+    ``manage.py`` wins (fewest path parts between them).
+    """
+    found: list[Path] = []
+    for cfg in project.rglob("pyvenv.cfg"):
+        rel = cfg.relative_to(project)
+        if len(rel.parts) > 4 or SKIP_DIRS & set(rel.parts):
+            continue
+        python = cfg.parent / "bin" / "python"
+        if python.exists():
+            found.append(python)
+    if not found:
+        return default
+
+    def distance(python: Path) -> tuple[int, str]:
+        venv = python.parent.parent
+        shared = len(Path(os.path.commonpath([venv, manage])).parts)
+        return (len(venv.parts) - shared) + (len(manage.parts) - shared), str(venv)
+
+    return min(found, key=distance)
+
+
 def check(record: records.OnelineRecord, project: Path, python: Path, env: dict[str, str]) -> None:
     """Find the project, run the three checks, record each part and the measured inventory."""
     manage = acceptance.find_django(project)
@@ -50,6 +80,11 @@ def check(record: records.OnelineRecord, project: Path, python: Path, env: dict[
         problems.append("no manage.py within two levels")
     else:
         record.django_dir = manage.relative_to(project).as_posix() if manage != project else ""
+        own = project_python(project, manage, python)
+        record.python_used = (
+            "the run's venv" if own == python else own.parent.parent.relative_to(project).as_posix()
+        )
+        python = own
         record.check_ok, error = acceptance.run_step(
             [str(python), "manage.py", "check"], manage, env
         )

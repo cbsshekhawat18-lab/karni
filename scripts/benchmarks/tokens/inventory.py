@@ -101,6 +101,23 @@ def probe(
     return measured
 
 
+ENTRY_FILES = ("main.tsx", "App.tsx", "main.jsx", "App.jsx")
+
+
+def screen_files(frontend: Path) -> list[Path]:
+    """The frontend's React component files: .tsx and .jsx under src/, without the entry
+    files (main, App), tests and stories. A UI written in one App file counts as none."""
+    source = frontend / "src"
+    if not source.is_dir():
+        return []
+    return [
+        path
+        for path in _files(source, (".tsx", ".jsx"))
+        if ".test." not in path.name and ".stories." not in path.name
+        and path.name not in ENTRY_FILES
+    ]  # fmt: skip
+
+
 def measure_project(
     project: Path, python: Path | None = None, django_dir: Path | None = None,
     frontend: Path | None = None,
@@ -114,16 +131,7 @@ def measure_project(
         for path in _files(project, (".py",))
     )
     source = frontend / "src"
-    screens = (
-        [
-            path
-            for path in _files(source, (".tsx",))
-            if ".test." not in path.name and ".stories." not in path.name
-            and path.name not in ("main.tsx", "App.tsx")
-        ]
-        if source.is_dir()
-        else []
-    )  # fmt: skip
+    screens = screen_files(frontend)
     typed = source.is_dir() and any(
         "export interface paths" in path.read_text(errors="ignore")
         or "export type paths" in path.read_text(errors="ignore")
