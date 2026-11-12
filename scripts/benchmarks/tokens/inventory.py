@@ -142,9 +142,23 @@ def measure_project(
         "frontend_screens": len(screens),
         "project_tests": tests,
         "typed_api_client": typed,
-        "production_stack": (project / "docker-compose.prod.yml").is_file()
-        and (project / "Dockerfile").is_file(),
-        "agent_rules": (project / "AGENTS.md").is_file(),
+        **root_files(project, django_dir),
+    }
+
+
+def root_files(project: Path, django_dir: Path) -> dict[str, bool]:
+    """The production stack and the agent rules, in the folder or beside ``manage.py``.
+
+    An agent may make the project in a subfolder (``shop/manage.py``): its Dockerfile and
+    AGENTS.md are then in that subfolder, on either side.
+    """
+    roots = {project, django_dir}
+    return {
+        "production_stack": any(
+            (root / "docker-compose.prod.yml").is_file() and (root / "Dockerfile").is_file()
+            for root in roots
+        ),
+        "agent_rules": any((root / "AGENTS.md").is_file() for root in roots),
     }
 
 
