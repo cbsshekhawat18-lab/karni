@@ -25,7 +25,19 @@ from typing import Final
 from karni_cli.design.parse import Node
 from karni_cli.design.values import INLINE, is_utility_class, text_of
 
-__all__ = ["Collection", "Hint", "Item", "Scan", "Slot", "hints_of", "scan", "step_of"]
+__all__ = [
+    "Collection",
+    "Hint",
+    "Item",
+    "Scan",
+    "Slot",
+    "Tree",
+    "hints_of",
+    "likeness",
+    "scan",
+    "step_of",
+    "trees",
+]
 
 #: Never content: their subtree is skipped.
 SKIP: Final = frozenset(
@@ -55,6 +67,11 @@ _HEADINGS: Final = frozenset({"h1", "h2", "h3", "h4", "h5", "h6"})
 #: Attributes whose value is content (the rest is behaviour or styling).
 _LINK_TAGS: Final = frozenset({"a", "area"})
 _SIMILAR: Final = 0.5
+#: Page sections are a list's items only when their element trees are this alike: sections
+#: that share a head (an eyebrow and a heading) and hold different things are a layout.
+SAME_TREE: Final = 0.7
+#: Elements whose children are a page's sections.
+_PAGE_ROOTS: Final = frozenset({"body", "main"})
 
 Hint = tuple[tuple[str, ...], str]
 
@@ -147,6 +164,63 @@ def step_of(node: Node, source: str, drop: Iterable[str] = ()) -> str:
     dropped = set(drop)
     classes = [token for token in _classes(node, source) if token not in dropped]
     return tag + "".join(f".{token}" for token in classes)
+
+
+#: An element tree as the set of its paths of steps (``section`` → ``div.wrap`` → ``h``).
+Tree = frozenset[tuple[str, ...]]
+
+
+def _tree(node: Node, source: str, keep: set[str], prefix: tuple[str, ...]) -> set[tuple[str, ...]]:
+    found: set[tuple[str, ...]] = set()
+    for child in node.elements():
+        if child.tag in SKIP:
+            continue
+        tag = "h" if child.tag in _HEADINGS else child.tag
+        path = (*prefix, tag + "".join(f".{c}" for c in _classes(child, source) if c in keep))
+        found.add(path)
+        found |= _tree(child, source, keep, path)
+    return found
+
+
+def trees(roots: list[list[Node]], sources: list[str]) -> list[Tree]:
+    """The element trees of some pages or items, text and attributes left out.
+
+    ``roots[i]`` are the elements of member ``i`` (a page's sections, or one
+    item), ``sources[i]`` the markup they are spans of. A class only one
+    member has (``hero--pottery``) names that member, not its structure, so
+    only classes two or more members share count.
+    """
+    counts: Counter[str] = Counter()
+    for nodes, source in zip(roots, sources, strict=True):
+        counts.update(
+            {c for node in nodes for el in node.iter_elements() for c in _classes(el, source)}
+        )
+    keep = {c for c, n in counts.items() if n >= 2} if len(roots) > 1 else set(counts)
+    found: list[Tree] = []
+    for nodes, source in zip(roots, sources, strict=True):
+        paths: set[tuple[str, ...]] = set()
+        for node in nodes:
+            tag = "h" if node.tag in _HEADINGS else node.tag
+            root = (tag + "".join(f".{c}" for c in _classes(node, source) if c in keep),)
+            paths.add(root)
+            paths |= _tree(node, source, keep, root)
+        found.append(frozenset(paths))
+    return found
+
+
+def likeness(found: list[Tree]) -> list[float]:
+    """How alike each tree is to the paths most of them share (1.0: the same tree)."""
+    if len(found) < 2:
+        return [1.0 for _ in found]
+    counts: Counter[tuple[str, ...]] = Counter()
+    for tree in found:
+        counts.update(tree)
+    core = {path for path, count in counts.items() if count * 2 >= len(found)}
+    result: list[float] = []
+    for tree in found:
+        union = tree | core
+        result.append(len(tree & core) / len(union) if union else 1.0)
+    return result
 
 
 def _has_text(node: Node, source: str) -> bool:
@@ -345,6 +419,8 @@ class _Scanner:
                     if scan.slots or scan.collections
                 ]
                 similar = _similar(items)
+                if len(similar) >= 2 and self._layout(node, similar):
+                    similar = []
                 if len(similar) >= 2 or (forced and similar):
                     result.collections.append(Collection(node, (), step, similar))
                     kept = {id(i.node) for i in similar}
@@ -361,6 +437,19 @@ class _Scanner:
                 inner = self.element(member, (*path, member_step))
                 result.slots.extend(slot.prefixed(member_step) for slot in inner.slots)
                 result.collections.extend(c.prefixed(member_step) for c in inner.collections)
+
+    def _layout(self, parent: Node, items: list[Item]) -> bool:
+        """Page sections that share a head and hold different things: a layout, not a list.
+
+        Sections of a page (``<section>`` elements, or the children of
+        ``<main>``) are a list's items only when their whole element trees
+        are alike (:data:`SAME_TREE`), as a page of services, each a section
+        with the same inside, is.
+        """
+        if items[0].node.tag != "section" and parent.tag not in _PAGE_ROOTS:
+            return False
+        found = trees([[item.node] for item in items], [self.source] * len(items))
+        return min(likeness(found)) < SAME_TREE
 
     def _run(self, members: list[Node]) -> bool:
         """Plain paragraphs in a row: one value, not a list."""

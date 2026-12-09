@@ -249,10 +249,14 @@ def pascal(text: str) -> str:
     return f"M{name}" if name[0].isdigit() else name
 
 
+#: Singular words that end in an ``s`` (``news-item`` is a news item, not a "new").
+_SINGULAR_S: Final = frozenset({"news", "series", "species", "lens", "canvas", "atlas"})
+
+
 def singular(word: str) -> str:
     """English plural endings removed: ``categories`` → category, ``classes`` → class."""
     lower = word.lower()
-    if len(lower) <= 3 or lower.endswith(("ss", "us", "is")):
+    if len(lower) <= 3 or lower.endswith(("ss", "us", "is")) or lower in _SINGULAR_S:
         return word
     if lower.endswith("ies"):
         return word[:-3] + "y"

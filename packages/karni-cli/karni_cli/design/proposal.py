@@ -16,6 +16,7 @@ from dataclasses import dataclass, field
 from html import unescape
 from typing import Any, Final
 
+from karni_cli.design.confidence import Confidence
 from karni_cli.design.parse import Node, collapse
 from karni_cli.design.scan import Slot
 from karni_cli.design.sources import (
@@ -233,6 +234,8 @@ class Model:
     zipped: list[Source] = field(default_factory=list)
     by_position: bool = False
     noun: str = ""  # a child model's name after its parent's (``Image`` in ``ProjectImage``)
+    #: How sure the analysis is of this model (:mod:`karni_cli.design.confidence`).
+    confidence: Confidence | None = None
 
     def field_named(self, name: str) -> Field | None:
         return next((f for f in self.fields if f.name == name), None)

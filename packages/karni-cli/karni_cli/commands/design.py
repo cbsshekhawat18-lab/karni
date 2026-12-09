@@ -21,7 +21,7 @@ from typing import Any
 
 import typer
 
-from karni_cli.design.analyze import Analysis
+from karni_cli.design.analyze import MIN_CONFIDENCE, Analysis
 from karni_cli.design.analyze import analyze as run_analysis
 from karni_cli.design.extract import MapError, read_map
 from karni_cli.design.extract import extract as run_extract
@@ -90,14 +90,22 @@ def analyze_design(
     force: bool = False,
     label: str | None = None,
     highlight: str | None = None,
+    min_confidence: float = MIN_CONFIDENCE,
 ) -> Analysis:
     """The analysis of the design folder ``source``, with its draft map written to ``map_file``.
 
     The command's work without the printing: ``karni new --design`` calls it.
     ``highlight`` is the markup ``karni import design --editable`` recorded, if any.
+    Models scored below ``min_confidence`` stay out of the commands and the map.
     """
     try:
-        analysis = run_analysis(source, app, label=label or str(source), highlight=highlight)
+        analysis = run_analysis(
+            source,
+            app,
+            label=label or str(source),
+            highlight=highlight,
+            min_confidence=min_confidence,
+        )
     except ValueError as exc:
         raise CliError(str(exc), code="C111") from None
     if map_file is not None:
@@ -129,6 +137,13 @@ def analyze(
         help="Write a draft content map to this file, for karni design extract.",
     ),
     force: bool = typer.Option(False, "--force", help="Replace a map file that is there."),
+    min_confidence: float = typer.Option(
+        MIN_CONFIDENCE,
+        "--min-confidence",
+        min=0.0,
+        max=1.0,
+        help="Leave out the models scored below this (0 to 1), named on one line instead.",
+    ),
 ) -> None:
     """Find the content that repeats in a design and propose models for it.
 
@@ -146,6 +161,14 @@ def analyze(
     and the KARNI_SITE_HIGHLIGHT that renders the highlighted words with
     `{{ value|highlight }}`.
 
+    Pages a list or a folder groups that share only a layout (a page hero,
+    section heads) and hold different sections are named on one line: a page
+    each on one base template, no model. A model needs rows whose element
+    trees are alike. Each model gets a confidence from 0 to 1 with its
+    reasons on one line (how alike its rows are, how many rows, how many
+    fields vary). --min-confidence (default 0.5) leaves the lower ones out
+    of the commands and the map and names them on one line.
+
     --map writes a draft content map: which structure is which model and
     which element is which field. Edit it, answer its decisions, then run
     `karni design extract`.
@@ -161,6 +184,7 @@ def analyze(
         force=force,
         label=_label(source),
         highlight=_recorded_highlight(record),
+        min_confidence=min_confidence,
     )
     if as_json:
         typer.echo(json.dumps(analysis.to_dict(), indent=2, ensure_ascii=False))

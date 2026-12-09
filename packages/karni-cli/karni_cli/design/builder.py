@@ -113,6 +113,20 @@ def _figures(source: Source) -> bool:
     return True
 
 
+#: Elements a badge is written with (``<span class="badge">Vegan</span>``).
+_BADGE_TAGS: Final = frozenset({"span", "small", "strong", "b", "em", "i", "mark", "abbr", "sup"})
+
+
+def _badge(node: Node, text: str) -> bool:
+    """A short label some items wear (*New*, *Vegan*): the only text a yes/no field reads.
+
+    A paragraph, a heading, a button or a block that some items have is
+    content those items hold (an optional field), or the layout of a part of
+    the page, never a yes/no field.
+    """
+    return node.tag in _BADGE_TAGS and 0 < len(words(text)) <= 3
+
+
 def _section(node: Node | None) -> Node | None:
     """The nearest section-like element holding ``node`` (itself included)."""
     current = node
@@ -798,6 +812,7 @@ class _Builder:
             and not is_title
             and len(present) < len(entries)
             and len(set(values)) == 1
+            and all(_badge(slot.node, values[0]) for _, slot in present)
         )
         by_entity: dict[int, Any] = {}
         for entry, slot in present:
