@@ -267,7 +267,10 @@ apply codemods and list the manual steps. This file is the human summary.
   natural_key = "<field>"`, and child rows keyed by their position (`--key position
   --order position` with one required foreign key, as `karni design analyze` prints for
   child rows) get `LiveUniqueConstraint(fields=["<parent>", "position"])` in their `Meta`.
-  See [content loading](docs/content-loading.md#how-rows-are-matched).
+  `karni design extract` writes a key read from the key field itself (`"key": {"from":
+  "field", "field": "year"}`) as that field's value (`2026`, not `"2026"`), and no longer
+  reports it as two values that disagree. See
+  [content loading](docs/content-loading.md#how-rows-are-matched).
 
 ## 0.7.0 (2026-11-26)
 
