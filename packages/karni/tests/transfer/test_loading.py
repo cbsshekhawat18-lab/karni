@@ -502,10 +502,11 @@ class TestUniqueFieldKeys:
     def test_a_unique_integer_field_matches_the_rows(self, tmp_path: Path) -> None:
         from tests.contentapp.models import Season
 
-        content = {"contentapp.Season": [{"year": 2026, "title": "One"}, {"year": 2027}]}
+        rows: list[dict[str, Any]] = [{"year": 2026, "title": "One"}, {"year": 2027}]
+        content = {"contentapp.Season": rows}
         first = load_content(_write(tmp_path, content))
         assert _counts(first)["contentapp.Season"] == (2, 0, 0)
-        content["contentapp.Season"][1]["title"] = "Two"
+        rows[1]["title"] = "Two"
         second = load_content(_write(tmp_path, content))
         assert _counts(second)["contentapp.Season"] == (0, 1, 1)
         assert dict(Season.objects.values_list("year", "title")) == {2026: "One", 2027: "Two"}

@@ -91,7 +91,7 @@ from django.test import RequestFactory
 from rest_framework import serializers
 
 from karni.errorcodes import KarniError
-from karni.meta import unique_fields
+from karni.meta import one_field_keys
 from karni.middleware import current_user
 from karni.transfer.fields import ColumnSpec
 from karni.transfer.imports import (
@@ -495,7 +495,7 @@ def _keys(model: type[models.Model], declared: str | None, parent: str | None) -
 
 def _declare_key(model: type[models.Model]) -> str:
     """How to match ``model``'s rows on other fields: the declaration, naming the candidates."""
-    candidates = unique_fields(model)
+    candidates = one_field_keys(model)
     if len(candidates) > 1:
         return (
             f"{model.__name__} has {len(candidates)} unique fields ({', '.join(candidates)}), "

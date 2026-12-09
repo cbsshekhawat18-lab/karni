@@ -64,7 +64,6 @@ __all__ = [
     "owner_field",
     "permission_key",
     "scope_paths",
-    "unique_fields",
 ]
 
 
@@ -537,7 +536,7 @@ def key_field_problem(model: type[models.Model], option: str) -> str | None:
     return None
 
 
-def unique_fields(model: type[models.Model]) -> list[str]:
+def one_field_keys(model: type[models.Model]) -> list[str]:
     """The fields of ``model`` whose value alone names one row, in field order.
 
     A field declared ``unique=True`` (a Karni field keeps that in a
@@ -575,7 +574,7 @@ def natural_key(model: type[models.Model]) -> str | None:
     Declared explicitly (one field name, a string), else the first unique
     slug/char/email field (``slug``, ``email``, ``sku``), else the model's
     one unique field of another type (a ``year`` integer, see
-    :func:`unique_fields`), else ``None``: imports and exports then use the
+    :func:`one_field_keys`), else ``None``: imports and exports then use the
     primary key. Two or more unique fields of other types are not guessed
     between. A declaration that is not one field of the model raises
     ``E291``, which ``karni check`` reports at boot.
@@ -595,7 +594,7 @@ def natural_key(model: type[models.Model]) -> str | None:
             and field.get_internal_type() in _KEY_FIELD_TYPES
         ):
             return str(field.name)
-    candidates = unique_fields(model)
+    candidates = one_field_keys(model)
     return candidates[0] if len(candidates) == 1 else None
 
 

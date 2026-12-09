@@ -157,6 +157,28 @@ def _field_option(specs: list[FieldSpec], value: str, option: str) -> str:
     return value
 
 
+def position_parent(specs: list[FieldSpec], order: str | None, key: str | None) -> str | None:
+    """The parent foreign key of child rows keyed by their position, else ``None``.
+
+    Rows are keyed by position when ``--key`` and ``--order`` name the same
+    integer field (``position``): each row is its place in its parent's list.
+    The parent is the model's one required foreign key to a model other than
+    the user. The generator then writes a unique (parent, position) among
+    live rows, so the database refuses two rows at one place.
+    """
+    if key is None or order != key:
+        return None
+    field = next((spec for spec in specs if spec.name == key), None)
+    if field is None or field.kind != "int":
+        return None
+    parents = [
+        spec.name
+        for spec in specs
+        if spec.kind == "fk" and not spec.optional and not is_user_target(relation_name(spec))
+    ]
+    return parents[0] if len(parents) == 1 else None
+
+
 def plan(
     ws: Workspace,
     app: App,
@@ -165,14 +187,20 @@ def plan(
     *,
     order: str | None = None,
     key: str | None = None,
+    natural_key: str | None = None,
     pk: str | None = None,
 ) -> str:
     """Plan the model class in ``<app>/models.py``; returns the class name.
 
     ``order`` writes ``Meta.ordering``, ``key`` writes ``Karni.import_key``: the
     field ``karni load`` and imports match rows on (for rows nested under a
-    parent, the parent plus that field). ``pk`` (``uuid`` or ``bigint``, else
-    ``KARNI_PK``) picks the base: ``BaseModel`` or ``BigIntBaseModel``.
+    parent, the parent plus that field). Child rows keyed by their position
+    (``key`` and ``order`` the same integer field) also get a unique (parent,
+    position) among live rows (:func:`position_parent`). ``natural_key``
+    writes ``Karni.natural_key``: the field that names a row, which loads,
+    imports and exports match and refer to rows by. ``pk`` (``uuid`` or
+    ``bigint``, else ``KARNI_PK``) picks the base: ``BaseModel`` or
+    ``BigIntBaseModel``.
     """
     base = _base_class(ws, pk)
     model = require_pascal(name, "Model name")
@@ -198,26 +226,37 @@ def plan(
         lines += [*body.inner, ""]
     lines += body.lines
     meta: list[str] = []
+    imports = [Import("karni.models", base), *body.imports]
     if order is not None:
         meta.append(f"        ordering = [{pystr(_field_option(specs, order, '--order'))}]")
     plural = verbose_plural(model)
     if plural is not None:  # Django's own "categorys" is wrong: write the right one
         meta.append(f"        verbose_name_plural = {pystr(plural)}")
+    parent = position_parent(specs, order, key)
+    if parent is not None and key is not None:
+        unique = f"LiveUniqueConstraint(fields=[{pystr(parent)}, {pystr(key)}])"
+        line = f"        constraints = [{unique}]"
+        if len(line) > ws.line_length:
+            line = f"        constraints = [\n            {unique},\n        ]"
+        meta.append(line)
+        imports.append(Import("karni.fields", "LiveUniqueConstraint"))
     if meta:
         lines += ["", "    class Meta:", *meta]
+    karni: list[str] = []
+    if natural_key is not None:
+        name_field = _field_option(specs, natural_key, "--natural-key")
+        karni.append(f"        natural_key = {pystr(name_field)}")
     if key is not None:
-        lines += [
-            "",
-            "    class Karni:",
-            f"        import_key = {pystr(_field_option(specs, key, '--key'))}",
-        ]
+        karni.append(f"        import_key = {pystr(_field_option(specs, key, '--key'))}")
+    if karni:
+        lines += ["", "    class Karni:", *karni]
     text_field = next((s.name for s in specs if s.is_text), None)
     if text_field is not None:
         lines += ["", "    def __str__(self) -> str:", f"        return self.{text_field}"]
     if len(lines) == 1:
         lines.append("    pass")
     text = ws.read(path) or ""
-    text = ensure_imports(ws, rel, text, [Import("karni.models", base), *body.imports])
+    text = ensure_imports(ws, rel, text, imports)
     ws.write(path, replace_or_append(ws, rel, text, model, "\n".join(lines)))
     for note in body.notes:
         ws.note(note)
@@ -375,7 +414,15 @@ def command(
         None,
         "--key",
         help="The field karni load and imports match rows on (Karni.import_key). Rows nested "
-        "under a parent are matched on the parent plus this field, e.g. position.",
+        "under a parent are matched on the parent plus this field, e.g. position. With "
+        "--order on the same integer field and one required fk (the parent), the model also "
+        "gets a unique (parent, field) among live rows.",
+    ),
+    natural_key: str | None = typer.Option(
+        None,
+        "--natural-key",
+        help="The field that names a row (Karni.natural_key): karni load, imports and "
+        "exports match and refer to rows by it, e.g. year.",
     ),
     pk: str | None = typer.Option(
         None,
@@ -423,7 +470,9 @@ def command(
             ws, target, name, table=table, database=database, writable=writable, order=order
         )
     else:
-        model = plan(ws, target, name, fields or [], order=order, key=key, pk=pk)
+        model = plan(
+            ws, target, name, fields or [], order=order, key=key, natural_key=natural_key, pk=pk
+        )
     expand = [
         spec.name
         for spec in parse_fields(fields or [])

@@ -99,7 +99,7 @@ class TestOneUniqueField:
         from django.db.models import Q
 
         from karni.fields import LiveUniqueConstraint
-        from karni.meta import unique_fields
+        from karni.meta import one_field_keys
         from karni.models import BaseModel
 
         class Plain(BaseModel):
@@ -129,4 +129,4 @@ class TestOneUniqueField:
                 ]
 
         assert natural_key(Plain) == "number" and natural_key(Live) == "number"
-        assert unique_fields(Partial) == [] and natural_key(Partial) is None
+        assert one_field_keys(Partial) == [] and natural_key(Partial) is None
