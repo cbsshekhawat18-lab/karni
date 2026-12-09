@@ -36,7 +36,7 @@ from karni_cli.design.proposal import (
     pattern_of,
 )
 from karni_cli.design.rewrite import Mapped
-from karni_cli.design.scan import SKIP, Scan, Slot, scan, step_of
+from karni_cli.design.scan import SKIP, Scan, Slot, is_part, scan, step_of
 from karni_cli.design.select import Target, write_selector
 from karni_cli.design.sources import (
     Entity,
@@ -128,11 +128,12 @@ def _badge(node: Node, text: str) -> bool:
     return node.tag in _BADGE_TAGS and 0 < len(words(text)) <= 3
 
 
-def _section(node: Node | None) -> Node | None:
-    """The nearest section-like element holding ``node`` (itself included)."""
+def _section(node: Node | None, text: str = "") -> Node | None:
+    """The nearest section-like element holding ``node`` (itself included): a ``<section>``
+    or another sectioning tag, or a ``div.section`` when ``text`` (the page) is given."""
     current = node
     while current is not None and current.kind == "element":
-        if current.tag in _SECTIONS:
+        if current.tag in _SECTIONS or (text and is_part(current, text)):
             return current
         current = current.parent
     return None
@@ -437,7 +438,8 @@ class _Builder:
                         continue
                     if copy is not None and copy.reason == FIGURES:
                         continue
-                    if _section(source.container) is not _section(other.container):
+                    text = source.page.text
+                    if _section(source.container, text) is not _section(other.container, text):
                         continue
                     if owner is not None:
                         self.models.remove(owner)

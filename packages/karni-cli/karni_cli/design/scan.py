@@ -33,6 +33,7 @@ __all__ = [
     "Slot",
     "Tree",
     "hints_of",
+    "is_part",
     "likeness",
     "scan",
     "step_of",
@@ -208,6 +209,12 @@ def trees(roots: list[list[Node]], sources: list[str]) -> list[Tree]:
             paths |= _tree(node, source, keep, root)
         found.append(frozenset(paths))
     return found
+
+
+def is_part(node: Node, source: str) -> bool:
+    """A part of a page by its class: ``div.section``, ``div.sec`` (a ``<section>`` by its tag)."""
+    named = {w for c in _classes(node, source) for w in c.lower().replace("_", "-").split("-")}
+    return bool(named & _SECTION_WORDS)
 
 
 def likeness(found: list[Tree]) -> list[float]:
@@ -449,10 +456,11 @@ class _Scanner:
         with the same inside, is.
         """
         node = items[0].node
-        named = {
-            w for c in _classes(node, self.source) for w in c.lower().replace("_", "-").split("-")
-        }
-        if node.tag != "section" and parent.tag not in _PAGE_ROOTS and not named & _SECTION_WORDS:
+        if (
+            node.tag != "section"
+            and parent.tag not in _PAGE_ROOTS
+            and not is_part(node, self.source)
+        ):
             return False
         found = trees([[item.node] for item in items], [self.source] * len(items))
         return min(likeness(found)) < SAME_TREE
