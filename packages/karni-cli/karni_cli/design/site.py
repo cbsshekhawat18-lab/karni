@@ -26,6 +26,7 @@ from __future__ import annotations
 import hashlib
 import posixpath
 import re
+import tempfile
 from bisect import bisect_left
 from collections.abc import Iterable
 from dataclasses import dataclass, field
@@ -143,6 +144,8 @@ class SitePlan:
     editable: Any = None
     #: design path -> the widths of its WebP copies (karni_cli.design.images).
     copies: dict[str, list[int]] = field(default_factory=dict)
+    #: A folder of files the import wrote itself (an inline SVG logo), kept until the import ends.
+    scratch: str = ""
 
 
 # reading
@@ -511,6 +514,14 @@ def plan(
             detail_rows=detail_rows(content_map, docs) if content_map else None,
         )
         editor.prepare(content_pages, layout, renderer.by_key)
+        if editor.generated:
+            scratch = tempfile.mkdtemp(prefix="karni-design-")
+            result.scratch = scratch
+            for generated, data in editor.generated.items():
+                file = Path(scratch, *generated.split("/"))
+                file.parent.mkdir(parents=True, exist_ok=True)
+                file.write_bytes(data)
+                files[generated] = file
     base = _render_base(
         reference, content_pages, layout, renderer, shared_head, site, result, editor
     )
@@ -657,6 +668,7 @@ def plan(
     for page in pages:
         if page.rewriter is not None:
             used |= page.rewriter.used_files
+    used |= set(editor.generated) if editor is not None else set()
     used |= _css_references(files, used)
     scripted = _script_references(files, set(files) - used)
     result.assets = dict(files)
