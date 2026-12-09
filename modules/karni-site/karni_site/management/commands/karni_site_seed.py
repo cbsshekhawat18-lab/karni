@@ -46,6 +46,26 @@ def _counts() -> dict[str, int]:
     }
 
 
+def render_pages() -> tuple[Any, list[str]]:
+    """Request every page once, in process: the crawl and the server errors logged meanwhile.
+
+    The first render stores what a template gives (``KARNI_SITE_SEED_ON_RENDER`` is on while
+    it runs). :mod:`karni_site_seo_seed` uses it too.
+    """
+    from django.test import Client
+
+    from karni_site.checks_seo import SeoCrawl, quiet_requests
+
+    hosts = [*getattr(settings, "ALLOWED_HOSTS", []), "testserver"]
+    crawl = SeoCrawl(Client(raise_request_exception=False))
+    with override_settings(
+        ALLOWED_HOSTS=hosts, KARNI_SITE_SEED_ON_RENDER=True, KARNI_DEBUG_CAPTURE=False
+    ):
+        with quiet_requests() as errors:
+            crawl.crawl()
+    return crawl, errors
+
+
 class Command(BaseCommand):
     help = (
         "Render every page of the site once, so the blocks, menus and site details its "
@@ -61,9 +81,6 @@ class Command(BaseCommand):
 
     def handle(self, *args: Any, **options: Any) -> None:
         from django.apps import apps
-        from django.test import Client
-
-        from karni_site.checks_seo import SeoCrawl, quiet_requests
 
         if not apps.is_installed("karni_site"):
             self.stdout.write(
@@ -71,13 +88,7 @@ class Command(BaseCommand):
             )
             return
         before = _counts()
-        hosts = [*getattr(settings, "ALLOWED_HOSTS", []), "testserver"]
-        crawl = SeoCrawl(Client(raise_request_exception=False))
-        with override_settings(
-            ALLOWED_HOSTS=hosts, KARNI_SITE_SEED_ON_RENDER=True, KARNI_DEBUG_CAPTURE=False
-        ):
-            with quiet_requests() as errors:
-                crawl.crawl()
+        crawl, errors = render_pages()
         after = _counts()
         pages = [page for page in crawl.pages.values() if page.html]
         stored = ", ".join(

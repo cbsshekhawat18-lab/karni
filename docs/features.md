@@ -324,6 +324,7 @@ Each command links to its entry in the [reference](REFERENCE.md#commands).
 | [`karni replay`](REFERENCE.md#karni-replay) | Re-run a captured request against the current code, as any user |
 | [`karni recipes`](REFERENCE.md#karni-recipes) | Recipes: ready-made karni.yaml files a new app starts from, matched to a one-line request (list, show), and the parts of a project (add, remove, upgrade): [list](REFERENCE.md#karni-recipes-list), [show](REFERENCE.md#karni-recipes-show), [add](REFERENCE.md#karni-recipes-add), [remove](REFERENCE.md#karni-recipes-remove), [upgrade](REFERENCE.md#karni-recipes-upgrade) |
 | [`karni starters`](REFERENCE.md#karni-starters) | Game starters: ready games karni new --kind game --genre &lt;genre&gt; writes, matched to a one-line request (list, show): [list](REFERENCE.md#karni-starters-list), [show](REFERENCE.md#karni-starters-show) |
+| [`karni seo`](REFERENCE.md#karni-seo) | Search-engine titles and descriptions of a public site (karni-site): [seed](REFERENCE.md#karni-seo-seed) |
 <!-- /generated:commands -->
 
 ## Make targets

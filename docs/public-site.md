@@ -429,6 +429,18 @@ or redirects). `KARNI_SITE_EDITOR_GRANTS = {"website.article:*": "all"}` in
 settings.py adds the project's own content to the role. The [module's README](https://github.com/cbsshekhawat18-lab/karni/tree/main/modules/karni-site)
 has the settings and every escape hatch.
 
+### Adding a link to a live site
+
+A menu follows its seed template, so the template is where a link is added. Put
+the link in the seed (`templates/<app>/menus/<name>.html`) and deploy: the menu
+takes it on the next render, and the items the client changed, added or deleted
+stay theirs. Or add the link in the admin's Menus. Never write a data migration
+that creates the same menu item: the seed adds its own copy, and the link shows
+twice. `karni check` prints `SITE027`, a warning that never fails the run, for
+a migration or `seeds.py` that creates a menu item with the title of a link its
+seed template has. To remove a duplicate that is already live, delete the
+second item in the admin.
+
 ## The karni-site module
 
 A site app loads its runtime from the `karni-site` module
@@ -717,6 +729,14 @@ search engines without project code:
   `KARNI_SITE_ROBOTS_TAG`, `KARNI_SITE_NOTIFY_FROM`) are read from the
   environment, as Karni's own are.
 
+`karni seo seed` writes a *Page titles and descriptions* row for every page
+that has none, from the title and description its template gives, so a client
+finds each page in the admin and can change it. It leaves a page that has a row
+(of its address or of its URL name), a page that asks not to be indexed, and a
+page whose address takes arguments, writes nothing on a second run, and
+`--dry-run` lists the rows without writing. Like `karni seed` it writes when
+you run it.
+
 `karni check --seo` renders every page through Django's test client and
 reports titles and descriptions missing or shared between pages, images
 without alt text, without width and height or much larger than shown,
@@ -880,7 +900,7 @@ templates get the request, `SITE002`: every `{% ifactive %}` names a URL
 that exists, `SITE004`: the templates get `site`, `SITE005`: the redirect
 middleware is installed, `SITE008`: no block key has two defaults, `SITE020`:
 every `{% karni_form %}` names a form that exists), prints `SITE025` for the
-blocks no template names any more (a warning, never a failure), and `karni
+blocks no template names any more and `SITE027` for a migration that creates a menu item its seed has (warnings, never failures), and `karni
 test` runs its page test and each form's test. `karni check --seo` renders every page
 and checks what search engines read ([SEO by default](#seo-by-default)), and
 names a menu item whose page is gone (`SITE007`).

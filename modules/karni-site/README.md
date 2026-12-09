@@ -876,6 +876,16 @@ blocks no template names any more
 ([above](#blocks-no-template-shows-any-more)). It reads them from the
 database when the database answers, and prints nothing otherwise.
 
+It prints `SITE027`, also a warning, for a migration or `seeds.py` that creates a
+`MenuItem` with the title of a link a menu's seed template has: the menu follows its seed,
+so the link would show twice. Add a link to a live site in the seed template or in the
+admin, never in a data migration.
+
+`manage.py karni_site_seo_seed` (`karni seo seed`) writes a *Page titles and descriptions*
+row for every page that has none, from the title and description its template gives. It
+never changes a row that exists, a second run writes nothing, and `--dry-run` writes
+nothing at all.
+
 `karni check --seo` runs `SITE010` to `SITE018` (see above). A tag written
 wrongly fails when the template compiles, with `SITE003` (`SITE021` for
 `{% karni_form %}`, `SITE019` for `{% karni_seo %}`, `{% image %}` and a
