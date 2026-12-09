@@ -50,6 +50,7 @@ __all__ = [
     "LARGE",
     "MARKER",
     "NATURAL",
+    "NEAR",
     "QUALITY",
     "WIDTHS",
     "Sizer",
@@ -65,6 +66,8 @@ __all__ = [
 WIDTHS: Final = (320, 480, 640, 800, 960, 1280, 1600, 1920)
 #: The WebP quality of the copies (KARNI_SITE_IMAGE_QUALITY's default).
 QUALITY: Final = 80
+#: A copy is made at this many times the shown width (the pixel ratio of ``karni check --seo``).
+NEAR: Final = 2
 #: The attribute karni-site's {% karni_seo %} CSS keeps in proportion.
 MARKER: Final = "data-karni-image"
 NATURAL: Final = "natural"
@@ -282,10 +285,18 @@ class Sizer:
             self._sizes[path] = found
         return self._sizes[path]
 
-    def widths(self, path: str, width: int) -> list[int]:
+    def widths(self, path: str, width: int, shown: int | None = None) -> list[int]:
+        """The widths of the copies of ``path`` (``width`` pixels wide, shown ``shown`` wide).
+
+        The widths of :data:`WIDTHS` below ``width``, and one at twice the shown width when
+        the picture is shown much smaller than it is (a 192 pixel logo shown at 40), so a
+        copy near the displayed size always exists.
+        """
         if not path.lower().endswith(_COPYABLE):
             return []
         wanted = [w for w in WIDTHS if w < width]
+        if shown and width > NEAR * shown and NEAR * shown not in wanted:
+            wanted = sorted({*wanted, NEAR * shown})
         if not wanted:
             return []
         if not path.lower().endswith(".webp"):
@@ -343,10 +354,10 @@ class Sizer:
         elif given_height is None and given_width is not None:
             added["height"] = str(max(1, round(given_width * height / width)))
             added[MARKER] = ""
-        shown = given_width or width
+        shown = given_width or _number(added.get("width")) or width
         inside_picture = node.parent is not None and node.parent.tag == "picture"
         if "srcset" not in attrs and not inside_picture:
-            copies = self.widths(path, width)
+            copies = self.widths(path, width, shown)
             if copies:
                 lazy = (attrs.get("loading") or "").lower() == "lazy"
                 natural = added.get(MARKER) == NATURAL

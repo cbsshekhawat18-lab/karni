@@ -362,6 +362,11 @@ class Editable:
         self.report = Report()
         self.markers: set[str] = set()
         self.logo_src: str | None = None
+        #: Whether the logo is also outside the footer (the footer's copy is then its own block).
+        self.logo_in_header = False
+        #: Files this import writes besides the design's own (design path → content): an
+        #: inline SVG logo kept as ``img/logo.svg``.
+        self.generated: dict[str, bytes] = {}
         self.menu_names: set[str] = set()
         self.keys: dict[str, str] = {}
         #: Page path → starts of the elements a loop over site.hours replaced (never walked).
@@ -774,6 +779,7 @@ class Editable:
 
     def _find_logo(self, shared: list[compare.Group], by_key: Mapping[str, Any]) -> None:
         found: Counter[str] = Counter()
+        outside = False
         for group in shared:
             page = by_key[group.reference]
             for node in group.instances[group.reference].node.iter_elements():
@@ -786,9 +792,98 @@ class Editable:
                 named = "logo" in posixpath.basename(ref.path).lower()
                 if named or self._links_home(node, page):
                     found[ref.path] += 1
+                    outside = outside or not _inside(node, "footer")
+        self.logo_in_header = outside
         if found:
             self.logo_src = found.most_common(1)[0][0]
             self.defaults.setdefault("logo", f"{self.app}/{self.logo_src}")
+        else:
+            self._find_svg_logo(shared, by_key)
+
+    def _find_svg_logo(self, shared: list[compare.Group], by_key: Mapping[str, Any]) -> None:
+        """An inline ``<svg>`` logo of the header or footer, kept as ``img/logo.svg``.
+
+        It is the ``<svg>`` inside the link home, or named like a logo or a brand. The file is
+        written, ``{% site_image "logo" %}`` wraps an ``<img>`` of it in the header, and the
+        footer's copy is an ``{% editable_image %}``, so the client replaces them in the admin.
+        """
+        found: list[tuple[Any, Node, Any, str]] = []
+        for group in shared:
+            page = by_key[group.reference]
+            root = group.instances[group.reference].node
+            for node in root.iter_elements():
+                if node.tag == "svg" and self._svg_is_logo(node, page):
+                    found.append((page, node, group, collapse(page.text[node.start : node.end])))
+        if not found:
+            return
+        chosen = Counter(markup for *_rest, markup in found).most_common(1)[0][0]
+        path = "img/logo.svg"
+        while path in self.mapped.files:
+            path = path.replace("logo", "site-logo")
+        first = next(entry for entry in found if entry[3] == chosen)
+        self.generated[path] = _svg_file(first[0].text[first[1].start : first[1].end])
+        self.logo_src = path
+        self.defaults.setdefault("logo", f"{self.app}/{path}")
+        self.logo_in_header = any(not _inside(node, "footer") for _, node, *_rest in found)
+        for page, node, group, markup in found:
+            if markup != chosen:
+                continue
+            image = _svg_image(page.text, node, self.app, path, self.site_name)
+            overlay: Overlay = page.overlay
+            if not _inside(node, "footer") or not self.logo_in_header:
+                overlay.replace[node.start] = (
+                    node.end,
+                    '{% site_image "logo" %}' + image + "{% endsite_image %}",
+                )
+                continue
+            self._footer_logo(page, node, group, image, chosen)
+        self.report.notes.append(
+            f"logo: the inline <svg> logo is written as {self.app}/{path} (static) and shown "
+            "as an <img>, so the client can replace it in the admin (Site details, logo). Its "
+            "colours cannot follow the page's CSS any more (currentColor), and a style rule "
+            "that selects `svg` needs `img`."
+        )
+
+    def _footer_logo(self, page: Any, node: Node, group: Any, image: str, text: str) -> None:
+        """The footer's inline logo as an ``{% editable_image %}`` of its own."""
+        overlay: Overlay = page.overlay
+
+        def apply(key: str) -> None:
+            overlay.replace[node.start] = (
+                node.end,
+                '{% editable_image "' + key + '" %}' + image + "{% endeditable_image %}",
+            )
+
+        root = group.instances[group.reference].node
+        self.items.append(
+            _Item(
+                page,
+                f"shared:{group.name}|{_path(root, node)}#svg",
+                "shared",
+                key_part(group.name),
+                "logo",
+                apply,
+                text=text,
+            )
+        )
+        self.report.images += 1
+
+    def _svg_is_logo(self, node: Node, page: Any) -> bool:
+        parent = node.parent
+        while parent is not None and parent.kind == "element":
+            if parent.tag == "a":
+                ref = self.mapped.resolve(parent.attr(page.text, "href") or "", page.dir)
+                if ref.kind == "page" and self.mapped.pages.get(ref.path) == "home":
+                    return True
+            parent = parent.parent
+        named = " ".join(
+            [
+                *node.classes(page.text),
+                node.attr(page.text, "id") or "",
+                node.attr(page.text, "aria-label") or "",
+            ]
+        ).lower()
+        return "logo" in named or "brand" in named
 
     def _links_home(self, node: Node, page: Any) -> bool:
         parent = node.parent
@@ -962,7 +1057,10 @@ class Editable:
         src = attrs.get("src") or ""
         ref = self.mapped.resolve(src, page.dir)
         overlay: Overlay = page.overlay
-        if ref.kind == "asset" and self.logo_src is not None and ref.path == self.logo_src:
+        header_logo = self.logo_src is not None and ref.path == self.logo_src
+        if header_logo and _inside(node, "footer") and self.logo_in_header:
+            header_logo = False  # the footer's copy is its own block: an {% editable_image %}
+        if ref.kind == "asset" and header_logo:
             overlay.wrap(node.start, node.end, '{% site_image "logo" %}', "{% endsite_image %}")
             alt = collapse(attrs.get("alt") or "")
             if self.site_name and alt == self.site_name:
@@ -1678,6 +1776,59 @@ def _attribute_span(text: str, name: str) -> tuple[int, int, str] | None:
         if attr.name == name and attr.value_start is not None and attr.value_end is not None:
             return attr.value_start, attr.value_end, attr.quote
     return None
+
+
+_SVG_NUMBER = re.compile(r"^\s*([0-9.]+)\s*(?:px)?\s*$")
+
+
+def _svg_file(markup: str) -> bytes:
+    """The inline ``<svg>`` as a file: a namespace is needed once it is not inside HTML."""
+    head = re.match(r"<svg\b[^>]*>", markup, re.IGNORECASE)
+    if head is not None and "xmlns=" not in head.group(0).lower():
+        markup = markup.replace("<svg", '<svg xmlns="http://www.w3.org/2000/svg"', 1)
+    return (collapse_markup(markup) + "\n").encode("utf-8")
+
+
+def collapse_markup(markup: str) -> str:
+    return re.sub(r">\s+<", "><", markup.strip())
+
+
+def _svg_image(source: str, node: Node, app: str, path: str, site_name: str) -> str:
+    """The ``<img>`` that shows the logo file where the inline ``<svg>`` was."""
+    attrs = node.attrs(source)
+    parts = [f"src=\"{{% static '{app}/{path}' %}}\""]
+    label = collapse(unescape(attrs.get("aria-label") or ""))
+    hidden = attrs.get("aria-hidden") == "true"
+    alt = "" if hidden else "{{ site.name }}" if site_name else _escape_attr(label)
+    parts.append(f'alt="{alt}"')
+    width, height = _svg_size(attrs)
+    if width and height:
+        parts += [f'width="{width}"', f'height="{height}"']
+    css = " ".join(node.classes(source))
+    if css:
+        parts.append(f'class="{css}"')
+    return "<img " + " ".join(parts) + ">"
+
+
+def _escape_attr(text: str) -> str:
+    return text.replace("&", "&amp;").replace('"', "&quot;").replace("<", "&lt;")
+
+
+def _svg_size(attrs: Mapping[str, str | None]) -> tuple[str, str]:
+    """The ``<svg>``'s width and height, from its attributes or its viewBox."""
+    values = []
+    for name in ("width", "height"):
+        found = _SVG_NUMBER.match(attrs.get(name) or "")
+        values.append(found.group(1) if found else "")
+    if all(values):
+        return values[0], values[1]
+    box = re.split(r"[\s,]+", (attrs.get("viewbox") or "").strip())
+    if len(box) == 4:
+        try:
+            return str(round(float(box[2]))), str(round(float(box[3])))
+        except ValueError:
+            return "", ""
+    return "", ""
 
 
 def _set_attribute(text: str, name: str, value: str) -> str:

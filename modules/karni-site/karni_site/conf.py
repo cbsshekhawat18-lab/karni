@@ -200,8 +200,9 @@ DEFAULTS |= {
     # The longest description taken from the page's object, in characters.
     "KARNI_SITE_DESCRIPTION_LENGTH": 160,
     # The widths, in pixels, of the WebP copies made of each uploaded image (those below its own
-    # width, and its own width when it is not a WebP). [] makes none.
-    "KARNI_SITE_IMAGE_WIDTHS": [320, 480, 640, 800, 960, 1280, 1600, 1920],
+    # width, and its own width when it is not a WebP). [] makes none. 64 and 128 are for a logo
+    # or an icon shown small: a copy always exists near its displayed size (karni check --seo).
+    "KARNI_SITE_IMAGE_WIDTHS": [64, 128, 320, 480, 640, 800, 960, 1280, 1600, 1920],
     # The WebP quality of those copies, 1 to 100.
     "KARNI_SITE_IMAGE_QUALITY": 80,
     # An uploaded image wider or taller than this many pixels is scaled down to fit. None keeps it.

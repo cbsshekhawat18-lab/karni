@@ -254,6 +254,15 @@ apply codemods and list the manual steps. This file is the human summary.
 - **Fixed: the browser tests of `@karni/game` keep their screenshots in the package's
   own cache folder** (`node_modules/.cache/shots`, or `KARNI_SHOTS`), not in a folder
   under the home directory.
+- **Fixed: a logo and small images get smaller copies near their displayed size.** `karni
+  import design` made no copies of an image narrower than 320 pixels, so a 192 pixel logo
+  shown at 40 failed `karni check --seo` (SITE016). A picture shown much smaller than its
+  file now also gets a copy at twice its shown width. Uploaded images get copies at 64 and
+  128 pixels too (`KARNI_SITE_IMAGE_WIDTHS`), and SITE016 skips an SVG, which has no
+  pixels to save.
+- **Added: an inline `<svg>` logo is kept.** `karni import design --editable` writes it as
+  `img/logo.svg`, shows it as an `<img>` inside `{% site_image "logo" %}`, and the footer's
+  copy of any logo is an `{% editable_image %}` of its own.
 
 ## 0.7.0 (2026-11-26)
 

@@ -222,7 +222,10 @@ What it does, page by page:
   and `height` gets them from its file, so the page does not jump while it
   loads. A JPEG, PNG or WebP wider than 320 pixels, without a `srcset` of
   its own, gets smaller WebP copies next to it under `static/<app>/`
-  (`hero.jpg.640w.webp`) and a `srcset` and `sizes`. A lazily loaded image
+  (`hero.jpg.640w.webp`) and a `srcset` and `sizes`. A picture shown much
+  smaller than its file (a 192 pixel logo shown at 40) also gets a copy at
+  twice its shown width, so `karni check --seo` (SITE016) finds a copy near
+  the displayed size. A lazily loaded image
   gets `sizes="auto, ..."`, so the browser loads the copy that fits the
   layout: a card's picture at the card's size. The copies need Pillow where
   `karni` runs (`pip install pillow`). Without it the import writes the
@@ -375,7 +378,12 @@ What the import marks:
 - each `<img>` and `<picture>`, and each image in a `style` attribute,
   becomes an image block. The image in the header or footer that links home
   (or is named like a logo) is the site's logo, and the first
-  `<link rel="icon">` its favicon.
+  `<link rel="icon">` its favicon. The footer's copy is an
+  `{% editable_image %}` of its own. A logo that is an inline `<svg>` is
+  written as `static/<app>/img/logo.svg` and shown as an `<img>` of it, so it
+  is the same `{% site_image "logo" %}` the client replaces in the admin (its
+  `currentColor` no longer follows the page's CSS, and a style rule on `svg`
+  needs `img`: the import says so).
 - the first `tel:`, `mailto:` and map link and every link to a social
   profile take their addresses from `site`.
 - the business's address becomes `site.address`, seeded with the design's

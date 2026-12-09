@@ -238,3 +238,88 @@ def test_the_import_writes_the_copies_once(project: Path) -> None:  # noqa: F811
     # The page's head is the tag's: the base template renders it.
     base = (project / "website" / "templates" / "website" / "base.html").read_text()
     assert base.count("{% karni_seo %}") == 1
+
+
+def _logo_design(tmp_path: Path, shown: str) -> Path:
+    from PIL import Image
+
+    design = tmp_path / "design"
+    (design / "img").mkdir(parents=True)
+    Image.new("RGB", (192, 192), "#2d5a45").save(design / "img" / "logo.png")
+    for name, body in (("index.html", "Home"), ("about.html", "About")):
+        (design / name).write_text(
+            f"<!doctype html><html><head><title>{body} Harbor Aid</title></head><body>"
+            f'<header><a href="index.html"><img src="img/logo.png" alt="Harbor Aid" {shown}></a>'
+            f'</header><main><h1>{body}</h1></main><footer><a href="index.html">'
+            f'<img src="img/logo.png" alt="Harbor Aid" {shown}></a><p>Harbor Aid</p></footer>'
+            "</body></html>"
+        )
+    return design
+
+
+def test_a_logo_shown_small_gets_copies_near_its_displayed_size(tmp_path: Path) -> None:
+    """A 192 pixel logo shown at 40: karni check --seo (SITE016) asks for a copy near 80."""
+    plan = site.plan(_logo_design(tmp_path, 'width="40" height="40"'), "website", editable=True)
+    assert plan.copies == {"img/logo.png": [80, 192]}
+    logo = img(plan.templates["templates/website/base.html"], "img/logo.png")
+    assert (
+        "srcset=\"{% static 'website/img/logo.png.80w.webp' %} 80w, "
+        "{% static 'website/img/logo.png.192w.webp' %} 192w\"" in logo
+    )
+    assert 'sizes="(max-width: 40px) 100vw, 40px"' in logo
+    # Only its height given: the width follows, and so does the copy.
+    plan = site.plan(_logo_design(tmp_path / "h", 'height="48"'), "website")
+    assert plan.copies == {"img/logo.png": [96, 192]}
+    # Shown at its own size, or with no size: nothing small to make.
+    assert site.plan(_logo_design(tmp_path / "n", ""), "website").copies == {}
+    assert site.plan(_logo_design(tmp_path / "s", 'width="150"'), "website").copies == {}
+
+
+SVG_LOGO = (
+    '<svg class="mark" viewBox="0 0 48 48" role="img" aria-label="Harbor Aid">'
+    '<circle cx="24" cy="24" r="20" fill="currentColor"/></svg>'
+)
+
+
+def _svg_design(tmp_path: Path) -> Path:
+    design = tmp_path / "design"
+    design.mkdir(parents=True)
+    for name, body in (("index.html", "Home"), ("about.html", "About")):
+        (design / name).write_text(
+            f"<!doctype html><html><head><title>{body} Harbor Aid</title></head><body>"
+            f'<header><a class="brand" href="index.html">{SVG_LOGO}</a>'
+            f'<nav><a href="index.html">Home</a><a href="about.html">About</a></nav></header>'
+            f"<main><h1>{body}</h1></main>"
+            f'<footer><a href="index.html">{SVG_LOGO}</a><p>Harbor Aid</p></footer></body></html>'
+        )
+    return design
+
+
+def test_an_inline_svg_logo_becomes_a_file_the_client_can_replace(tmp_path: Path) -> None:
+    plan = site.plan(_svg_design(tmp_path), "website", editable=True)
+    file = plan.assets["img/logo.svg"]
+    assert file.read_text().startswith('<svg xmlns="http://www.w3.org/2000/svg" class="mark"')
+    assert "img/logo.svg" not in plan.unused_assets
+    base = plan.templates["templates/website/base.html"]
+    assert "<svg" not in base
+    image = (
+        '<img src="{% static \'website/img/logo.svg\' %}" alt="{{ site.name }}" '
+        'width="48" height="48" class="mark">'
+    )
+    assert '{% site_image "logo" %}' + image + "{% endsite_image %}" in base
+    # The footer's copy is a block of its own, not the site's logo setting.
+    assert re.search(
+        r'\{% editable_image "shared\.[a-z_.]*logo[a-z0-9_.]*" %\}' + re.escape(image), base
+    )
+    assert base.count('{% site_image "logo" %}') == 1
+    assert 'logo="website/img/logo.svg"' in base
+    assert any(
+        "inline <svg> logo is written as website/img/logo.svg" in n for n in plan.editable.notes
+    )
+
+
+def test_the_footer_logo_of_a_picture_logo_is_an_editable_image(tmp_path: Path) -> None:
+    plan = site.plan(_logo_design(tmp_path, 'width="40" height="40"'), "website", editable=True)
+    base = plan.templates["templates/website/base.html"]
+    assert base.count('{% site_image "logo" %}') == 1
+    assert base.count("{% editable_image ") == 1
