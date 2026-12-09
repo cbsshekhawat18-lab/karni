@@ -1251,6 +1251,8 @@ Add a public form NAME with FIELDS: it works with and without JavaScript, safely
 
 Writes the model (the visitor's fields, a status lifecycle and staff-only notes, hidden from visitors through field_roles, an admin inbox), a BaseViewSet with create=Public() (Karni's rate limit and honeypot apply by themselves), the tests, the staff app's pages when there is a frontend, and with --notify a queued email to the addresses in that setting. It wires karni-site and its form view. Put {% karni_form "NAME" %} in a site template: the output names the imported design's &lt;form&gt; it replaces, with the arguments that keep its markup.
 
+A choice staff manage in the admin: area:list:VolunteerArea writes that list model (name, slug, position), a ForeignKey to it, and the imported design's own &lt;option&gt; texts as content/lists.json, which karni load puts in the list.
+
 Example:
 
 ```sh
@@ -1264,7 +1266,7 @@ karni make form [OPTIONS] NAME [FIELDS...]
 | Argument / option | Default | Description |
 | --- | --- | --- |
 | `NAME` (required) |  | The form's name, snake_case: contact, booking_request, newsletter. |
-| `FIELDS...` |  | The fields a visitor fills, as name:type[:arg][?] (karni make model's DSL): str text email url phone int float decimal bool date datetime choice:a\|b country file image fk:Model m2m:Model. A trailing ? makes a field optional. |
+| `FIELDS...` |  | The fields a visitor fills, as name:type[:arg][?] (karni make model's DSL): str text email url phone int float decimal bool date datetime choice:a\|b country file image fk:Model m2m:Model, and list:Model (a choice from a list staff manage: the model, its public-read viewset and the design's options as content/lists.json are written). A trailing ? makes a field optional. |
 | `--notify` TEXT |  | A Django setting (e.g. ENQUIRY_RECIPIENTS) holding the addresses each new submission is emailed to, by a queued listener. Without it nothing is sent. |
 | `--states` TEXT |  | The inbox lifecycle of the status field (default new&gt;replied\|new&gt;archived\|replied&gt;archived): a,b,c moves in order, and a&gt;b\|a&gt;c declares each move. The first state is where a submission starts. |
 | `--role` TEXT | `staff` | The role that reads, answers and deletes submissions (default staff). |

@@ -549,6 +549,15 @@ def built(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Built]:
             '  {% karni_form "newsletter" button="Subscribe" success="You are on the list." %}\n',
         )
         contact.write_text(page)
+        ok(
+            "make",
+            "form",
+            "volunteer",
+            "name:str:80",
+            "area:list:VolunteerArea",
+            "--app",
+            "website",
+        )
         ok("make", "migration", "--app", "website")
         ok("migrate")
     full_env = {**os.environ, **env, "PYTHONPATH": str(root)}
@@ -566,8 +575,8 @@ def test_the_generated_tests_pass(built: Built) -> None:
         check=False,
     )
     assert tests.returncode == 0, tests.stdout[-4000:] + tests.stderr[-3000:]
-    # Seven per form, three forms, and the site's page test.
-    assert "22 passed" in tests.stdout, tests.stdout[-2000:]
+    # Seven per form, four forms (one with a list staff manage), and the site's page test.
+    assert "29 passed" in tests.stdout, tests.stdout[-2000:]
     check = subprocess.run(
         [str(built.python), "manage.py", "check"],
         cwd=built.root,
@@ -929,3 +938,44 @@ def test_the_script_submits_in_place_under_the_enforced_policy(
         assert "is-success" in form["success"]["cls"], name
         assert form["errorGone"] and form["emptied"] and form["sameUrl"], (name, form)
         assert form["limited"]["text"].startswith("This form was sent several times"), name
+
+
+def test_a_list_staff_manage_comes_from_the_designs_options(project: Path, tmp_path: Path) -> None:
+    design = tmp_path / "pantry"
+    design.mkdir()
+    (design / "index.html").write_text(
+        "<!doctype html><html><head><title>Pantry</title></head><body><main><h1>Hello</h1>"
+        + GRID_FORM
+        + "</main></body></html>"
+    )
+    ok("import", "design", str(design), "--app", "website")
+    out = ok(
+        "make", "form", "enquiry", "name:str:80", "email:email",
+        "interest:list:VolunteerArea", "message:text",
+    ).output  # fmt: skip
+    models = (project / "website" / "models.py").read_text()
+    assert "class VolunteerArea(BaseModel):" in models and 'ordering = ["position"]' in models
+    assert 'import_key = "slug"' in models
+    assert (
+        "interest = models.ForeignKey(" in models
+        and "VolunteerArea" in models.split("class Enquiry", 1)[1]
+    )
+    viewsets = (project / "website" / "viewsets.py").read_text()
+    assert "class VolunteerAreaViewSet" in viewsets and "public" in viewsets.lower()
+    rows = json.loads((project / "content" / "lists.json").read_text())
+    assert rows == {
+        "website.VolunteerArea": [
+            {"name": "Volunteering & Events", "slug": "volunteering-events", "position": 1},
+            {"name": "Press", "slug": "press", "position": 2},
+        ]
+    }
+    assert "list: 2 rows of VolunteerArea from the design's options: karni load content/" in out
+    # Run again for a second form: the list is kept, not written twice.
+    ok("make", "form", "callback", "phone:phone", "area:list:VolunteerArea")
+    assert (project / "website" / "models.py").read_text().count("class VolunteerArea(") == 1
+
+
+def test_a_list_without_a_design_says_where_the_rows_go(project: Path) -> None:
+    out = ok("make", "form", "enquiry", "name:str:80", "area:list:Area").output
+    assert "list: no design options found for area: add the Area rows in the admin" in out
+    assert not (project / "content" / "lists.json").exists()

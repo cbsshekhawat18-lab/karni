@@ -831,7 +831,10 @@ A select's options carry their labels too: the import prints
 `interest:choice:volunteering=Volunteering & Events|press=Press` for a select
 whose labels are not what Django makes of the values, and `choice:value=Label|...`
 in the field DSL gives the model those labels (`a|b` alone labels `event_support`
-as "Event Support"). It matches each of the design's controls to a field of the form: by its
+as "Event Support"). A select staff should manage in the admin is `area:list:VolunteerArea`: the command
+writes the list model (`name`, `slug`, `position`, read by anyone), a foreign key to it,
+and the design's own `<option>` texts as `content/lists.json`, which `karni load` puts
+in the list after `karni migrate`. It matches each of the design's controls to a field of the form: by its
 name, then by its label and its type (the design's `day` with the label
 *Preferred date* fills `preferred_date`), then by its type alone when one
 control and one field of that type are left. It says which control fills

@@ -270,6 +270,10 @@ apply codemods and list the manual steps. This file is the human summary.
   an area"). **`karni check` warns (SITE031, `karni explain SITE031`) when `placeholders=`
   names a select, a radio group or a checkbox**, which have no placeholder and showed
   nothing before.
+- **Added: `area:list:VolunteerArea` in `karni make form`.** A choice staff manage in the
+  admin in one command: the list model (`name`, `slug`, `position`, ordered by position),
+  its public-read viewset, a ForeignKey to it, and the imported design's own `<option>`
+  texts as `content/lists.json` for `karni load`. A list that exists is reused.
 
 ## 0.7.0 (2026-11-26)
 
