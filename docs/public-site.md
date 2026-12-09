@@ -86,6 +86,9 @@ content/design-map.json` builds the site app, makes everything the client
 sees editable and themes the staff app and the admin from the design's
 stylesheets. It prints the rest of the procedure as the next steps, with the
 project's own paths: the decisions, the models, the content and the loops.
+The design is copied into the project's `design/` folder first (see [the
+design folder](#the-design-folder)), so a design given from a temporary
+folder leaves nothing behind that points at it.
 
 ### An app that gets a site
 
@@ -274,6 +277,30 @@ The command never changes what the browser receives: a block's markup is a
 slice of the source file, whitespace, attribute order and comments
 included, with only the rewrites above applied.
 
+### The design folder
+
+!!! warning "Experimental"
+    The `design/` copy, `--copy-design/--no-copy-design` and
+    `karni_cli.design.folder` are [experimental](stability.md#experimental-names):
+    new in 0.8, and they may change in a minor release.
+
+`karni import design <folder>` and `karni new --design <folder>` copy the
+design into the project's `design/` folder and record `design` in
+`.karni/design.json` and in the content map (`"design": "../design"`, relative
+to the map). Commit it with the project: the next import runs from it
+(`karni import design design`), and nothing points at a folder that may be
+gone, such as one under `/tmp`. The copy leaves out the `.git`, `.hg`, `.svn`,
+`node_modules` and `__pycache__` folders, `.DS_Store` and `Thumbs.db`, and
+any file over 20 MB (a video or an archive), and the report names what it
+left out. A file `design/` holds with the same bytes is not written again,
+and a file the new version no longer has is kept and named. Nothing is
+copied when the folder given is `design/` already.
+
+`--no-copy-design` keeps the folder where it is and records its absolute
+path, which stays right wherever the project moves. `karni design analyze
+--map` writes the same: a path relative to the map for a folder inside the
+project, an absolute one for a folder outside it.
+
 ### Re-importing a new version
 
 `.karni/design.json` records the import (commit it): the pages with their
@@ -283,7 +310,7 @@ import wrote. When the designer sends a new version:
 
 ```bash
 karni import design ../design-v2 --diff     # what changed, nothing written
-karni import design ../design-v2            # apply it
+karni import design ../design-v2            # apply it: design/ now holds design-v2
 ```
 
 The diff lists pages added and removed, sections changed, partials and

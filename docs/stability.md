@@ -366,6 +366,11 @@ Experimental now:
   `AICall.kind` and `AICall.unit`, the `unit` of a `KARNI_AI_PRICES` entry,
   `spent(unit=)` and `log_call(kind=)`. No project uses a provider for another
   job yet.
+- [The design folder](public-site.md#the-design-folder): the copy of the
+  design into the project's `design/` folder by `karni import design` and
+  `karni new --design`, `--copy-design/--no-copy-design` and
+  `karni_cli.design.folder` (`copy_design`, `design_label`, `MAX_FILE_BYTES`).
+  New in 0.8, no project has used them yet.
 
 Stable since 0.8.0. These were experimental and are now used for real, so the
 promise above covers them:
