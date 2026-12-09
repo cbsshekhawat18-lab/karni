@@ -1081,7 +1081,8 @@ jobs:
           # karni make site added karni-site to pyproject.toml: the image installs this
           # checkout's copy (the build copies the project to /app), not a release.
           cp -r "$GITHUB_WORKSPACE/modules/karni-site" .karni-site-src
-          sed -i 's#"karni-site\[images\]"#"karni-site[images] @ file:///app/.karni-site-src"#' pyproject.toml
+          # The project pins it to a range ("karni-site[images]>=0.8,<0.9"): the range goes with it.
+          sed -i -E 's#"karni-site\[images\][^"]*"#"karni-site[images] @ file:///app/.karni-site-src"#' pyproject.toml
           grep -q '"karni-site\[images\] @ file:///app/.karni-site-src"' pyproject.toml
           mkdir -p .karni-ui && cp "$RUNNER_TEMP"/karni-ui/*.tgz .karni-ui/karni-ui.tgz
           echo "PROJECT=$PWD" >> "$GITHUB_ENV"
