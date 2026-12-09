@@ -254,6 +254,10 @@ apply codemods and list the manual steps. This file is the human summary.
 - **Fixed: the browser tests of `@karni/game` keep their screenshots in the package's
   own cache folder** (`node_modules/.cache/shots`, or `KARNI_SHOTS`), not in a folder
   under the home directory.
+- **Fixed: the tests `karni make form` writes read the initial state from the model.**
+  They compared the new row's status with the first state named at generation time, so
+  changing the model's states afterwards (subscribed, unsubscribed) broke them. They
+  now compare with `Model().status`.
 
 ## 0.7.0 (2026-11-26)
 
