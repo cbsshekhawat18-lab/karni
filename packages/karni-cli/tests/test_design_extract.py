@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import os
 from pathlib import Path
 from typing import Any
 
@@ -354,9 +353,8 @@ def test_analyze_prints_the_proposal_and_writes_a_draft_map(
         and "wrote the draft map content/map.json" in result.output
     )
     written = json.loads((tmp_path / "content" / "map.json").read_text())
-    # The design folder, relative to the map file.
-    relative = os.path.relpath(Path(design).resolve(), (tmp_path / "content").resolve())
-    assert written["design"] == Path(relative).as_posix() and written["app"] == "website"
+    # A design folder outside the project: its absolute path, right wherever the map moves.
+    assert written["design"] == Path(design).resolve().as_posix() and written["app"] == "website"
     fails("design", "analyze", design, "--map", "content/map.json", match="C123")
     ok("design", "analyze", design, "--map", "content/map.json", "--force")
     as_json = json.loads(ok("design", "analyze", design, "--json", "--app", "school").output)

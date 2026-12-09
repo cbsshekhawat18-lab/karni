@@ -629,17 +629,19 @@ def test_design_builds_the_site_from_each_fixture(
     out = result.output
     project = tmp_path / "made_from_design"
     assert _kind(project) == "site"  # --design implies a kind with a site
-    assert "$ karni design analyze ../design --app website --map content/design-map.json" in out
+    # The design is copied into the project, which records design (not a path outside it).
+    assert "\ncopied the design to design/: " in out
+    assert (project / "design" / "index.html").is_file()
+    assert "$ karni design analyze design --app website --map content/design-map.json" in out
     assert (
-        "$ karni import design ../design --app website --editable --map "
-        "content/design-map.json" in out
+        "$ karni import design design --app website --editable --map content/design-map.json" in out
     )
     record = json.loads((project / ".karni" / "design.json").read_text())
-    assert record["source"] == "../design" and record["app"] == "website"
+    assert record["source"] == "design" and record["app"] == "website"
     assert record["editable"]["enabled"] is True
     assert record["editable"]["map"] == "content/design-map.json"
     content_map = json.loads((project / "content" / "design-map.json").read_text())
-    assert content_map["design"] == "../../design" and content_map["app"] == "website"
+    assert content_map["design"] == "../design" and content_map["app"] == "website"
     assert (project / "website" / "templates" / "website" / "base.html").is_file()
     assert "proposed from the markup" in out and "wrote the draft map" in out
     # The next steps: set up, then the procedure from step 4 with the project's own paths.
@@ -648,7 +650,7 @@ def test_design_builds_the_site_from_each_fixture(
     assert "\n  karni createsuperuser  # the first admin account: " in steps
     assert "it goes on at step 4:\n  4. Answer every decision in the map." in steps
     assert "  2. " not in steps and "  3. " not in steps
-    assert "`karni design extract ../design --map content/design-map.json -o" in steps
+    assert "`karni design extract design --map content/design-map.json -o" in steps
     assert "<design folder>" not in steps and "<site app>" not in steps
     assert "  8. Turn the repeated markup into loops." in steps
     assert "`karni make form <name> <field:type> ...`" in steps
@@ -658,7 +660,7 @@ def test_design_builds_the_site_from_each_fixture(
     # karni context says where the site from the design stands.
     pages = len(record["pages"])
     assert (
-        f"DESIGN: ../design in website ({pages} page(s), editable, content map "
+        f"DESIGN: design in website ({pages} page(s), editable, content map "
         "content/design-map.json)"
     ) in _context(project, monkeypatch).splitlines()
 
