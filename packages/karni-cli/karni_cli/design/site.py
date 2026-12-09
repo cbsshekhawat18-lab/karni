@@ -36,10 +36,11 @@ from typing import Any, Final
 from karni_cli.design import compare, rewrite, seo
 from karni_cli.design.compare import Block, Group, Layout, Variation
 from karni_cli.design.forms import forms_in
+from karni_cli.design.handlers import Handlers, design_globals
 from karni_cli.design.images import WIDTHS as _COPY_WIDTHS
 from karni_cli.design.images import Sizer, first_picture
-from karni_cli.design.parse import Document, Node, parse
-from karni_cli.design.rewrite import Mapped, Policy, Rewriter
+from karni_cli.design.parse import Attribute, Document, Node, parse
+from karni_cli.design.rewrite import HandlerHook, Mapped, Policy, Rewriter
 
 __all__ = ["DESIGN_RECORD", "Redirect", "SitePlan", "plan", "scan"]
 
@@ -143,6 +144,12 @@ class SitePlan:
     editable: Any = None
     #: design path -> the widths of its WebP copies (karni_cli.design.images).
     copies: dict[str, list[int]] = field(default_factory=dict)
+    #: The design's event handler attributes (karni_cli.design.handlers.Handlers).
+    handlers: Any = None
+    #: The app-relative path of the moved handlers' script, or ``""``.
+    handler_file: str = ""
+    #: Files the import writes that are not templates: app-relative path -> content.
+    generated: dict[str, str] = field(default_factory=dict)
 
 
 # reading
@@ -213,9 +220,9 @@ def _read_pages(
     return pages, mapped
 
 
-def _read_structure(page: PageSource, mapped: Mapped) -> None:
+def _read_structure(page: PageSource, mapped: Mapped, moves: Handlers | None = None) -> None:
     normalize = _normalizer(mapped, page.dir)
-    page.rewriter = Rewriter(mapped, page.dir)
+    page.rewriter = Rewriter(mapped, page.dir, handler=_handler_hook(page, moves))
     container = page.doc.body_or_root()
     page.blocks, page.tail_start = compare.blocks(container, page.text, normalize)
     head = page.doc.head
@@ -242,6 +249,51 @@ def _read_structure(page: PageSource, mapped: Mapped) -> None:
             page.canonical = child
         page.head_items.append((lead_start, child, compare.signature(child, page.text, normalize)))
         lead_start = child.end
+
+
+def _handler_hook(page: PageSource, moves: Handlers | None) -> HandlerHook | None:
+    """Moves the page's event handler attributes into the site's script file."""
+    if moves is None:
+        return None
+
+    def hook(node: Node, attr: Attribute, raw: str) -> str | None:
+        offset = node.start + attr.name_start
+        return moves.attribute(
+            f"{page.path}:{page.line(offset)}",
+            f"{page.path}@{offset}",
+            node.tag,
+            attr.name,
+            unescape(attr.value or ""),
+            raw,
+            attr.quote,
+        )
+
+    return hook
+
+
+def _scripts(pages: list[PageSource], files: dict[str, Path]) -> list[str]:
+    """Every script of the design: the pages' inline ones and the script files."""
+    found = [
+        page.text[node.inner[0] : node.inner[1]]
+        for page in pages
+        for node in page.doc.root.find_all("script")
+        if rewrite.is_inline_script(node, page.text)
+    ]
+    for path, file in files.items():
+        if path.lower().endswith((".js", ".mjs")):
+            try:
+                found.append(file.read_text(encoding="utf-8", errors="replace"))
+            except OSError:
+                continue
+    return found
+
+
+def _handler_file(files: dict[str, Path]) -> str:
+    """Where the moved handlers go under static/<app>/: never over a file of the design."""
+    for name in ("handlers.js", "karni-handlers.js"):
+        if name not in files:
+            return name
+    return "karni-inline-handlers.js"
 
 
 # rendering
@@ -455,6 +507,7 @@ def plan(
     editable: bool = False,
     previous: dict[str, Any] | None = None,
     content_map: dict[str, Any] | None = None,
+    keep_handlers: bool = False,
 ) -> SitePlan:
     """Plan the site app ``app`` for the design folder ``design``.
 
@@ -462,15 +515,21 @@ def plan(
     (:mod:`karni_cli.design.editable`); ``previous`` is the last import's
     record, whose block keys it keeps. ``content_map`` (``karni design
     analyze --map``) names the content that becomes rows, which ``editable``
-    leaves without blocks (:mod:`karni_cli.design.regions`).
+    leaves without blocks (:mod:`karni_cli.design.regions`). Event handler
+    attributes move to ``static/<app>/handlers.js`` (:mod:`karni_cli.design.handlers`):
+    ``result.handlers`` lists them, and those that cannot move, which the
+    command refuses unless ``keep_handlers`` keeps them as they are.
     """
     texts, files = scan(design)
     result = SitePlan(app)
     if not texts:
         raise ValueError(f"{design} has no .html page.")
     pages, mapped = _read_pages(texts, files, app)
+    moves = Handlers(set(), keep=keep_handlers)
     for page in pages:
-        _read_structure(page, mapped)
+        _read_structure(page, mapped, moves)
+    moves.names = design_globals(_scripts(pages, files))
+    result.handlers = moves
     renderer = _Renderer(pages, mapped, app, files)
     content_pages = [page for page in pages if page.redirect is None]
     reference = content_pages[0] if content_pages else None
@@ -741,10 +800,34 @@ def plan(
                 "blocks: the templates render them from the rows, and the client edits the rows "
                 "in the admin."
             )
+    _handler_script(result, moves, files, base_name)
     _image_notes(result, renderer.sizer)
     _notes(result, layout, content_pages)
     _form_notes(result, content_pages)
     return result
+
+
+def _handler_script(
+    result: SitePlan, moves: Handlers, files: dict[str, Path], base_name: str
+) -> None:
+    """The moved handlers' script file, loaded by base.html (nothing without a handler)."""
+    if not moves.moved:
+        return
+    name = _handler_file(files)
+    result.handler_file = f"static/{result.app}/{name}"
+    result.generated[result.handler_file] = moves.source()
+    base_rel = f"templates/{base_name}"
+    tag = f"<script src=\"{{% static '{result.app}/{name}' %}}\" defer></script>"
+    base = result.templates[base_rel]
+    marker = "{% block head %}{% endblock %}"
+    result.templates[base_rel] = (
+        base.replace(marker, tag + marker, 1) if marker in base else base + tag
+    )
+    result.design["handlers"] = {
+        "file": result.handler_file,
+        "moved": len(moves.moved),
+        "kept": len(moves.stuck),
+    }
 
 
 def _image_notes(result: SitePlan, sizer: Sizer | None) -> None:

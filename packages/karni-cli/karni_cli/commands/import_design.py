@@ -42,6 +42,7 @@ from karni_cli.design import compare
 from karni_cli.design import images as design_images
 from karni_cli.design import single as design_single
 from karni_cli.design import site as design_site
+from karni_cli.design.handlers import MOVED_CODE, STUCK_CODE
 from karni_cli.design.site import DESIGN_RECORD, SitePlan
 from karni_cli.generators import site as site_gen
 from karni_cli.generators.core import (
@@ -346,6 +347,42 @@ def _editable_lines(plan: SitePlan) -> list[str]:
     return lines
 
 
+def _handler_lines(plan: SitePlan) -> list[str]:
+    """C151: every handler the import moved, where it was. C152: those kept as written."""
+    moves = plan.handlers
+    if moves is None or not moves.found:
+        return []
+    lines: list[str] = []
+    if moves.moved:
+        lines.append(
+            f"{MOVED_CODE} inline event handlers: {len(moves.moved)} moved into "
+            f"{plan.app}/{plan.handler_file}, each now a data-on-<event> attribute "
+            "(the policy runs no inline handler):"
+        )
+        lines.extend(f"  - {handler.shown()}" for handler in moves.moved)
+    if moves.stuck:
+        lines.append(
+            f"{STUCK_CODE} inline event handlers kept as written (--keep-handlers), under "
+            "{% csp_hash attribute %}, which needs 'unsafe-hashes':"
+        )
+        lines.extend(f"  - {handler.shown()}: {handler.problem}" for handler in moves.stuck)
+    return lines
+
+
+def _refuse_stuck_handlers(plan: SitePlan, keep: bool) -> None:
+    """C152: a handler the import cannot move stops it, unless --keep-handlers."""
+    stuck = plan.handlers.stuck if plan.handlers is not None else []
+    if not stuck or keep:
+        return
+    listing = "\n".join(f"  - {handler.shown()}: {handler.problem}" for handler in stuck)
+    raise CliError(
+        f"{len(stuck)} inline event handler(s) cannot move into the site's script file, and "
+        f"the Content-Security-Policy runs no inline handler:\n{listing}\nChange them in the "
+        "design and import again, or pass --keep-handlers to keep them as written.",
+        code="C152",
+    )
+
+
 def _report(plan: SitePlan, writer: _Writer, copied: int, diff: list[str]) -> list[str]:
     lines: list[str] = []
     pages = len(plan.views)
@@ -354,6 +391,7 @@ def _report(plan: SitePlan, writer: _Writer, copied: int, diff: list[str]) -> li
         f"{len(plan.design.get('partials', []))} partial(s), {copied} file(s) copied."
     )
     lines.extend(plan.notes)
+    lines.extend(_handler_lines(plan))
     lines.extend(_editable_lines(plan))
     for redirect in plan.redirects:
         lines.append(f"redirect: /{redirect.route} -> {redirect.to} (from {redirect.source})")
@@ -434,6 +472,7 @@ def run(
     editable: bool | None = None,
     content_map: Path | None = None,
     guidance: bool = True,
+    keep_handlers: bool = False,
 ) -> None:
     """Import the design folder ``directory`` into the project ``ws`` is over.
 
@@ -460,6 +499,7 @@ def run(
                     editable=editable,
                     content_map=content_map,
                     guidance=guidance,
+                    keep_handlers=keep_handlers,
                 )
         except design_single.SplitError as exc:
             raise CliError(str(exc), code="C150") from None
@@ -495,9 +535,11 @@ def run(
             editable=editable,
             previous=record,
             content_map=spec,
+            keep_handlers=keep_handlers,
         )
     except ValueError as exc:
         raise CliError(str(exc), code="C111") from None
+    _refuse_stuck_handlers(plan, keep_handlers)
     changes = compare.diff(record, plan.design) if record else []
     if diff:
         if record is None:
@@ -515,10 +557,11 @@ def run(
             editable=editable,
             previous=record,
             content_map=spec,
+            keep_handlers=keep_handlers,
         )
         changes = compare.diff(record, plan.design) if record else []
     writer = _Writer(ws, site_app, record)
-    for app_rel, content in plan.templates.items():
+    for app_rel, content in [*plan.templates.items(), *plan.generated.items()]:
         writer.template(app_rel, content)
     _add_views(ws, site_app, plan)
     for route, name in plan.routes:
@@ -581,6 +624,15 @@ def design(
             "(karni-site blocks, menus and site settings). Remembered for later imports."
         ),
     ),
+    keep_handlers: bool = typer.Option(
+        False,
+        "--keep-handlers",
+        help=(
+            "Keep an inline event handler the import cannot move into the site's script file "
+            "as written, under {% csp_hash attribute %} (it needs 'unsafe-hashes'), instead of "
+            "stopping (C152)."
+        ),
+    ),
     content_map: Path | None = typer.Option(
         None,
         "--map",
@@ -602,7 +654,9 @@ def design(
     (anchors and query strings kept), turns a meta-refresh stub into a
     permanent redirect, marks the current menu item with `{% ifactive %}`
     wherever the design marked it, wraps inline scripts in `{% csp_hash %}`
-    so they run under the Content-Security-Policy, and adds every page to
+    and moves inline event handlers (onclick="...") into
+    static/APP/handlers.js with a data-on-<event> attribute in their place
+    (C151 lists each), so they run under the Content-Security-Policy, and adds every page to
     the page test. base.html's title, description and share tags go inside
     `{% karni_seo %}`. Every image of the design gets its width and height,
     and, with Pillow installed, smaller WebP copies and a srcset. It reports
@@ -640,4 +694,5 @@ def design(
         dry_run=dry_run,
         editable=editable,
         content_map=content_map,
+        keep_handlers=keep_handlers,
     )

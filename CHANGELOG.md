@@ -266,6 +266,17 @@ apply codemods and list the manual steps. This file is the human summary.
   `karni design analyze <file>` splits the same way. `design/.karni-split.json` lists what
   the split wrote, so the next version replaces only that. New code C150 when a file cannot
   be split. See [A single-file design](docs/public-site.md#a-single-file-design).
+- **Changed: `karni import design` moves inline event handlers into the site's script
+  file.** An `onclick`, `onchange`, `oninput`, `onsubmit` or any other `on*` attribute
+  of the design was kept under `{% csp_hash attribute %}`, which needs `'unsafe-hashes'`
+  in the policy. Now its code goes into `static/<app>/handlers.js` (loaded by
+  `base.html`) and the element gets `data-on-<event>="<the code>"`: a listener on the
+  document runs it with `this` the element and `event` the event, and `return false`
+  cancels it, as before. The report lists each handler with its file and line (C151). A
+  handler that reads a name only an inline handler sees (`value`, `form`) or handles an
+  element's `load` or `error` stops the import (C152) instead of being left where the
+  policy refuses it. `--keep-handlers` keeps such a handler as it was. See
+  [inline event handlers](docs/public-site.md#inline-event-handlers).
 
 ## 0.7.0 (2026-11-26)
 

@@ -537,9 +537,11 @@ with override_settings(DEBUG=False, ALLOWED_HOSTS=["*"]):
     assert '<a href="/about/" class="active">About</a>' in about
     assert "<code>{{ flour }} + {{ water }}</code>" in about
     contact = client.get("/contact/")
-    assert 'onclick="history.back()"' in contact.content.decode()
+    assert 'data-on-click="history.back()"' in contact.content.decode()
+    assert '<script src="/static/website/handlers.js" defer></script>' in contact.content.decode()
     contact_policy = contact.headers["Content-Security-Policy"]
-    assert "'unsafe-hashes'" in contact_policy and script_hash("history.back()") in contact_policy
+    # The handler runs from the site's script file: no inline handler, no 'unsafe-hashes'.
+    assert "'unsafe-hashes'" not in contact_policy
     assert "form-action 'self' https://forms.example.com" in contact_policy
     moved = client.get("/specials/?week=12")
     assert (moved.status_code, moved["Location"]) == (301, "/menu/?week=12"), moved["Location"]

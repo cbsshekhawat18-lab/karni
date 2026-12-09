@@ -5083,6 +5083,26 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 
 **Fix.** Pass the folder of a multi-page design instead, move the file out of design/, or move the files design/ holds elsewhere. Then run the command again.
 
+<a id="c151"></a>
+
+### C151: An inline event handler moved into the site's script file
+
+*karni command* · from `karni import design (a report line per handler, with its file and line)`
+
+**Why Karni objects.** The Content-Security-Policy runs no inline script, and an event handler attribute (onclick="setAmount(25)", onsubmit="return send(this)") is one. The import moves its code into static/&lt;app>/handlers.js, which base.html loads, and leaves data-on-&lt;event>="&lt;the code>" on the element: a listener on the document runs it with `this` the element and `event` the event, and `return false` cancels it, as the browser ran the inline handler. Nothing is wrong: the report says where each was.
+
+**Fix.** Nothing to do. To change a handler, edit handlers.js (the next import keeps an edited file) or the design, and import again. A handler is best moved into the design's own script as a listener when you next edit it.
+
+<a id="c152"></a>
+
+### C152: An inline event handler cannot move into the site's script file
+
+*karni command* · from `karni import design, karni new --design`
+
+**Why Karni objects.** A handler moves when every name it reads is declared by a script of the design or is the browser's (document, event, this). An inline handler also sees the element's own properties and its form's (value, form, checked, submit()), which code in a script file does not, and an element's load or error event can fire before a script file loads. Left inline, the policy refuses it, so the import stops instead of leaving a handler that cannot run.
+
+**Fix.** Change the handler in the design: write this.value for value, or call a function the design's script declares (listen for load and error in the design's script), then import again. Or pass --keep-handlers to keep it as written under {% csp_hash attribute %}, which allows it by its hash with 'unsafe-hashes'.
+
 <a id="c199"></a>
 
 ### C199: Internal error in karni

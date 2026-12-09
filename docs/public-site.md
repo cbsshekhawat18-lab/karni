@@ -252,10 +252,11 @@ What it does, page by page:
   folder of pages that all carry a marker gets a path pattern
   (`"/services/*"`). The markers found are listed in the report.
 - **Keeps the design safe under the policy.** An inline script is wrapped
-  in `{% csp_hash %}`, an event handler attribute in `{% csp_hash
-  attribute %}`, and the origins a template loads from (a font service, a
-  CDN, a form that posts elsewhere) are declared with `{% csp_allow %}`.
-  See [the design under the Content-Security-Policy](#the-design-under-the-content-security-policy).
+  in `{% csp_hash %}`, an event handler attribute moves into the site's
+  script file (see [inline event handlers](#inline-event-handlers)), and
+  the origins a template loads from (a font service, a CDN, a form that
+  posts elsewhere) are declared with `{% csp_allow %}`. See
+  [the design under the Content-Security-Policy](#the-design-under-the-content-security-policy).
 - **Escapes what Django would read as a tag.** `{{`, `{%` and `{#` in the
   design's own text become `{% templatetag %}` tags, so the page renders the
   characters.
@@ -535,6 +536,8 @@ there for a page you write:
 <button onclick="{% csp_hash attribute %}history.back(){% endcsp_hash %}">Back</button>
 ```
 
+The import uses the first and the last. It moves event handlers into a
+script file instead of the second ([inline event handlers](#inline-event-handlers)).
 `{% csp_hash %}` renders its content unchanged and allows exactly that
 script by its hash, for that response. An edited script is hashed again on
 the next render, so an edit cannot break the page in production only.
@@ -543,6 +546,42 @@ markup that loads from it. In a page template, put `{% csp_allow %}` inside
 a block (the import puts it at the start of `{% block content %}`): a
 child template renders only its blocks. Never add `'unsafe-inline'` to
 `script-src` for a site: the browser would ignore the hashes.
+
+### Inline event handlers
+
+An event handler attribute (`onclick="setAmount(25)"`, `onsubmit="return
+send(this)"`) is an inline script, and the policy runs none. The import
+moves each one into `static/<app>/handlers.js`, which `base.html` loads,
+and leaves a data attribute in its place:
+
+```html
+<button onclick="setAmount(25)">$25</button>             <!-- the design -->
+<button data-on-click="setAmount(25)">$25</button>       <!-- the template -->
+```
+
+The file holds each handler's code once, as the body of a function, and
+one listener per event type on the document runs the code of the element
+the event reached, with `this` the element and `event` the event. `return
+false` cancels the event, as it did inline. A `<body onload>` runs on the
+window's `load`. The report lists every handler it moved with its file and
+line (C151). Edit `handlers.js` freely: the next import keeps an edited
+file.
+
+A handler moves when every name it reads is declared by a script of the
+design (a function, a variable, `window.name = ...`) or is the browser's
+(`document`, `event`, `this`, `setTimeout`). The import stops (C152) on a
+handler it cannot move, and lists each with the reason:
+
+- it reads a name no script declares: an inline handler also sees the
+  element's own properties (`value`, `checked`, `form`, `submit()`), and a
+  script file does not. Write `this.value`, or call a function the
+  design's script declares.
+- it handles `load` or `error` of an image, a script or a frame, which can
+  fire before the file loads. Listen for it in the design's script.
+
+Change the design and import again, or pass `--keep-handlers` to keep such
+a handler as written under `{% csp_hash attribute %}`, which allows it by
+its hash with `'unsafe-hashes'`.
 
 ## The page test
 

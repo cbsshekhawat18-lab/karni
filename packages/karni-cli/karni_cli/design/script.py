@@ -1,10 +1,12 @@
 """A design's JavaScript, read just enough to move it: tokens, statements, string maps.
 
 The import never runs a design's scripts. It reads them to split a
-single-file site (:mod:`karni_cli.design.single`). That needs the tokens
-(so a ``;`` inside a string is not the end of a statement), the top-level
-statements, and the object literals that map names to strings
-(``var titles = {home: "Welcome", about: "About us"}``). The tokenizer
+single-file site (:mod:`karni_cli.design.single`) and to move inline
+event handlers into a script file (:mod:`karni_cli.design.handlers`). That
+needs the tokens (so a ``;`` inside a string is not the end of a
+statement), the top-level statements, the object literals that map names to
+strings (``var titles = {home: "Welcome", about: "About us"}``) and the
+names a handler reads. The tokenizer
 follows the usual rule for a ``/``: it starts a regular expression after an
 operator, an opening bracket, a comma or a keyword such as ``return``, and
 divides after a value.
@@ -18,8 +20,12 @@ from dataclasses import dataclass
 from typing import Final
 
 __all__ = [
+    "BROWSER_GLOBALS",
+    "KEYWORDS",
     "Statement",
     "Token",
+    "declared_names",
+    "free_names",
     "literal",
     "statements",
     "string_maps",
@@ -387,3 +393,216 @@ def string_maps(tokens: list[Token]) -> list[tuple[int, int, dict[str, str], str
             variable = significant[index - 2].text
         found.append((token.start, significant[i].end, values, variable))
     return found
+
+
+#: Names every browser page has: a handler that uses only these and the page's
+#: own globals runs the same from a script file.
+BROWSER_GLOBALS: Final = frozenset(
+    {
+        "window",
+        "self",
+        "document",
+        "location",
+        "history",
+        "navigator",
+        "screen",
+        "console",
+        "alert",
+        "confirm",
+        "prompt",
+        "print",
+        "open",
+        "close",
+        "focus",
+        "blur",
+        "scroll",
+        "scrollTo",
+        "scrollBy",
+        "setTimeout",
+        "clearTimeout",
+        "setInterval",
+        "clearInterval",
+        "requestAnimationFrame",
+        "cancelAnimationFrame",
+        "queueMicrotask",
+        "getComputedStyle",
+        "matchMedia",
+        "fetch",
+        "localStorage",
+        "sessionStorage",
+        "performance",
+        "innerWidth",
+        "innerHeight",
+        "devicePixelRatio",
+        "event",
+        "this",
+        "undefined",
+        "null",
+        "true",
+        "false",
+        "NaN",
+        "Infinity",
+        "globalThis",
+        "Math",
+        "JSON",
+        "Number",
+        "String",
+        "Boolean",
+        "Array",
+        "Object",
+        "Date",
+        "RegExp",
+        "Error",
+        "TypeError",
+        "Promise",
+        "Map",
+        "Set",
+        "WeakMap",
+        "Symbol",
+        "Intl",
+        "URL",
+        "URLSearchParams",
+        "FormData",
+        "Event",
+        "CustomEvent",
+        "Element",
+        "HTMLElement",
+        "Node",
+        "Image",
+        "Audio",
+        "parseInt",
+        "parseFloat",
+        "isNaN",
+        "isFinite",
+        "encodeURIComponent",
+        "decodeURIComponent",
+        "encodeURI",
+        "decodeURI",
+        "btoa",
+        "atob",
+        "structuredClone",
+        "arguments",
+    }
+)
+#: JavaScript's reserved words: never a name to look up.
+KEYWORDS: Final = frozenset(
+    {
+        "var",
+        "let",
+        "const",
+        "function",
+        "class",
+        "if",
+        "else",
+        "for",
+        "while",
+        "do",
+        "return",
+        "switch",
+        "case",
+        "default",
+        "break",
+        "continue",
+        "try",
+        "catch",
+        "finally",
+        "throw",
+        "new",
+        "delete",
+        "typeof",
+        "instanceof",
+        "in",
+        "of",
+        "void",
+        "with",
+        "yield",
+        "async",
+        "await",
+        "super",
+        "import",
+        "export",
+        "extends",
+        "debugger",
+    }
+)
+
+
+def free_names(tokens: list[Token]) -> list[str]:
+    """The names a piece of code reads from its scope, in order, each once.
+
+    A name after a ``.`` is a property, a name before a ``:`` in an object
+    literal is a key, and a name the code declares (``var``, ``let``,
+    ``const``, ``function``, a parameter list before ``=>``) is its own.
+    Good enough for an event handler's few statements.
+    """
+    significant = [token for token in tokens if token.significant]
+    declared: set[str] = set()
+    for index, token in enumerate(significant):
+        before = significant[index - 1].text if index else ""
+        if token.kind == "ident" and before in ("var", "let", "const", "function", "class"):
+            declared.add(token.text)
+        if token.text == "=>":
+            if before == ")":
+                depth = 0
+                for back in range(index - 1, -1, -1):
+                    text = significant[back].text
+                    if text == ")":
+                        depth += 1
+                    elif text == "(":
+                        depth -= 1
+                        if depth == 0:
+                            break
+                    elif significant[back].kind == "ident":
+                        declared.add(text)
+            elif index and significant[index - 1].kind == "ident":
+                declared.add(before)
+        if token.text == "function":
+            # The parameters of a function expression are its own.
+            j = index + 1
+            if j < len(significant) and significant[j].kind == "ident":
+                j += 1
+            if j < len(significant) and significant[j].text == "(":
+                j += 1
+                while j < len(significant) and significant[j].text != ")":
+                    if significant[j].kind == "ident":
+                        declared.add(significant[j].text)
+                    j += 1
+    names: list[str] = []
+    for index, token in enumerate(significant):
+        if token.kind != "ident" or token.text in KEYWORDS or token.text in declared:
+            continue
+        before = significant[index - 1].text if index else ""
+        after = significant[index + 1].text if index + 1 < len(significant) else ""
+        if before in (".", "?."):
+            continue
+        if after == ":" and before in ("{", ","):
+            continue  # an object literal's key
+        if token.text not in names:
+            names.append(token.text)
+    return names
+
+
+_DECLARED = re.compile(
+    r"\bfunction\s+([A-Za-z_$][\w$]*)|\b(?:var|let|const|class)\s+([A-Za-z_$][\w$]*)"
+    r"|\bwindow\.([A-Za-z_$][\w$]*)\s*="
+)
+
+
+def declared_names(source: str) -> set[str]:
+    """The names a script declares (functions, variables, ``window.x = ...``), at any depth.
+
+    Wider than the script's globals on purpose: a handler that calls one of
+    them is taken to work, as it does in the design.
+    """
+    names: set[str] = set()
+    for match in _DECLARED.finditer(_code_only(source)):
+        names.add(next(group for group in match.groups() if group))
+    return names
+
+
+def _code_only(source: str) -> str:
+    """``source`` with its strings, comments and regular expressions blanked."""
+    return "".join(
+        token.text if token.kind not in ("string", "template", "comment", "regex") else " "
+        for token in tokenize(source)
+    )
