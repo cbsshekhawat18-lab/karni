@@ -232,6 +232,21 @@ Precedence: an admin registered by hand (project `admin.py`) is used instead
 of the derived one. Within any Karni admin, what its class sets (or a parent
 class or mixin of it) > `AdminMeta` > derived defaults.
 
+### A simple admin for a team
+
+!!! warning "Experimental"
+    `AdminMeta.simple` is [experimental](stability.md#experimental-names).
+
+For content a non-technical team edits, `AdminMeta.simple = True` keeps the
+list plain: no date drill-down, no import or export, and rows sorted by
+dragging the `position` column (which is then hidden). It sets
+`date_hierarchy = None`, `karni_transfer = False`, `ordering_field =
+"position"` and `hide_ordering_field = True`. Any option the same
+`AdminMeta` sets (`date_hierarchy`, an entry of `extra`) wins. The model needs
+a `position` field: inherit [`OrderedModel`](models.md#ordered-lists), which
+also puts a new row last. `karni make model Name ... --admin simple` writes
+the whole model.
+
 ### Rows the system makes: `can_add` and `can_delete`
 
 For a model whose rows code makes (a table of translations, computed totals,

@@ -109,6 +109,14 @@ marks = [
 ]
 
 [[feature]]
+name = "Ordered lists"
+docs = ["docs/models.md#ordered-lists", "docs/admin.md#a-simple-admin-for-a-team"]
+marks = [
+    "packages/karni/karni/models.py::OrderedModel",
+    "packages/karni/karni/admin/derive.py::simple_options",
+]
+
+[[feature]]
 name = "People"
 docs = ["docs/people.md"]
 marks = ["packages/karni/karni/people/__init__.py"]

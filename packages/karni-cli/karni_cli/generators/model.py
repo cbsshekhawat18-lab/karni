@@ -144,10 +144,16 @@ def plan_images_extra(ws: Workspace, images: list[str]) -> None:
 _BASE_FIELDS = ("created_at", "updated_at", "id")
 
 
-def _field_option(specs: list[FieldSpec], value: str, option: str) -> str:
+#: The ``--admin`` styles.
+ADMIN_STYLES = ("simple",)
+
+
+def _field_option(
+    specs: list[FieldSpec], value: str, option: str, extra: tuple[str, ...] = ()
+) -> str:
     """``--order``/``--key``: a field of the model (``-position`` for descending order)."""
     name = value.lstrip("-") if option == "--order" else value
-    if name not in {s.name for s in specs} and name not in _BASE_FIELDS:
+    if name not in {s.name for s in specs} and name not in (*_BASE_FIELDS, *extra):
         names = ", ".join(s.name for s in specs) or "none"
         raise CliError(
             f"{option} {value}: {name!r} is not a field of the model (fields: {names}). "
@@ -166,6 +172,7 @@ def plan(
     order: str | None = None,
     key: str | None = None,
     pk: str | None = None,
+    admin: str | None = None,
 ) -> str:
     """Plan the model class in ``<app>/models.py``; returns the class name.
 
@@ -173,10 +180,20 @@ def plan(
     field ``karni load`` and imports match rows on (for rows nested under a
     parent, the parent plus that field). ``pk`` (``uuid`` or ``bigint``, else
     ``KARNI_PK``) picks the base: ``BaseModel`` or ``BigIntBaseModel``.
+
+    ``admin="simple"`` writes a list a team sorts by dragging: the model
+    inherits ``OrderedModel`` (its own ``position``, new rows last), orders by
+    ``position`` unless ``order`` says otherwise, fields get plain names and
+    help texts, and ``AdminMeta.simple = True`` leaves out the date drill-down
+    and import/export.
     """
     base = _base_class(ws, pk)
     model = require_pascal(name, "Model name")
     specs = parse_fields(field_tokens)
+    simple = admin == "simple"
+    if simple:
+        # OrderedModel declares position itself.
+        specs = [spec for spec in specs if spec.name != "position"]
     _require_storage(ws, specs)
     try:
         served = viewset_for(ws, app, model) is not None
@@ -192,32 +209,40 @@ def plan(
         app_label=app.label,
         resolve=_targets(ws, app, model, specs),
         line_length=ws.line_length,
+        plain=simple,
     )
-    lines = [f"class {model}({base}):"]
+    bases = f"OrderedModel, {base}" if simple else base
+    lines = [f"class {model}({bases}):"]
     if body.inner:
         lines += [*body.inner, ""]
     lines += body.lines
     meta: list[str] = []
+    extra_names = ("position",) if simple else ()
+    if simple and order is None:
+        order = "position"
     if order is not None:
-        meta.append(f"        ordering = [{pystr(_field_option(specs, order, '--order'))}]")
+        ordered = _field_option(specs, order, "--order", extra_names)
+        meta.append(f"        ordering = [{pystr(ordered)}]")
     plural = verbose_plural(model)
     if plural is not None:  # Django's own "categorys" is wrong: write the right one
         meta.append(f"        verbose_name_plural = {pystr(plural)}")
     if meta:
         lines += ["", "    class Meta:", *meta]
+    if simple:
+        lines += ["", "    class AdminMeta:", "        simple = True"]
     if key is not None:
-        lines += [
-            "",
-            "    class Karni:",
-            f"        import_key = {pystr(_field_option(specs, key, '--key'))}",
-        ]
+        keyed = _field_option(specs, key, "--key", extra_names)
+        lines += ["", "    class Karni:", f"        import_key = {pystr(keyed)}"]
     text_field = next((s.name for s in specs if s.is_text), None)
     if text_field is not None:
         lines += ["", "    def __str__(self) -> str:", f"        return self.{text_field}"]
     if len(lines) == 1:
         lines.append("    pass")
     text = ws.read(path) or ""
-    text = ensure_imports(ws, rel, text, [Import("karni.models", base), *body.imports])
+    models_import = [Import("karni.models", base)]
+    if simple:
+        models_import.append(Import("karni.models", "OrderedModel"))
+    text = ensure_imports(ws, rel, text, [*models_import, *body.imports])
     ws.write(path, replace_or_append(ws, rel, text, model, "\n".join(lines)))
     for note in body.notes:
         ws.note(note)
@@ -377,6 +402,12 @@ def command(
         help="The field karni load and imports match rows on (Karni.import_key). Rows nested "
         "under a parent are matched on the parent plus this field, e.g. position.",
     ),
+    admin: str | None = typer.Option(
+        None,
+        "--admin",
+        help="The admin's style: simple = plain names and help texts, a position the team "
+        "sorts by dragging (new rows last), no date drill-down, no import or export.",
+    ),
     pk: str | None = typer.Option(
         None,
         "--pk",
@@ -407,6 +438,10 @@ def command(
         fields=fields or [],
         key=key,
     )
+    if admin is not None and admin not in ADMIN_STYLES:
+        raise CliError(f"--admin {admin}: the styles are {', '.join(ADMIN_STYLES)}.", code="C106")
+    if admin is not None and external:
+        raise CliError("--admin applies to a model Karni writes, not to --external.", code="C004")
     chain = resolve_chain(with_ or [], all_)
     if external and "viewset" not in chain:
         chain = ["viewset", *chain]  # an external model always gets its viewset
@@ -423,7 +458,7 @@ def command(
             ws, target, name, table=table, database=database, writable=writable, order=order
         )
     else:
-        model = plan(ws, target, name, fields or [], order=order, key=key, pk=pk)
+        model = plan(ws, target, name, fields or [], order=order, key=key, pk=pk, admin=admin)
     expand = [
         spec.name
         for spec in parse_fields(fields or [])
