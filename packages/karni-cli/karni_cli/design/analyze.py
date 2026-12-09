@@ -15,8 +15,11 @@ How it reads a design:
    values at paths and *collections*: structures repeated two or more times.
 2. **Detail pages.** Pages that one list links to item by item (each card
    to its own page), or the pages of one folder, that share a structure are
-   one model's detail pages. The values that differ between them are the
-   model's fields. What they share is the template.
+   one model's detail pages: the same values, and element trees at least
+   :data:`~karni_cli.design.scan.SAME_TREE` alike. The values that differ
+   between them are the model's fields. What they share is the template.
+   Pages alike only in their layout (a page hero, section heads) are
+   :class:`~karni_cli.design.sources.SharedLayout`: a page each, no model.
 3. **Sources.** A source is a list on a page, the set of a model's detail
    pages, or a list nested inside the items of another source (a project's
    gallery, the projects a service page shows).
@@ -41,14 +44,21 @@ How it reads a design:
    copy. Nested lists without images become JSON fields, nested lists with
    images child models. A structure found on several pages with different
    items each time (a slider) is one model with a ``page`` field.
+8. **Three items, or a pattern.** A list of one or two items is page copy,
+   unless it is questions and answers, news or story cards, or a page per
+   row. A form's ``<select>`` is a list staff manage
+   (:mod:`karni_cli.design.choices`).
+9. **Confidence.** Each model is scored (:mod:`karni_cli.design.confidence`),
+   and those below ``min_confidence`` are named, not proposed.
 
 The result is an :class:`Analysis`: the models with their fields, types and
 relations, ready-to-run ``karni make model`` commands, the decisions left to
 the agent, and a draft content map for ``karni design extract``.
 
 Override / escape hatch: the map is a file the agent edits (names, fields,
-selectors, keys), and :func:`analyze` takes ``classes=`` to swap the
-:class:`Namer` that names models and fields.
+selectors, keys), :func:`analyze` takes ``namer=`` to swap the :class:`Namer`
+that names models and fields, ``score=`` to swap the score and
+``min_confidence=`` to set the cut.
 """
 
 from __future__ import annotations
