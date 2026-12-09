@@ -61,7 +61,9 @@ from typing import Any, Final
 from karni_cli.design.builder import (
     _Builder,
 )
-from karni_cli.design.confidence import MIN_CONFIDENCE, Confidence, score
+from karni_cli.design.choices import SCORE as CHOICE_SCORE
+from karni_cli.design.choices import ChoiceList, choice_lists
+from karni_cli.design.confidence import MIN_CONFIDENCE, MIN_ROWS, Confidence, score
 from karni_cli.design.proposal import (
     Decision,
     HighlightAdvice,
@@ -127,6 +129,8 @@ class Analysis:
     min_confidence: float = MIN_CONFIDENCE
     #: Pages a list or a folder groups that share only a layout: no model for them.
     shared: list[SharedLayout] = field(default_factory=list)
+    #: The options of the forms' ``<select>`` lists, a model each (:mod:`.choices`).
+    choices: list[ChoiceList] = field(default_factory=list)
 
     def commands(self) -> list[str]:
         """``karni make model`` commands, each model after the models it points at."""
@@ -140,6 +144,7 @@ class Analysis:
         for model in later:
             tokens = [f.token for f in model.columns if not f.decide]
             lines.append(self._command(model, tokens) + " --force")
+        lines.extend(choices.command(self.app) for choices in self.choices)
         return lines
 
     def _command(self, model: Model, tokens: list[str]) -> str:
@@ -158,7 +163,10 @@ class Analysis:
             "design": self.design,
             "app": self.app,
             "pages": [page.path for page in self.pages],
-            "models": [_model_dict(model) for model in self.models],
+            "models": [
+                *(_model_dict(model) for model in self.models),
+                *(choices.to_dict() for choices in self.choices),
+            ],
             "decisions": [decision.to_dict() for decision in self.decisions],
             "page_copy": [
                 {"page": c.where, "items": c.step, "count": c.items, "reason": c.reason}
@@ -189,14 +197,18 @@ class Analysis:
             "design": design if design is not None else self.design,
             "app": self.app,
             "marker": HIGHLIGHT_MARKER,
-            "models": [_model_map(model) for model in self.models],
+            "models": [
+                *(_model_map(model) for model in self.models),
+                *(choices.map_entry() for choices in self.choices),
+            ],
         }
 
     def render(self) -> str:
         """The analysis for a person: models with fields and examples, decisions, commands."""
         lines = [
             (
-                f"Design {self.design}: {len(self.pages)} page(s), {len(self.models)} model(s) "
+                f"Design {self.design}: {len(self.pages)} page(s), "
+                f"{len(self.models) + len(self.choices)} model(s) "
                 "proposed from the markup."
             )
         ]
@@ -209,6 +221,9 @@ class Analysis:
         for model in self.models:
             lines.append("")
             lines.extend(_render_model(model))
+        for choices in self.choices:
+            lines.append("")
+            lines.extend(choices.render())
         if self.low:
             listed = ", ".join(f"{m.name} {_confidence(m).score:.2f}" for m in self.low)
             lines.append("")
@@ -366,32 +381,62 @@ def _confidence(model: Model) -> Confidence:
     return model.confidence if model.confidence is not None else score(model)
 
 
+def _remove(builder: _Builder, models: list[Model]) -> list[Model]:
+    """Take ``models`` out with their child models, and the fields and decisions that
+    point at them. The models taken out, children included."""
+    gone = list(models)
+    grown = True
+    while grown:  # a child model goes with its parent
+        extra = [m for m in builder.models if m.parent in gone and m not in gone]
+        gone.extend(extra)
+        grown = bool(extra)
+    if not gone:
+        return []
+    names = {m.name for m in gone}
+    builder.models = [m for m in builder.models if m not in gone]
+    dropped: set[tuple[str, str]] = set()
+    for model in builder.models:
+        for f in model.fields:
+            if f.target in gone:
+                dropped.add((model.name, f.name))
+        model.fields = [f for f in model.fields if f.target not in gone]
+    builder.decisions = [
+        d for d in builder.decisions if d.model not in names and (d.model, d.field) not in dropped
+    ]
+    return gone
+
+
+def _too_few(builder: _Builder) -> None:
+    """A list of one or two items is page copy, unless a known pattern or a page per row
+    shows it is a model (:data:`karni_cli.design.confidence.MIN_ROWS`)."""
+    few = [
+        m
+        for m in builder.models
+        if m.kind != "child" and m.family is None and not m.pattern and m.rows < MIN_ROWS
+    ]
+    for model in _remove(builder, few):
+        if model.kind == "child":
+            continue
+        for source in model.sources:
+            if source.kind != "detail":
+                builder.page_copy.append(
+                    PageCopy(
+                        source.page.path,
+                        source.step,
+                        len(source.entries),
+                        f"{model.rows} item(s): a model needs {MIN_ROWS} or more",
+                        source,
+                    )
+                )
+
+
 def _drop_low(
     builder: _Builder, scorer: Callable[[Model, Sequence[Model]], Confidence], minimum: float
 ) -> list[Model]:
     """Score every model, and take out those below ``minimum`` with what depends on them."""
     for model in builder.models:
         model.confidence = scorer(model, builder.models)
-    low = [m for m in builder.models if _confidence(m).score < minimum]
-    grown = True
-    while grown:  # a child model goes with its parent
-        extra = [m for m in builder.models if m.parent in low and m not in low]
-        low.extend(extra)
-        grown = bool(extra)
-    if not low:
-        return []
-    names = {m.name for m in low}
-    builder.models = [m for m in builder.models if m not in low]
-    dropped: set[tuple[str, str]] = set()
-    for model in builder.models:
-        for f in model.fields:
-            if f.target in low:
-                dropped.add((model.name, f.name))
-        model.fields = [f for f in model.fields if f.target not in low]
-    builder.decisions = [
-        d for d in builder.decisions if d.model not in names and (d.model, d.field) not in dropped
-    ]
-    return low
+    return _remove(builder, [m for m in builder.models if _confidence(m).score < minimum])
 
 
 def analyze(
@@ -429,7 +474,16 @@ def analyze(
     sources = build_sources(pages, families)
     builder = _Builder(pages, sources, mapped, namer or Namer(), app, configured=highlight)
     builder.run()
+    _too_few(builder)
     low = _drop_low(builder, score, min_confidence)
+    choices = (
+        choice_lists(
+            [(page.path, page.doc.root, page.text) for page in pages],
+            {model.name for model in [*builder.models, *low]},
+        )
+        if CHOICE_SCORE >= min_confidence
+        else []
+    )
     return Analysis(
         label if label is not None else str(design),
         app,
@@ -442,4 +496,5 @@ def analyze(
         low,
         min_confidence,
         shared,
+        choices,
     )

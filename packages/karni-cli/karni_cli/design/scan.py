@@ -72,6 +72,8 @@ _SIMILAR: Final = 0.5
 SAME_TREE: Final = 0.7
 #: Elements whose children are a page's sections.
 _PAGE_ROOTS: Final = frozenset({"body", "main"})
+#: Class words that make an element a section of its page (``div.section``, ``div.sec``).
+_SECTION_WORDS: Final = frozenset({"section", "sec"})
 
 Hint = tuple[tuple[str, ...], str]
 
@@ -441,12 +443,16 @@ class _Scanner:
     def _layout(self, parent: Node, items: list[Item]) -> bool:
         """Page sections that share a head and hold different things: a layout, not a list.
 
-        Sections of a page (``<section>`` elements, or the children of
-        ``<main>``) are a list's items only when their whole element trees
+        Sections of a page (``<section>`` elements, a ``div.section``, or the
+        children of ``<main>``) are a list's items only when their whole element trees
         are alike (:data:`SAME_TREE`), as a page of services, each a section
         with the same inside, is.
         """
-        if items[0].node.tag != "section" and parent.tag not in _PAGE_ROOTS:
+        node = items[0].node
+        named = {
+            w for c in _classes(node, self.source) for w in c.lower().replace("_", "-").split("-")
+        }
+        if node.tag != "section" and parent.tag not in _PAGE_ROOTS and not named & _SECTION_WORDS:
             return False
         found = trees([[item.node] for item in items], [self.source] * len(items))
         return min(likeness(found)) < SAME_TREE
