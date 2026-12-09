@@ -193,6 +193,10 @@ def run_checks() -> list[str]:
     from karni_site.form_checks import unknown_forms  # SITE020: each {% karni_form %} name
 
     failures.extend(unknown_forms())
+    from karni_site.form_checks import ignored_placeholders  # SITE031: printed, never a failure
+
+    for line in ignored_placeholders():
+        sys.stdout.write(f"site: {line}\n")
     from karni_site.roles import check_grants  # SITE026: KARNI_SITE_EDITOR_GRANTS
 
     failures.extend(check_grants())

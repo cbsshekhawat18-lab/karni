@@ -266,6 +266,10 @@ apply codemods and list the manual steps. This file is the human summary.
   form` give the choice that label (`TextChoices` member `VALUE = "value", "Label"`), and
   the import prints the choice tokens with the labels of the design's `<option>` text
   for a select whose labels Django would not make from the values.
+- **Added: the printed tag sets `choose=` from the design's empty first option** ("Choose
+  an area"). **`karni check` warns (SITE031, `karni explain SITE031`) when `placeholders=`
+  names a select, a radio group or a checkbox**, which have no placeholder and showed
+  nothing before.
 
 ## 0.7.0 (2026-11-26)
 

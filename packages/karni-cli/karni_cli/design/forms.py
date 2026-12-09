@@ -109,6 +109,8 @@ class DesignField:
     attrs: dict[str, str] = field(default_factory=dict)
     #: A select's options as ``(value, label)``: the labels the design shows.
     options: list[tuple[str, str]] = field(default_factory=list)
+    #: The text of a select's empty first option ("Choose an area"), the tag's ``choose=``.
+    empty: str = ""
 
 
 @dataclass
@@ -152,6 +154,7 @@ class DesignForm:
                     "required": item.required,
                     **({"attrs": dict(item.attrs)} if item.attrs else {}),
                     **({"options": [list(pair) for pair in item.options]} if item.options else {}),
+                    **({"empty": item.empty} if item.empty else {}),
                 }
                 for item in self.fields
             ],
@@ -286,6 +289,14 @@ def _options(control: Node, source: str) -> list[tuple[str, str]]:
     return found
 
 
+def _empty_option(control: Node, source: str) -> str:
+    """The text of the select's first option when its value is empty, else ``""``."""
+    first = control.find("option")
+    if first is None or first.attr(source, "value") != "":
+        return ""
+    return plain_text(first.plain_text(source))
+
+
 def _notes(form: Node, source: str, controls: list[Node], button: Node | None) -> dict[str, str]:
     """The elements of the form that are not fields, the button or the status line, as HTML.
 
@@ -360,6 +371,7 @@ def _describe(form: Node, source: str) -> DesignForm:
                 line=_line(source, control.start),
                 attrs=_attributes(control, source),
                 options=_options(control, source) if control.tag == "select" else [],
+                empty=_empty_option(control, source) if control.tag == "select" else "",
             )
         )
         own = " ".join(control.classes(source))
@@ -707,6 +719,9 @@ def suggest_tag(
     ]
     if kept:
         options.append(("attrs", " | ".join(kept)))
+    choose = _common(item.empty for item in form.fields if item.name in rename and item.empty)
+    if choose and choose != "Choose one":
+        options.append(("choose", choose))
     if form.button:
         options.append(("button", plain_text(form.button)))
     if form.id:

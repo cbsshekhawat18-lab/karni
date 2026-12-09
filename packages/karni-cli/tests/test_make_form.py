@@ -262,7 +262,7 @@ GRID_FORM = """<form class="enquiry-grid" action="#" method="post">
   <div class="field"><label for="n">Your name</label><input id="n" name="name" required></div>
   <div class="field"><label for="e">Email</label><input id="e" name="email" type="email"></div>
   <div class="field"><label for="k">Interest</label><select id="k" name="interest">
-    <option value="">Choose</option><option value="volunteering">Volunteering &amp; Events</option>
+    <option value="">Choose an area</option><option value="volunteering">Volunteering &amp; Events</option>
     <option value="press">Press</option></select></div>
   <div class="field full"><label for="m">Message</label><textarea id="m" name="message"></textarea></div>
   <p class="consent">By sending this you agree to our <a href="/privacy/">privacy note</a>.</p>
@@ -288,6 +288,7 @@ def test_the_design_form_layout_is_read_whole() -> None:
     tag = suggest_tag("enquiry", form, FIELDS)
     assert _one_tag(tag), tag
     assert 'actions_class="form-actions" row_classes="message: field full"' in tag
+    assert 'choose="Choose an area" button="Send it"' in tag
     assert "before=\"<p class='lead'>Tell us about your plans.</p>\"" in tag
     assert (
         "before_button=\"<p class='consent'>By sending this you agree to our "

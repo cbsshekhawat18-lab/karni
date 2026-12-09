@@ -525,6 +525,23 @@ def test_the_check_reports_a_form_that_does_not_exist(settings: Settings, tmp_pa
     assert len(failures) == 1 and failures[0].startswith(f"SITE020: {tmp_path / 'broken.html'}:2:")
 
 
+def test_the_check_warns_about_a_placeholder_on_a_select(
+    settings: Settings, tmp_path: Path
+) -> None:
+    from karni_site.form_checks import ignored_placeholders
+
+    (tmp_path / "page.html").write_text(
+        "{% load karni_site %}\n"
+        '{% karni_form "appointment_request" placeholders="name: Jane | reason: Choose one" %}\n'
+        '{% karni_form "appointment_request" placeholders="reason: Pick" '
+        'widgets="reason: input" %}\n'
+    )
+    settings.TEMPLATES = [{**settings.TEMPLATES[0], "DIRS": [tmp_path]}]
+    found = ignored_placeholders()
+    assert len(found) == 1 and found[0].startswith(f"SITE031: {tmp_path / 'page.html'}:2:")
+    assert "reason, a select" in found[0] and 'choose="..."' in found[0]
+
+
 def test_the_plain_render_needs_no_request() -> None:
     html = Template('{% load karni_forms %}{% karni_form "subscriber" %}').render(Context({}))
     assert 'action="/forms/subscriber/"' in html and "csrfmiddlewaretoken" not in html
