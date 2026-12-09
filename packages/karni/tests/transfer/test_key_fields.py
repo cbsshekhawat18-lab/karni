@@ -12,6 +12,7 @@ from typing import Any
 
 import pytest
 from django.apps import apps
+from django.test.utils import isolate_apps
 
 from karni.checks import check_key_fields
 from karni.exceptions import KarniImproperlyConfigured
@@ -73,3 +74,57 @@ def test_the_system_check_reports_it(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(Venue.Karni, "natural_key", ["name"])
     found = checks.run_checks(app_configs=[apps.get_app_config("testapp")], tags=["models"])
     assert "karni.E291" in [message.id for message in found]
+
+
+class TestOneUniqueField:
+    """A model's one unique field is its natural key when it declares none."""
+
+    def test_a_unique_integer_field_is_the_key(self) -> None:
+        from tests.contentapp.models import Season, Ticket
+
+        assert natural_key(Season) == "year"
+        assert natural_key(Ticket) is None  # two candidates: no guess
+
+    def test_a_declaration_still_wins(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        from tests.contentapp.models import Season
+
+        monkeypatch.setattr(Season, "Karni", type("Karni", (), {"natural_key": "title"}), raising=False)
+        assert natural_key(Season) == "title"
+
+    @isolate_apps("tests.contentapp")
+    def test_a_one_field_constraint_counts_unless_it_has_a_condition(self) -> None:
+        from django.db import models
+        from django.db.models import Q
+
+        from karni.fields import LiveUniqueConstraint
+        from karni.meta import unique_fields
+        from karni.models import BaseModel
+
+        class Plain(BaseModel):
+            number = models.IntegerField()
+
+            class Meta(BaseModel.Meta):
+                app_label = "contentapp"
+                constraints = [models.UniqueConstraint(fields=["number"], name="plain_number")]
+
+        class Live(BaseModel):
+            number = models.IntegerField()
+
+            class Meta(BaseModel.Meta):
+                app_label = "contentapp"
+                constraints = [LiveUniqueConstraint(fields=["number"])]
+
+        class Partial(BaseModel):
+            number = models.IntegerField()
+            active = models.BooleanField(default=True)
+
+            class Meta(BaseModel.Meta):
+                app_label = "contentapp"
+                constraints = [
+                    models.UniqueConstraint(
+                        fields=["number"], condition=Q(active=True), name="partial_number"
+                    )
+                ]
+
+        assert natural_key(Plain) == "number" and natural_key(Live) == "number"
+        assert unique_fields(Partial) == [] and natural_key(Partial) is None

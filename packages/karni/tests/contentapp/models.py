@@ -11,6 +11,10 @@
   many-to-many fields must wait until every row exists. (No many-to-many
   cycle: one would change the order ``karni seed`` plans for every model.)
 * ``Project.clean()`` refuses a year before 1900, as the API would.
+* ``Season``: no slug and no declared key, one unique integer field
+  (``year``), which is its natural key.
+* ``Ticket``: two unique integer fields and no declared key, so ``karni
+  load`` asks for the declaration.
 """
 
 from __future__ import annotations
@@ -110,3 +114,19 @@ class Member(BaseModel):
 
     def __str__(self) -> str:
         return self.name
+
+
+class Season(BaseModel):
+    year = models.PositiveIntegerField(unique=True)
+    title = models.CharField(max_length=100, blank=True, default="")
+
+    def __str__(self) -> str:
+        return str(self.year)
+
+
+class Ticket(BaseModel):
+    number = models.PositiveIntegerField(unique=True)
+    code = models.PositiveIntegerField(unique=True)
+
+    def __str__(self) -> str:
+        return str(self.number)

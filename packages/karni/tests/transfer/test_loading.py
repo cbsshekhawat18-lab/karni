@@ -494,3 +494,26 @@ def test_seed_refuses_the_tables_a_load_filled(tmp_path: Path) -> None:
     ):
         call_command("karni_seed", "--model", "contentapp.Service", stdout=StringIO())
     assert Service.objects.count() == 2
+
+
+class TestUniqueFieldKeys:
+    """A model's one unique field is its natural key: no ``Karni.natural_key`` needed."""
+
+    def test_a_unique_integer_field_matches_the_rows(self, tmp_path: Path) -> None:
+        from tests.contentapp.models import Season
+
+        content = {"contentapp.Season": [{"year": 2026, "title": "One"}, {"year": 2027}]}
+        first = load_content(_write(tmp_path, content))
+        assert _counts(first)["contentapp.Season"] == (2, 0, 0)
+        content["contentapp.Season"][1]["title"] = "Two"
+        second = load_content(_write(tmp_path, content))
+        assert _counts(second)["contentapp.Season"] == (0, 1, 1)
+        assert dict(Season.objects.values_list("year", "title")) == {2026: "One", 2027: "Two"}
+
+    def test_two_unique_fields_ask_for_the_declaration(self, tmp_path: Path) -> None:
+        content = {"contentapp.Ticket": [{"number": 1, "code": 11}]}
+        with pytest.raises(LoadError) as caught:
+            load_content(_write(tmp_path, content))
+        message = caught.value.message
+        assert caught.value.code == "E805"
+        assert "number, code" in message and "natural_key = '<field>'" in message

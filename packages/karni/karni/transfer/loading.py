@@ -22,7 +22,8 @@ The file maps model labels to lists of rows::
 * **Matching.** A row is matched to an existing row by the model's key and
   updated, or created when nothing matches. The key is ``Karni.import_key``,
   else ``Karni.natural_key`` (declared, or the first unique slug, char or
-  email field), else the fields of the model's first unique constraint,
+  email field, or the model's one unique field of another type, a ``year``),
+  else the fields of the model's first unique constraint,
   else the primary key. Every row carries its key. A row keyed by an
   integer id is created with that id, and the database sequence is moved
   past the largest id once the load commits.
@@ -90,6 +91,7 @@ from django.test import RequestFactory
 from rest_framework import serializers
 
 from karni.errorcodes import KarniError
+from karni.meta import unique_fields
 from karni.middleware import current_user
 from karni.transfer.fields import ColumnSpec
 from karni.transfer.imports import (
@@ -491,6 +493,20 @@ def _keys(model: type[models.Model], declared: str | None, parent: str | None) -
     return (model._meta.pk.name,)
 
 
+def _declare_key(model: type[models.Model]) -> str:
+    """How to match ``model``'s rows on other fields: the declaration, naming the candidates."""
+    candidates = unique_fields(model)
+    if len(candidates) > 1:
+        return (
+            f"{model.__name__} has {len(candidates)} unique fields ({', '.join(candidates)}), "
+            "so none is picked: declare the one rows are matched on, class Karni: "
+            "natural_key = '<field>'."
+        )
+    return (
+        "Declare class Karni: natural_key = '<field>' or a unique constraint to use other fields."
+    )
+
+
 class _Loader:
     def __init__(
         self,
@@ -688,8 +704,7 @@ class _Loader:
                     missing[0],
                     f"every {plan.model._meta.verbose_name} row needs its key "
                     f"({', '.join(name for name in plan.keys if name != plan.parent)}) to be "
-                    "matched to an existing row. Declare class Karni: natural_key = '<field>' "
-                    "or a unique constraint to use other fields.",
+                    f"matched to an existing row. {_declare_key(plan.model)}",
                 )
                 continue
             key_values = {name: values[name] for name in plan.keys}
