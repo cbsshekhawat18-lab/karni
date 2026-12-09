@@ -82,6 +82,24 @@ def _label(path: Path) -> str:
         return str(path)
 
 
+def _project_root(start: Path) -> Path:
+    """The project ``start`` is in (the folder with manage.py or .karni/), else ``start``."""
+    for folder in (start, *start.parents):
+        if (folder / "manage.py").is_file() or (folder / ".karni").is_dir():
+            return folder
+    return start
+
+
+def _map_design(source: Path, map_file: Path, project: Path | None) -> str:
+    """The map's ``design``: relative to the map inside the project (``../design``), else the
+    folder's absolute path, which stays right when a temporary folder's neighbours change."""
+    here = map_file.parent.resolve()
+    root = (project or _project_root(here)).resolve()
+    if source.resolve().is_relative_to(root):
+        return Path(os.path.relpath(source, here)).as_posix()
+    return source.resolve().as_posix()
+
+
 def analyze_design(
     source: Path,
     app: str,
@@ -90,6 +108,7 @@ def analyze_design(
     force: bool = False,
     label: str | None = None,
     highlight: str | None = None,
+    project: Path | None = None,
 ) -> Analysis:
     """The analysis of the design folder ``source``, with its draft map written to ``map_file``.
 
@@ -108,7 +127,7 @@ def analyze_design(
                 code="C123",
             )
         map_file.parent.mkdir(parents=True, exist_ok=True)
-        design_label = Path(os.path.relpath(source, map_file.parent.resolve())).as_posix()
+        design_label = _map_design(source, map_file, project)
         data = analysis.draft_map(design_label)
         map_file.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     return analysis
