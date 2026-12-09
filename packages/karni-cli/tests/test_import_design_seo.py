@@ -238,3 +238,36 @@ def test_the_import_writes_the_copies_once(project: Path) -> None:  # noqa: F811
     # The page's head is the tag's: the base template renders it.
     base = (project / "website" / "templates" / "website" / "base.html").read_text()
     assert base.count("{% karni_seo %}") == 1
+
+
+def _logo_design(tmp_path: Path, shown: str) -> Path:
+    from PIL import Image
+
+    design = tmp_path / "design"
+    (design / "img").mkdir(parents=True)
+    Image.new("RGB", (192, 192), "#2d5a45").save(design / "img" / "logo.png")
+    for name, body in (("index.html", "Home"), ("about.html", "About")):
+        (design / name).write_text(
+            f"<!doctype html><html><head><title>{body} Harbor Aid</title></head><body>"
+            f'<header><a href="index.html"><img src="img/logo.png" alt="Harbor Aid" {shown}></a>'
+            f"</header><main><h1>{body}</h1></main></body></html>"
+        )
+    return design
+
+
+def test_a_logo_shown_small_gets_copies_near_its_displayed_size(tmp_path: Path) -> None:
+    """A 192 pixel logo shown at 40: karni check --seo (SITE016) asks for a copy near 80."""
+    plan = site.plan(_logo_design(tmp_path, 'width="40" height="40"'), "website", editable=True)
+    assert plan.copies == {"img/logo.png": [80, 192]}
+    logo = img(plan.templates["templates/website/base.html"], "img/logo.png")
+    assert (
+        "srcset=\"{% static 'website/img/logo.png.80w.webp' %} 80w, "
+        "{% static 'website/img/logo.png.192w.webp' %} 192w\"" in logo
+    )
+    assert 'sizes="(max-width: 40px) 100vw, 40px"' in logo
+    # Only its height given: the width follows, and so does the copy.
+    plan = site.plan(_logo_design(tmp_path / "h", 'height="48"'), "website")
+    assert plan.copies == {"img/logo.png": [96, 192]}
+    # Shown at its own size, or with no size: nothing small to make.
+    assert site.plan(_logo_design(tmp_path / "n", ""), "website").copies == {}
+    assert site.plan(_logo_design(tmp_path / "s", 'width="150"'), "website").copies == {}

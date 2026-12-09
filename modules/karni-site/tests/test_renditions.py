@@ -20,7 +20,7 @@ from tests.testapp.models import Project
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("seo_site")]
 
-WIDTHS = [320, 480, 640, 800, 960, 1280, 1600, 1920]
+WIDTHS = [64, 128, 320, 480, 640, 800, 960, 1280, 1600, 1920]
 
 
 def render(source: str, **context: Any) -> str:
@@ -68,7 +68,7 @@ def test_the_upload_cap_scales_the_original_down(
     original = picture(found.photo.name)
     assert (original.format, original.size) == ("JPEG", (1000, 500))
     manifest = renditions.read_manifest(found.photo.name, default_storage)
-    assert manifest is not None and manifest.widths == (320, 480, 640, 800, 960, 1000)
+    assert manifest is not None and manifest.widths == (64, 128, 320, 480, 640, 800, 960, 1000)
 
 
 def test_the_widths_and_quality_are_settings(
@@ -204,7 +204,17 @@ def test_the_copies_go_through_the_projects_storage(
     storage.save("shop/front.jpg", BytesIO(jpeg(1400, 700)))
     monkeypatch.setattr(renditions, "storage_for", lambda ref: storage)
     manifest = renditions.make("shop/front.jpg", "")
-    assert manifest is not None and manifest.widths == (320, 480, 640, 800, 960, 1280, 1400)
+    assert manifest is not None and manifest.widths == (
+        64,
+        128,
+        320,
+        480,
+        640,
+        800,
+        960,
+        1280,
+        1400,
+    )
     assert storage.exists("shop/front.jpg.1400w.webp")
     source = renditions.Source(
         "shop/front.jpg", storage, "", "https://cdn.example.com/shop/front.jpg"

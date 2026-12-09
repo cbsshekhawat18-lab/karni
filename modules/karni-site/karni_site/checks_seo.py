@@ -375,6 +375,8 @@ class SeoCrawl:
             target = self.local(img.src, base)
             if target is None or img.src.startswith("data:"):
                 continue
+            if urlsplit(target).path.lower().endswith(".svg"):
+                continue  # a vector picture has no pixels to save
             declared = _number(img.width)
             described = [
                 _number(part.split()[1][:-1])

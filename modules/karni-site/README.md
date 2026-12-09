@@ -514,7 +514,7 @@ slide of a hero slider.
 The copies are made when a save uploads an image (an `ImageField`, or one
 of this module's image fields), by a Celery task, through the field's own
 storage, local or S3: a WebP copy at each of `KARNI_SITE_IMAGE_WIDTHS`
-below the image's width (`[320, 480, 640, 800, 960, 1280, 1600, 1920]`)
+below the image's width (`[64, 128, 320, 480, 640, 800, 960, 1280, 1600, 1920]`)
 and one at its own width unless it is a WebP already, at
 `KARNI_SITE_IMAGE_QUALITY` (80), named `<name>.<width>w.webp` next to the
 original, and a manifest, `<name>.renditions.json`. An original wider or
@@ -841,7 +841,7 @@ environment.
 | `KARNI_SITE_SEO_OBJECT` | `"karni_site.metadata.page_object"` | The `(context, request) -> object` function that finds the row a page is about. |
 | `KARNI_SITE_TITLE_FORMAT` | `"{title} \| {site}"` | How a title from the page's row is written. |
 | `KARNI_SITE_DESCRIPTION_LENGTH` | `160` | The longest description taken from a row, in characters. |
-| `KARNI_SITE_IMAGE_WIDTHS` | `[320, 480, 640, 800, 960, 1280, 1600, 1920]` | The widths of an upload's WebP copies (and its own width). `[]` makes none. |
+| `KARNI_SITE_IMAGE_WIDTHS` | `[64, 128, 320, 480, 640, 800, 960, 1280, 1600, 1920]` | The widths of an upload's WebP copies (and its own width). `[]` makes none. |
 | `KARNI_SITE_IMAGE_QUALITY` | `80` | Their WebP quality. |
 | `KARNI_SITE_IMAGE_MAX_SIZE` | `2560` | An upload wider or taller is scaled down to fit. `None` keeps it. |
 | `KARNI_SITE_QUEUE_RENDITIONS` | `True` | Whether an upload, and a page that shows an image without copies, queue them. With `KARNI_SINGLE_PROCESS` the queue runs in the process, so the copies are made without a worker. |
