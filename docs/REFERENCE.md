@@ -218,7 +218,7 @@ karni new [OPTIONS] NAME
 | `--output-dir`, `-o` PATH | `.` |  |
 | `--domain` TEXT | `example.com` | Production domain for Caddy |
 | `--kind` TEXT |  | What the project is: site (a public website the client edits in the admin), app (an API and a React app for signed-in users), site+app, game (a game first, in game/&lt;slug&gt;/ and served at /play/&lt;slug&gt;/, on karni-game and @karni/game, with the admin and no staff app), or app+game (an app with a game on one of its pages). Asked when run in a terminal, else app (site with --design). |
-| `--design` PATH |  | A designer's folder of static pages (index.html, css/, img/): the site is built from it (karni design analyze, karni import design --editable), and the next steps are the rest of the site-from-design procedure. Implies a kind with a site. |
+| `--design` PATH |  | A designer's folder of static pages (index.html, css/, img/), or a single-file design (pages switched by #hash, split into the project's design/ first): the site is built from it (karni design analyze, karni import design --editable), and the next steps are the rest of the site-from-design procedure. Implies a kind with a site. |
 | `--staff-app/--no-staff-app` |  | The React staff app in frontend/. An app always has it. A site has it unless --no-staff-app, and then staff work in the admin. A game has it only with --staff-app. |
 | `--site-app` TEXT | `website` | The label of the site app a kind with a site gets. |
 | `--here` |  | Write the project into the current folder, which must be empty (version control and editor files may be there), instead of a new folder under it. |
@@ -1429,6 +1429,8 @@ Build the public site from a folder of static pages, keeping the design as writt
 
 Copies the CSS, JavaScript and images into APP/static/APP/ unchanged, puts the header, navigation and footer every page shares into APP/templates/APP/base.html (a block shared by some pages becomes a partial), turns each page into a template extending it with a view and a route (index.html answers "/", about.html "/about/", a folder a nested route), rewrites links to `{% url %}` and asset paths to `{% static %}` (anchors and query strings kept), turns a meta-refresh stub into a permanent redirect, marks the current menu item with `{% ifactive %}` wherever the design marked it, wraps inline scripts in `{% csp_hash %}` so they run under the Content-Security-Policy, and adds every page to the page test. base.html's title, description and share tags go inside `{% karni_seo %}`. Every image of the design gets its width and height, and, with Pillow installed, smaller WebP copies and a srcset. It reports the files it did not see used and anything it could not map. The app is created with `karni make site` when needed.
 
+A single HTML file whose pages are `<section class="page" id="...">` switched by the address's #hash is split first into the project's design/ folder: a file per page, #page links as links to files, its data: images as files under img/, its styles as css/site.css and its scripts as js/site.js, each page's title and description from the script's maps. The import then reads that folder.
+
 With --editable, every text becomes a block (`{% editable %}`), every image `{% editable_image %}`, each navigation a menu (`{% get_menu %}`) seeded from the design's links, and the site's name, logo, favicon, phone, email, map and social links come from the site's settings: the client changes all of it in the admin, and the templates hold the design's text as the defaults.
 
 Writes .karni/design.json. A second run with a new version of the design reports the changes and keeps every file the project edited since, and every block keeps its key.
@@ -1441,7 +1443,7 @@ karni import design [OPTIONS] DIRECTORY
 
 | Argument / option | Default | Description |
 | --- | --- | --- |
-| `DIRECTORY` (required) |  | The folder with the design's HTML pages, CSS, JavaScript and images. |
+| `DIRECTORY` (required) |  | The folder with the design's HTML pages, CSS, JavaScript and images, or a single-file design (pages switched by #hash), split into design/ first. |
 | `--app` TEXT |  | Target app label (default: the project's only local app). |
 | `--diff` |  | Report what changed since the last import and write nothing. |
 | `--force` |  | Overwrite / replace existing targets. |
@@ -1477,7 +1479,7 @@ karni design analyze [OPTIONS] DIRECTORY
 
 | Argument / option | Default | Description |
 | --- | --- | --- |
-| `DIRECTORY` (required) |  | The folder with the design's HTML pages. |
+| `DIRECTORY` (required) |  | The folder with the design's HTML pages, or a single-file design (pages switched by #hash), split into the project's design/ folder first. |
 | `--app` TEXT |  | The app the models go in (default: the app karni import design used, else website). |
 | `--json` |  | Print the analysis as JSON. |
 | `--map` PATH |  | Write a draft content map to this file, for karni design extract. |
@@ -3148,6 +3150,7 @@ Every code Karni, its modules, the CLI, the agent rules and the ESLint plugin ca
 | [`C141`](errors.md#c141) | cli | The table or view is not in the database |
 | [`C142`](errors.md#c142) | cli | These options do not go with --external |
 | [`C124`](errors.md#c124) | cli | A content map option has a value extract does not know |
+| [`C150`](errors.md#c150) | cli | The single-file design cannot be split |
 | [`C199`](errors.md#c199) | cli | Internal error in karni |
 | [`C201`](errors.md#c201) | cli | karni upgrade needs a clean git work tree |
 | [`C202`](errors.md#c202) | cli | karni upgrade does not downgrade |

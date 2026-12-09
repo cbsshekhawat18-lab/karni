@@ -157,7 +157,9 @@ never a hand-written loading command.
 ## Import a design
 
 A designer delivers a folder of static pages: `index.html`, `about.html`,
-`services/web.html`, with `css/`, `js/` and image folders next to them.
+`services/web.html`, with `css/`, `js/` and image folders next to them
+(or a single file of pages switched by `#hash`: see
+[A single-file design](#a-single-file-design)).
 `karni import design` turns that folder into the site app, with the design
 kept as written:
 
@@ -273,6 +275,48 @@ What it does, page by page:
 The command never changes what the browser receives: a block's markup is a
 slice of the source file, whitespace, attribute order and comments
 included, with only the rewrites above applied.
+
+### A single-file design
+
+Some designs arrive as one HTML file: each page is a `<section
+class="page" id="about">` that a script shows when the address ends in
+`#about`, and the photos are inside the file as `data:` URIs, in the
+markup or in a script's map (`var IMGS = {team: "data:..."}` with `<img
+data-img="team">`). Pass the file where a folder goes:
+
+```bash
+karni new "Riverside Pantry" --kind site --design ~/Downloads/riverside.html
+karni import design ~/Downloads/riverside-v2.html      # in a project: a new version
+```
+
+The command first splits the file into the project's `design/` folder, the
+folder a multi-page design would be, then imports that folder as above:
+
+- `index.html` for the page the file shows first, `<id>.html` for each
+  other page (`/about/` on the site). Each holds only its own page
+  section, shown with the class the design shows a page with, and the
+  menu's link to it marked current, as the design's script did.
+- A link to a page (`href="#about"`) links to its file, and a link to an
+  element of another page (`#team`) becomes `about.html#team`.
+- Each page's `<title>` and `<meta name="description">` come from the maps
+  the script sets them from (`document.title = "Name | " + titles[id]`, a
+  `descriptions` map). Without a map, the title is the site's name and the
+  menu's text for the page, and the description the page's first
+  paragraph. The report says which.
+- The images become files under `img/`, one per distinct image, named
+  from the script's key or the image's `alt` text.
+- The `<style>` blocks become `css/site.css`. The inline scripts become
+  `js/site.js`, without the part that switched pages on the `#hash`. A
+  top-level statement that reaches for an element of one page
+  (`document.querySelector("[role=tablist]").addEventListener(...)`) runs
+  only where the element is, so the other pages load without an error.
+
+`design/.karni-split.json` lists the files the split wrote. The next split
+replaces those and nothing else. The split refuses a `design/` folder that
+holds files of its own (C150). `--dry-run` and `--diff` split into a
+temporary folder and write nothing. `karni design analyze <file>` splits
+the same way. Commit `design/`: it is the design the import and the map
+read from then on.
 
 ### Re-importing a new version
 

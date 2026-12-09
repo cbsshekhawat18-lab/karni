@@ -1205,7 +1205,9 @@ PROCEDURES: tuple[Procedure, ...] = (
             "galleries, lists of links), the models and relations it proposes as `karni make "
             "model` commands, and the decisions the markup cannot settle, and writes a draft "
             "content map. Read it first: rename a model or field in its command and in the map "
-            "together, and delete from both what should stay in a template.",
+            "together, and delete from both what should stay in a template. A design delivered as "
+            "one HTML file whose pages switch on the #hash: pass the file, and the command "
+            "splits it into the project's `design/` folder, the design folder from then on.",
             "`karni import design <design folder> --app <site app> --editable --map "
             "content/design-map.json` turns the pages into the site app: `base.html` with the "
             "shared header and footer, a template, view and route per page, the files under "

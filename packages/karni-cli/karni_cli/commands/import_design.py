@@ -40,6 +40,7 @@ import typer
 
 from karni_cli.design import compare
 from karni_cli.design import images as design_images
+from karni_cli.design import single as design_single
 from karni_cli.design import site as design_site
 from karni_cli.design.site import DESIGN_RECORD, SitePlan
 from karni_cli.generators import site as site_gen
@@ -440,6 +441,29 @@ def run(
     on the project it just made, with ``guidance=False`` (it writes the agent
     files itself, after the import).
     """
+    if directory.is_file():
+        try:
+            with design_single.folder_for(directory, ws.root, write=not (diff or dry_run)) as (
+                folder,
+                split,
+            ):
+                if split is not None:
+                    typer.echo(split.summary(Path(os.path.relpath(folder, ws.root)).as_posix()))
+                    for note in split.notes:
+                        typer.echo(f"  - {note}")
+                run(
+                    ws,
+                    folder,
+                    app,
+                    diff=diff,
+                    dry_run=dry_run,
+                    editable=editable,
+                    content_map=content_map,
+                    guidance=guidance,
+                )
+        except design_single.SplitError as exc:
+            raise CliError(str(exc), code="C150") from None
+        return
     source = _design_dir(directory)
     label = Path(os.path.relpath(source, ws.root)).as_posix()
     existing_text = ws.read(DESIGN_RECORD)
@@ -537,7 +561,11 @@ def run(
 @import_app.command("design")
 def design(
     directory: Path = typer.Argument(
-        ..., help="The folder with the design's HTML pages, CSS, JavaScript and images."
+        ...,
+        help=(
+            "The folder with the design's HTML pages, CSS, JavaScript and images, or a "
+            "single-file design (pages switched by #hash), split into design/ first."
+        ),
     ),
     app: str | None = APP_OPTION,
     diff: bool = typer.Option(
@@ -580,6 +608,13 @@ def design(
     and, with Pillow installed, smaller WebP copies and a srcset. It reports
     the files it did not see used and anything it could not map. The app is
     created with `karni make site` when needed.
+
+    A single HTML file whose pages are `<section class="page" id="...">`
+    switched by the address's #hash is split first into the project's
+    design/ folder: a file per page, #page links as links to files, its
+    data: images as files under img/, its styles as css/site.css and its
+    scripts as js/site.js, each page's title and description from the
+    script's maps. The import then reads that folder.
 
     With --editable, every text becomes a block (`{% editable %}`), every
     image `{% editable_image %}`, each navigation a menu (`{% get_menu %}`)
