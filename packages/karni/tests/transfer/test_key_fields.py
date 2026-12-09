@@ -88,7 +88,9 @@ class TestOneUniqueField:
     def test_a_declaration_still_wins(self, monkeypatch: pytest.MonkeyPatch) -> None:
         from tests.contentapp.models import Season
 
-        monkeypatch.setattr(Season, "Karni", type("Karni", (), {"natural_key": "title"}), raising=False)
+        monkeypatch.setattr(
+            Season, "Karni", type("Karni", (), {"natural_key": "title"}), raising=False
+        )
         assert natural_key(Season) == "title"
 
     @isolate_apps("tests.contentapp")
