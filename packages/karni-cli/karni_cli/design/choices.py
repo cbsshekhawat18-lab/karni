@@ -1,4 +1,4 @@
-"""A form's ``<select>`` options as a list staff manage: one model per list.
+"""Experimental. A form's ``<select>`` options as a list staff manage: one model per list.
 
 A volunteer form's *area of interest*, a contact form's *topic*: the options
 are content the client changes (a new programme, a topic dropped), so

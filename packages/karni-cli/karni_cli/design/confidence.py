@@ -1,4 +1,4 @@
-"""How sure ``karni design analyze`` is of each model it proposes: a score from 0 to 1.
+"""Experimental. How sure ``karni design analyze`` is of each model it proposes: a score from 0 to 1.
 
 A proposal is as good as its evidence. The score multiplies three measures
 and adds small bonuses, and every part is a reason the report states in one
