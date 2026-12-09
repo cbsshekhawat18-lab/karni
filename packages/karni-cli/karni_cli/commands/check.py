@@ -283,6 +283,24 @@ def run_checks(
     return not (backend or dup or lint), "\n".join(part.rstrip() for part in out if part.strip())
 
 
+#: Said after a clean run of a project with karni-site, which has checks `karni check` leaves out.
+SEO_HINT = (
+    "karni check --seo also renders every page and checks titles, descriptions, images "
+    "and links (SITE010 to SITE018): run it before a deploy."
+)
+
+
+def has_site(project: Path) -> bool:
+    """Whether the project uses karni-site: ``karni_site`` in its settings or ``karni-site`` in pyproject."""
+    for name, needle in (("config/settings.py", "karni_site"), ("pyproject.toml", "karni-site")):
+        try:
+            if needle in (project / name).read_text(encoding="utf-8", errors="replace"):
+                return True
+        except OSError:
+            continue
+    return False
+
+
 def check(
     ref: str | None = typer.Argument(
         None,
@@ -421,6 +439,8 @@ def check(
             typer.echo(block)
         # Only after a clean run (failures deserve the attention), never in CI,
         # and on stderr so stdout stays exactly the checks' output.
+        if not seo and not quiet and has_site(project):
+            sys.stderr.write(SEO_HINT + "\n")
         tip = tips.history_tip(project, quiet=quiet)
         if tip:
             sys.stderr.write(f"\n{tip}\n")

@@ -254,6 +254,12 @@ apply codemods and list the manual steps. This file is the human summary.
 - **Fixed: the browser tests of `@karni/game` keep their screenshots in the package's
   own cache folder** (`node_modules/.cache/shots`, or `KARNI_SHOTS`), not in a folder
   under the home directory.
+- **`karni check` says that `karni check --seo` exists.** A clean run of a project that
+  uses karni-site prints one line on stderr: `--seo` renders every page and checks titles,
+  descriptions, images and links (`SITE010` to `SITE018`), so SEO problems are found before
+  a deploy and not after. Karni did not run the quick part inside `karni check`: every SEO
+  check needs the rendered pages, so it would add a crawl to each run. `-q` and `--seo`
+  leave the line out.
 
 ## 0.7.0 (2026-11-26)
 
