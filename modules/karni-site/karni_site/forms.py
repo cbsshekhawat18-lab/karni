@@ -112,6 +112,7 @@ DEFAULT_CLASSES: Final[dict[str, str]] = {
     "success": "is-success",  # added to the status line after the form was sent
     "failure": "is-error",  # added to the status line when it was not
     "button": "",  # the submit button
+    "actions": "",  # an element around the submit button, when the design has one ("" adds none)
     "required": "karni-required",  # the mark after a required field's label
 }
 CLASS_KEYS: Final[tuple[str, ...]] = tuple(DEFAULT_CLASSES)
@@ -489,6 +490,8 @@ class FieldView:
     template: Template | Any = None
     in_row: bool = False
     is_row: bool = False
+    #: The whole class of this field's element, from the tag's ``row_classes``.
+    wrapper: str | None = None
 
     @property
     def attrs(self) -> SafeString:
@@ -497,6 +500,8 @@ class FieldView:
 
     @property
     def wrapper_class(self) -> str:
+        if self.wrapper is not None:
+            return self.wrapper
         parts = [self.classes["check"] if self.widget == "checkbox" else self.classes["field"]]
         if self.in_row:
             parts.append(self.classes["column"])
@@ -538,6 +543,10 @@ class FormView:
     items: list[FieldView | RowView]
     fields: list[FieldView]
     script: bool
+    #: Markup around the fields, the tag's ``before``, ``before_button`` and ``after``.
+    before: str = ""
+    before_button: str = ""
+    after: str = ""
 
     @property
     def message_class(self) -> str:
@@ -629,6 +638,13 @@ def _rows(spec: Any) -> list[list[str]]:
     if isinstance(spec, list | tuple):
         return [_names(row) for row in spec if _names(row)]
     return [_names(row) for row in str(spec or "").split("|") if _names(row)]
+
+
+def _markup(value: Any) -> str:
+    """The tag's ``before``/``after`` text. A literal in the template stays HTML, a variable is escaped."""
+    if value is None:
+        return ""
+    return value if isinstance(value, SafeString) else str(value)
 
 
 def _text(value: Any) -> str:
@@ -803,11 +819,13 @@ class SiteForm:
         placeholder: str | None = None,
         widget: str | None = None,
         extra: Mapping[str, str] | None = None,
+        wrapper: str | None = None,
     ) -> FieldView:
         """One serializer field as a :class:`FieldView` (values come from a re-render).
 
         ``extra`` holds the tag's ``attrs`` for this field (:data:`FIELD_ATTRIBUTES`),
         set on its control over what the field itself gives (a design's ``rows="4"``).
+        ``wrapper`` is the whole class of the field's element (the tag's ``row_classes``).
         """
         kind, input_type = self.widget(name, item)
         multiple = isinstance(item, serializers.ManyRelatedField | serializers.MultipleChoiceField)
@@ -905,6 +923,7 @@ class SiteForm:
             errors=list(errors),
             classes=dict(classes),
             attributes=attributes,
+            wrapper=wrapper,
         )
         if errors:
             attributes["aria-invalid"] = "true"
@@ -982,10 +1001,11 @@ class SiteForm:
         hints = _pairs(options.get("placeholders"), "placeholders")
         widgets = _pairs(options.get("widgets"), "widgets")
         extras = _attributes(options.get("attrs"))
+        wrappers = _pairs(options.get("row_classes"), "row_classes")
         available = self.fields(request)
         chosen = _names(options.get("fields"))
         by_name = dict(available)
-        named = [*chosen, *labels, *hints, *widgets, *extras]
+        named = [*chosen, *labels, *hints, *widgets, *extras, *wrappers]
         unknown = [name for name in named if name not in by_name]
         for row in _rows(options.get("rows")):
             unknown += [name for name in row if name not in by_name]
@@ -1021,6 +1041,7 @@ class SiteForm:
                 placeholder=hints.get(name),
                 widget=widgets.get(name),
                 extra=extras.get(name),
+                wrapper=wrappers.get(name),
             )
             view.template = self.field_template(name)
             views[name] = view
@@ -1072,6 +1093,9 @@ class SiteForm:
             items=items,
             fields=list(views.values()),
             script=script,
+            before=_markup(options.get("before")),
+            before_button=_markup(options.get("before_button")),
+            after=_markup(options.get("after")),
         )
 
     def render(self, request: HttpRequest | None, options: Mapping[str, Any]) -> str:

@@ -127,6 +127,47 @@ def test_settings_and_arguments_set_the_classes(settings: Settings, rf: RequestF
         )
 
 
+def test_the_tag_keeps_a_designs_layout(rf: RequestFactory) -> None:
+    """A field's own element class, the button's wrapper and the notes the design has inside."""
+    template = Template(
+        '{% load karni_site %}{% karni_form "appointment_request" form_class="grid" '
+        'field_class="field" row_classes="message: field full | day: field full" '
+        'actions_class="actions" '
+        "before=\"<p class='lead'>All fields marked are needed.</p>\" "
+        "before_button=\"<p class='consent'>We use this to answer you. <a href='/privacy/'>"
+        'Privacy</a></p>" after="<p class=\'small\'>Closed on Sundays.</p>" %}'
+    )
+    html = template.render(RequestContext(rf.get("/")))
+    assert 'data-karni-field="message"' in html
+    assert re.search(r'<div class="field full" data-karni-field="message"', html)
+    assert re.search(r'<div class="field full" data-karni-field="day"', html)
+    assert re.search(r'<div class="field" data-karni-field="name"', html)  # the others keep it
+    form = html.split("</form>", 1)[0]
+    assert form.index("lead") < form.index('data-karni-field="name"')
+    button = form.index('<div class="actions"><button type="submit">')
+    assert form.index("consent") < button < form.index("Closed on Sundays.")
+    assert "<a href='/privacy/'>Privacy</a>" in form  # the design's markup, as it was
+    assert form.rstrip().endswith("</p>")
+    with pytest.raises(Exception, match="SITE021.*notes"):
+        Template(
+            '{% load karni_site %}{% karni_form "appointment_request" row_classes="notes: x" %}'
+        ).render(RequestContext(rf.get("/")))
+
+
+def test_a_variable_given_as_a_note_is_escaped(rf: RequestFactory) -> None:
+    html = Template('{% load karni_site %}{% karni_form "subscriber" after=note %}').render(
+        RequestContext(rf.get("/"), {"note": "<script>x</script>"})
+    )
+    assert "<script>x</script>" not in html and "&lt;script&gt;x&lt;/script&gt;" in html
+
+
+def test_without_a_layout_the_button_has_no_wrapper(rf: RequestFactory) -> None:
+    html = Template('{% load karni_site %}{% karni_form "subscriber" %}').render(
+        RequestContext(rf.get("/"))
+    )
+    assert '<button type="submit">Send</button>\n</form>' in html
+
+
 def test_editable_texts_are_blocks_the_client_changes(rf: RequestFactory) -> None:
     from karni_site.models import Block
 

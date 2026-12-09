@@ -20,6 +20,13 @@ Arguments (every one optional, each a string or a variable):
 * ``rows="name,email|phone,company"``: fields that share a row element.
 * ``labels="name: Your name"``, ``placeholders="email: you@example.com"``,
   ``widgets="topic: radios"`` (input, textarea, select, radios, checkboxes).
+* ``row_classes="message: field full | notes: field full"``: the whole class of one
+  field's element, as the design gives it (the field's ``field_class`` and the
+  row's ``column_class`` are not added to it).
+* ``before``, ``before_button``, ``after``: markup the design has inside its form
+  besides the fields, such as a consent note: above the fields, above the
+  button, below the button. A string written in the template is HTML as it is
+  (write attributes in single quotes), a variable is escaped.
 * ``attrs="message: rows=4 | guests: min=1 max=8"``: attributes of a field's
   control as the design sets them (rows, cols, min, max, step, pattern,
   size, inputmode, autocomplete), single quotes around a value with spaces.
@@ -32,7 +39,8 @@ Arguments (every one optional, each a string or a variable):
   ``label_class``, ``input_class``, ``select_class``, ``check_class``,
   ``check_input_class``, ``check_label_class``, ``invalid_class``,
   ``error_class``, ``help_class``, ``message_class``, ``success_class``,
-  ``failure_class``, ``button_class``, ``required_class``).
+  ``failure_class``, ``button_class``, ``actions_class`` (an element around the
+  button, none by default), ``required_class``).
 * ``template``: another template for the whole form.
 * ``editable="contact.enquiry"``: the labels, the placeholders, the button
   and the sent message become editable blocks under that key
@@ -74,6 +82,10 @@ OPTIONS: Final[frozenset[str]] = frozenset(
         "labels",
         "placeholders",
         "widgets",
+        "row_classes",
+        "before",
+        "before_button",
+        "after",
         "attrs",
         "next",
         "id",
