@@ -33,6 +33,7 @@ __all__ = [
     "DesignForm",
     "FieldMatch",
     "best_match",
+    "choice_token",
     "forms_in",
     "match_fields",
     "plain_text",
@@ -106,6 +107,8 @@ class DesignField:
     line: int
     #: The control's own :data:`ATTRIBUTES` (``{"rows": "4"}``), kept by the tag's ``attrs``.
     attrs: dict[str, str] = field(default_factory=dict)
+    #: A select's options as ``(value, label)``: the labels the design shows.
+    options: list[tuple[str, str]] = field(default_factory=list)
 
 
 @dataclass
@@ -124,6 +127,11 @@ class DesignForm:
     rows: list[list[str]] = field(default_factory=list)
     button: str = ""
     required_mark: str = ""
+    #: A field's whole element class where it is not the form's usual one (``field full``).
+    field_classes: dict[str, str] = field(default_factory=dict)
+    #: Markup inside the form besides the fields, by where it sits: ``before`` the fields,
+    #: ``before_button`` (after the last field), ``after`` the button. HTML, as the design has it.
+    notes: dict[str, str] = field(default_factory=dict)
 
     @property
     def names(self) -> list[str]:
@@ -143,12 +151,15 @@ class DesignForm:
                     "type": item.type,
                     "required": item.required,
                     **({"attrs": dict(item.attrs)} if item.attrs else {}),
+                    **({"options": [list(pair) for pair in item.options]} if item.options else {}),
                 }
                 for item in self.fields
             ],
             "markup": dict(sorted(self.markup.items())),
             "rows": self.rows,
             "button": self.button,
+            **({"field_classes": dict(self.field_classes)} if self.field_classes else {}),
+            **({"notes": dict(self.notes)} if self.notes else {}),
         }
 
 
@@ -263,6 +274,62 @@ def _attributes(control: Node, source: str) -> dict[str, str]:
     return found
 
 
+def _options(control: Node, source: str) -> list[tuple[str, str]]:
+    """A select's ``(value, label)`` pairs, without the empty "Choose one" placeholder."""
+    found: list[tuple[str, str]] = []
+    for node in control.find_all("option"):
+        label = plain_text(node.plain_text(source))
+        value = node.attr(source, "value")
+        value = label if value is None else plain_text(value)
+        if value and label:
+            found.append((value, label))
+    return found
+
+
+def _notes(form: Node, source: str, controls: list[Node], button: Node | None) -> dict[str, str]:
+    """The elements of the form that are not fields, the button or the status line, as HTML.
+
+    Only direct children of the ``<form>`` count (a consent note, a line of small print).
+    Where one sits decides its key: before the first field, between the last field and
+    the button, or after the button. One between two fields is not kept.
+    """
+    held = {id(c) for c in controls}
+    children = form.elements()
+
+    def holds(node: Node, wanted: set[int]) -> bool:
+        return any(id(n) in wanted for n in node.iter_elements())
+
+    first = next((i for i, c in enumerate(children) if holds(c, held)), None)
+    last = max((i for i, c in enumerate(children) if holds(c, held)), default=None)
+    if first is None or last is None:
+        return {}
+    pressed = {id(button)} if button is not None else set()
+    at = next((i for i, c in enumerate(children) if holds(c, pressed)), None)
+    found: dict[str, list[str]] = {}
+    for index, node in enumerate(children):
+        if (
+            holds(node, held | pressed)
+            or node.tag in {"input", "label", "script", "style", "template", "noscript"}
+            or node.find("label") is not None  # a label with no control of its own is a field's
+            or any(
+                n.attr(source, "role") == "status" or n.attr(source, "aria-live")
+                for n in node.iter_elements()
+            )
+            or not (node.plain_text(source) or node.find("img") is not None)
+        ):
+            continue
+        if index < first:
+            key = "before"
+        elif at is not None and last < index < at:
+            key = "before_button"
+        elif index > max(last, at if at is not None else last):
+            key = "after"
+        else:
+            continue
+        found.setdefault(key, []).append(node.text(source).replace("\\", ""))
+    return {key: plain_text(" ".join(parts)) for key, parts in found.items()}
+
+
 def _describe(form: Node, source: str) -> DesignForm:
     controls = _controls(form, source)
     fields: list[DesignField] = []
@@ -292,6 +359,7 @@ def _describe(form: Node, source: str) -> DesignForm:
                 placeholder=plain_text(control.attr(source, "placeholder") or ""),
                 line=_line(source, control.start),
                 attrs=_attributes(control, source),
+                options=_options(control, source) if control.tag == "select" else [],
             )
         )
         own = " ".join(control.classes(source))
@@ -324,6 +392,7 @@ def _describe(form: Node, source: str) -> DesignForm:
         row_classes.append(" ".join(parent.classes(source)))
         in_rows.update(name for _wrapper, name in members)
         row_members.append((parent, members))
+    held_controls = {id(c) for c in controls}
     checks = {
         id(c) for c in controls if (c.attr(source, "type") or "").lower() in {"checkbox", "radio"}
     }
@@ -348,10 +417,25 @@ def _describe(form: Node, source: str) -> DesignForm:
     ]
     button = buttons[0] if buttons else None
     markup = {key: _common(values) for key, values in parts.items()}
+    field_classes = {
+        name: " ".join(wrapper.classes(source))
+        for key, (wrapper, name) in wrappers.items()
+        if name not in in_rows
+        and key not in checks
+        and " ".join(wrapper.classes(source)) != markup.get("field", "")
+    }
     markup["row"] = _common(row_classes)
     markup["column"] = _common(columns)
     if button is not None:
         markup["button"] = " ".join(button.classes(source))
+        around = button.parent
+        if (
+            around is not None
+            and around is not form
+            and around.classes(source)
+            and not any(id(c) in held_controls for c in around.iter_elements())
+        ):
+            markup["actions"] = " ".join(around.classes(source))
     markup["form"] = " ".join(form.classes(source))
     status = next(
         (
@@ -382,6 +466,8 @@ def _describe(form: Node, source: str) -> DesignForm:
         rows=rows,
         button=plain_text(button_text),
         required_mark=_common(marks),
+        field_classes=field_classes,
+        notes=_notes(form, source, controls, button),
     )
 
 
@@ -518,6 +604,27 @@ def _attribute(name: str, value: str) -> str:
     return f"{name}='{value}'" if re.search(r"\s", value) else f"{name}={value}"
 
 
+def choice_token(item: DesignField) -> str:
+    """``name:choice:value=Label|...`` for a select, with the labels the design shows.
+
+    ``""`` when the control has no options or every label is what the value would read
+    as already (``year_1`` is "Year 1": the label Django makes from the value), since
+    ``choice:a|b`` labels those itself.
+    """
+    values: list[str] = []
+    pairs: list[str] = []
+    wording = False
+    for value, label in item.options:
+        word = re.sub(r"[^a-z0-9]+", "_", value.lower()).strip("_")
+        if not word or word in values:
+            return ""
+        values.append(word)
+        wording = wording or label != word.replace("_", " ").title()
+        pairs.append(f"{word}={label.replace('|', '/')}")
+    name = re.sub(r"[^a-z0-9]+", "_", item.name.lower()).strip("_")
+    return f"{name}:choice:" + "|".join(pairs) if wording and name else ""
+
+
 def _quote(value: str) -> str:
     return '"' + plain_text(value).replace('"', "'") + '"'
 
@@ -561,6 +668,7 @@ def suggest_tag(
         "check_label",
         "required",
         "button",
+        "actions",
     ):
         if markup.get(key):
             options.append((f"{key}_class", markup[key]))
@@ -568,6 +676,13 @@ def suggest_tag(
     rows = [row for row in rows if len(row) > 1]
     if rows:
         options.append(("rows", "|".join(",".join(row) for row in rows)))
+    per_field = [
+        f"{rename[name]}: {_argument(classes)}"
+        for name, classes in form.field_classes.items()
+        if name in rename
+    ]
+    if per_field:
+        options.append(("row_classes", " | ".join(per_field)))
     labels = [
         f"{rename[item.name]}: {_argument(item.label)}"
         for item in form.fields
@@ -596,6 +711,9 @@ def suggest_tag(
         options.append(("button", plain_text(form.button)))
     if form.id:
         options.append(("id", form.id))
+    options += [
+        (key, form.notes[key]) for key in ("before", "before_button", "after") if key in form.notes
+    ]
     if editable:
         options.append(("editable", editable))
     args = "".join(f" {key}={_quote(value)}" for key, value in options)

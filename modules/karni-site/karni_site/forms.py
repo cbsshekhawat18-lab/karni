@@ -641,7 +641,7 @@ def _rows(spec: Any) -> list[list[str]]:
 
 
 def _markup(value: Any) -> str:
-    """The tag's ``before``/``after`` text. A literal in the template stays HTML, a variable is escaped."""
+    """A literal in the template stays HTML, a variable is escaped (``before``, ``after``)."""
     if value is None:
         return ""
     return value if isinstance(value, SafeString) else str(value)

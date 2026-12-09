@@ -819,10 +819,19 @@ When the site came from `karni import design`, the import lists each
 form` names the template and the line of the form it replaces, with the tag
 that keeps that form's class names, rows, labels, placeholders, button and
 the attributes of its controls (a textarea's `rows`, an input's `min`, `max`,
-`step` or `pattern`, as `attrs="message: rows=4"`). `karni make form <name>
+`step` or `pattern`, as `attrs="message: rows=4"`), the whole class of a
+field's element where it differs (`row_classes="message: field full"`, so a
+2-column grid keeps its full-width rows), the element around the button
+(`actions_class`, so a button in a grid is not stretched) and the notes inside
+the form that are not fields, such as a consent note (`before=`,
+`before_button=`, `after=`, with their markup). `karni make form <name>
 --tag` prints that tag again later and writes nothing, so a form made
 already does not have to be made again to see it.
-It matches each of the design's controls to a field of the form: by its
+A select's options carry their labels too: the import prints
+`interest:choice:volunteering=Volunteering & Events|press=Press` for a select
+whose labels are not what Django makes of the values, and `choice:value=Label|...`
+in the field DSL gives the model those labels (`a|b` alone labels `event_support`
+as "Event Support"). It matches each of the design's controls to a field of the form: by its
 name, then by its label and its type (the design's `day` with the label
 *Preferred date* fills `preferred_date`), then by its type alone when one
 control and one field of that type are left. It says which control fills

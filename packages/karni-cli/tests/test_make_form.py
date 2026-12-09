@@ -31,7 +31,13 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
-from karni_cli.design.forms import best_match, forms_in, match_fields, suggest_tag
+from karni_cli.design.forms import (
+    best_match,
+    choice_token,
+    forms_in,
+    match_fields,
+    suggest_tag,
+)
 from karni_cli.main import app
 
 from .conftest import REPO_ROOT, TEMPLATE, require_modules
@@ -249,6 +255,97 @@ def test_an_imported_design_records_its_forms_and_the_tag_that_keeps_them(
     out = ok("make", "form", *NEWSLETTER).output
     assert "replace: in website/templates/website/" in out
     assert 'form_class="row g-2" field_class="col-auto" label_class="visually-hidden"' in out
+
+
+GRID_FORM = """<form class="enquiry-grid" action="#" method="post">
+  <p class="lead">Tell us about your plans.</p>
+  <div class="field"><label for="n">Your name</label><input id="n" name="name" required></div>
+  <div class="field"><label for="e">Email</label><input id="e" name="email" type="email"></div>
+  <div class="field"><label for="k">Interest</label><select id="k" name="interest">
+    <option value="">Choose</option><option value="volunteering">Volunteering &amp; Events</option>
+    <option value="press">Press</option></select></div>
+  <div class="field full"><label for="m">Message</label><textarea id="m" name="message"></textarea></div>
+  <p class="consent">By sending this you agree to our <a href="/privacy/">privacy note</a>.</p>
+  <div class="form-actions"><button class="btn" type="submit">Send it</button></div>
+  <p class="small">We reply within a week.</p>
+</form>"""
+FIELDS = {"name": "str", "email": "email", "interest": "choice", "message": "text"}
+
+
+def test_the_design_form_layout_is_read_whole() -> None:
+    """The invented grid form: per-field classes, the button's wrapper, notes, option labels."""
+    form = forms_in(GRID_FORM)[0]
+    assert form.field_classes == {"message": "field full"}
+    assert form.markup["field"] == "field" and form.markup["actions"] == "form-actions"
+    assert list(form.notes) == ["before", "before_button", "after"]
+    assert form.notes["before_button"] == (
+        '<p class="consent">By sending this you agree to our <a href="/privacy/">privacy note</a>.</p>'
+    )
+    interest = next(item for item in form.fields if item.name == "interest")
+    assert interest.options == [("volunteering", "Volunteering & Events"), ("press", "Press")]
+    record = form.as_record()
+    assert record["field_classes"] == {"message": "field full"} and "before" in record["notes"]
+    tag = suggest_tag("enquiry", form, FIELDS)
+    assert _one_tag(tag), tag
+    assert 'actions_class="form-actions" row_classes="message: field full"' in tag
+    assert "before=\"<p class='lead'>Tell us about your plans.</p>\"" in tag
+    assert (
+        "before_button=\"<p class='consent'>By sending this you agree to our "
+        "<a href='/privacy/'>privacy note</a>.</p>\"" in tag
+    )
+    assert "after=\"<p class='small'>We reply within a week.</p>\"" in tag
+
+
+def test_a_note_between_two_fields_and_template_syntax_are_handled() -> None:
+    form = forms_in(
+        '<form><div><label for="a">A</label><input id="a" name="a"></div><p>Middle</p>'
+        '<div><label for="b">B</label><input id="b" name="b"></div>'
+        '<p>{% editable "x.note" %}Thanks{% endeditable %} {{ site.name }}</p>'
+        "<button>Go</button></form>"
+    )[0]
+    assert "Middle" not in str(form.notes)  # between two fields: not kept
+    assert form.notes == {"before_button": "<p>Thanks </p>"}
+    assert not forms_in("<form><input name='a'><button>Go</button></form>")[0].notes
+
+
+def test_select_labels_come_from_the_options() -> None:
+    form = forms_in(GRID_FORM)[0]
+    token = choice_token(next(item for item in form.fields if item.name == "interest"))
+    assert token == "interest:choice:volunteering=Volunteering & Events|press=Press"
+    # Labels the value already reads as are left to `choice:a|b`.
+    plain = forms_in(
+        '<form><select name="year"><option value="year_1">Year 1</option>'
+        '<option value="reception">Reception</option></select></form>'
+    )[0]
+    assert choice_token(plain.fields[0]) == ""
+
+
+def test_the_import_notes_the_option_labels_to_use(project: Path, tmp_path: Path) -> None:
+    design = tmp_path / "pantry"
+    design.mkdir()
+    (design / "index.html").write_text(
+        "<!doctype html><html><head><title>Pantry</title></head><body><main><h1>Hello</h1>"
+        + GRID_FORM
+        + "</main></body></html>"
+    )
+    out = ok("import", "design", str(design), "--app", "website").output
+    assert "interest:choice:volunteering=Volunteering & Events|press=Press" in out
+    record = json.loads((project / ".karni" / "design.json").read_text())
+    form = record["pages"][0]["forms"][0]
+    assert form["field_classes"] == {"message": "field full"}
+    assert form["fields"][2]["options"] == [
+        ["volunteering", "Volunteering & Events"],
+        ["press", "Press"],
+    ]
+    result = ok(
+        "make", "form", "enquiry", "name:str:80", "email:email",
+        "interest:choice:volunteering=Volunteering & Events|press=Press", "message:text",
+    ).output  # fmt: skip
+    assert (
+        'row_classes="message: field full"' in result and 'actions_class="form-actions"' in result
+    )
+    models = (project / "website" / "models.py").read_text()
+    assert 'VOLUNTEERING = "volunteering", "Volunteering & Events"' in models
 
 
 def test_design_forms_are_read_from_plain_markup_too() -> None:

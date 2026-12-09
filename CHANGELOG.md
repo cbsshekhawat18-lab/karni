@@ -254,6 +254,18 @@ apply codemods and list the manual steps. This file is the human summary.
 - **Fixed: the browser tests of `@karni/game` keep their screenshots in the package's
   own cache folder** (`node_modules/.cache/shots`, or `KARNI_SHOTS`), not in a folder
   under the home directory.
+- **Fixed: the form tag keeps the design's layout.** `karni import design` and `karni make
+  form` print a `{% karni_form %}` that now carries what a 2-column grid depends on:
+  `row_classes="message: field full"` (the whole class of a field's element where it
+  differs from the others), `actions_class` (the element around the button, so a button
+  in a grid is not stretched) and `before=`, `before_button=` and `after=` (the design's
+  notes inside the form that are not fields, such as a consent note, with their
+  markup). The notes are written by the import with their position, so no hand edit is
+  needed. A value written in the template is HTML, a variable is escaped.
+- **Added: `choice:value=Label|...` in the field DSL.** `karni make model` and `karni make
+  form` give the choice that label (`TextChoices` member `VALUE = "value", "Label"`), and
+  the import prints the choice tokens with the labels of the design's `<option>` text
+  for a select whose labels Django would not make from the values.
 
 ## 0.7.0 (2026-11-26)
 
