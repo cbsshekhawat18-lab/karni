@@ -972,6 +972,7 @@ Field DSL for `karni make model NAME [FIELD...]`:
 | `doc:file:protected / photo:image:protected` | ProtectedFileField / ProtectedImageField (karni-storage): stored privately, downloaded only through the row's viewset. Needs `karni add storage` |
 | `ref:uuid` | UUIDField(default=uuid.uuid4) |
 | `status:choice:draft\|live` | a TextChoices class + CharField(choices=..., default=first) |
+| `kind:choice:event=Event Support\|other` | the same, with a label for a value (`value=Label`, split on `\|`): the label a form shows |
 | `status:state:draft,confirmed,cancelled` | StateField(states=[...], transitions={...}): each state moves to the next (edit the dict), or declare the moves with &gt;: 'status:state:draft&gt;confirmed\|draft&gt;cancelled' |
 | `during:datetimerange / nights:daterange` | DateTimeRangeField() / DateRangeField() (PostgreSQL range columns, karni.fields) |
 | `remaining:capacity:quantity` | CapacityField(total="quantity"), consumed with karni.capacity.reserve(). Without :total, CapacityField(default=0) |
@@ -3094,6 +3095,7 @@ Every code Karni, its modules, the CLI, the agent rules and the ESLint plugin ca
 | [`SITE024`](errors.md#site024) | exception | A page fails while karni_site_seed renders it |
 | [`SITE025`](errors.md#site025) | warning | Blocks no template shows any more |
 | [`SITE026`](errors.md#site026) | check | KARNI_SITE_EDITOR_GRANTS adds a grant the editor role cannot give |
+| [`SITE031`](errors.md#site031) | warning | {% karni_form %} gives a placeholder to a field that has none |
 | [`STORE001`](errors.md#store001) | check | KARNI_STORAGE_PROVIDER names no preset |
 | [`STORE002`](errors.md#store002) | check | The storage provider has no credentials |
 | [`STORE003`](errors.md#store003) | check | The storage preset needs a value it does not have |

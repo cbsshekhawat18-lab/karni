@@ -66,6 +66,7 @@ from karni_cli.generators.core import (
 )
 from karni_cli.generators.fields import (
     FieldSpec,
+    choice_options,
     is_user_target,
     parse_fields,
     relation_name,
@@ -762,8 +763,7 @@ def _sample(spec: FieldSpec) -> str:
     if spec.kind == "datetime":
         return pystr("2030-01-15T10:30")
     if spec.kind == "choice":
-        first = re.split(r"[|,]", ":".join(spec.args))[0].strip()
-        return pystr(first)
+        return pystr(choice_options(spec)[0][0])
     if spec.kind == "country":
         return pystr("US")
     if spec.kind == "file":
