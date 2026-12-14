@@ -368,3 +368,33 @@ def test_a_frontend_pass_prints_nothing_more_and_a_failure_prints_the_tools_outp
     failed = runner.invoke(app, ["check"])
     assert failed.exit_code == 1
     assert "jscpd REPORT TABLE" in failed.output and "eslint REPORT TABLE" in failed.output
+
+
+def _clean_run(runner, tmp_path, monkeypatch, *args: str):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(check_mod, "_frontend_duplication", lambda p, **kwargs: 0)
+    monkeypatch.setattr(check_mod, "_frontend_lint", lambda p, **kwargs: 0)
+    wanted = ["karni_check", *(["--seo"] if "--seo" in args else [])]
+    monkeypatch.setattr(project_mod, "run_manage", _fake_run(0, wanted))
+    return runner.invoke(app, ["check", *args])
+
+
+def test_a_clean_check_names_seo_when_the_project_has_karni_site(
+    runner, tmp_path, monkeypatch
+) -> None:
+    (tmp_path / "manage.py").write_text("")
+    (tmp_path / "config").mkdir()
+    (tmp_path / "config" / "settings.py").write_text('INSTALLED_APPS = ["karni_site"]\n')
+    result = _clean_run(runner, tmp_path, monkeypatch)
+    assert result.exit_code == 0 and "karni check: ok" in result.output
+    assert "karni check --seo also renders every page" in result.output
+    # said once per run, and not when --seo was given or with --quiet
+    assert result.output.count("--seo") == 1
+    assert "also renders" not in _clean_run(runner, tmp_path, monkeypatch, "--seo").output
+    assert "also renders" not in _clean_run(runner, tmp_path, monkeypatch, "-q").output
+
+
+def test_a_project_without_karni_site_is_not_told_about_seo(runner, tmp_path, monkeypatch) -> None:
+    (tmp_path / "manage.py").write_text("")
+    result = _clean_run(runner, tmp_path, monkeypatch)
+    assert result.exit_code == 0 and "also renders" not in result.output
