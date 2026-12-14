@@ -1214,9 +1214,11 @@ PROCEDURES: tuple[Procedure, ...] = (
             "`static/<site app>/`, `{% ifactive %}` on the menu. Every text, image, menu and "
             "contact detail the client sees becomes editable in the admin, except what the map "
             "reads into rows: the loops render that from the rows, never from blocks. The "
-            "report names each `<form>`. Then `karni migrate` and `karni test`: the page test "
-            "covers every page. Change which structures the map holds later? Import again "
-            "before you edit the templates.",
+            "report names each `<form>` and each inline event handler (`onclick`) it moved "
+            "into `static/<site app>/handlers.js` (C151). One it cannot move stops it (C152): "
+            "define what it calls in the design's script and import again. Then `karni "
+            "migrate` and `karni test`: the page test covers every page. Change which "
+            "structures the map holds later? Import again before you edit the templates.",
             "Answer every decision in the map. A hand-picked list or flag: keep the value, "
             "remove its `decide` and add the field the decision names to that model's command. "
             "One a query derives (every project of this service, the newest three): delete the "
