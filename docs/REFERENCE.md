@@ -1759,6 +1759,30 @@ karni starters show [OPTIONS] GENRE
 | `GENRE` (required) |  | A starter's name (karni starters list), or blank. |
 | `--json` |  | Print the starter and its files as JSON. |
 
+#### `karni seo`
+
+Search-engine titles and descriptions of a public site (karni-site).
+
+```
+karni seo COMMAND [ARGS]...
+```
+
+##### `karni seo seed`
+
+Write a "Page titles and descriptions" row for every page that has none.
+
+The row comes from the title and description the page's template gives, so a client can change them in the admin. A page that has a row is never changed and a second run writes nothing. Like `karni seed` it writes unless you pass --dry-run. It wraps `manage.py karni_site_seo_seed` and needs karni-site.
+
+```
+karni seo seed [OPTIONS]
+```
+
+| Argument / option | Default | Description |
+| --- | --- | --- |
+| `--dry-run` |  | List the rows it would write and write nothing. |
+| `--docker/--no-docker` |  |  |
+| `--service` TEXT | `django` | Env: `KARNI_COMPOSE_SERVICE`. |
+
 ## Base classes
 
 The public names of the four packages a project builds on, from their `__all__`. *What you get* is read from the class itself: the fields and managers a model inherits, the attributes a viewset declares and the endpoints it serves, the admin hooks it overrides, a function's signature.
@@ -3094,6 +3118,7 @@ Every code Karni, its modules, the CLI, the agent rules and the ESLint plugin ca
 | [`SITE024`](errors.md#site024) | exception | A page fails while karni_site_seed renders it |
 | [`SITE025`](errors.md#site025) | warning | Blocks no template shows any more |
 | [`SITE026`](errors.md#site026) | check | KARNI_SITE_EDITOR_GRANTS adds a grant the editor role cannot give |
+| [`SITE027`](errors.md#site027) | warning | A migration or seed creates a menu item its seed template has |
 | [`STORE001`](errors.md#store001) | check | KARNI_STORAGE_PROVIDER names no preset |
 | [`STORE002`](errors.md#store002) | check | The storage provider has no credentials |
 | [`STORE003`](errors.md#store003) | check | The storage preset needs a value it does not have |

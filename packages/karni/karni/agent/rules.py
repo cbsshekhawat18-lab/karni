@@ -439,7 +439,12 @@ RULES: tuple[Rule, ...] = (
             "change are `{% editable %}` and `{% editable_image %}` blocks, navigation is "
             '`{% get_menu "<name>" as items %}` looped in the design\'s markup, and the '
             "site's name, logo and contact details are `site`: never hard-coded, and never "
-            "a model or template tag of the project's own. The site's runtime (these tags, "
+            "a model or template tag of the project's own. "
+            "A menu follows its seed template: add a link to a live site in the template's seed "
+            "(or in the admin), never in a data migration that creates the same MenuItem (the "
+            "link would show twice, SITE027). `karni seo seed` writes the missing page-title "
+            "rows from the templates. "
+            "The site's runtime (these tags, "
             "`{% ifactive %}`, `{% csp_hash %}`, the error pages, redirects) is the karni-site "
             "module, never project code. Views read content through each "
             "model's default manager (`Model.objects`, so model scopes apply and soft-deleted "
