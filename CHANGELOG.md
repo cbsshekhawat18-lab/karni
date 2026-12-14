@@ -255,6 +255,23 @@ apply codemods and list the manual steps. This file is the human summary.
   own cache folder** (`node_modules/.cache/shots`, or `KARNI_SHOTS`), not in a folder
   under the home directory.
 
+- **Fixed: `karni load` matches rows on a model's one unique field.** A model keyed by a
+  unique integer (`year = models.IntegerField(unique=True)`) and no `class Karni:
+  natural_key` failed with `E805`, because the natural key was looked for only among
+  slug, char and email fields and the load fell back to the primary key. A model's one
+  unique field of another type (`unique=True`, or a `UniqueConstraint` on that one field
+  without a condition other than the live-row one) is now its natural key, for loads,
+  imports and exports. A declared `natural_key` still wins. With two such fields and no
+  declaration nothing is guessed, and the load error names both and asks for the
+  declaration. `karni make model --natural-key <field>` writes `class Karni:
+  natural_key = "<field>"`, and child rows keyed by their position (`--key position
+  --order position` with one required foreign key, as `karni design analyze` prints for
+  child rows) get `LiveUniqueConstraint(fields=["<parent>", "position"])` in their `Meta`.
+  `karni design extract` writes a key read from the key field itself (`"key": {"from":
+  "field", "field": "year"}`) as that field's value (`2026`, not `"2026"`), and no longer
+  reports it as two values that disagree. See
+  [content loading](docs/content-loading.md#how-rows-are-matched).
+
 ## 0.7.0 (2026-11-26)
 
 - **Changed (experimental): `karni new --kind game` makes a game first.** Karni makes web

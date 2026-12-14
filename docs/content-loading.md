@@ -197,7 +197,10 @@ existing row or creates a new one. The key is, in order:
    [importer](import-export.md#hooks) uses.
 2. The model's [natural key](import-export.md#natural-keys):
    `class Karni: natural_key = "<field>"`, else the first unique slug, char
-   or email field (`slug`, `email`, `sku`).
+   or email field (`slug`, `email`, `sku`), else the model's one unique field
+   of another type (a `year` integer with `unique=True`). With two such
+   fields and no declaration the load names both and asks for the
+   declaration.
 3. The fields of the model's first unique constraint (`unique_together`, or
    a `UniqueConstraint` on fields), such as `(placement, service, position)`
    for `Slide` above. A nullable field in the key matches `null`.
@@ -263,6 +266,18 @@ key:
 When that rest is one integer field and a child row leaves it out, the
 child's position in the list is used, counted from 1. That is why the gallery
 rows above carry no `position`. Reordering the list reorders the gallery.
+
+`karni make model` writes that constraint for child rows keyed by their
+position: with `--key position --order position` and one required foreign
+key (the parent), the model gets `LiveUniqueConstraint(fields=["project",
+"position"])` in its `Meta`, unique among live rows, next to
+`Karni.import_key = "position"`. It is plain code in `models.py`: delete it
+if the rows may share a place, and the load still matches them by
+`import_key`. Two rows swap places in two saves through a free position,
+because the database refuses two live rows at one place in between.
+`--natural-key <field>` writes `class Karni: natural_key = "<field>"` for a
+top-level model, so rows and the relations that point at them are matched
+on that field (`--natural-key year`).
 
 `--prune` deletes the children of a listed parent that its list does not
 name, the way the model deletes (a `BaseModel` row is soft-deleted). A row
