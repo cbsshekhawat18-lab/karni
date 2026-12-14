@@ -272,6 +272,21 @@ apply codemods and list the manual steps. This file is the human summary.
   reports it as two values that disagree. See
   [content loading](docs/content-loading.md#how-rows-are-matched).
 
+- **Added (experimental): `karni design models` makes the models from the content map.**
+  The agent retyped every `karni make model` command `karni design analyze` printed, added
+  the fields of the decisions it kept with `--force`, and the models drifted from
+  `content/design-map.json`. `karni design models` prints one line per model and field
+  change, and `--apply` writes them through the `karni make model` generator (a top-level
+  model's key as `class Karni: natural_key`, a child's with a unique parent and position),
+  then makes and runs the migration (`--no-migrate` to skip). A second run changes nothing.
+  A field the map no longer has is removed only with `--allow-remove`, and a statement
+  changed by hand since it was generated is reported and kept:
+  `.karni/design-models.json` keeps a sha256 of each generated statement. Fields whose
+  decision is still open wait until it is answered. The `site-from-design` procedure and
+  analyze's next step use it: for the school design in the tests the steps between
+  analyze and extract go from 6 commands to 1. See
+  [models from the map](docs/design-content.md#models-from-the-map).
+
 ## 0.7.0 (2026-11-26)
 
 - **Changed (experimental): `karni new --kind game` makes a game first.** Karni makes web
