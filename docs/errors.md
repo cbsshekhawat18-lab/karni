@@ -5073,6 +5073,16 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 
 **Fix.** Write one of the values the message lists, or leave the option out for its default. docs/design-content.md#the-content-map describes each.
 
+<a id="c150"></a>
+
+### C150: The single-file design cannot be split
+
+*karni command* · from <code>karni import design &lt;file&gt;, karni new --design &lt;file&gt;, karni design analyze &lt;file&gt;</code>
+
+**Why Karni objects.** A single HTML file is a whole site when its pages are sibling elements with class "page" and an id (&lt;section class="page" id="about">), shown by a script that reads location.hash. The split writes a file per page, the images and the CSS and JavaScript into the project's design/ folder, and replaces only what an earlier split wrote there (design/.karni-split.json lists it). The file has no such pages, it lives inside design/, or design/ holds files of its own.
+
+**Fix.** Pass the folder of a multi-page design instead, move the file out of design/, or move the files design/ holds elsewhere. Then run the command again.
+
 <a id="c199"></a>
 
 ### C199: Internal error in karni

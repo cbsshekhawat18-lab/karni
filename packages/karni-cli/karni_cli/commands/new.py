@@ -344,15 +344,36 @@ def choose_staff_app(kind: str, staff_app: bool | None, *, ask: bool) -> bool:
 
 
 def _design_folder(design: Path) -> Path:
+    from karni_cli.design import single
+
+    if design.is_file() and single.is_single_file(design):
+        return design.resolve()  # split into the project's design/ once it is there
     if not design.is_dir():
         raise CliError(
-            f"{design} is not a directory. Pass the folder that holds the design's HTML pages "
+            f"{design} is not a directory or a single-file design. Pass the folder that holds "
+            "the design's HTML pages "
             "(index.html, about.html, ...).",
             code="C111",
         )
     if not any(path.suffix.lower() in (".html", ".htm") for path in design.rglob("*")):
         raise CliError(f"{design} has no .html page.", code="C111")
     return design.resolve()
+
+
+def _split_design(project: Path, design: Path) -> Path:
+    """A single-file design split into the project's design/ folder (a folder is as it is)."""
+    from karni_cli.design import single
+
+    if not design.is_file():
+        return design
+    try:
+        found = single.split_into(design, project)
+    except single.SplitError as exc:
+        raise CliError(str(exc), code="C150") from None
+    typer.echo(found.summary("design"))
+    for note in found.notes:
+        typer.echo(f"  - {note}")
+    return found.folder
 
 
 def _relative(path: Path, start: Path) -> str:
@@ -748,9 +769,11 @@ def new(
         None,
         "--design",
         help=(
-            "A designer's folder of static pages (index.html, css/, img/): the site is built "
-            "from it (karni design analyze, karni import design --editable), and the next steps "
-            "are the rest of the site-from-design procedure. Implies a kind with a site."
+            "A designer's folder of static pages (index.html, css/, img/), or a single-file "
+            "design (pages switched by #hash, split into the project's design/ first): the "
+            "site is built from it (karni design analyze, karni import design --editable), and "
+            "the next steps are the rest of the site-from-design procedure. Implies a kind with "
+            "a site."
         ),
     ),
     staff_app: bool | None = typer.Option(
@@ -901,6 +924,7 @@ def new(
     if not with_staff_app:
         shutil.rmtree(project / "frontend")
     if source is not None:
+        source = _split_design(project, source)
         _site_from_design(project, source, site_app)
     elif site:
         _make_site(project, site_app)

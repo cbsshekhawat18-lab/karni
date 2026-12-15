@@ -21,6 +21,7 @@ from typing import Any
 
 import typer
 
+from karni_cli.design import single
 from karni_cli.design.analyze import Analysis
 from karni_cli.design.analyze import analyze as run_analysis
 from karni_cli.design.extract import MapError, read_map
@@ -58,6 +59,14 @@ def _record() -> dict[str, Any]:
         if (folder / "manage.py").is_file():
             break
     return {}
+
+
+def _project_root() -> Path:
+    """The project the current folder is in (where manage.py is), else the current folder."""
+    for folder in (Path.cwd(), *Path.cwd().parents):
+        if (folder / "manage.py").is_file():
+            return folder
+    return Path.cwd()
 
 
 def _app_label(app: str | None, record: dict[str, Any]) -> str:
@@ -116,7 +125,13 @@ def analyze_design(
 
 @design_app.command("analyze")
 def analyze(
-    directory: Path = typer.Argument(..., help="The folder with the design's HTML pages."),
+    directory: Path = typer.Argument(
+        ...,
+        help=(
+            "The folder with the design's HTML pages, or a single-file design (pages switched "
+            "by #hash), split into the project's design/ folder first."
+        ),
+    ),
     app: str | None = typer.Option(
         None,
         "--app",
@@ -152,6 +167,15 @@ def analyze(
 
     Example: karni design analyze ../design --map content/design-map.json
     """
+    if directory.is_file():
+        project = _project_root()
+        try:
+            with single.folder_for(directory, project) as (folder, split):
+                assert split is not None
+                typer.echo(split.summary(_label(folder)))
+                directory = folder
+        except single.SplitError as exc:
+            raise CliError(str(exc), code="C150") from None
     source = _design_dir(directory)
     record = _record()
     analysis = analyze_design(

@@ -254,6 +254,18 @@ apply codemods and list the manual steps. This file is the human summary.
 - **Fixed: the browser tests of `@karni/game` keep their screenshots in the package's
   own cache folder** (`node_modules/.cache/shots`, or `KARNI_SHOTS`), not in a folder
   under the home directory.
+- **New: `karni import design` and `karni new --design` take a single-file design.** A
+  designer's one HTML file whose pages are `<section class="page" id="...">` switched by
+  `location.hash`, with its photos as `data:` URIs (in `<img src>`, in the CSS, or in a
+  script's map such as `var IMGS = {team: "data:..."}` with `<img data-img="team">`), is
+  split into the project's `design/` folder first: a file per page with `#page` links as
+  links to files, each page's title and description from the script's maps, the images as
+  files (one per distinct image), the styles as `css/site.css` and the scripts as
+  `js/site.js` without the page switching, and with each top-level statement that reaches
+  for one page's element guarded. Then the import reads that folder as before.
+  `karni design analyze <file>` splits the same way. `design/.karni-split.json` lists what
+  the split wrote, so the next version replaces only that. New code C150 when a file cannot
+  be split. See [A single-file design](docs/public-site.md#a-single-file-design).
 
 ## 0.7.0 (2026-11-26)
 
