@@ -10,6 +10,7 @@ from karni_cli.commands.beat import beat
 from karni_cli.commands.build import build
 from karni_cli.commands.check import check
 from karni_cli.commands.config import config_app
+from karni_cli.commands.content import content_app
 from karni_cli.commands.context import context
 from karni_cli.commands.createsuperuser import createsuperuser
 from karni_cli.commands.design import design_app
@@ -147,6 +148,8 @@ register_aliases(app)
 app.add_typer(import_app, name="import")
 # A design's content: `karni design analyze <dir>`, `karni design extract <dir> --map <file>`.
 app.add_typer(design_app, name="design")
+# A site's copy reviewed in a document: `karni content export --docx`, `karni content import FILE`.
+app.add_typer(content_app, name="content")
 
 
 def run() -> None:

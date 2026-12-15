@@ -429,6 +429,63 @@ or redirects). `KARNI_SITE_EDITOR_GRANTS = {"website.article:*": "all"}` in
 settings.py adds the project's own content to the role. The [module's README](https://github.com/cbsshekhawat18-lab/karni/tree/main/modules/karni-site)
 has the settings and every escape hatch.
 
+### Review the copy in a document (experimental)
+
+Clients review a site's copy in a word processor. `karni content export`
+writes every block a page shows to a document, and `karni content import`
+reads the reviewed document back as a change per block:
+
+```sh
+karni content export --docx -o review.docx      # or --md; --pages home,about for some pages
+karni content import review.docx --dry-run      # the words that change, per block
+karni content import review.docx --as owner@example.com   # applies them
+```
+
+The document has a heading per page and each block in the order its page
+shows it: a text as its words (bold, italic and links kept, the highlight
+as its marker, `==words==`), a picture as its file name and alt text. In
+the `.docx` each block is a box (a content control) whose hidden tag is its
+key, locked so that it cannot be deleted while its text stays editable. The
+reviewer types inside the box and never touches the key, so an edit cannot
+break it. The key is also printed in grey above each box, so the reviewer
+knows where the text is and a tool that drops the boxes still leaves the
+key next to its text. The file is a zip of XML parts, written and read with
+the standard library: no document library is needed.
+
+The export also records the text it gave each block. The import counts a
+block as changed by the reviewer only when the file differs from that
+record, so an edit made in the admin after the export is never undone. A
+block changed in the file and on the site since is left alone and printed
+(`SITE042`) until `--force`. The import also prints:
+
+- keys the site does not have, and exported blocks the file no longer has
+  (`SITE041`);
+- what is for a person (`SITE043`): a note written in a picture's box, a
+  comment, text outside every box. A picture pasted into a picture's box
+  becomes its new image;
+- a block whose HTML has markup the file cannot carry, which the new text
+  drops (`SITE046`), and a file that lost the record (`SITE044`).
+
+The reviewer's formatting is reduced to what a block keeps, tracked changes
+are read as accepted, and the new HTML is cleaned as an admin edit is. A
+text set back to the template's own text follows the template again.
+Without `--dry-run` the changes are written in one transaction, one history
+entry per block in one change batch named after the file, attributed to
+`--as`, and each page's cached blocks are cleared.
+
+A designer's new text and a staff edit can also meet. A block someone
+edited keeps their text when the template's text changes, and the new text
+waits beside it. *Page content* marks the block (*the design has newer
+text*, and a filter of that name), and `karni check` counts such blocks
+(`SITE045`). *Compare with the design* on the block shows the page's text,
+the design's newer text and the words that differ, and takes the design's
+text or keeps the page's. The list's action *Take the design's newer text*
+does it for many blocks.
+
+The functions behind the commands are importable for code of your own:
+`karni_site.review.export_document`, `write_docx`, `write_markdown`,
+`read_file`, `plan_import` and `apply_import`.
+
 ## The karni-site module
 
 A site app loads its runtime from the `karni-site` module
