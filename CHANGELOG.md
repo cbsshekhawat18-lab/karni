@@ -254,6 +254,13 @@ apply codemods and list the manual steps. This file is the human summary.
 - **Fixed: the browser tests of `@karni/game` keep their screenshots in the package's
   own cache folder** (`node_modules/.cache/shots`, or `KARNI_SHOTS`), not in a folder
   under the home directory.
+- **Fixed: `karni import design --editable` makes the links of a `<nav>` a menu when
+  a button, a dropdown or a heading sits beside them.** Before, those links became
+  one block with the links' markup inside it. The longest run of links that share one
+  markup is now a menu, and a link that differs keeps its text as a block of its own.
+  A menu is named from its navigation's `aria-label` or `id` (`main`, `giving`), not
+  `header-2`. A menu the last import named keeps its name, so the client's changes
+  to it stay.
 
 ## 0.7.0 (2026-11-26)
 

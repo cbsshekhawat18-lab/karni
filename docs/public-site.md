@@ -401,9 +401,18 @@ What the import marks:
   taken, and the report says so.
 - a navigation whose items share one markup (a list of links, nested lists
   for a submenu, or links side by side) becomes `{% get_menu %}` and a
-  loop, seeded from `templates/<app>/menus/<name>.html`. One whose items
-  differ keeps its markup and its link texts become blocks, and the report
-  says where. With `--map`, a list whose links are exactly one model's
+  loop, seeded from `templates/<app>/menus/<name>.html`. Links written
+  straight inside a `<nav>` beside a button and a dropdown, or after a
+  heading (`<nav><h3>Explore</h3><a>…</a><a>…</a></nav>`), become a menu
+  of their own: the longest run of links that share one markup, with the
+  button, the dropdown and the heading kept as written around it. A link
+  that differs (a "Give" button styled as a link) stays beside the menu,
+  its text a block. A menu is named from its navigation's `aria-label` or
+  `id` (`aria-label="Main navigation"` is `main`, `id="givingdrop"` is
+  `giving`), else from where it is (`header`, `footer-quick-links`). A
+  menu the last import named keeps that name, so the client's changes to
+  it stay. One whose items all differ keeps its markup and each link's
+  text becomes a block of its own, and the report says where. With `--map`, a list whose links are exactly one model's
   detail pages, each once and by its title (a footer's list of every
   treatment, or a submenu), is seeded as that model's rows, so a treatment
   the client adds appears in it by itself. The report names each one.
