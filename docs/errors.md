@@ -5073,6 +5073,16 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 
 **Fix.** Write one of the values the message lists, or leave the option out for its default. docs/design-content.md#the-content-map describes each.
 
+<a id="c153"></a>
+
+### C153: An attribute repeats a text the admin can change
+
+*karni command* · from `karni import design --editable (a report line per attribute, with its file and line)`
+
+**Why Karni objects.** A data attribute beside an editable text holds the same value: data-amount="25" on the button that shows $25, or data-copy="111900659" on the Copy button beside the number. The text is a block the client edits in the admin, the attribute is not, so after an edit the page shows one value and its script uses the other. Where the attribute sits outside the block and the block is plain text, the import writes the attribute from the block ({% filter striptags|cut:'$'|force_escape %}{% editable %}...{% endeditable %}{% endfilter %}), so an edit changes both, and the report says so.
+
+**Fix.** Where the report says the template derives it, nothing to do. Otherwise derive the attribute from the block in the template the same way, or have the script read the element's text instead of the attribute.
+
 <a id="c199"></a>
 
 ### C199: Internal error in karni
