@@ -50,6 +50,11 @@ def _lines(plan: site.SitePlan, needle: str) -> list[str]:
             "<span>Calle Mayor 5<br/>28013 Madrid<br>España</span>",
             ["Calle Mayor 5", "28013 Madrid", "España"],
         ),
+        ("<p>Flat 4, Rose Court, Easton 411001</p>", ["Flat 4", "Rose Court", "Easton 411001"]),
+        (
+            "<p>500 Market Street, Springfield, IL 62704</p>",
+            ["500 Market Street", "Springfield", "IL 62704"],
+        ),
     ],
 )
 def test_a_postal_address(markup: str, parts: list[str]) -> None:
@@ -66,6 +71,9 @@ def test_a_postal_address(markup: str, parts: list[str]) -> None:
         "<p>12 Harbour Street</p>",  # one part only
         "<p>Bread, cakes, coffee</p>",  # no number
         '<p>12 <a href="map.html">Harbour Street</a>, Easton</p>',  # other markup
+        "<p>Effective December 6, 2026</p>",  # a date
+        "<p>Last updated 3 March<br>2025</p>",  # a date and a year
+        "<p>Chapter 4, Section 12</p>",  # numbers and words: no street, no postcode
     ],
 )
 def test_text_that_is_not_an_address(markup: str) -> None:
@@ -118,4 +126,19 @@ def test_two_addresses_stay_text_and_the_report_says_so(tmp_path: Path) -> None:
     assert "show different addresses, so they stay text blocks" in note
     assert re.search(
         r"\{% editable \"[^\"]+\" %\}4 Mill Lane", plan.templates["templates/website/contact.html"]
+    )
+
+
+def test_a_date_beside_the_email_link_is_not_the_address(tmp_path: Path) -> None:
+    terms = (
+        "<h1>Privacy</h1><div><p>Effective December 6, 2026</p>"
+        '<a href="mailto:hello@bakehouse.example">hello@bakehouse.example</a></div>'
+    )
+    design = _design(tmp_path, footer="<p>Open daily</p>", contact=terms)
+    plan = site.plan(design, "website", editable=True)
+    assert not _lines(plan, "site.address")
+    assert 'address="' not in plan.templates["templates/website/base.html"]
+    assert re.search(
+        r"\{% editable \"[^\"]+\" %\}Effective December 6, 2026",
+        plan.templates["templates/website/contact.html"],
     )
