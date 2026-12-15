@@ -15,8 +15,11 @@ How it reads a design:
    values at paths and *collections*: structures repeated two or more times.
 2. **Detail pages.** Pages that one list links to item by item (each card
    to its own page), or the pages of one folder, that share a structure are
-   one model's detail pages. The values that differ between them are the
-   model's fields. What they share is the template.
+   one model's detail pages: the same values, and element trees at least
+   :data:`~karni_cli.design.scan.SAME_TREE` alike. The values that differ
+   between them are the model's fields. What they share is the template.
+   Pages alike only in their layout (a page hero, section heads) are
+   :class:`~karni_cli.design.sources.SharedLayout`: a page each, no model.
 3. **Sources.** A source is a list on a page, the set of a model's detail
    pages, or a list nested inside the items of another source (a project's
    gallery, the projects a service page shows).
@@ -41,18 +44,26 @@ How it reads a design:
    copy. Nested lists without images become JSON fields, nested lists with
    images child models. A structure found on several pages with different
    items each time (a slider) is one model with a ``page`` field.
+8. **Three items, or a pattern.** A list of one or two items is page copy,
+   unless it is questions and answers, news or story cards, or a page per
+   row. A form's ``<select>`` is a list staff manage
+   (:mod:`karni_cli.design.choices`).
+9. **Confidence.** Each model is scored (:mod:`karni_cli.design.confidence`),
+   and those below ``min_confidence`` are named, not proposed.
 
 The result is an :class:`Analysis`: the models with their fields, types and
 relations, ready-to-run ``karni make model`` commands, the decisions left to
 the agent, and a draft content map for ``karni design extract``.
 
 Override / escape hatch: the map is a file the agent edits (names, fields,
-selectors, keys), and :func:`analyze` takes ``classes=`` to swap the
-:class:`Namer` that names models and fields.
+selectors, keys), :func:`analyze` takes ``namer=`` to swap the :class:`Namer`
+that names models and fields, ``score=`` to swap the score and
+``min_confidence=`` to set the cut.
 """
 
 from __future__ import annotations
 
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Final
@@ -60,6 +71,9 @@ from typing import Any, Final
 from karni_cli.design.builder import (
     _Builder,
 )
+from karni_cli.design.choices import SCORE as CHOICE_SCORE
+from karni_cli.design.choices import ChoiceList, choice_lists
+from karni_cli.design.confidence import MIN_CONFIDENCE, MIN_ROWS, Confidence, score
 from karni_cli.design.proposal import (
     Decision,
     HighlightAdvice,
@@ -72,6 +86,7 @@ from karni_cli.design.proposal import (
 from karni_cli.design.scan import Hint, hints_of
 from karni_cli.design.sources import (
     Page,
+    SharedLayout,
     _scan_page,
     attr_key,
     build_sources,
@@ -83,7 +98,9 @@ from karni_cli.design.sources import (
 from karni_cli.design.values import HIGHLIGHT_MARKER
 
 __all__ = [
+    "MIN_CONFIDENCE",
     "Analysis",
+    "Confidence",
     "Model",
     "Namer",
     "analyze",
@@ -117,6 +134,13 @@ class Analysis:
     notes: list[str] = field(default_factory=list)
     #: How the site renders the words its fields highlight (``None``: no field does).
     highlight: HighlightAdvice | None = None
+    #: Proposals scored below ``min_confidence``: left out of the commands and the map.
+    low: list[Model] = field(default_factory=list)
+    min_confidence: float = MIN_CONFIDENCE
+    #: Pages a list or a folder groups that share only a layout: no model for them.
+    shared: list[SharedLayout] = field(default_factory=list)
+    #: The options of the forms' ``<select>`` lists, a model each (:mod:`.choices`).
+    choices: list[ChoiceList] = field(default_factory=list)
 
     def commands(self) -> list[str]:
         """``karni make model`` commands, each model after the models it points at."""
@@ -130,6 +154,7 @@ class Analysis:
         for model in later:
             tokens = [f.token for f in model.columns if not f.decide]
             lines.append(self._command(model, tokens) + " --force")
+        lines.extend(choices.command(self.app) for choices in self.choices)
         return lines
 
     def _command(self, model: Model, tokens: list[str]) -> str:
@@ -148,13 +173,28 @@ class Analysis:
             "design": self.design,
             "app": self.app,
             "pages": [page.path for page in self.pages],
-            "models": [_model_dict(model) for model in self.models],
+            "models": [
+                *(_model_dict(model) for model in self.models),
+                *(choices.to_dict() for choices in self.choices),
+            ],
             "decisions": [decision.to_dict() for decision in self.decisions],
             "page_copy": [
                 {"page": c.where, "items": c.step, "count": c.items, "reason": c.reason}
                 for c in self.page_copy
             ],
             "commands": self.commands(),
+            "min_confidence": self.min_confidence,
+            "low_confidence": [
+                {"name": model.name, **_confidence(model).to_dict()} for model in self.low
+            ],
+            "shared_layout": [
+                {
+                    "pages": [page.path for page in shared.pages],
+                    "sections": shared.sections,
+                    "likeness": round(shared.likeness, 2),
+                }
+                for shared in self.shared
+            ],
             "highlight": self.highlight.to_dict() if self.highlight is not None else None,
             "notes": list(self.notes),
             "map": self.draft_map(),
@@ -167,20 +207,40 @@ class Analysis:
             "design": design if design is not None else self.design,
             "app": self.app,
             "marker": HIGHLIGHT_MARKER,
-            "models": [_model_map(model) for model in self.models],
+            "models": [
+                *(_model_map(model) for model in self.models),
+                *(choices.map_entry() for choices in self.choices),
+            ],
         }
 
     def render(self) -> str:
         """The analysis for a person: models with fields and examples, decisions, commands."""
         lines = [
             (
-                f"Design {self.design}: {len(self.pages)} page(s), {len(self.models)} model(s) "
+                f"Design {self.design}: {len(self.pages)} page(s), "
+                f"{len(self.models) + len(self.choices)} model(s) "
                 "proposed from the markup."
             )
         ]
+        if self.shared:
+            lines.append(
+                "Shared layout, no model (a page each, on one base template): "
+                + "; ".join(shared.line() for shared in self.shared)
+                + "."
+            )
         for model in self.models:
             lines.append("")
             lines.extend(_render_model(model))
+        for choices in self.choices:
+            lines.append("")
+            lines.extend(choices.render())
+        if self.low:
+            listed = ", ".join(f"{m.name} {_confidence(m).score:.2f}" for m in self.low)
+            lines.append("")
+            lines.append(
+                f"Below confidence {self.min_confidence:g}, not proposed: {listed} "
+                "(--min-confidence 0 shows them)."
+            )
         if self.decisions:
             lines.append("")
             lines.append(f"Decide ({len(self.decisions)}), the markup cannot tell:")
@@ -213,6 +273,7 @@ def _model_dict(model: Model) -> dict[str, Any]:
         "kind": model.kind,
         "rows": model.rows,
         "parent": model.parent.name if model.parent is not None else None,
+        "confidence": _confidence(model).to_dict(),
         "detail_pages": [page.path for page in model.family.pages] if model.family else [],
         "shown_on": sorted({page.path for source in model.sources for page in source.pages}),
         "fields": [
@@ -239,7 +300,11 @@ def _render_model(model: Model) -> list[str]:
         "child": f", rows of {model.parent.name if model.parent else '?'}",
         "pages": ", a list per page",
     }.get(model.kind, "")
-    lines = [f"{model.name}: {model.rows} row(s){kind}, on {shown}"]
+    confidence = _confidence(model)
+    lines = [
+        f"{model.name}: {model.rows} row(s){kind}, on {shown}, confidence {confidence.score:.2f}"
+    ]
+    lines.append(f"  why: {confidence.line()}")
     if model.family is not None:
         lines.append(
             f"  detail pages: {len(model.family.pages)} ({model.family.pages[0].path}, ...)"
@@ -263,7 +328,7 @@ def _render_model(model: Model) -> list[str]:
 
 
 def _model_map(model: Model) -> dict[str, Any]:
-    entry: dict[str, Any] = {"name": model.name}
+    entry: dict[str, Any] = {"name": model.name, "confidence": _confidence(model).score}
     if model.parent is not None:
         entry["parent"] = model.parent.name
         entry["accessor"] = model.accessor
@@ -322,6 +387,68 @@ def _model_map(model: Model) -> dict[str, Any]:
     return entry
 
 
+def _confidence(model: Model) -> Confidence:
+    return model.confidence if model.confidence is not None else score(model)
+
+
+def _remove(builder: _Builder, models: list[Model]) -> list[Model]:
+    """Take ``models`` out with their child models, and the fields and decisions that
+    point at them. The models taken out, children included."""
+    gone = list(models)
+    grown = True
+    while grown:  # a child model goes with its parent
+        extra = [m for m in builder.models if m.parent in gone and m not in gone]
+        gone.extend(extra)
+        grown = bool(extra)
+    if not gone:
+        return []
+    names = {m.name for m in gone}
+    builder.models = [m for m in builder.models if m not in gone]
+    dropped: set[tuple[str, str]] = set()
+    for model in builder.models:
+        for f in model.fields:
+            if f.target in gone:
+                dropped.add((model.name, f.name))
+        model.fields = [f for f in model.fields if f.target not in gone]
+    builder.decisions = [
+        d for d in builder.decisions if d.model not in names and (d.model, d.field) not in dropped
+    ]
+    return gone
+
+
+def _too_few(builder: _Builder) -> None:
+    """A list of one or two items is page copy, unless a known pattern or a page per row
+    shows it is a model (:data:`karni_cli.design.confidence.MIN_ROWS`)."""
+    few = [
+        m
+        for m in builder.models
+        if m.kind != "child" and m.family is None and not m.pattern and m.rows < MIN_ROWS
+    ]
+    for model in _remove(builder, few):
+        if model.kind == "child":
+            continue
+        for source in model.sources:
+            if source.kind != "detail":
+                builder.page_copy.append(
+                    PageCopy(
+                        source.page.path,
+                        source.step,
+                        len(source.entries),
+                        f"{model.rows} item(s): a model needs {MIN_ROWS} or more",
+                        source,
+                    )
+                )
+
+
+def _drop_low(
+    builder: _Builder, scorer: Callable[[Model, Sequence[Model]], Confidence], minimum: float
+) -> list[Model]:
+    """Score every model, and take out those below ``minimum`` with what depends on them."""
+    for model in builder.models:
+        model.confidence = scorer(model, builder.models)
+    return _remove(builder, [m for m in builder.models if _confidence(m).score < minimum])
+
+
 def analyze(
     design: Path,
     app: str,
@@ -329,17 +456,25 @@ def analyze(
     namer: Namer | None = None,
     label: str | None = None,
     highlight: str | None = None,
+    min_confidence: float = MIN_CONFIDENCE,
+    score: Callable[[Model, Sequence[Model]], Confidence] = score,
 ) -> Analysis:
     """Analyze the design folder ``design`` for models in ``app`` (see the module docstring).
 
     ``highlight`` is the markup ``KARNI_SITE_HIGHLIGHT`` already renders
     (``span.accent``), when ``karni import design --editable`` recorded one: the
     advice then names it instead of proposing a setting.
+
+    Each model gets a :class:`Confidence` from ``score``
+    (:func:`karni_cli.design.confidence.score` by default). Those below
+    ``min_confidence`` go to :attr:`Analysis.low` instead of the models, with
+    their child models and the fields that point at them.
     """
     pages, mapped = read_design(design, app)
     for page in pages:
         page.found = _scan_page(page)
-    families = find_families(pages, mapped)
+    shared: list[SharedLayout] = []
+    families = find_families(pages, mapped, shared)
     for family in families:
         hints: set[Hint] = set()
         for page in family.pages:
@@ -349,6 +484,16 @@ def analyze(
     sources = build_sources(pages, families)
     builder = _Builder(pages, sources, mapped, namer or Namer(), app, configured=highlight)
     builder.run()
+    _too_few(builder)
+    low = _drop_low(builder, score, min_confidence)
+    choices = (
+        choice_lists(
+            [(page.path, page.doc.root, page.text) for page in pages],
+            {model.name for model in [*builder.models, *low]},
+        )
+        if CHOICE_SCORE >= min_confidence
+        else []
+    )
     return Analysis(
         label if label is not None else str(design),
         app,
@@ -358,4 +503,8 @@ def analyze(
         builder.page_copy,
         builder.notes,
         builder.highlight,
+        low,
+        min_confidence,
+        shared,
+        choices,
     )

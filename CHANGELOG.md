@@ -254,6 +254,32 @@ apply codemods and list the manual steps. This file is the human summary.
 - **Fixed: the browser tests of `@karni/game` keep their screenshots in the package's
   own cache folder** (`node_modules/.cache/shots`, or `KARNI_SHOTS`), not in a folder
   under the home directory.
+- **Fixed: `karni design analyze` proposed a model for inner pages that only share a
+  layout.** A page hero and section heads made a charity site's support, volunteer and
+  contact pages "detail pages" of one model, with a yes/no field for each section a page
+  has. Detail pages now also need element trees at least 70% alike, and pages that share
+  only a layout are named on one line ("Shared layout, no model"). Page sections that
+  share a head and hold different things (a `<section>` or a `div.section`) are no list
+  either. A yes/no field is proposed only for a short badge in a `<span>` ("New",
+  "Vegan"): a paragraph, heading or block some items have is an optional field.
+- **Changed: `karni design analyze` names models from their content and proposes them
+  for three items or a known pattern.** A layout class (`clear`, `row3`, `sec`) never
+  names a model, so `Clear`, `Clear2` and a bare `Item` are gone: the list's class, a
+  strip of pictures (`Photo`), the short heading before the list or the page names it.
+  A list of one or two items is page copy, unless it is questions and answers
+  (`<details><summary>`: a `Faq` model with `question` and `answer`), news or story
+  cards (an `<article>` with a heading, a picture and text), or a page per row. A
+  form's `<select>` options are proposed as a list staff manage (`name`, `slug`,
+  `position`, read from the design's options). Table rows of a label and a value are
+  named `...Fact`. `news` stays `news` (`News`, not `New`).
+- **Added (experimental): a confidence for every model `karni design analyze`
+  proposes, and `--min-confidence`.** Each model gets a score from 0 to 1 with its
+  reasons on one line (how alike its rows are, how many rows, how many fields vary).
+  Models below `--min-confidence` (default 0.5) stay out of the commands and the map,
+  with their child models and the fields that point at them, and are named on one
+  line. The map records `"confidence"` per model, and `--json` adds `min_confidence`,
+  `low_confidence` and `shared_layout`. `analyze(score=...)` replaces the score. A
+  test fixture holds an invented charity site with the structure of the real ones.
 
 ## 0.7.0 (2026-11-26)
 
