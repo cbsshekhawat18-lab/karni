@@ -371,7 +371,16 @@ What the import marks:
   Its key is the page, the section and the first words:
   `home.hero.bread_worth_the_walk`, or `shared.footer.opening_hours` for
   what every page shares. A text that is exactly the site's name becomes
-  `{{ site.name }}`.
+  `{{ site.name }}`. The texts of a `<select>`'s options are blocks too,
+  their `value`s stay as written.
+- a `data-` attribute beside a block that repeats its text
+  (`data-amount="25"` on the button that shows `$25`, `data-copy` on the
+  Copy button beside the account number) is reported as C153: after an
+  edit in the admin the page would show one value and its script use the
+  other. Where the attribute is outside the block and the block is plain
+  text, the template writes the attribute from the block, less the
+  characters it leaves out (`{% filter striptags|cut:'$'|force_escape %}`
+  around the block), so an edit changes both, and the report says so.
 - each `<img>` and `<picture>`, and each image in a `style` attribute,
   becomes an image block. The image in the header or footer that links home
   (or is named like a logo) is the site's logo, and the first

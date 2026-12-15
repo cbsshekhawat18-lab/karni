@@ -127,6 +127,24 @@ def _calls() -> list[tuple[str, int, str | None]]:
     return found
 
 
+def _report_codes() -> set[str]:
+    """Codes a command reports without stopping: module constants named ``*_CODE``."""
+    found: set[str] = set()
+    for path in sorted(PACKAGE.rglob("*.py")):
+        if any(part.startswith("_") for part in path.relative_to(PACKAGE).parts[:-1]):
+            continue
+        for node in ast.parse(path.read_text(encoding="utf-8")).body:
+            if (
+                isinstance(node, ast.Assign | ast.AnnAssign)
+                and isinstance(node.value, ast.Constant)
+                and isinstance(node.value.value, str)
+            ):
+                targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+                if any(isinstance(t, ast.Name) and t.id.endswith("_CODE") for t in targets):
+                    found.add(node.value.value)
+    return found
+
+
 def test_every_cli_error_carries_a_registered_code() -> None:
     calls = _calls()
     assert len(calls) > 100
@@ -145,7 +163,7 @@ def test_every_cli_code_is_used() -> None:
 
     # karni spec validate reports its codes as issues, not CliErrors (tests/test_spec.py
     # produces each one).
-    used = {code for _, _, code in _calls()} | set(iter_codes())
+    used = {code for _, _, code in _calls()} | set(iter_codes()) | _report_codes()
     unused = [code.code for code in errorcodes.CODES if code.code not in used]
     assert not unused, f"retire or use: {unused}"
 

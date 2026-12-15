@@ -1214,7 +1214,8 @@ PROCEDURES: tuple[Procedure, ...] = (
             "reads into rows: the loops render that from the rows, never from blocks. The "
             "report names each `<form>`. Then `karni migrate` and `karni test`: the page test "
             "covers every page. Change which structures the map holds later? Import again "
-            "before you edit the templates.",
+            "before you edit the templates. A C153 line the import could not fix names an "
+            "attribute that repeats an editable text: derive it from the block in the template.",
             "Answer every decision in the map. A hand-picked list or flag: keep the value, "
             "remove its `decide` and add the field the decision names to that model's command. "
             "One a query derives (every project of this service, the newest three): delete the "

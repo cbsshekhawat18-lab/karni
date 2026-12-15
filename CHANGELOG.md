@@ -254,6 +254,12 @@ apply codemods and list the manual steps. This file is the human summary.
 - **Fixed: the browser tests of `@karni/game` keep their screenshots in the package's
   own cache folder** (`node_modules/.cache/shots`, or `KARNI_SHOTS`), not in a folder
   under the home directory.
+- **Fixed: `karni import design --editable` leaves no visible text out of the admin.**
+  The texts of a `<select>`'s options are blocks. A `data-` attribute that repeats
+  a block's text (`data-amount="25"` on the button that shows `$25`) is reported
+  as C153, because after an edit in the admin the script would use the old value.
+  Where it can, the import writes the attribute from the block in the template,
+  so an edit changes both.
 
 ## 0.7.0 (2026-11-26)
 

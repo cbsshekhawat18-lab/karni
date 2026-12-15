@@ -3148,6 +3148,7 @@ Every code Karni, its modules, the CLI, the agent rules and the ESLint plugin ca
 | [`C141`](errors.md#c141) | cli | The table or view is not in the database |
 | [`C142`](errors.md#c142) | cli | These options do not go with --external |
 | [`C124`](errors.md#c124) | cli | A content map option has a value extract does not know |
+| [`C153`](errors.md#c153) | cli | An attribute repeats a text the admin can change |
 | [`C199`](errors.md#c199) | cli | Internal error in karni |
 | [`C201`](errors.md#c201) | cli | karni upgrade needs a clean git work tree |
 | [`C202`](errors.md#c202) | cli | karni upgrade does not downgrade |
