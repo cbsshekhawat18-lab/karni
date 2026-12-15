@@ -254,6 +254,16 @@ apply codemods and list the manual steps. This file is the human summary.
 - **Fixed: the browser tests of `@karni/game` keep their screenshots in the package's
   own cache folder** (`node_modules/.cache/shots`, or `KARNI_SHOTS`), not in a folder
   under the home directory.
+- **Fixed: a design given from a temporary folder left a path that broke the next
+  import.** `karni new --here --design /tmp/x` recorded `../../../../tmp/x` in
+  `.karni/design.json` and in the content map. `karni import design` and `karni new
+  --design` now copy the design into the project's `design/` folder and record
+  `design` (the map records `../design`), so a re-import runs from the copy. The copy
+  leaves out `.git`, `node_modules` and the like and any file over 20 MB, and the
+  report says what it copied and what it left out. Nothing is copied when the folder
+  is `design/` already. `--no-copy-design` keeps the folder where it is and records
+  its absolute path, and `karni design analyze --map` writes an absolute path for a
+  folder outside the project.
 
 ## 0.7.0 (2026-11-26)
 

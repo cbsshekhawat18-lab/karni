@@ -43,7 +43,7 @@ Every kind has the API, the admin, PostgreSQL, Redis, Celery, the security defau
 
 A game (--kind game) is the game first: the game in game/&lt;slug&gt;/ on @karni/game, served at /play/&lt;slug&gt;/, its server on karni-game, and no staff app unless --staff-app. An app+game (--kind app+game) is an app with the game on one of its pages.
 
-With --design, the site is built from a designer's pages, and the next steps say what is left: the models, the real content and the loops (karni rules --procedure site-from-design).
+With --design, the site is built from a designer's pages, and the next steps say what is left: the models, the real content and the loops (karni rules --procedure site-from-design). The design is copied into the project's design/ folder first, and the project records design, so a re-import runs from the copy (--no-copy-design keeps it where it is).
 
 With --recipe, the app starts from a recipe's karni.yaml, and karni build makes it: the models and the API, the recipe's own domain code, seeds and tests, the migrations, demo data, the tests and karni check.
 
@@ -94,6 +94,7 @@ karni new [OPTIONS] NAME
 | `--domain` TEXT | `example.com` | Production domain for Caddy |
 | `--kind` TEXT |  | What the project is: site (a public website the client edits in the admin), app (an API and a React app for signed-in users), site+app, game (a game first, in game/&lt;slug&gt;/ and served at /play/&lt;slug&gt;/, on karni-game and @karni/game, with the admin and no staff app), or app+game (an app with a game on one of its pages). Asked when run in a terminal, else app (site with --design). |
 | `--design` PATH |  | A designer's folder of static pages (index.html, css/, img/): the site is built from it (karni design analyze, karni import design --editable), and the next steps are the rest of the site-from-design procedure. Implies a kind with a site. |
+| `--copy-design/--no-copy-design` | on | With --design: copy the design into the project's design/ folder and record design, so the project keeps it (no .git, node_modules or file over 20 MB). --no-copy-design leaves it where it is and records its absolute path. |
 | `--staff-app/--no-staff-app` |  | The React staff app in frontend/. An app always has it. A site has it unless --no-staff-app, and then staff work in the admin. A game has it only with --staff-app. |
 | `--site-app` TEXT | `website` | The label of the site app a kind with a site gets. |
 | `--here` |  | Write the project into the current folder, which must be empty (version control and editor files may be there), instead of a new folder under it. |
@@ -1308,6 +1309,8 @@ With --editable, every text becomes a block (`{% editable %}`), every image `{% 
 
 Writes .karni/design.json. A second run with a new version of the design reports the changes and keeps every file the project edited since, and every block keeps its key.
 
+The design is copied into the project's design/ folder first (without .git, node_modules and files over 20 MB), and the record names design, so the next import runs from the copy: karni import design design. Nothing is copied when the folder is design/ already. --no-copy-design keeps the folder where it is and records its absolute path.
+
 With --map content/design-map.json (karni design analyze --map writes it), the content the map reads into rows gets no blocks: the cards, detail pages and galleries that become models are rendered from the rows, and the client edits the rows in the admin.
 
 ```
@@ -1323,6 +1326,7 @@ karni import design [OPTIONS] DIRECTORY
 | `--dry-run` |  | Print the files and diff it would write, but write nothing. |
 | `--editable/--no-editable` |  | Make every text, image, menu and contact detail editable in the admin (karni-site blocks, menus and site settings). Remembered for later imports. |
 | `--map` PATH |  | The content map from karni design analyze --map: with --editable, the content it reads into rows (cards, detail pages, galleries) gets no blocks, because the templates render it from the rows. Remembered for later imports. |
+| `--copy-design/--no-copy-design` | on | Copy the design into the project's design/ folder and record that (the default), so a later import runs from the copy. --no-copy-design records the folder's absolute path instead. |
 
 ### `karni design`
 

@@ -74,6 +74,8 @@ import typer
 from karni_cli import agent_data, kinds, scaffold, starters
 from karni_cli.adapters import MODULES_DIR, sync
 from karni_cli.brand import print_mark
+from karni_cli.design.folder import copy_design as copy_design_folder
+from karni_cli.design.folder import design_label
 from karni_cli.generators import deploy
 from karni_cli.generators.naming import require_snake
 from karni_cli.project import CliError
@@ -355,6 +357,26 @@ def _design_folder(design: Path) -> Path:
     return design.resolve()
 
 
+def _copy_design(source: Path, project: Path) -> Path:
+    """The design copied into ``project/design/`` (:mod:`karni_cli.design.folder`)."""
+    try:
+        copied = copy_design_folder(source, project)
+    except ValueError as exc:
+        raise CliError(str(exc), code="C111") from None
+    typer.echo("")
+    for line in copied.lines():
+        typer.echo(line)
+    return copied.folder
+
+
+def _check_copy(source: Path, project: Path) -> None:
+    """Stop before writing anything when the design cannot be copied into the project."""
+    try:
+        copy_design_folder(source, project, dry_run=True)
+    except ValueError as exc:
+        raise CliError(str(exc), code="C111") from None
+
+
 def _relative(path: Path, start: Path) -> str:
     return Path(os.path.relpath(path, start)).as_posix()
 
@@ -403,10 +425,12 @@ def _site_from_design(project: Path, design: Path, site_app: str) -> None:
     from karni_cli.commands.design import analyze_design
     from karni_cli.generators.core import Workspace
 
-    label = _relative(design, project)
+    label = design_label(design, project)
     typer.echo("")
     typer.echo(f"$ karni design analyze {label} --app {site_app} --map {CONTENT_MAP.as_posix()}")
-    analysis = analyze_design(design, site_app, map_file=project / CONTENT_MAP, label=label)
+    analysis = analyze_design(
+        design, site_app, map_file=project / CONTENT_MAP, label=label, project=project
+    )
     typer.echo("")
     typer.echo(
         f"$ karni import design {label} --app {site_app} --editable --map {CONTENT_MAP.as_posix()}"
@@ -418,6 +442,7 @@ def _site_from_design(project: Path, design: Path, site_app: str) -> None:
         editable=True,
         content_map=project / CONTENT_MAP,
         guidance=False,
+        copy_design=False,  # new copied it already, or was told not to
     )
     record_site_guidance(project)
     typer.echo("")
@@ -511,12 +536,12 @@ def _procedure_lines(project: Path, design: Path, site_app: str) -> list[str]:
     found = agent_data.load(project).procedure(PROCEDURE)
     if found is None:  # an older karni in the project: point at the command instead
         return [f"  karni rules --procedure {PROCEDURE}"]
-    design_label = _relative(design, project)
+    label = design_label(design, project)
     lines = []
     for number, step in enumerate(found["steps"], start=1):
         if number == 1 or number in DONE_STEPS:
             continue
-        text = str(step).replace("<design folder>", design_label).replace("<site app>", site_app)
+        text = str(step).replace("<design folder>", label).replace("<site app>", site_app)
         lines.append(f"  {number}. {text}")
     return lines
 
@@ -753,6 +778,15 @@ def new(
             "are the rest of the site-from-design procedure. Implies a kind with a site."
         ),
     ),
+    copy_design: bool = typer.Option(
+        True,
+        "--copy-design/--no-copy-design",
+        help=(
+            "With --design: copy the design into the project's design/ folder and record "
+            "design, so the project keeps it (no .git, node_modules or file over 20 MB). "
+            "--no-copy-design leaves it where it is and records its absolute path."
+        ),
+    ),
     staff_app: bool | None = typer.Option(
         None,
         "--staff-app/--no-staff-app",
@@ -819,7 +853,9 @@ def new(
 
     With --design, the site is built from a designer's pages, and the next
     steps say what is left: the models, the real content and the loops
-    (karni rules --procedure site-from-design).
+    (karni rules --procedure site-from-design). The design is copied into
+    the project's design/ folder first, and the project records design, so a
+    re-import runs from the copy (--no-copy-design keeps it where it is).
 
     With --recipe, the app starts from a recipe's karni.yaml,
     and karni build makes it: the models and the API, the recipe's own
@@ -877,6 +913,8 @@ def new(
     print_mark()
     template = resolve_template()
     project = output_dir if here else output_dir / slug
+    if source is not None and copy_design:
+        _check_copy(source, project)
     ui_source = scaffold.resolve_ui_source_for(project) if with_staff_app else None
     if ui_source is not None:
         prepare_ui_source(ui_source)
@@ -901,6 +939,8 @@ def new(
     if not with_staff_app:
         shutil.rmtree(project / "frontend")
     if source is not None:
+        if copy_design:
+            source = _copy_design(source, project)
         _site_from_design(project, source, site_app)
     elif site:
         _make_site(project, site_app)

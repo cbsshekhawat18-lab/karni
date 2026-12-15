@@ -243,6 +243,11 @@ docs = [
 # Parameters and fields of stable karni-ai names: no entry point of their own to mark.
 marks = []
 
+[[feature]]
+name = "The design folder"
+docs = ["docs/public-site.md#the-design-folder"]
+marks = ["packages/karni-cli/karni_cli/design/folder.py"]
+
 [[allow]]
 path = "*"
 line = '''["']experimental["']'''
