@@ -109,6 +109,11 @@ marks = [
 ]
 
 [[feature]]
+name = "Content review in a document"
+docs = ["docs/public-site.md#review-the-copy-in-a-document-experimental"]
+marks = ["modules/karni-site/karni_site/review/__init__.py"]
+
+[[feature]]
 name = "People"
 docs = ["docs/people.md"]
 marks = ["packages/karni/karni/people/__init__.py"]

@@ -794,6 +794,66 @@ karni load [OPTIONS] [ARGS...]
 | `--docker/--no-docker` |  |  |
 | `--service` TEXT | `django` | Env: `KARNI_COMPOSE_SERVICE`. |
 
+#### `karni content`
+
+The site's text and pictures out to a document a client edits, and back as changes.
+
+```
+karni content COMMAND [ARGS]...
+```
+
+##### `karni content export`
+
+Write every editable text and picture of every page to a file a client edits.
+
+It wraps `manage.py karni_site_content_export`. Page by page, in the order the pages were first rendered, each block in the order its page shows it: a text as its words (bold, italic and links kept, the highlight as its marker), a picture as its file name and alt text. In the .docx each block is a locked box whose hidden tag is its key, with the key in grey above it, so editing the text cannot break the key. The file also records the text each block was given, so the import tells the reviewer's changes from edits made on the site since.
+
+Example:
+
+```sh
+karni content export --docx -o review.docx
+```
+
+```
+karni content export [OPTIONS]
+```
+
+| Argument / option | Default | Description |
+| --- | --- | --- |
+| `--docx` |  | A Word document (the default). |
+| `--md` |  | Markdown. |
+| `--output`, `-o` TEXT |  | The file to write (default: content-review-DATE.docx). |
+| `--pages` TEXT |  | Only these pages: home,about. |
+| `--force` |  | Replace a file that is there. |
+| `--docker/--no-docker` |  |  |
+| `--service` TEXT | `django` | Env: `KARNI_COMPOSE_SERVICE`. |
+
+##### `karni content import`
+
+Read a reviewed file back: a change per block, applied without --dry-run.
+
+It wraps `manage.py karni_site_content_import FILE`. It prints each block the reviewer changed with the words that differ ([-old-]{+new+}), keys the site does not have (SITE041), blocks changed on the site since the export (SITE042, left alone unless --force) and notes for a person: a note in a picture's box, a comment, text outside the boxes (SITE043). Formatting is reduced to what a block keeps and the HTML is cleaned. A picture pasted into a picture's box becomes its new image. Without --dry-run the changes are written in one transaction, one history entry per block, and each page's cache is cleared.
+
+Example:
+
+```sh
+karni content import review.docx --dry-run
+```
+
+```
+karni content import [OPTIONS] FILE
+```
+
+| Argument / option | Default | Description |
+| --- | --- | --- |
+| `FILE` (required) |  | The reviewed .docx or .md file. |
+| `--dry-run` |  | Print the changes, write nothing. |
+| `--force` |  | Take the file's text even where the site changed since the export. |
+| `--as` TEXT |  | Record this user (email, username or pk) as the author. |
+| `--json` |  | Print the plan as JSON. |
+| `--docker/--no-docker` |  |  |
+| `--service` TEXT | `django` | Env: `KARNI_COMPOSE_SERVICE`. |
+
 #### `karni sync-roles`
 
 Create or update the roles KARNI_ROLES declares.
@@ -3094,6 +3154,13 @@ Every code Karni, its modules, the CLI, the agent rules and the ESLint plugin ca
 | [`SITE024`](errors.md#site024) | exception | A page fails while karni_site_seed renders it |
 | [`SITE025`](errors.md#site025) | warning | Blocks no template shows any more |
 | [`SITE026`](errors.md#site026) | check | KARNI_SITE_EDITOR_GRANTS adds a grant the editor role cannot give |
+| [`SITE040`](errors.md#site040) | exception | A review file cannot be written or read |
+| [`SITE041`](errors.md#site041) | warning | The review file and the site have different blocks |
+| [`SITE042`](errors.md#site042) | warning | A block changed in the review file and on the site since the export |
+| [`SITE043`](errors.md#site043) | warning | The review file has notes for a person |
+| [`SITE044`](errors.md#site044) | warning | The review file lost the record of the export |
+| [`SITE045`](errors.md#site045) | warning | The design has newer text than a staff edit |
+| [`SITE046`](errors.md#site046) | warning | A reviewed block loses markup the review file cannot carry |
 | [`STORE001`](errors.md#store001) | check | KARNI_STORAGE_PROVIDER names no preset |
 | [`STORE002`](errors.md#store002) | check | The storage provider has no credentials |
 | [`STORE003`](errors.md#store003) | check | The storage preset needs a value it does not have |

@@ -5,7 +5,9 @@ A block is looked up by key. Its page's blocks are one cache entry
 blocks costs one cache read. A key the database does not hold yet is
 stored from the template's default on its first render. A block nobody
 changed follows the template: when the template's default changes, the
-stored default changes with it. A block someone changed keeps their text.
+stored default changes with it. A block someone changed keeps their text,
+and a new template text waits beside it (``Block.newer_html``) for staff to
+compare and take in the admin ("the design has newer text", ``SITE045``).
 
 Rendering never fails because of the database: when it cannot be read, the
 template's default is shown and the error logged (logger ``karni_site``).
@@ -53,6 +55,8 @@ class Stored:
     default_src: str
     #: The uploaded file's name in its storage: its smaller copies are found by it.
     image_name: str = ""
+    #: The template's text when it changed after an edit (``Block.newer_html``).
+    newer_html: str = ""
 
     @property
     def text_edited(self) -> bool:
@@ -81,6 +85,7 @@ def _stored(block: Any) -> Stored:
         default_alt=block.default_alt,
         default_src=block.default_src,
         image_name=str(block.image.name or "") if block.image else "",
+        newer_html=block.newer_html,
     )
 
 
@@ -148,6 +153,23 @@ def _follow(key: str, **values: Any) -> Any:
     return block
 
 
+def _newer(stored: Stored, default: str) -> dict[str, str] | None:
+    """What an edited block stores when the template's text is ``default``, or ``None``.
+
+    The edit stays. A template text other than the one the edit was made on
+    waits in ``newer_html`` (the admin's "the design has newer text"); the
+    template back at that text clears it; an edit that equals the template's
+    new text makes the block follow the template again.
+    """
+    if default == stored.default_html:
+        return {"newer_html": ""} if stored.newer_html else None
+    if default == stored.html:
+        return {"default_html": default, "newer_html": ""}
+    if default != stored.newer_html:
+        return {"newer_html": default}
+    return None
+
+
 def text(key: str, default: str, request: Any = None) -> str:
     """The HTML a text block shows: the edited text, else the template's ``default``."""
     from karni_site.models import Block
@@ -169,10 +191,17 @@ def text(key: str, default: str, request: Any = None) -> str:
             return default
         if not stored.text_edited:
             if default != stored.default_html and _seeding():
-                followed = _follow(key, html=default, default_html=default)
+                followed = _follow(key, html=default, default_html=default, newer_html="")
                 if followed is not None:
                     blocks[key] = _stored(followed)
             return default
+        newer = _newer(stored, default)
+        if newer is not None and _seeding():
+            followed = _follow(key, **newer)
+            if followed is not None:
+                blocks[key] = _stored(followed)
+                if not followed.edited:
+                    return default
         return stored.html
     except DatabaseError:
         logger.exception("karni_site: block %s could not be read, the default is shown", key)
