@@ -417,6 +417,7 @@ def render_model_body(
     resolve: dict[str, RelationTarget],
     line_length: int,
     protect: bool = False,
+    plain: bool = False,
 ) -> Rendered:
     """Field lines (indented four spaces) for ``model`` in ``app_label``.
 
@@ -425,10 +426,13 @@ def render_model_body(
     :param protect: a required fk or o2o is ``on_delete=models.PROTECT``
         instead of ``CASCADE`` (``karni build`` for an audited or financial
         entity, as ``karni.W965`` asks).
+    :param plain: plain ``verbose_name`` and ``help_text`` arguments
+        (:mod:`karni_cli.generators.plain`, ``--admin simple``).
     """
     out = Rendered()
     targets = [resolve[s.name].key for s in specs if s.is_relation]
     for spec in specs:
+        start = len(out.lines)
         render_field(
             spec,
             out,
@@ -440,6 +444,10 @@ def render_model_body(
             targets=targets,
             protect=protect,
         )
+        if plain:
+            from karni_cli.generators import plain as plain_mod
+
+            plain_mod.add_kwargs(out, start, plain_mod.plain_kwargs(spec), "    ", line_length)
     if out.lines:
         out.imports.append(Import("django.db", "models"))
     return out

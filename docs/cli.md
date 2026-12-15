@@ -902,6 +902,7 @@ karni make model [OPTIONS] NAME [FIELDS...]
 | `--migrate` |  | Run `karni make migration` for the app afterwards. |
 | `--order` TEXT |  | Order rows by this field (Meta.ordering), e.g. position or -created_at. |
 | `--key` TEXT |  | The field karni load and imports match rows on (Karni.import_key). Rows nested under a parent are matched on the parent plus this field, e.g. position. |
+| `--admin` TEXT |  | The admin's style: simple = plain names and help texts, a position the team sorts by dragging (new rows last), no date drill-down, no import or export. |
 | `--pk` TEXT |  | The primary key: uuid (BaseModel) or bigint (BigIntBaseModel). Default: KARNI_PK in config/settings.py, else uuid. |
 | `--app` TEXT |  | Target app label (default: the project's only local app). |
 | `--force` |  | Overwrite / replace existing targets. |

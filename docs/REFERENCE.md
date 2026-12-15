@@ -1027,6 +1027,7 @@ karni make model [OPTIONS] NAME [FIELDS...]
 | `--migrate` |  | Run `karni make migration` for the app afterwards. |
 | `--order` TEXT |  | Order rows by this field (Meta.ordering), e.g. position or -created_at. |
 | `--key` TEXT |  | The field karni load and imports match rows on (Karni.import_key). Rows nested under a parent are matched on the parent plus this field, e.g. position. |
+| `--admin` TEXT |  | The admin's style: simple = plain names and help texts, a position the team sorts by dragging (new rows last), no date drill-down, no import or export. |
 | `--pk` TEXT |  | The primary key: uuid (BaseModel) or bigint (BigIntBaseModel). Default: KARNI_PK in config/settings.py, else uuid. |
 | `--app` TEXT |  | Target app label (default: the project's only local app). |
 | `--force` |  | Overwrite / replace existing targets. |
@@ -1772,6 +1773,7 @@ The public names of the four packages a project builds on, from their `__all__`.
 | `BigIntBaseModel` | model | `BaseModel` with a 64-bit integer key (`IntegerKeyModel`). | fields `id`, `created_at`, `updated_at`, `deleted_at`, `created_by`, `updated_by` and managers `objects` (BaseManager), `all_objects` |
 | `GuardedModel` | model | The model half of `StateField`, `CapacityField` and `no_overlap`. |  |
 | `IntegerKeyModel` | model | A 64-bit auto-incrementing integer primary key (`BigAutoField`). | fields `id` |
+| `OrderedModel` | model | A flat list the team orders by hand: `position`, new rows last. | fields `position` |
 | `OrderedTreeModel` | model | A `TreeModel` whose siblings have an order: `position`. | fields `parent`, `position` and managers `objects` (TreeManager) |
 | `SoftDeleteManager` | manager | Default manager of `karni.models.SoftDeleteModel`. |  |
 | `SoftDeleteModel` | model | Rows are hidden by `delete()` instead of removed. | fields `deleted_at` and managers `objects` (SoftDeleteManager), `all_objects` |

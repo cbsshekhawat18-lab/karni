@@ -534,6 +534,34 @@ factories, `assert_crud` and your own tests can write rows. `pytest
 ini file) turns it off, and `karni.testing.create_external_tables(using,
 models)` does it by hand. See [testing](testing.md#external-tables).
 
+## Ordered lists
+
+!!! warning "Experimental"
+    This section is [experimental](stability.md#experimental-names):
+    `karni.models.OrderedModel` and `AdminMeta.simple`.
+
+A flat list the team puts in order by hand (the stories on a page, the
+questions of an FAQ) has a `position`. List `OrderedModel` before the base:
+
+```python
+from karni.models import BaseModel, OrderedModel
+
+class Story(OrderedModel, BaseModel):
+    title = models.CharField(max_length=120)
+
+    class Meta:
+        ordering = ["position"]
+
+    class AdminMeta:
+        simple = True  # drag the rows in the list to sort them
+```
+
+`position` is a whole number from 0. A row saved without one goes after the
+last row (one query on create), an explicit number is kept, and
+`bulk_create` stores 0. Override `next_position()` to number within a group.
+`karni make model Story title:str --admin simple` writes exactly this, with
+plain field names and help texts (see [admin](admin.md#a-simple-admin-for-a-team)).
+
 ## Tree models
 
 A hierarchy (a region tree, product categories, organisation units, a menu)

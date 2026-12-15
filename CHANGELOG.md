@@ -254,6 +254,15 @@ apply codemods and list the manual steps. This file is the human summary.
 - **Fixed: the browser tests of `@karni/game` keep their screenshots in the package's
   own cache folder** (`node_modules/.cache/shots`, or `KARNI_SHOTS`), not in a folder
   under the home directory.
+- **New (experimental): `karni make model --admin simple`.** It writes a list a
+  non-technical team edits: the model inherits the new `karni.models.OrderedModel` (a
+  `position` that a new row fills with the next number, so rows are added last), orders by
+  `position`, names fields in plain words (`link_url` is "link address", `image` is
+  "picture") with a help line for `*_alt` and `published`, and sets `AdminMeta.simple =
+  True`, which turns off the date drill-down and import/export and lets the team drag rows
+  into order. Three real sites wrote the same settings and the same place-last code by
+  hand. `karni design models` does not exist on this base, so the option is not there yet.
+  See [admin](docs/admin.md#a-simple-admin-for-a-team).
 
 ## 0.7.0 (2026-11-26)
 
