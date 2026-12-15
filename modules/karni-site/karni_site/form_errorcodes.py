@@ -1,4 +1,5 @@
-"""The error codes of karni-site's public forms (SITE020 to SITE023), part of ``CODES``."""
+"""The error codes of karni-site's public forms (SITE020 to SITE023, SITE050 to SITE054), part of
+``CODES``."""
 
 from __future__ import annotations
 
@@ -77,6 +78,98 @@ FORM_CODES: Final[tuple[ErrorCode, ...]] = (
             'Pass setting= or to=. For a setting, add NAME = env.list("NAME", default=[]) to '
             "config/settings.py and NAME=team@example.com to .env (karni make form --notify "
             "NAME writes both)."
+        ),
+    ),
+    ErrorCode(
+        code="SITE050",
+        title="A form emails staff, but production has no mail server",
+        kind="warning",
+        source=f"{_SOURCE}.deploy_checks.check_form_email (deploy)",
+        why=(
+            "A project that calls karni_site.notify.notify_recipients (karni make form --notify) "
+            "tells staff about each submission by email. Without EMAIL_URL, Django sends to an "
+            "SMTP server at localhost:25, which a web server rarely runs: the queued email fails "
+            "in the worker or the web process, nobody is told, and the submission waits unseen "
+            "in the admin. karni check --deploy fails on it, so the site is not launched so."
+        ),
+        fix=(
+            "Set EMAIL_URL (smtp+tls://user:password@smtp.example.com:587) and DEFAULT_FROM_EMAIL "
+            "in .env.prod, then send a test with karni mail test you@example.com. A server that "
+            "really relays through its own SMTP server sets EMAIL_URL=smtp://localhost:25. A "
+            "project that sends no email on purpose adds 'karni.SITE050' to "
+            "SILENCED_SYSTEM_CHECKS."
+        ),
+    ),
+    ErrorCode(
+        code="SITE051",
+        title="The form captcha is set up wrongly",
+        kind="check",
+        source=f"{_SOURCE}.captcha.provider; {_SOURCE}.captcha.problems",
+        why=(
+            "KARNI_SITE_CAPTCHA turns a captcha on for every {% karni_form %}: 'turnstile' "
+            "(Cloudflare Turnstile), 'hcaptcha', or a dotted path to a "
+            "karni_site.captcha.Provider. The widget needs the public site key and the form "
+            "view needs the secret key to check each answer. A name Karni does not know or a "
+            "missing key would stop every form from being sent, so karni check fails first."
+        ),
+        fix=(
+            "Write a provider Karni knows, or empty KARNI_SITE_CAPTCHA to turn the captcha off. "
+            "Set KARNI_SITE_CAPTCHA_SITE_KEY and KARNI_SITE_CAPTCHA_SECRET in the environment "
+            "(.env for development, .env.prod for production), from the provider's dashboard. "
+            "Never write a key in settings.py or another file of the repository."
+        ),
+    ),
+    ErrorCode(
+        code="SITE052",
+        title="The form captcha uses the provider's test keys in production",
+        kind="warning",
+        source=f"{_SOURCE}.deploy_checks.check_captcha_keys (deploy)",
+        why=(
+            "Cloudflare and hCaptcha publish keys for tests that accept every visitor (or "
+            "none). They are right in development and in tests. In production they let every "
+            "script through, so the captcha protects nothing."
+        ),
+        fix=(
+            "Create a site in the provider's dashboard for the site's domain and set its own "
+            "KARNI_SITE_CAPTCHA_SITE_KEY and KARNI_SITE_CAPTCHA_SECRET in .env.prod."
+        ),
+    ),
+    ErrorCode(
+        code="SITE053",
+        title="The form captcha's provider did not answer",
+        kind="exception",
+        source=f"{_SOURCE}.captcha.verify (logged)",
+        why=(
+            "The form view asks the provider whether the visitor's answer is good before "
+            "anything is saved. When the provider cannot be reached in "
+            "KARNI_SITE_CAPTCHA_TIMEOUT seconds, or answers something that is not JSON, the "
+            "form is not sent (the visitor sees the 'failed' text and may try again) and the "
+            "log gets this line. Nothing is saved without a checked answer."
+        ),
+        fix=(
+            "Check that the server reaches the provider over https (a firewall that blocks "
+            "outgoing traffic, a DNS failure) and the provider's status page. Raise "
+            "KARNI_SITE_CAPTCHA_TIMEOUT for a slow network."
+        ),
+    ),
+    ErrorCode(
+        code="SITE054",
+        title="The forms' privacy line has no page to link, or a form has two",
+        kind="check",
+        source=f"{_SOURCE}.forms.privacy_url; {_SOURCE}.checks",
+        why=(
+            "Every {% karni_form %} ends with a privacy line that links to the site's privacy "
+            "page (KARNI_SITE_FORM_PRIVACY). The page is KARNI_SITE_PRIVACY_URL, else the URL "
+            "named privacy, privacy_policy or privacy-policy. A setting that names no page "
+            "stops the form from rendering. A site without such a page shows no line, and "
+            "karni check says so. A template that already writes its own privacy note next to "
+            "the tag would show it twice."
+        ),
+        fix=(
+            "Set KARNI_SITE_PRIVACY_URL to the privacy page's path or URL name, or add the "
+            "page (karni make view privacy). For a form that keeps the design's own note, "
+            'write privacy="off" on its tag, or remove the note. KARNI_SITE_FORM_PRIVACY = '
+            "False turns the line off for every form."
         ),
     ),
 )

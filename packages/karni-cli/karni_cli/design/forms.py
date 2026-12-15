@@ -124,6 +124,9 @@ class DesignForm:
     rows: list[list[str]] = field(default_factory=list)
     button: str = ""
     required_mark: str = ""
+    #: What the design says once the form is sent: the form's or its status element's
+    #: ``data-success``, else the status element's own text. ``""`` when it says nothing.
+    success: str = ""
 
     @property
     def names(self) -> list[str]:
@@ -149,6 +152,7 @@ class DesignForm:
             "markup": dict(sorted(self.markup.items())),
             "rows": self.rows,
             "button": self.button,
+            **({"success": self.success} if self.success else {}),
         }
 
 
@@ -364,6 +368,9 @@ def _describe(form: Node, source: str) -> DesignForm:
     )
     if status is not None:  # where the design says "sent" or "try again"
         markup["message"] = " ".join(status.classes(source))
+    success = form.attr(source, "data-success") or ""
+    if not success and status is not None:
+        success = status.attr(source, "data-success") or status.plain_text(source)
     button_text = ""
     if button is not None:
         button_text = (
@@ -382,6 +389,7 @@ def _describe(form: Node, source: str) -> DesignForm:
         rows=rows,
         button=plain_text(button_text),
         required_mark=_common(marks),
+        success=plain_text(success),
     )
 
 
@@ -535,7 +543,8 @@ def suggest_tag(
     (:func:`match_fields`). Class names equal to the Bootstrap preset become
     ``classes="bootstrap"``. ``editable`` (a block key prefix such as
     ``contact.enquiry``) makes the form's labels, placeholders, button and
-    message blocks the client edits in the admin. Every value is plain
+    message blocks the client edits in the admin. The design's sent message (its
+    ``data-success``, or the text of its status element) becomes ``success``. Every value is plain
     text, so the tag always compiles.
     """
     matches, _unmatched = match_fields(form, fields)
@@ -594,6 +603,8 @@ def suggest_tag(
         options.append(("attrs", " | ".join(kept)))
     if form.button:
         options.append(("button", plain_text(form.button)))
+    if form.success:
+        options.append(("success", form.success))
     if form.id:
         options.append(("id", form.id))
     if editable:

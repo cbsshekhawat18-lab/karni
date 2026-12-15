@@ -9,7 +9,8 @@ class KarniSiteConfig(AppConfig):
     """App config for the site module (label ``karni_site``).
 
     ``ready()`` connects the receivers that clear the cache on every save
-    (:mod:`karni_site.signals`).
+    (:mod:`karni_site.signals`) and registers the deploy checks
+    (:mod:`karni_site.deploy_checks`).
 
     Override / escape hatch: subclass this config in your project and point
     ``INSTALLED_APPS`` at the subclass. Keep the label ``karni_site`` so the
@@ -28,3 +29,4 @@ class KarniSiteConfig(AppConfig):
         from karni_site.renditions import connect as connect_renditions
 
         connect_renditions()
+        from karni_site import deploy_checks  # noqa: F401 - registers the deploy checks

@@ -111,6 +111,21 @@
       return loose;
     }
 
+    // A captcha's answer is good for one submission: the widget asks again after each.
+    // The provider's script is a global of its name (turnstile, hcaptcha) with reset().
+    function resetCaptcha() {
+      var widget = data.karniCaptcha ? window[data.karniCaptcha] : null;
+      var element = form.querySelector("[data-sitekey]");
+      if (widget && widget.reset && element) {
+        var id = element.getAttribute("data-hcaptcha-widget-id") || element;
+        try {
+          widget.reset(id);
+        } catch (error) {
+          // a widget that is not rendered yet has nothing to reset
+        }
+      }
+    }
+
     form.addEventListener("submit", function (event) {
       event.preventDefault();
       clear();
@@ -158,6 +173,7 @@
           say("failure", data.karniFailed || "");
         })
         .then(function () {
+          resetCaptcha();
           if (button) {
             button.disabled = false;
           }

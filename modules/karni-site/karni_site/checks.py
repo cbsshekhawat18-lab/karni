@@ -7,6 +7,11 @@ SITE005: the redirect middleware is installed.
 SITE008: one block key is not given two different defaults.
 
 SITE020: every form a ``{% karni_form %}`` names exists (:mod:`karni_site.form_checks`).
+SITE051: the form captcha names a provider Karni knows and has both keys
+(:func:`karni_site.captcha.problems`).
+SITE054: ``KARNI_SITE_PRIVACY_URL`` names a page. Printed, never a failure: forms with no
+privacy page to link, and a template with its own privacy note after a form
+(:func:`karni_site.form_checks.privacy_notes`).
 SITE026: every grant ``KARNI_SITE_EDITOR_GRANTS`` adds can be given, and the editor role it
 adds to is the module's (:func:`karni_site.roles.check_grants`).
 
@@ -28,7 +33,7 @@ from typing import Any
 
 from django.utils.text import smart_split
 
-__all__ = ["run_checks", "template_dirs", "url_names"]
+__all__ = ["installed_elsewhere", "run_checks", "template_dirs", "url_names"]
 
 REQUEST_CODE = "SITE001"
 NAME_CODE = "SITE002"
@@ -64,7 +69,8 @@ def url_names(patterns: list[Any] | None = None, prefix: str = "") -> Iterator[s
             yield f"{prefix}{pattern.name}"
 
 
-def _installed_elsewhere(path: Path) -> bool:
+def installed_elsewhere(path: Path) -> bool:
+    """Whether ``path`` lies in site-packages: an installed package's, not the project's."""
     roots = {sysconfig.get_paths()[key] for key in ("purelib", "platlib")}
     text = str(path.resolve())
     return any(text.startswith(str(Path(root).resolve())) for root in roots)
@@ -85,7 +91,7 @@ def template_dirs() -> list[Path]:
                 if config.name.split(".")[0] in {"django", "karni", "karni_site"}:
                     continue
                 found.append(Path(config.path) / "templates")
-    return [path for path in found if path.is_dir() and not _installed_elsewhere(path)]
+    return [path for path in found if path.is_dir() and not installed_elsewhere(path)]
 
 
 def _processor_missing(processor: str) -> bool:
@@ -193,6 +199,13 @@ def run_checks() -> list[str]:
     from karni_site.form_checks import unknown_forms  # SITE020: each {% karni_form %} name
 
     failures.extend(unknown_forms())
+    from karni_site.captcha import problems  # SITE051: the captcha's provider and keys
+
+    failures.extend(problems())
+    from karni_site.form_checks import privacy_notes  # SITE054: the forms' privacy line
+
+    privacy_failures, privacy_warnings = privacy_notes()
+    failures.extend(privacy_failures)
     from karni_site.roles import check_grants  # SITE026: KARNI_SITE_EDITOR_GRANTS
 
     failures.extend(check_grants())
@@ -201,4 +214,6 @@ def run_checks() -> list[str]:
     found = warning()
     if found:
         sys.stdout.write(f"site: {found}\n")
+    for line in privacy_warnings:  # SITE054: printed, never a failure
+        sys.stdout.write(f"site: {line}\n")
     return failures
