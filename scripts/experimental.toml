@@ -114,6 +114,7 @@ docs = ["docs/models.md#ordered-lists", "docs/admin.md#a-simple-admin-for-a-team
 marks = [
     "packages/karni/karni/models.py::OrderedModel",
     "packages/karni/karni/admin/derive.py::simple_options",
+    "packages/karni-cli/karni_cli/generators/plain.py",
 ]
 
 [[feature]]
