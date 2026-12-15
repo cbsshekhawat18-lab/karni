@@ -184,6 +184,14 @@
   "source": "karni_approvals.meta.approval_policy"
  },
  {
+  "code": "APR008",
+  "title": "The password typed to confirm a change is not the maker's",
+  "kind": "api",
+  "why": "A model with approval_confirm = 'maker' lets the person who made a change confirm it alone, by typing their password again. The password tells them from someone else using their open session. A wrong one confirms nothing and the change waits.",
+  "fix": "Type your own sign-in password on the confirmation page. Forgotten: reset it, then confirm. Or withdraw the change, or have another holder of the approver role approve it in the queue.",
+  "source": "karni_approvals.services.confirm"
+ },
+ {
   "code": "CHART001",
   "title": "The chart's source is not a resource with an aggregation",
   "kind": "exception",
@@ -974,6 +982,46 @@
   "why": "KARNI_SITE_EDITOR_GRANTS adds grants to the editor role karni-site declares. An entry whose model or action the project does not have (a typo, a model renamed or removed), or whose scope the model cannot carry ('own' without an owner field), is left out of the role so that the roles still sync after migrate, and the editor does not get it. The setting also adds nothing when KARNI_SITE_EDITOR_ROLE is None, or when KARNI_ROLES names the editor role, which replaces the module's whole role.",
   "fix": "Write each grant as 'app_label.model:action' (the model's label as the admin's addresses show it, /admin/website/article/ is 'website.article', an action the model has, '*' for either part) with a scope ('all', 'own', 'related:<key>', 'custom:<name>', 'tree:<path>'). When KARNI_ROLES has the editor role, put the grants there, or take the role out of KARNI_ROLES.",
   "source": "karni_site.roles.check_grants"
+ },
+ {
+  "code": "SITE060",
+  "title": "Only the role a template keeps a block for changes it",
+  "kind": "api",
+  "why": "{% editable \"giving.bank\" role=\"owner\" %} keeps the block for the holders of that role (and superusers): giving and bank details must not change because someone else typed into them. The admin shows the block read-only to everyone else, and a save or delete by a signed-in person without the role is refused before any SQL, from the admin, an API of the project's own or code.",
+  "fix": "Ask a holder of the role to make the change, or give the person the role in the admin's People. Code that must write the block runs as nobody (karni.middleware.current_user(None)). To let every editor change it, take role= off the tag.",
+  "source": "karni_site.guard.refuse"
+ },
+ {
+  "code": "SITE061",
+  "title": "Blocks are kept for a role, but karni-approvals is not installed",
+  "kind": "warning",
+  "why": "A change to a block a template keeps for a role waits for a confirmation through karni-approvals, and every holder of the role is emailed. Without the module the role still decides who changes the block, but a holder's change is written at once and nobody hears about it. It is a warning: it never fails the run.",
+  "fix": "Run `karni add approvals`, then `karni migrate`, and keep the Celery worker running.",
+  "source": "karni_site.guard.problems (karni check)"
+ },
+ {
+  "code": "SITE062",
+  "title": "A block is kept for a role nobody declared",
+  "kind": "check",
+  "why": "role= on {% editable %} or {% editable_image %} names a role slug that neither KARNI_ROLES nor an installed module declares (a typo, a renamed role), so nobody but a superuser could change the block.",
+  "fix": "Name a declared role (karni-site declares owner, editor and viewer, see KARNI_SITE_OWNER_ROLE), or declare the role in KARNI_ROLES.",
+  "source": "karni_site.guard.problems (karni check)"
+ },
+ {
+  "code": "SITE063",
+  "title": "KARNI_SITE_OWNER_CONFIRM is not 'maker' or 'checker'",
+  "kind": "check",
+  "why": "It says who confirms a change to a block kept for a role. 'maker': the person who made it types their password again (a site with one owner), or another holder approves it. 'checker': another holder of the role must approve it.",
+  "fix": "Set KARNI_SITE_OWNER_CONFIRM to 'maker' or 'checker', or remove it for 'maker'.",
+  "source": "karni_site.guard.problems (karni check)"
+ },
+ {
+  "code": "SITE064",
+  "title": "The owner role cannot see fields of a form's inbox",
+  "kind": "warning",
+  "why": "The owner role is everything, but a form model's Karni.field_roles hides its status and notes from every role it does not name, and forms made before 0.8 name only 'staff'. An owner would see the messages without their status or notes. It is a warning: it never fails the run.",
+  "fix": "Add 'owner' (and 'viewer', for the role that reads the inbox) to each entry: field_roles = {'status': ('staff', 'owner', 'viewer'), 'notes': ('staff', 'owner', 'viewer')}. karni make form writes that on a site.",
+  "source": "karni_site.guard.problems (karni check)"
  },
  {
   "code": "STORE001",

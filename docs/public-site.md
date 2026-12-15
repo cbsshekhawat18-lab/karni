@@ -429,6 +429,66 @@ or redirects). `KARNI_SITE_EDITOR_GRANTS = {"website.article:*": "all"}` in
 settings.py adds the project's own content to the role. The [module's README](https://github.com/cbsshekhawat18-lab/karni/tree/main/modules/karni-site)
 has the settings and every escape hatch.
 
+### Owner, editor and viewer
+
+!!! warning "Experimental"
+    The owner and viewer roles, `role=` on `{% editable %}` and
+    `{% editable_image %}`, `KARNI_SITE_OWNER_ROLE`, `KARNI_SITE_VIEWER_ROLE`,
+    `KARNI_SITE_OWNER_CONFIRM` and `karni_site.guard` are new in 0.8 and no
+    real site uses them yet. Their names may still change.
+
+A site starts with three roles, declared by the module. Give a person staff
+status and one of them in the admin's *People*:
+
+| Role | What it may do |
+| --- | --- |
+| `owner` | Everything, and the only role that changes the blocks a template keeps for it. Approves the pending changes of those blocks. |
+| `editor` | The content: text, images, menus, the site's details, page titles. |
+| `viewer` | Reads the inbox (the rows every public form brings in) and exports it as CSV or XLSX. Changes nothing. |
+
+`KARNI_SITE_OWNER_ROLE` and `KARNI_SITE_VIEWER_ROLE` rename a role, or remove
+it with `None`, like `KARNI_SITE_EDITOR_ROLE`. A role of the same slug in
+`KARNI_ROLES` replaces the module's.
+
+Giving and bank details need more care than the rest. `role=` keeps a block
+for the holders of one role:
+
+```django
+{% editable "give.bank" role="owner" %}Account 0000 1111 at the Invented Savings Bank{% endeditable %}
+{% editable_image "give.qr" role="owner" %}<img src="{% static 'img/qr.png' %}" alt="A code to scan">{% endeditable_image %}
+```
+
+- Everyone else sees the block read-only in *Page content*, with the role that
+  changes it in the *only for* column. A save or delete by someone without the
+  role is refused before anything is written (`SITE060`), from the admin, an
+  API of the project's own or code. Superusers may change it.
+- A holder's change is not written at once. With
+  [karni-approvals](https://github.com/cbsshekhawat18-lab/karni/tree/main/modules/karni-approvals)
+  installed (`karni add approvals`), the admin opens a confirmation page:
+  the change, and a password field. The other holders of the role get an
+  email that a change waits. Once it is confirmed, every holder of the role,
+  the person who made it too, gets an email with the old and the new text.
+- `KARNI_SITE_OWNER_CONFIRM` decides what confirmation means. `"maker"`, the
+  default, lets the person who made the change confirm it by typing their
+  password again, or another owner approve it in *Pending changes*. A charity
+  often has one owner, and a second person who does not exist cannot
+  approve anything. The password tells the owner from someone at their open
+  session, and the email tells the other owners, who can restore the earlier
+  text from the block's history. `"checker"` asks another owner to approve
+  every change, for a site with two owners or more that wants no change
+  written by one person.
+
+The role is stored with the block when its page renders, and read from the
+templates until then, so a block is kept from the first deploy of its tag.
+`karni check` refuses a role nobody declared (`SITE062`) and a
+`KARNI_SITE_OWNER_CONFIRM` that is not `maker` or `checker` (`SITE063`). It
+warns when blocks are kept for a role without karni-approvals (`SITE061`):
+the role still decides who changes them, but a change is written without a
+confirmation. It also warns when a form's `field_roles` hide its status and
+notes from the owner (`SITE064`): `karni make form` on a site writes
+`("staff", "owner", "viewer")`, and a form made before 0.8 names `"staff"`
+only.
+
 ## The karni-site module
 
 A site app loads its runtime from the `karni-site` module
@@ -442,8 +502,8 @@ same source as this table.
 | --- | --- | --- |
 | `{% karni_seo %}` | `{% karni_seo %}<title>...</title><meta name="description" content="...">{% endkarni_seo %}` | In base.html's &lt;head&gt;, around the design's own title and description. It writes the page's title, description, canonical link, robots for a hidden page (and noindex, nofollow on every page of a site closed to search engines), the Open Graph and Twitter tags and the site's JSON-LD. Each value is the first of: the admin's entry for the page (Page titles and descriptions), `seo` in the view's context (a dict), the page's row, the tags written inside, the site's settings. The page's row is `seo` or `object` in the context when it is a row, else the row in the context whose get_absolute_url() is the page's path. Its fields are the ones `class Karni: seo` names, else seo_title, seo_description and seo_image, else a title, description or image field by a usual name. A detail page that has its row in the context needs no title of its own. |
 | `{% image %}` | `{% image obj.photo alt=obj.title width=800 %}` | An &lt;img&gt; of an uploaded image: src, srcset and sizes from its WebP copies, width and height in its proportions, lazy loading. alt is required (alt="" for an image that only decorates). eager=True, or eager=forloop.first in a loop, for the image at the top of a page. sizes="..." replaces the one worked out from width. Any other name=value becomes an attribute, an underscore a hyphen (data_index=1 is data-index="1"). An empty field renders nothing, and the original is shown until its copies exist. |
-| `{% editable %}` | `{% editable "home.intro" %}<default HTML>{% endeditable %}` | Text the client edits in the admin. The content is the default: the first render stores it under the key, and the block follows the template until someone edits it. An edited block shows the edited HTML, cleaned to the inline markup KARNI_SITE_INLINE_TAGS allows. The key's first part is the page the admin groups it under. |
-| `{% editable_image %}` | `{% editable_image "home.hero" %}<img src="..." alt="...">{% endeditable_image %}` | An image the client replaces. The design's markup stays: an upload changes the &lt;img&gt;'s src (its srcset and &lt;source&gt; elements go), an edited alternative text its alt. With url after the key, it holds a bare address instead, for a style="background-image: url(...)". |
+| `{% editable %}` | `{% editable "home.intro" %}<default HTML>{% endeditable %}` | Text the client edits in the admin. The content is the default: the first render stores it under the key, and the block follows the template until someone edits it. An edited block shows the edited HTML, cleaned to the inline markup KARNI_SITE_INLINE_TAGS allows. The key's first part is the page the admin groups it under. role="owner" after the key keeps the block for that role: nobody else changes it, and a change waits for a confirmation (giving and bank details). |
+| `{% editable_image %}` | `{% editable_image "home.hero" %}<img src="..." alt="...">{% endeditable_image %}` | An image the client replaces. The design's markup stays: an upload changes the &lt;img&gt;'s src (its srcset and &lt;source&gt; elements go), an edited alternative text its alt. With url after the key, it holds a bare address instead, for a style="background-image: url(...)". role="owner" keeps it for that role, as on {% editable %}. |
 | `{% site_image %}` | `{% site_image "logo" %}<img src="..." alt="...">{% endsite_image %}` | An image from a file field of the site's settings (logo, favicon, share_image): the design's image until one is uploaded in the admin. |
 | `{% site_defaults %}` | `{% site_defaults name="Crumb & Co" phone="01234 567890" %}` | The design's values for the site's details (`site` in every template), stored the first time and followed until someone changes them in the admin. It renders nothing. Put it at the top of the layout, before anything reads `site`. |
 | `{% get_menu %}` | `{% get_menu "header" seed="website/menus/header.html" as items %}` | A menu's items for a {% for %} loop in the design's markup: item.title, item.url, item.new_tab, item.current (this page), item.active (this page or one under it) and item.children. With seed, a menu the database does not have yet is created from the links in that template, and it follows that template afterwards: the items nobody changed in the admin take the seed's new links, and those someone changed, added or deleted stay theirs. An item with children from a model lists that model's rows, so a new row appears in the menu by itself, and with no title or address of its own it lists them in its place. karni import design --editable --map seeds a list of a model's detail pages that way. |

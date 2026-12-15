@@ -243,6 +243,17 @@ docs = [
 # Parameters and fields of stable karni-ai names: no entry point of their own to mark.
 marks = []
 
+[[feature]]
+name = "Owner, editor and viewer"
+docs = [
+    "docs/public-site.md#owner-editor-and-viewer",
+    "modules/karni-approvals/README.md#some-rows-and-a-team-of-one",
+]
+marks = [
+    "modules/karni-site/karni_site/guard.py",
+    "modules/karni-approvals/karni_approvals/services.py::confirm",
+]
+
 [[allow]]
 path = "*"
 line = '''["']experimental["']'''

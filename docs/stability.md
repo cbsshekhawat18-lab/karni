@@ -366,6 +366,15 @@ Experimental now:
   `AICall.kind` and `AICall.unit`, the `unit` of a `KARNI_AI_PRICES` entry,
   `spent(unit=)` and `log_call(kind=)`. No project uses a provider for another
   job yet.
+- [Owner, editor and viewer](public-site.md#owner-editor-and-viewer): the
+  owner and viewer roles of karni-site, `role=` on `{% editable %}` and
+  `{% editable_image %}`, `Block.role`, `karni_site.guard`,
+  `KARNI_SITE_OWNER_ROLE`, `KARNI_SITE_VIEWER_ROLE` and
+  `KARNI_SITE_OWNER_CONFIRM`, and in karni-approvals `approval_when`,
+  `approver_roles` as a method, `approval_confirm`, `PendingChange.roles`,
+  `services.confirm`, `withdraw` and `may_confirm`, the confirmation page and
+  `KARNI_APPROVALS_NOTIFY_APPLIED`, and `KarniWriteDeferred`'s `admin_view`.
+  No real site uses them yet.
 
 Stable since 0.8.0. These were experimental and are now used for real, so the
 promise above covers them:

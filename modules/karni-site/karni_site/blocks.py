@@ -11,8 +11,14 @@ Rendering never fails because of the database: when it cannot be read, the
 template's default is shown and the error logged (logger ``karni_site``).
 
 Storing a default, and following a new one, is not anyone's edit, so it
-leaves no change-history entry (:func:`karni.audit.capture.unrecorded`). A
-person's edit in the admin is recorded as every other save.
+leaves no change-history entry (:func:`karni.audit.capture.unrecorded`) and is
+written as nobody (``current_user(None)``): a staff member who opens a page
+stores its defaults, and that is neither their change nor one that waits for
+a confirmation. A person's edit in the admin is recorded as every other save.
+
+``role=`` on the tag is the template's word on who changes the block: it is
+stored with the block and followed whenever the template changes it, edited
+or not (:mod:`karni_site.guard`).
 
 Override / escape hatch: ``KARNI_SITE_SEED_ON_RENDER = False`` stores
 nothing while a page renders (load blocks with ``karni load`` instead), and
@@ -28,6 +34,7 @@ from typing import Any
 
 from django.db import DatabaseError, IntegrityError, transaction
 from karni.audit.capture import unrecorded
+from karni.middleware import current_user
 
 from karni_site import caching, conf
 from karni_site.images import img_attributes, replace_image
@@ -53,6 +60,8 @@ class Stored:
     default_src: str
     #: The uploaded file's name in its storage: its smaller copies are found by it.
     image_name: str = ""
+    #: The role the template keeps the block for (``role=``), ``""`` for none.
+    role: str = ""
 
     @property
     def text_edited(self) -> bool:
@@ -81,6 +90,7 @@ def _stored(block: Any) -> Stored:
         default_alt=block.default_alt,
         default_src=block.default_src,
         image_name=str(block.image.name or "") if block.image else "",
+        role=block.role,
     )
 
 
@@ -128,7 +138,7 @@ def _create(key: str, page: str, position: int, **values: Any) -> Any:
     from karni_site.models import Block
 
     try:
-        with transaction.atomic(), unrecorded(SEEDING):
+        with transaction.atomic(), unrecorded(SEEDING), current_user(None):
             return Block.objects.create(key=key, position=position, **values)
     except IntegrityError:
         return None
@@ -143,13 +153,27 @@ def _follow(key: str, **values: Any) -> Any:
         return None
     for name, value in values.items():
         setattr(block, name, value)
-    with unrecorded(SEEDING):
+    with unrecorded(SEEDING), current_user(None):
         block.save(update_fields=[*values, "updated_at"])
     return block
 
 
-def text(key: str, default: str, request: Any = None) -> str:
-    """The HTML a text block shows: the edited text, else the template's ``default``."""
+def _follow_role(key: str, stored: Stored, role: str, blocks: dict[str, Stored]) -> Stored:
+    """The template names another role for the block (or none): store it, edited or not."""
+    if stored.role == role or not _seeding():
+        return stored
+    followed = _follow(key, role=role)
+    if followed is None:
+        return stored
+    blocks[key] = _stored(followed)
+    return blocks[key]
+
+
+def text(key: str, default: str, request: Any = None, *, role: str = "") -> str:
+    """The HTML a text block shows: the edited text, else the template's ``default``.
+
+    ``role`` is the tag's ``role=``: the role the template keeps the block for.
+    """
     from karni_site.models import Block
 
     page = Block.page_of(key)
@@ -159,7 +183,13 @@ def text(key: str, default: str, request: Any = None) -> str:
         if stored is None:
             if _seeding():
                 created = _create(
-                    key, page, len(blocks), kind=Block.Kind.TEXT, html=default, default_html=default
+                    key,
+                    page,
+                    len(blocks),
+                    kind=Block.Kind.TEXT,
+                    html=default,
+                    default_html=default,
+                    role=role,
                 )
                 if created is not None:
                     blocks[key] = _stored(created)
@@ -167,6 +197,7 @@ def text(key: str, default: str, request: Any = None) -> str:
         if stored.kind != Block.Kind.TEXT:
             logger.warning("karni_site: block %s is an image, used as text", key)
             return default
+        stored = _follow_role(key, stored, role, blocks)
         if not stored.text_edited:
             if default != stored.default_html and _seeding():
                 followed = _follow(key, html=default, default_html=default)
@@ -179,8 +210,11 @@ def text(key: str, default: str, request: Any = None) -> str:
         return default
 
 
-def image(key: str, default: str, request: Any = None, *, url: bool = False) -> str:
-    """The design's image markup (or bare address, ``url=True``) with the uploaded picture."""
+def image(key: str, default: str, request: Any = None, *, url: bool = False, role: str = "") -> str:
+    """The design's image markup (or bare address, ``url=True``) with the uploaded picture.
+
+    ``role`` is the tag's ``role=``, as for :func:`text`.
+    """
     from karni_site.models import Block
 
     page = Block.page_of(key)
@@ -202,6 +236,7 @@ def image(key: str, default: str, request: Any = None, *, url: bool = False) -> 
                     alt=alt,
                     default_alt=alt,
                     default_src=src[:500],
+                    role=role,
                 )
                 if created is not None:
                     blocks[key] = _stored(created)
@@ -209,6 +244,7 @@ def image(key: str, default: str, request: Any = None, *, url: bool = False) -> 
         if stored.kind != Block.Kind.IMAGE:
             logger.warning("karni_site: block %s is text, used as an image", key)
             return default
+        stored = _follow_role(key, stored, role, blocks)
         changes: dict[str, str] = {}
         if not stored.alt_edited and alt != stored.default_alt:
             changes.update(alt=alt, default_alt=alt)

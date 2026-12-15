@@ -47,7 +47,7 @@ from django.db import models
 from django.db.models import Q
 from django.forms import ModelForm
 from django.http import HttpRequest, HttpResponseRedirect
-from django.urls import reverse
+from django.urls import NoReverseMatch, reverse
 from django.utils.html import format_html, format_html_join
 from django.utils.module_loading import import_string
 from django.utils.translation import gettext as _
@@ -962,6 +962,13 @@ class KarniAdminMixin(admin.ModelAdmin):
         if exc is None:
             return None
         self.message_user(request, str(exc), messages.INFO)
+        if exc.admin_view:  # the receiver's own page: where the person finishes the change
+            try:
+                return HttpResponseRedirect(
+                    reverse(f"{self.admin_site.name}:{exc.admin_view}", args=exc.admin_args)
+                )
+            except NoReverseMatch:
+                pass
         opts = self.model._meta
         return HttpResponseRedirect(
             reverse(f"{self.admin_site.name}:{opts.app_label}_{opts.model_name}_changelist")

@@ -1887,10 +1887,12 @@ class Lead(BaseModel):
 | `taxonomies` | karni | `{}` | Tag the model to tree models: key -&gt; tree model. Each key is a many-to-many of that name (generated, or yours adopted), the list filters `?<key>=` and `?<key>_descendants=`, the `facets/` counts and the `tree:<key>` scope ([models: taxonomies](models.md#taxonomies)). | `taxonomies = {"region": "geo.Region", "category": "catalog.Category"}` |
 | `requires_approval` | karni-approvals | unset: never held | Hold changes for a second person's approval: a list of guarded fields (holds an update of them, and a create that sets one away from its default, never a delete), or `True` for any change, create and delete included. | `requires_approval = ["amount", "status"]` |
 | `approvals_required` | karni-approvals | `KARNI_APPROVALS_REQUIRED` (1) | Approvals a pending change needs before it is applied. | `approvals_required = 2` |
-| `approver_roles` | karni-approvals | `KARNI_APPROVALS_APPROVER_ROLES` | Roles that may approve, on top of holding the approve permission. | `approver_roles = ["finance"]` |
+| `approver_roles` | karni-approvals | `KARNI_APPROVALS_APPROVER_ROLES` | Roles that may approve, on top of holding the approve permission. A string names a method of the row that gives the roles for that row: `(self) -> list[str]`. | `approver_roles = ["finance"]` |
 | `approval_timeout` | karni-approvals | `KARNI_APPROVALS_TIMEOUT_HOURS` (0: never) | How long a change may wait: a `timedelta`, or hours as an integer. | `approval_timeout = timedelta(hours=48)` |
 | `approval_on_timeout` | karni-approvals | `KARNI_APPROVALS_ON_TIMEOUT` (`expire`) | What a timeout does: `expire` the change, or `escalate` it to the escalation roles. | `approval_on_timeout = "escalate"` |
 | `approval_escalation_roles` | karni-approvals | `KARNI_APPROVALS_ESCALATION_ROLES` | Roles notified when a change escalates. | `approval_escalation_roles = ["cfo"]` |
+| `approval_when` | karni-approvals | unset: every guarded change | The name of a method of the row, called as `row.<name>(action)` with `create`, `update` or `delete`. A change is held only when it returns true: some rows of a model are guarded and the rest are written at once. | `approval_when = "needs_approval"` |
+| `approval_confirm` | karni-approvals | `checker` | `checker`: a second person approves (the maker never can). `maker`: the maker may also confirm their own change by typing their password again, and every holder of the approver roles is emailed when it is applied. For a team of one. | `approval_confirm = "maker"` |
 | `sitemap` | karni-site | listed when the model has `get_absolute_url()` | Which rows sitemap.xml lists: `False` for none, or a dict of `filter` and `exclude` lookups, `lastmod`, `changefreq` and `priority`. Without a filter, a `published` field (or `KARNI_SITE_PUBLISHED_FIELDS`) must be true. | `sitemap = {"filter": {"status": "live"}, "lastmod": "edited_at"}` |
 | `seo` | karni-site | `title` or `name`, `description` or `summary`, `image` or `photo` | The fields (or methods) that give a row's own page its title, description, share image and Open Graph type in `{% karni_seo %}`. | `seo = {"title": "name", "description": "intro", "image": "photo"}` |
 
@@ -2158,6 +2160,7 @@ class Lead(BaseModel):
 | `KARNI_APPROVALS_ON_TIMEOUT` | `KARNI_APPROVALS_ON_TIMEOUT` | `"expire"` | What a timeout does: "expire" the change, or "escalate" (notify the escalation roles and extend by the same timeout). Per model: approval_on_timeout. |
 | `KARNI_APPROVALS_ESCALATION_ROLES` | `KARNI_APPROVALS_ESCALATION_ROLES` | `[]` | Roles notified on escalation (per model: approval_escalation_roles). |
 | `KARNI_APPROVALS_NOTIFY` | `KARNI_APPROVALS_NOTIFY` | `"karni_approvals.notify.email_checkers"` | Dotted path called as fn(pending_change) from the Celery task to notify the checkers. The default emails them. "" turns notification off. |
+| `KARNI_APPROVALS_NOTIFY_APPLIED` | `KARNI_APPROVALS_NOTIFY_APPLIED` | `"karni_approvals.notify.email_applied"` | Dotted path called as fn(pending_change) once a change of a model with approval_confirm = "maker" is applied. The default emails every holder of its approver roles, the maker too. "" turns it off. |
 | `KARNI_APPROVALS_FROM_EMAIL` | `KARNI_APPROVALS_FROM_EMAIL` | `""` | Sender address for the default notifier, or "" to use DEFAULT_FROM_EMAIL. |
 
 ### Module: karni-charts
@@ -2272,6 +2275,9 @@ class Lead(BaseModel):
 | `KARNI_SITE_REDIRECTS_BEFORE_VIEWS` |  | `False` | False: an admin redirect answers only where the site has no page (a 404), and a request for a page that exists costs nothing. True: every request is looked up before the view runs, one cache read each. |
 | `KARNI_SITE_EDITOR_ROLE` |  | `"editor"` | The slug of the content editor role this module declares (karni.roles), or None to declare none. A role of the same slug in KARNI_ROLES replaces it. |
 | `KARNI_SITE_EDITOR_GRANTS` |  | `{}` | Grants added to the editor role, merged over its own (karni_site.roles.editor_grants()): {"website.article:*": "all"}. Plain data: "app_label.model:action" ("*" for either part) -&gt; a scope ("all", "own", "related:&lt;key&gt;", "custom:&lt;name&gt;", "tree:&lt;path&gt;"), as in KARNI_ROLES. An entry the role cannot grant is left out and karni check names it (SITE026). A role of the same slug in KARNI_ROLES still replaces the whole role. |
+| `KARNI_SITE_OWNER_ROLE` |  | `"owner"` | The slug of the owner role this module declares (karni.roles): every model and action, the only role that changes a {% editable "key" role="owner" %} block, and the one that decides its pending changes. None declares none. A role of the same slug in KARNI_ROLES replaces it. |
+| `KARNI_SITE_VIEWER_ROLE` |  | `"viewer"` | The slug of the viewer role this module declares: it reads the inbox (the rows of every model a public form creates) and exports it, and changes nothing. None declares none. A role of the same slug in KARNI_ROLES replaces it. |
+| `KARNI_SITE_OWNER_CONFIRM` | `KARNI_SITE_OWNER_CONFIRM` | `"maker"` | Who confirms a change to a block only a role may change ({% editable "key" role="owner" %}), through karni-approvals: "maker" (the person who made it types their password again, or another holder of the role approves it) or "checker" (another holder of the role must approve it). Read when the models load. |
 | `KARNI_SITE_FORMS` |  | `{}` | Form name -&gt; the dotted path of the BaseViewSet that saves it, or a model label ("shop.Enquiry"). Without an entry, {% karni_form "enquiry" %} finds the model by name. |
 | `KARNI_SITE_FORM_CLASS` |  | `"karni_site.forms.SiteForm"` | The class that renders and submits a form. A dotted path to a karni_site.forms.SiteForm subclass, to change how fields are described or how a submission is saved. |
 | `KARNI_SITE_FORM_TEMPLATE` |  | `"karni_site/forms/form.html"` | The template {% karni_form %} renders. Each field renders karni_site/forms/field.html, or karni_site/forms/&lt;form&gt;/&lt;field&gt;.html or karni_site/forms/&lt;form&gt;/field.html when one exists. |
@@ -2995,6 +3001,7 @@ Every code Karni, its modules, the CLI, the agent rules and the ESLint plugin ca
 | [`APR005`](errors.md#apr005) | api | The pending change is no longer pending |
 | [`APR006`](errors.md#apr006) | api | The change could not be applied: the row changed since it was proposed |
 | [`APR007`](errors.md#apr007) | check | The model's approval policy is malformed |
+| [`APR008`](errors.md#apr008) | api | The password typed to confirm a change is not the maker's |
 | [`CHART001`](errors.md#chart001) | exception | The chart's source is not a resource with an aggregation |
 | [`CHART002`](errors.md#chart002) | api | A filter the chart does not allow |
 | [`CHART003`](errors.md#chart003) | exception | The chart's filters are not valid |
@@ -3094,6 +3101,11 @@ Every code Karni, its modules, the CLI, the agent rules and the ESLint plugin ca
 | [`SITE024`](errors.md#site024) | exception | A page fails while karni_site_seed renders it |
 | [`SITE025`](errors.md#site025) | warning | Blocks no template shows any more |
 | [`SITE026`](errors.md#site026) | check | KARNI_SITE_EDITOR_GRANTS adds a grant the editor role cannot give |
+| [`SITE060`](errors.md#site060) | api | Only the role a template keeps a block for changes it |
+| [`SITE061`](errors.md#site061) | warning | Blocks are kept for a role, but karni-approvals is not installed |
+| [`SITE062`](errors.md#site062) | check | A block is kept for a role nobody declared |
+| [`SITE063`](errors.md#site063) | check | KARNI_SITE_OWNER_CONFIRM is not 'maker' or 'checker' |
+| [`SITE064`](errors.md#site064) | warning | The owner role cannot see fields of a form's inbox |
 | [`STORE001`](errors.md#store001) | check | KARNI_STORAGE_PROVIDER names no preset |
 | [`STORE002`](errors.md#store002) | check | The storage provider has no credentials |
 | [`STORE003`](errors.md#store003) | check | The storage preset needs a value it does not have |

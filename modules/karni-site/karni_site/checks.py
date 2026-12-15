@@ -196,6 +196,12 @@ def run_checks() -> list[str]:
     from karni_site.roles import check_grants  # SITE026: KARNI_SITE_EDITOR_GRANTS
 
     failures.extend(check_grants())
+    from karni_site.guard import problems  # SITE061-SITE064: blocks kept for a role
+
+    kept_failures, kept_warnings = problems()
+    failures.extend(kept_failures)
+    for line in kept_warnings:
+        sys.stdout.write(f"site: {line}\n")
     from karni_site.orphans import warning  # SITE025: printed, never a failure
 
     found = warning()

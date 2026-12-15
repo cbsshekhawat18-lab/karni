@@ -254,6 +254,20 @@ apply codemods and list the manual steps. This file is the human summary.
 - **Fixed: the browser tests of `@karni/game` keep their screenshots in the package's
   own cache folder** (`node_modules/.cache/shots`, or `KARNI_SHOTS`), not in a folder
   under the home directory.
+- **Added: a site's roles are owner, editor and viewer, and a block can be kept for
+  one** (site report 5, item 3). karni-site declares `owner` (everything) and `viewer`
+  (reads the inbox and exports it) beside `editor` (`KARNI_SITE_OWNER_ROLE`,
+  `KARNI_SITE_VIEWER_ROLE`). `{% editable "give.bank" role="owner" %}` (and
+  `{% editable_image %}`) keeps a block for that role: everyone else sees it read-only
+  and a save by them is refused (`SITE060`). An owner's change waits for a
+  confirmation through karni-approvals: the admin opens a page where the owner types
+  their password again, or another owner approves it, and every owner is emailed
+  (`KARNI_SITE_OWNER_CONFIRM`). `karni check` adds `SITE061` to `SITE064`, and
+  `karni make form` on a site lets the owner and viewer read the inbox's status and
+  notes. karni-approvals gains `approval_when`, `approver_roles` as a method of the
+  row, `approval_confirm = "maker"`, `services.confirm` and `withdraw` (`APR008`),
+  `PendingChange.roles` (migration 0003) and `KARNI_APPROVALS_NOTIFY_APPLIED`.
+  `KarniWriteDeferred` takes `admin_view`, the admin page that opens next.
 
 ## 0.7.0 (2026-11-26)
 

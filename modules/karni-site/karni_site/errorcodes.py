@@ -396,6 +396,82 @@ CONTENT_CODES: Final[tuple[ErrorCode, ...]] = (
             "has the editor role, put the grants there, or take the role out of KARNI_ROLES."
         ),
     ),
+    ErrorCode(
+        code="SITE060",
+        title="Only the role a template keeps a block for changes it",
+        kind="api",
+        source=f"{_SOURCE}.guard.refuse",
+        why=(
+            '{% editable "giving.bank" role="owner" %} keeps the block for the holders of that '
+            "role (and superusers): giving and bank details must not change because someone "
+            "else typed into them. The admin shows the block read-only to everyone else, and a "
+            "save or delete by a signed-in person without the role is refused before any SQL, "
+            "from the admin, an API of the project's own or code."
+        ),
+        fix=(
+            "Ask a holder of the role to make the change, or give the person the role in the "
+            "admin's People. Code that must write the block runs as nobody "
+            "(karni.middleware.current_user(None)). To let every editor change it, take role= "
+            "off the tag."
+        ),
+    ),
+    ErrorCode(
+        code="SITE061",
+        title="Blocks are kept for a role, but karni-approvals is not installed",
+        kind="warning",
+        source=f"{_SOURCE}.guard.problems (karni check)",
+        why=(
+            "A change to a block a template keeps for a role waits for a confirmation through "
+            "karni-approvals, and every holder of the role is emailed. Without the module the "
+            "role still decides who changes the block, but a holder's change is written at once "
+            "and nobody hears about it. It is a warning: it never fails the run."
+        ),
+        fix="Run `karni add approvals`, then `karni migrate`, and keep the Celery worker running.",
+    ),
+    ErrorCode(
+        code="SITE062",
+        title="A block is kept for a role nobody declared",
+        kind="check",
+        source=f"{_SOURCE}.guard.problems (karni check)",
+        why=(
+            "role= on {% editable %} or {% editable_image %} names a role slug that neither "
+            "KARNI_ROLES nor an installed module declares (a typo, a renamed role), so nobody "
+            "but a superuser could change the block."
+        ),
+        fix=(
+            "Name a declared role (karni-site declares owner, editor and viewer, see "
+            "KARNI_SITE_OWNER_ROLE), or declare the role in KARNI_ROLES."
+        ),
+    ),
+    ErrorCode(
+        code="SITE063",
+        title="KARNI_SITE_OWNER_CONFIRM is not 'maker' or 'checker'",
+        kind="check",
+        source=f"{_SOURCE}.guard.problems (karni check)",
+        why=(
+            "It says who confirms a change to a block kept for a role. 'maker': the person who "
+            "made it types their password again (a site with one owner), or another holder "
+            "approves it. 'checker': another holder of the role must approve it."
+        ),
+        fix="Set KARNI_SITE_OWNER_CONFIRM to 'maker' or 'checker', or remove it for 'maker'.",
+    ),
+    ErrorCode(
+        code="SITE064",
+        title="The owner role cannot see fields of a form's inbox",
+        kind="warning",
+        source=f"{_SOURCE}.guard.problems (karni check)",
+        why=(
+            "The owner role is everything, but a form model's Karni.field_roles hides its status "
+            "and notes from every role it does not name, and forms made before 0.8 name only "
+            "'staff'. An owner would see the messages without their status or notes. It is a "
+            "warning: it never fails the run."
+        ),
+        fix=(
+            "Add 'owner' (and 'viewer', for the role that reads the inbox) to each entry: "
+            "field_roles = {'status': ('staff', 'owner', 'viewer'), 'notes': ('staff', 'owner', "
+            "'viewer')}. karni make form writes that on a site."
+        ),
+    ),
 )
 
 CODES = (*CODES, *SEO_CODES, *DEPLOY_CODES, *CONTENT_CODES)  # type: ignore[misc]  # CODES is Final: extended once, here

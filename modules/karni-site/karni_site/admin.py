@@ -276,10 +276,14 @@ class BlockAdmin(SiteAdmin):
     orphan: no page shows it) and one the template scan cannot judge (not
     seen), and filters on it (:mod:`karni_site.orphans`). The form of an
     orphan says that an edit changes nothing on the site.
+
+    *only for* names the role a template keeps a block for (``role=``): to
+    everyone else its form is read-only and *Reset* leaves it alone, and a
+    holder's change opens the confirmation page (:mod:`karni_site.guard`).
     """
 
     form = BlockForm
-    list_display = ("key", "kind", "in_template", "shows", "changed", "updated_at")
+    list_display = ("key", "kind", "in_template", "kept_for", "shows", "changed", "updated_at")
     list_display_links = ("key",)
     list_filter = ("page", "kind", InTemplateFilter)
     search_fields = ("key", "html", "alt")
@@ -311,6 +315,22 @@ class BlockAdmin(SiteAdmin):
         found: bool | None = getattr(obj, "in_template", None)
         return found
 
+    @admin.display(description=_("only for"))
+    def kept_for(self, obj: Block) -> str:
+        from karni_site.guard import kept_for
+
+        return kept_for(obj) or "-"
+
+    def has_change_permission(self, request: HttpRequest, obj: Any = None) -> bool:
+        """A block a template keeps for a role changes only for its holders (SITE060)."""
+        if not super().has_change_permission(request, obj):
+            return False
+        if obj is None:
+            return True
+        from karni_site.guard import may_change
+
+        return may_change(request.user, obj)
+
     def render_change_form(
         self,
         request: HttpRequest,
@@ -320,6 +340,29 @@ class BlockAdmin(SiteAdmin):
         form_url: str = "",
         obj: Any = None,
     ) -> Any:
+        from karni_site.guard import kept_for, may_change
+
+        role = kept_for(obj) if obj is not None else ""
+        if role and not may_change(request.user, obj):
+            self.message_user(
+                request,
+                _(
+                    "Only the %(role)s role changes this block: the site keeps it for them. "
+                    "Ask one of them."
+                )
+                % {"role": role},
+                messages.INFO,
+            )
+        elif role:
+            self.message_user(
+                request,
+                _(
+                    "Only the %(role)s role changes this block. After you save, you confirm "
+                    "the change, and everyone with the role is emailed about it."
+                )
+                % {"role": role},
+                messages.INFO,
+            )
         if obj is not None and getattr(obj, "in_template", True) is False:
             self.message_user(
                 request,
@@ -332,8 +375,12 @@ class BlockAdmin(SiteAdmin):
         return super().render_change_form(request, context, add, change, form_url, obj)
 
     def get_fields(self, request: HttpRequest, obj: Any = None) -> Any:
+        from karni_site.guard import may_change
+
         if obj is not None and obj.kind == Block.Kind.IMAGE:
             return ("key", "shows", "image", "alt", "template_default")
+        if obj is not None and not may_change(request.user, obj):
+            return ("key", "shows", "template_default")  # read-only: what it shows is the text
         return ("key", "text", "shows", "template_default")
 
     def get_fieldsets(self, request: HttpRequest, obj: Any = None) -> Any:
@@ -364,19 +411,47 @@ class BlockAdmin(SiteAdmin):
 
     @admin.action(description=_("Reset to the template's text or image"), permissions=["change"])
     def reset_to_template(self, request: HttpRequest, queryset: QuerySet[Any]) -> None:
-        count = 0
+        from karni.exceptions import KarniWriteDeferred
+
+        from karni_site.guard import may_change
+
+        count, kept, held = 0, [], 0
         for block in queryset:
             if not block.edited:
                 continue
+            if not may_change(request.user, block):
+                kept.append(block.key)
+                continue
             block.html, block.alt = block.default_html, block.default_alt
             block.image = ""
-            block.save()
+            try:
+                block.save()
+            except KarniWriteDeferred:
+                held += 1  # kept for a role: it waits for a confirmation
+                continue
             count += 1
         self.message_user(
             request,
             _("%(count)d block(s) follow the template again.") % {"count": count},
             messages.SUCCESS,
         )
+        if held:
+            self.message_user(
+                request,
+                _(
+                    "%(count)d block(s) only a role changes wait for a confirmation: see "
+                    "Pending changes."
+                )
+                % {"count": held},
+                messages.INFO,
+            )
+        if kept:
+            self.message_user(
+                request,
+                _("Left as they are, kept for a role you do not hold: %(keys)s.")
+                % {"keys": ", ".join(kept)},
+                messages.WARNING,
+            )
 
 
 # menus
