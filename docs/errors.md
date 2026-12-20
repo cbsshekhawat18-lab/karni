@@ -2099,6 +2099,16 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 
 **Fix.** Install each package named at the range the message gives, and pin karni and the modules with that range in pyproject.toml so an install cannot drift (karni new writes it, karni upgrade writes it for a project that lists them bare). To move to a newer line, run karni upgrade. Add 'karni.W521' to SILENCED_SYSTEM_CHECKS where the mix is deliberate.
 
+<a id="e522"></a>
+
+#### E522: The test email was not delivered
+
+*exception* · from `karni.mailcheck.send_test; karni.mailcheck.probe (karni mail test)`
+
+**Why Karni objects.** karni mail test sends one message through the project's mail settings, the way password resets and form notifications go out. It fails when the mail server refuses the connection, the sign-in or the sender, does not answer, or when EMAIL_BACKEND is one that delivers nothing (console, locmem, dummy, file).
+
+**Fix.** Read the reason after E522. Set EMAIL_URL to the provider's SMTP address (smtp+tls://user:password@smtp.example.com:587, smtps:// for port 465) and DEFAULT_FROM_EMAIL to an address the provider lets the account send from, then run karni mail test you@example.com again with the same environment as the server (DJANGO_ENV=prod and .env.prod).
+
 <a id="w530"></a>
 
 #### W530: Anyone may read a resource whose ids can be guessed
@@ -4578,6 +4588,56 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 **Why Karni objects.** KARNI_SITE_EDITOR_GRANTS adds grants to the editor role karni-site declares. An entry whose model or action the project does not have (a typo, a model renamed or removed), or whose scope the model cannot carry ('own' without an owner field), is left out of the role so that the roles still sync after migrate, and the editor does not get it. The setting also adds nothing when KARNI_SITE_EDITOR_ROLE is None, or when KARNI_ROLES names the editor role, which replaces the module's whole role.
 
 **Fix.** Write each grant as 'app_label.model:action' (the model's label as the admin's addresses show it, /admin/website/article/ is 'website.article', an action the model has, '*' for either part) with a scope ('all', 'own', 'related:&lt;key>', 'custom:&lt;name>', 'tree:&lt;path>'). When KARNI_ROLES has the editor role, put the grants there, or take the role out of KARNI_ROLES.
+
+<a id="site050"></a>
+
+### SITE050: A form emails staff, but production has no mail server
+
+*system check (warning)* · from `karni_site.deploy_checks.check_form_email (deploy)`
+
+**Why Karni objects.** A project that calls karni_site.notify.notify_recipients (karni make form --notify) tells staff about each submission by email. Without EMAIL_URL, Django sends to an SMTP server at localhost:25, which a web server rarely runs: the queued email fails in the worker or the web process, nobody is told, and the submission waits unseen in the admin. karni check --deploy fails on it, so the site is not launched so.
+
+**Fix.** Set EMAIL_URL (smtp+tls://user:password@smtp.example.com:587) and DEFAULT_FROM_EMAIL in .env.prod, then send a test with karni mail test you@example.com. A server that really relays through its own SMTP server sets EMAIL_URL=smtp://localhost:25. A project that sends no email on purpose adds 'karni.SITE050' to SILENCED_SYSTEM_CHECKS.
+
+<a id="site051"></a>
+
+### SITE051: The form captcha is set up wrongly
+
+*system check (error)* · from `karni_site.captcha.provider; karni_site.captcha.problems`
+
+**Why Karni objects.** KARNI_SITE_CAPTCHA turns a captcha on for every {% karni_form %}: 'turnstile' (Cloudflare Turnstile), 'hcaptcha', or a dotted path to a karni_site.captcha.Provider. The widget needs the public site key and the form view needs the secret key to check each answer. A name Karni does not know or a missing key would stop every form from being sent, so karni check fails first.
+
+**Fix.** Write a provider Karni knows, or empty KARNI_SITE_CAPTCHA to turn the captcha off. Set KARNI_SITE_CAPTCHA_SITE_KEY and KARNI_SITE_CAPTCHA_SECRET in the environment (.env for development, .env.prod for production), from the provider's dashboard. Never write a key in settings.py or another file of the repository.
+
+<a id="site052"></a>
+
+### SITE052: The form captcha uses the provider's test keys in production
+
+*system check (warning)* · from `karni_site.deploy_checks.check_captcha_keys (deploy)`
+
+**Why Karni objects.** Cloudflare and hCaptcha publish keys for tests that accept every visitor (or none). They are right in development and in tests. In production they let every script through, so the captcha protects nothing.
+
+**Fix.** Create a site in the provider's dashboard for the site's domain and set its own KARNI_SITE_CAPTCHA_SITE_KEY and KARNI_SITE_CAPTCHA_SECRET in .env.prod.
+
+<a id="site053"></a>
+
+### SITE053: The form captcha's provider did not answer
+
+*exception* · from `karni_site.captcha.verify (logged)`
+
+**Why Karni objects.** The form view asks the provider whether the visitor's answer is good before anything is saved. When the provider cannot be reached in KARNI_SITE_CAPTCHA_TIMEOUT seconds, or answers something that is not JSON, the form is not sent (the visitor sees the 'failed' text and may try again) and the log gets this line. Nothing is saved without a checked answer.
+
+**Fix.** Check that the server reaches the provider over https (a firewall that blocks outgoing traffic, a DNS failure) and the provider's status page. Raise KARNI_SITE_CAPTCHA_TIMEOUT for a slow network.
+
+<a id="site054"></a>
+
+### SITE054: The forms' privacy line has no page to link, or a form has two
+
+*system check (error)* · from `karni_site.forms.privacy_url; karni_site.checks`
+
+**Why Karni objects.** Every {% karni_form %} ends with a privacy line that links to the site's privacy page (KARNI_SITE_FORM_PRIVACY). The page is KARNI_SITE_PRIVACY_URL, else the URL named privacy, privacy_policy or privacy-policy. A setting that names no page stops the form from rendering. A site without such a page shows no line, and karni check says so. A template that already writes its own privacy note next to the tag would show it twice.
+
+**Fix.** Set KARNI_SITE_PRIVACY_URL to the privacy page's path or URL name, or add the page (karni make view privacy). For a form that keeps the design's own note, write privacy="off" on its tag, or remove the note. KARNI_SITE_FORM_PRIVACY = False turns the line off for every form.
 
 ## STORE (`STORE`)
 
@@ -7119,7 +7179,7 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 
 *agent rule, must* · enforced by `review`
 
-**Rule.** A public, server-rendered website (SEO-indexed pages in the client's own HTML and CSS) is a site app, not React pages. <code>karni make site &lt;app&gt;</code> creates it: function views in <code>&lt;app&gt;/views.py</code>, <code>&lt;app&gt;/urls.py</code> with `app_name`, included at `path("", ...)` in config/urls.py (which replaces the welcome page), templates in <code>&lt;app&gt;/templates/&lt;app&gt;/</code> and the site's CSS and JS in <code>&lt;app&gt;/static/&lt;app&gt;/</code>. A designer's static pages go in with <code>karni import design &lt;dir&gt; --app &lt;app&gt; --editable</code>, which keeps the markup as written, never by copying them by hand. <code>karni make view &lt;name&gt; --app &lt;app&gt;</code> adds a page. Text and images a client may change are `{% editable %}` and `{% editable_image %}` blocks, navigation is <code>{% get_menu "&lt;name&gt;" as items %}</code> looped in the design's markup, and the site's name, logo and contact details are `site`: never hard-coded, and never a model or template tag of the project's own. The site's runtime (these tags, `{% ifactive %}`, `{% csp_hash %}`, the error pages, redirects) is the karni-site module, never project code. Views read content through each model's default manager (`Model.objects`, so model scopes apply and soft-deleted rows stay hidden) and filter drafts themselves. A public form (a contact form, a booking request, a sign-up) is <code>karni make form &lt;name&gt; &lt;field:type&gt; ... [--notify SETTING]</code> and <code>{% karni_form "&lt;name&gt;" %}</code> in the page: it saves through a `BaseViewSet` with `create=Public()`, works without JavaScript, carries the CSRF token and a honeypot, and its script, rate limit and email come from Karni. Never write a form view, a throttle or a form script for it. The site's page test, <code>&lt;app&gt;/tests/test_pages.py</code>, passes every page's URL to `assert_pages`: give a page whose path has a capture a real URL there. The React rules (K201, K202, K206) apply to app screens only.
+**Rule.** A public, server-rendered website (SEO-indexed pages in the client's own HTML and CSS) is a site app, not React pages. <code>karni make site &lt;app&gt;</code> creates it: function views in <code>&lt;app&gt;/views.py</code>, <code>&lt;app&gt;/urls.py</code> with `app_name`, included at `path("", ...)` in config/urls.py (which replaces the welcome page), templates in <code>&lt;app&gt;/templates/&lt;app&gt;/</code> and the site's CSS and JS in <code>&lt;app&gt;/static/&lt;app&gt;/</code>. A designer's static pages go in with <code>karni import design &lt;dir&gt; --app &lt;app&gt; --editable</code>, which keeps the markup as written, never by copying them by hand. <code>karni make view &lt;name&gt; --app &lt;app&gt;</code> adds a page. Text and images a client may change are `{% editable %}` and `{% editable_image %}` blocks, navigation is <code>{% get_menu "&lt;name&gt;" as items %}</code> looped in the design's markup, and the site's name, logo and contact details are `site`: never hard-coded, and never a model or template tag of the project's own. The site's runtime (these tags, `{% ifactive %}`, `{% csp_hash %}`, the error pages, redirects) is the karni-site module, never project code. Views read content through each model's default manager (`Model.objects`, so model scopes apply and soft-deleted rows stay hidden) and filter drafts themselves. A public form (a contact form, a booking request, a sign-up) is <code>karni make form &lt;name&gt; &lt;field:type&gt; ... [--notify SETTING]</code> and <code>{% karni_form "&lt;name&gt;" %}</code> in the page: it saves through a `BaseViewSet` with `create=Public()`, works without JavaScript, carries the CSRF token and a honeypot, and its script, rate limit and email come from Karni. Never write a form view, a throttle, a form script or a captcha for it: a captcha is `KARNI_SITE_CAPTCHA` with its keys in the environment, and <code>karni mail test &lt;address&gt;</code> shows that the form email arrives. The site's page test, <code>&lt;app&gt;/tests/test_pages.py</code>, passes every page's URL to `assert_pages`: give a page whose path has a capture a real URL there. The React rules (K201, K202, K206) apply to app screens only.
 
 **Why Karni objects.** A marketing site must be crawlable and faithful to the client's design, which the app-screen rules forbid for good reason. One Django app with plain views keeps the API, the admin and the access layer as the only write path.
 

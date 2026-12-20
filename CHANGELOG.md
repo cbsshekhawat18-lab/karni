@@ -255,6 +255,24 @@ apply codemods and list the manual steps. This file is the human summary.
   own cache folder** (`node_modules/.cache/shots`, or `KARNI_SHOTS`), not in a folder
   under the home directory.
 
+- **New (experimental): forms that deliver.** `karni check --deploy` fails with
+  `karni.SITE050` when the project's forms email staff (`notify_recipients`, every
+  `karni make form --notify`) and production has no mail server: `EMAIL_URL` unset, so
+  every notification went to SMTP at localhost and was lost without a word.
+  `karni mail test <address>` (`manage.py karni_mail_test`) sends one message through
+  `EMAIL_URL` and prints where it went or the server's reason (`E522`), and `--probe`
+  only connects. `KARNI_SITE_CAPTCHA` (`turnstile` or `hcaptcha`, keys from the
+  environment) puts a captcha on every `{% karni_form %}`: only a page with a form gets
+  the provider's sources in its Content-Security-Policy, and the form view checks each
+  answer before anything is saved (`SITE051` to `SITE053`, the providers' test keys fail
+  the deploy check). Every form ends with a privacy line linked to the site's privacy
+  page, which `privacy="off"` on a tag or `KARNI_SITE_FORM_PRIVACY = False` removes
+  (`SITE054`). `karni make form` takes the design's sent message (`data-success`, or the
+  text of its status element) into the printed tag's `success=`.
+- **Changed: a form shows a privacy line when the site has a privacy page.** A site that
+  wrote its own note under a `{% karni_form %}` shows two until it removes its note or
+  writes `privacy="off"` on the tag: `karni check` names each such template (`SITE054`).
+
 ## 0.7.0 (2026-11-26)
 
 - **Changed (experimental): `karni new --kind game` makes a game first.** Karni makes web

@@ -243,6 +243,14 @@ docs = [
 # Parameters and fields of stable karni-ai names: no entry point of their own to mark.
 marks = []
 
+[[feature]]
+name = "Forms that deliver"
+docs = ["docs/public-site.md#forms-that-deliver-experimental"]
+marks = [
+    "modules/karni-site/karni_site/captcha.py",
+    "packages/karni/karni/mailcheck.py",
+]
+
 [[allow]]
 path = "*"
 line = '''["']experimental["']'''

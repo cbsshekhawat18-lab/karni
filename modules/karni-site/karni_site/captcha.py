@@ -285,7 +285,7 @@ def verify(request: HttpRequest, found: Provider | None = None) -> Verdict:
     timeout = float(conf.get("KARNI_SITE_CAPTCHA_TIMEOUT") or 10)
     try:
         answer = post(found.verify_url, data, timeout)
-    except (OSError, ValueError) as exc:  # URLError and timeouts are OSErrors, bad JSON a ValueError
+    except (OSError, ValueError) as exc:  # URLError, a timeout, or an answer that is not JSON
         logger.warning(
             "%s: the %s captcha did not answer (%s), so the form was not sent.",
             UNREACHABLE_CODE,

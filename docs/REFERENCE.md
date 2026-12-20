@@ -1759,6 +1759,32 @@ karni starters show [OPTIONS] GENRE
 | `GENRE` (required) |  | A starter's name (karni starters list), or blank. |
 | `--json` |  | Print the starter and its files as JSON. |
 
+#### `karni mail`
+
+Check the project's email. It wraps `manage.py karni_mail_test`.
+
+```
+karni mail COMMAND [ARGS]...
+```
+
+##### `karni mail test`
+
+Send one test email through EMAIL_URL and say where it went, or why not (E522).
+
+Run it with the production environment to check a server before launch: `DJANGO_ENV=prod karni mail test you@example.com`. It wraps `manage.py karni_mail_test ADDRESS`.
+
+```
+karni mail test [OPTIONS] [ADDRESS]
+```
+
+| Argument / option | Default | Description |
+| --- | --- | --- |
+| `ADDRESS` |  | Who receives the test email. |
+| `--from` TEXT |  | The sender (default DEFAULT_FROM_EMAIL). |
+| `--probe` |  | Only connect to the mail server: nothing is sent. |
+| `--docker/--no-docker` |  |  |
+| `--service` TEXT | `django` | Env: `KARNI_COMPOSE_SERVICE`. |
+
 ## Base classes
 
 The public names of the four packages a project builds on, from their `__all__`. *What you get* is read from the class itself: the fields and managers a model inherits, the attributes a viewset declares and the endpoints it serves, the admin hooks it overrides, a function's signature.
@@ -2283,6 +2309,12 @@ class Lead(BaseModel):
 | `KARNI_SITE_FORM_SENT_PARAM` |  | `"sent"` | The query parameter the page gets after a form was sent without JavaScript: ?sent=&lt;form&gt;. |
 | `KARNI_SITE_FORM_PAGE_TEMPLATE` |  | `"karni_site/forms/page.html"` | The page that shows a form with its errors when the page it was sent from cannot be rendered again (no page, a page that needs a POST, a page that fails). |
 | `KARNI_SITE_NOTIFY_FROM` | `KARNI_SITE_NOTIFY_FROM` | `""` | The sender of karni_site.notify emails. Empty: Django's DEFAULT_FROM_EMAIL. |
+| `KARNI_SITE_FORM_PRIVACY` | `KARNI_SITE_FORM_PRIVACY` | `True` | Whether every {% karni_form %} ends with the privacy line ("By sending this form, you agree to our privacy policy."), linked to KARNI_SITE_PRIVACY_URL. False: no form has it. A tag's privacy="off" leaves it out of that form, privacy="..." changes its text. |
+| `KARNI_SITE_PRIVACY_URL` | `KARNI_SITE_PRIVACY_URL` | `None` | The privacy page the line links to: a path ("/privacy/") or a URL name ("website:privacy"). None: the first URL named privacy, privacy_policy or privacy-policy in any namespace. With no page found, no form shows the line. |
+| `KARNI_SITE_CAPTCHA` | `KARNI_SITE_CAPTCHA` | `""` | A captcha on every {% karni_form %}: "turnstile" (Cloudflare Turnstile), "hcaptcha", a dotted path to a karni_site.captcha.Provider, or "" (none). Its keys come from the environment only, never from the repository. |
+| `KARNI_SITE_CAPTCHA_SITE_KEY` | `KARNI_SITE_CAPTCHA_SITE_KEY` | `""` | The captcha's public site key, from the provider's dashboard. |
+| `KARNI_SITE_CAPTCHA_SECRET` | `KARNI_SITE_CAPTCHA_SECRET` | `""` | The captcha's secret key, which the form view sends to the provider to check an answer. |
+| `KARNI_SITE_CAPTCHA_TIMEOUT` |  | `10` | Seconds the form view waits for the provider's answer. A provider that does not answer in time fails the submission ("failed"), and the visitor may send it again. |
 | `KARNI_SITE_URL` | `KARNI_SITE_URL` | `None` | The site's own address, "https://www.example.com". Canonical links, share tags, the sitemap and robots.txt use it. None: the address each request came to. |
 | `KARNI_SITE_ALLOW_INDEXING` | `KARNI_SITE_ALLOW_INDEXING` | `None` | Whether search engines may index the site. None: only when DJANGO_ENV is "prod", so a development or staging copy is never indexed. True or False decides for every environment. |
 | `KARNI_SITE_ROBOTS_TAG` | `KARNI_SITE_ROBOTS_TAG` | `"noindex, nofollow"` | What a closed site tells search engines on every page, while indexing is not allowed: the X-Robots-Tag header of every response (karni_site.middleware.RedirectMiddleware) and the robots meta tag of {% karni_seo %}. robots.txt alone is not enough: a proxy or CDN may rewrite it. "" sends neither, and robots.txt is then the only signal. |
@@ -2844,6 +2876,7 @@ Every code Karni, its modules, the CLI, the agent rules and the ESLint plugin ca
 | [`E520`](errors.md#e520) | exception | The deploy checks failed when the container started |
 | [`E521`](errors.md#e521) | exception | A backup failed |
 | [`W521`](errors.md#w521) | warning | karni, karni-cli and the modules are not on one version line |
+| [`E522`](errors.md#e522) | exception | The test email was not delivered |
 | [`W530`](errors.md#w530) | warning | Anyone may read a resource whose ids can be guessed |
 | [`E530`](errors.md#e530) | exception | KARNI_NAVIGATION is not valid |
 | [`E531`](errors.md#e531) | exception | KARNI_NAVIGATION = 'db' without the karni.navigation app |
@@ -3094,6 +3127,11 @@ Every code Karni, its modules, the CLI, the agent rules and the ESLint plugin ca
 | [`SITE024`](errors.md#site024) | exception | A page fails while karni_site_seed renders it |
 | [`SITE025`](errors.md#site025) | warning | Blocks no template shows any more |
 | [`SITE026`](errors.md#site026) | check | KARNI_SITE_EDITOR_GRANTS adds a grant the editor role cannot give |
+| [`SITE050`](errors.md#site050) | warning | A form emails staff, but production has no mail server |
+| [`SITE051`](errors.md#site051) | check | The form captcha is set up wrongly |
+| [`SITE052`](errors.md#site052) | warning | The form captcha uses the provider's test keys in production |
+| [`SITE053`](errors.md#site053) | exception | The form captcha's provider did not answer |
+| [`SITE054`](errors.md#site054) | check | The forms' privacy line has no page to link, or a form has two |
 | [`STORE001`](errors.md#store001) | check | KARNI_STORAGE_PROVIDER names no preset |
 | [`STORE002`](errors.md#store002) | check | The storage provider has no credentials |
 | [`STORE003`](errors.md#store003) | check | The storage preset needs a value it does not have |

@@ -181,7 +181,11 @@ containers refuse to start without them (`karni.W520`):
   `noreply@example.com`. The mail server must accept it as a sender.
 
 A project that sends no email at all adds `"karni.W520"` to
-`SILENCED_SYSTEM_CHECKS` in `config/settings.py` instead.
+`SILENCED_SYSTEM_CHECKS` in `config/settings.py` instead. A site whose forms
+email staff (`karni make form --notify`) fails the check without `EMAIL_URL`
+too (`karni.SITE050`). `karni mail test you@example.com`, run with the
+production environment, sends one message through these settings and prints
+where it went, or the server's reason (`E522`).
 
 Copy any other setting the project changed in `.env` (registration, roles,
 `KARNI_CSP` for a font host, `KARNI_PHONE_COUNTRY_CODE`, Sentry). Avoid `$` in values: Compose reads

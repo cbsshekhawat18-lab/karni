@@ -863,9 +863,7 @@ class SiteForm:
             script=found.script if first else "",
         )
 
-    def privacy_line(
-        self, request: HttpRequest | None, text: str, prefix: str
-    ) -> SafeString | str:
+    def privacy_line(self, request: HttpRequest | None, text: str, prefix: str) -> SafeString | str:
         """The privacy line's HTML, or ``""``.
 
         ``""`` when ``KARNI_SITE_FORM_PRIVACY`` is off, the tag says

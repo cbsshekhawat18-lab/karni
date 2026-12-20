@@ -448,8 +448,9 @@ RULES: tuple[Rule, ...] = (
             '[--notify SETTING]` and `{% karni_form "<name>" %}` in the page: it saves '
             "through a `BaseViewSet` with `create=Public()`, works without JavaScript, carries "
             "the CSRF token and a honeypot, and its script, rate limit and email come from "
-            "Karni. Never write a form view, a throttle or a form script for it. The site's "
-            "page test, "
+            "Karni. Never write a form view, a throttle, a form script or a captcha for it: a "
+            "captcha is `KARNI_SITE_CAPTCHA` with its keys in the environment, and `karni mail "
+            "test <address>` shows that the form email arrives. The site's page test, "
             "`<app>/tests/test_pages.py`, passes every page's URL to `assert_pages`: give a "
             "page whose path has a capture a real URL there. The React rules (K201, K202, "
             "K206) apply to app screens only."

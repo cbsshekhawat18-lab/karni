@@ -100,9 +100,7 @@ def turnstile(settings: Settings, providers: FakeProviders) -> FakeProviders:
 
 def _policy(response: HttpResponse) -> dict[str, list[str]]:
     header = response.headers[csp_header_name()]
-    return {
-        part.split()[0]: part.split()[1:] for part in header.split("; ") if part.strip()
-    }
+    return {part.split()[0]: part.split()[1:] for part in header.split("; ") if part.strip()}
 
 
 # SITE050: form email without a mail server

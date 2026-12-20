@@ -24,7 +24,11 @@ Arguments (every one optional, each a string or a variable):
   control as the design sets them (rows, cols, min, max, step, pattern,
   size, inputmode, autocomplete), single quotes around a value with spaces.
 * ``button``, and the texts ``success``, ``invalid``, ``throttled``,
-  ``refused``, ``failed``, ``choose``.
+  ``refused``, ``failed``, ``choose``, ``unconfirmed`` (the captcha's answer
+  was missing or refused).
+* ``privacy="... {privacy policy}."``: the privacy line under the button, the
+  words in braces linked to the privacy page (``KARNI_SITE_PRIVACY_URL``).
+  ``privacy="off"`` leaves the line out of this form.
 * ``next="/thanks/"``: the page to go to once sent (default: this page).
 * ``id``: the form's id (default ``karni-form-<name>``).
 * ``classes="bootstrap"``: a preset of class names, and ``<part>_class`` for
@@ -32,13 +36,17 @@ Arguments (every one optional, each a string or a variable):
   ``label_class``, ``input_class``, ``select_class``, ``check_class``,
   ``check_input_class``, ``check_label_class``, ``invalid_class``,
   ``error_class``, ``help_class``, ``message_class``, ``success_class``,
-  ``failure_class``, ``button_class``, ``required_class``).
+  ``failure_class``, ``button_class``, ``required_class``, ``privacy_class``,
+  ``captcha_class``).
 * ``template``: another template for the whole form.
 * ``editable="contact.enquiry"``: the labels, the placeholders, the button
   and the sent message become editable blocks under that key
   (``contact.enquiry.email.label``, ``contact.enquiry.button``), with the
-  texts above as their defaults. The client changes them in the admin's
-  Page content.
+  texts above as their defaults, and the privacy line is the block
+  ``<key>.privacy``. The client changes them in the admin's Page content.
+
+With ``KARNI_SITE_CAPTCHA`` set, every form shows the captcha's widget above
+its button (:mod:`karni_site.captcha`).
 
 Override / escape hatch: the settings ``KARNI_SITE_FORM_CLASSES``,
 ``KARNI_SITE_FORM_PRESETS``, ``KARNI_SITE_FORM_MESSAGES``,

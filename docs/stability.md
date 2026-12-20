@@ -366,6 +366,12 @@ Experimental now:
   `AICall.kind` and `AICall.unit`, the `unit` of a `KARNI_AI_PRICES` entry,
   `spent(unit=)` and `log_call(kind=)`. No project uses a provider for another
   job yet.
+- [Forms that deliver](public-site.md#forms-that-deliver-experimental): the
+  form captcha (`KARNI_SITE_CAPTCHA` and its keys, `karni_site.captcha`,
+  `SiteForm.confirm()`), the privacy line (`KARNI_SITE_FORM_PRIVACY`,
+  `KARNI_SITE_PRIVACY_URL`, the tag's `privacy=`), `karni mail test` and
+  `karni.mailcheck`, and the deploy check `karni.SITE050`. New in 0.8.0, no
+  site uses them yet.
 
 Stable since 0.8.0. These were experimental and are now used for real, so the
 promise above covers them:

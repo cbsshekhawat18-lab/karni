@@ -1,4 +1,4 @@
-"""Experimental. Whether the project's email reaches anyone: ``karni mail test`` and ``karni launch``.
+"""Experimental. Whether the project's email reaches anyone: ``karni mail test``.
 
 :func:`send_test` sends one short message through the project's own mail
 settings (``EMAIL_URL``) and says what happened in one line: the server it
