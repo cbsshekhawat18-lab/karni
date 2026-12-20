@@ -63,7 +63,7 @@ class TestNaturalKeysFirst:
         staff = make_user("staff@example.com", "staff")
         first = Part.objects.create(number="first")
         second = Part.objects.create(number=str(first.pk))  # its number is the first one's id
-        rows = [["part", "value"], [first.pk, 10], [second.pk, 20]]
+        rows: list[list[Any]] = [["part", "value"], [first.pk, 10], [second.pk, 20]]
         done = _run(Reading, staff, rows, commit=True)
         assert done.result["created"] == 1 and done.result["errors"] == 1, done.problems
         # The first part's id is the second part's number, so it names the second part.
@@ -103,7 +103,7 @@ class TestMatchingIds:
     def test_the_id_column_matches_only_when_asked(self, make_user: Any) -> None:
         staff = make_user("staff@example.com", "staff")
         reading = Reading.objects.create(value=1)
-        rows = [["id", "value"], [reading.pk, 5]]
+        rows: list[list[Any]] = [["id", "value"], [reading.pk, 5]]
         assert _run(Reading, staff, rows).result["created"] == 1
         job = _run(Reading, staff, rows, match_ids=True)
         assert job.match_ids and job.result["updated"] == 1, job.problems
@@ -114,7 +114,10 @@ class TestMatchingIds:
     def test_a_key_that_matches_nothing_falls_back_to_the_id(self, make_user: Any) -> None:
         staff = make_user("staff@example.com", "staff")
         (part,) = _parts("100")
-        rows = [["id", "number"], [part.pk, "101"]]  # renumbered in the spreadsheet
+        rows: list[list[Any]] = [
+            ["id", "number"],
+            [part.pk, "101"],
+        ]  # renumbered in the spreadsheet
         assert _run(Part, staff, rows, match_ids=True, commit=True).result["updated"] == 1
         part.refresh_from_db()
         assert part.number == "101"
@@ -166,7 +169,7 @@ class TestKeepingIds:
     def test_matching_and_keeping_ids_updates_or_creates_with_the_id(self, make_user: Any) -> None:
         staff = make_user("staff@example.com", "staff")
         reading = Reading.objects.create(value=1)
-        rows = [["id", "value"], [reading.pk, 2], [reading.pk + 50, 3]]
+        rows: list[list[Any]] = [["id", "value"], [reading.pk, 2], [reading.pk + 50, 3]]
         done = _run(Reading, staff, rows, match_ids=True, keep_ids=True, commit=True)
         assert done.result["updated"] == 1 and done.result["created"] == 1, done.problems
         assert Reading.objects.get(pk=reading.pk + 50).value == 3
