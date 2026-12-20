@@ -272,6 +272,17 @@ apply codemods and list the manual steps. This file is the human summary.
 - **Changed: a form shows a privacy line when the site has a privacy page.** A site that
   wrote its own note under a `{% karni_form %}` shows two until it removes its note or
   writes `privacy="off"` on the tag: `karni check` names each such template (`SITE054`).
+- **New (experimental): `karni launch --domain example.org`.** It runs the site launch
+  checklist ([docs/site-launch.md](docs/site-launch.md)) as checks: the environment file,
+  `ALLOWED_HOSTS` and `CSRF_TRUSTED_ORIGINS`, DNS and the certificate of the domain and
+  its www name, the live robots.txt and sitemap, settings or web server lines that would
+  override the launch, `karni check --deploy`, and `manage.py karni_site_launch` (form
+  email, robots.txt and the sitemap as launched, placeholder text the pages still show,
+  empty site details and the settings `KARNI_SITE_LAUNCH_SETTINGS` names). With nothing
+  missing it writes `KARNI_SITE_ALLOW_INDEXING=True`, `SECURE_HSTS_SECONDS=31536000` and
+  `KARNI_SITE_URL` in the environment file, and `--undo` puts the previous values back.
+  `--dry-run` lists what is missing and changes nothing (`C890` to `C897`, `SITE055` to
+  `SITE058`). It never restarts or deploys anything.
 
 ## 0.7.0 (2026-11-26)
 

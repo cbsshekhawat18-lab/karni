@@ -4639,6 +4639,46 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 
 **Fix.** Set KARNI_SITE_PRIVACY_URL to the privacy page's path or URL name, or add the page (karni make view privacy). For a form that keeps the design's own note, write privacy="off" on its tag, or remove the note. KARNI_SITE_FORM_PRIVACY = False turns the line off for every form.
 
+<a id="site055"></a>
+
+### SITE055: Before launch: nobody would receive the form email
+
+*system check (error)* · from `karni_site.launch.form_email (karni launch)`
+
+**Why Karni objects.** A form that emails staff (notify_recipients()) needs a setting that lists the recipients, a mail server that takes the connection, and a sender at the site's domain. An empty recipients setting sends nothing, a server that does not answer loses each message, and a sender at another domain is marked as spam or refused.
+
+**Fix.** Set the recipients setting and EMAIL_URL in the environment file, and DEFAULT_FROM_EMAIL to an address at the domain. <code>karni mail test &lt;address&gt;</code> sends one email and says where it went.
+
+<a id="site056"></a>
+
+### SITE056: Before launch: robots.txt or the sitemap is not what search engines need
+
+*system check (error)* · from `karni_site.launch.robots_and_sitemap (karni launch)`
+
+**Why Karni objects.** With indexing allowed and KARNI_SITE_URL at the domain, robots.txt lets crawlers in and names the sitemap, and the sitemap lists every page at https://&lt;domain>/. A robots.txt or sitemap of the project's own, a URL setting at another host, or a view that fails, gives search engines the wrong pages or none.
+
+**Fix.** Open /robots.txt and /sitemap.xml with `karni serve` and fix the view, the template or the setting the message names. KARNI_SITE_ROBOTS_DISALLOW keeps single paths out without closing the site.
+
+<a id="site057"></a>
+
+### SITE057: Before launch: a page still shows placeholder text
+
+*system check (error)* · from `karni_site.launch.placeholders (karni launch)`
+
+**Why Karni objects.** A design often holds blanks to fill in: sample text, a note such as TBD, [your name], an address at example.com, or a line that asks visitors to email for the payment details. karni launch reads the words of every page the site serves and matches them against KARNI_SITE_LAUNCH_PLACEHOLDERS.
+
+**Fix.** Replace the text in the admin (Page content) or in the template the page names. An entry that matches real text on this site is the project's to remove: set KARNI_SITE_LAUNCH_PLACEHOLDERS to a copy of karni_site.launch.PLACEHOLDERS without it.
+
+<a id="site058"></a>
+
+### SITE058: Before launch: the site's details or a setting it needs are empty
+
+*system check (error)* · from `karni_site.launch.site_details (karni launch)`
+
+**Why Karni objects.** Templates show the site's name and email from Site settings, and a project may show details of its own from settings: payment details, a phone number. An empty value shows nothing where the page promises it.
+
+**Fix.** Fill the site's name and email in the admin (Site settings). Set each setting the message names in the environment file. KARNI_SITE_LAUNCH_SETTINGS lists the settings the launch requires.
+
 ## STORE (`STORE`)
 
 <a id="store001"></a>
@@ -6653,6 +6693,86 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 
 **Fix.** Point your tool at AGENTS.md. Keep project guidance in karni.rules.py, which feeds AGENTS.md, and delete the files the warning names once your tool reads AGENTS.md (docs/migrations/0.5.md).
 
+<a id="c890"></a>
+
+### C890: Something is missing before launch
+
+*karni command* · from `karni launch (karni_cli.launch)`
+
+**Why Karni objects.** karni launch runs the site launch checklist (docs/site-launch.md) and changes the environment file only when every check passes. Each line above the summary names one thing missing, with its own code.
+
+**Fix.** Fix each line, then run karni launch again. `karni launch --dry-run` lists them without changing anything.
+
+<a id="c891"></a>
+
+### C891: The environment file is missing or not production's
+
+*karni command* · from `karni launch (karni_cli.launch)`
+
+**Why Karni objects.** karni launch writes the launch's settings in the environment file the server reads: .env.prod (karni make deploy compose), else .env (karni make deploy systemd-nginx links it to the server's file). It also needs DJANGO_ENV=prod in it, and --domain written as a domain.
+
+**Fix.** Run it in the project on the server, or name the file with --env-file. Set DJANGO_ENV=prod in the file. Write --domain example.org, without https:// or a path.
+
+<a id="c892"></a>
+
+### C892: The hosts settings or DNS leave the domain out
+
+*karni command* · from `karni launch (karni_cli.launch)`
+
+**Why Karni objects.** The site answers only the hosts ALLOWED_HOSTS names, accepts a form only from an origin CSRF_TRUSTED_ORIGINS names, and is reached only when the domain and its www name resolve.
+
+**Fix.** Add the domain to ALLOWED_HOSTS and https://&lt;domain> to CSRF_TRUSTED_ORIGINS in the environment file. Add a DNS record for each name the message gives (an A or AAAA record, or a CNAME for the www name).
+
+<a id="c893"></a>
+
+### C893: The certificate of the domain or its www name is not valid
+
+*karni command* · from `karni launch (karni_cli.launch)`
+
+**Why Karni objects.** Browsers refuse a site whose certificate does not verify or does not name the host, and HSTS makes that refusal last for its whole max-age. karni launch asks for a certificate for the domain and for its www name that verifies and has 14 days or more left.
+
+**Fix.** Let the web server get a certificate for both names (Caddy does it for each name in its site address, nginx through the certificate you give it), then run karni launch again.
+
+<a id="c894"></a>
+
+### C894: The live robots.txt or sitemap.xml does not answer
+
+*karni command* · from `karni launch (karni_cli.launch)`
+
+**Why Karni objects.** Search engines read https://&lt;domain>/robots.txt and the sitemap first. A server that does not answer them, or answers another status than 200, leaves the site unread.
+
+**Fix.** Open both addresses in a browser. Check that the web server passes them to Django (karni make deploy writes it so) and that the site is running.
+
+<a id="c895"></a>
+
+### C895: A setting or a web server file overrides what karni launch writes
+
+*karni command* · from `karni launch (karni_cli.launch)`
+
+**Why Karni objects.** karni launch writes KARNI_SITE_ALLOW_INDEXING, SECURE_HSTS_SECONDS and KARNI_SITE_URL in the environment file. A line in config/settings.py that sets one of them wins over the file, and a web server file that adds X-Robots-Tag: noindex or its own Strict-Transport-Security header keeps sending it whatever the settings say.
+
+**Fix.** Remove the line the message names. The site sends the X-Robots-Tag header itself while indexing is off, and the HSTS header from SECURE_HSTS_SECONDS.
+
+<a id="c896"></a>
+
+### C896: No launch to undo
+
+*karni command* · from `karni launch (karni_cli.launch)`
+
+**Why Karni objects.** karni launch --undo puts back the values the last launch changed, from .karni/local/launch.json. That file is written by a launch that changed the environment file, and removed by the undo.
+
+**Fix.** Nothing to do when no launch ran here. Otherwise edit the environment file by hand: KARNI_SITE_ALLOW_INDEXING, SECURE_HSTS_SECONDS and KARNI_SITE_URL.
+
+<a id="c897"></a>
+
+### C897: The deploy checks or the site's own checks fail with the launch's values
+
+*karni command* · from `karni launch (karni_cli.launch)`
+
+**Why Karni objects.** karni launch runs `karni check --deploy` and `manage.py karni_site_launch` with the environment file and the values it would write. A failing deploy check would stop the server from starting, and a site command that does not run cannot say what the site lacks.
+
+**Fix.** Run `karni check --deploy` with the production environment and fix what it lists. When karni_site_launch is not found, upgrade karni-site to 0.8.0 or later.
+
 ## Agent rules (`K`)
 
 `karni rules` lists them in one screen. `karni check` and the architecture tests (`pytest --pyargs karni.testing.architecture`) enforce them.
@@ -7179,7 +7299,7 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 
 *agent rule, must* · enforced by `review`
 
-**Rule.** A public, server-rendered website (SEO-indexed pages in the client's own HTML and CSS) is a site app, not React pages. <code>karni make site &lt;app&gt;</code> creates it: function views in <code>&lt;app&gt;/views.py</code>, <code>&lt;app&gt;/urls.py</code> with `app_name`, included at `path("", ...)` in config/urls.py (which replaces the welcome page), templates in <code>&lt;app&gt;/templates/&lt;app&gt;/</code> and the site's CSS and JS in <code>&lt;app&gt;/static/&lt;app&gt;/</code>. A designer's static pages go in with <code>karni import design &lt;dir&gt; --app &lt;app&gt; --editable</code>, which keeps the markup as written, never by copying them by hand. <code>karni make view &lt;name&gt; --app &lt;app&gt;</code> adds a page. Text and images a client may change are `{% editable %}` and `{% editable_image %}` blocks, navigation is <code>{% get_menu "&lt;name&gt;" as items %}</code> looped in the design's markup, and the site's name, logo and contact details are `site`: never hard-coded, and never a model or template tag of the project's own. The site's runtime (these tags, `{% ifactive %}`, `{% csp_hash %}`, the error pages, redirects) is the karni-site module, never project code. Views read content through each model's default manager (`Model.objects`, so model scopes apply and soft-deleted rows stay hidden) and filter drafts themselves. A public form (a contact form, a booking request, a sign-up) is <code>karni make form &lt;name&gt; &lt;field:type&gt; ... [--notify SETTING]</code> and <code>{% karni_form "&lt;name&gt;" %}</code> in the page: it saves through a `BaseViewSet` with `create=Public()`, works without JavaScript, carries the CSRF token and a honeypot, and its script, rate limit and email come from Karni. Never write a form view, a throttle, a form script or a captcha for it: a captcha is `KARNI_SITE_CAPTCHA` with its keys in the environment, and <code>karni mail test &lt;address&gt;</code> shows that the form email arrives. The site's page test, <code>&lt;app&gt;/tests/test_pages.py</code>, passes every page's URL to `assert_pages`: give a page whose path has a capture a real URL there. The React rules (K201, K202, K206) apply to app screens only.
+**Rule.** A public, server-rendered website (SEO-indexed pages in the client's own HTML and CSS) is a site app, not React pages. <code>karni make site &lt;app&gt;</code> creates it: function views in <code>&lt;app&gt;/views.py</code>, <code>&lt;app&gt;/urls.py</code> with `app_name`, included at `path("", ...)` in config/urls.py (which replaces the welcome page), templates in <code>&lt;app&gt;/templates/&lt;app&gt;/</code> and the site's CSS and JS in <code>&lt;app&gt;/static/&lt;app&gt;/</code>. A designer's static pages go in with <code>karni import design &lt;dir&gt; --app &lt;app&gt; --editable</code>, which keeps the markup as written, never by copying them by hand. <code>karni make view &lt;name&gt; --app &lt;app&gt;</code> adds a page. Text and images a client may change are `{% editable %}` and `{% editable_image %}` blocks, navigation is <code>{% get_menu "&lt;name&gt;" as items %}</code> looped in the design's markup, and the site's name, logo and contact details are `site`: never hard-coded, and never a model or template tag of the project's own. The site's runtime (these tags, `{% ifactive %}`, `{% csp_hash %}`, the error pages, redirects) is the karni-site module, never project code. Views read content through each model's default manager (`Model.objects`, so model scopes apply and soft-deleted rows stay hidden) and filter drafts themselves. A public form (a contact form, a booking request, a sign-up) is <code>karni make form &lt;name&gt; &lt;field:type&gt; ... [--notify SETTING]</code> and <code>{% karni_form "&lt;name&gt;" %}</code> in the page: it saves through a `BaseViewSet` with `create=Public()`, works without JavaScript, carries the CSRF token and a honeypot, and its script, rate limit and email come from Karni. Never write a form view, a throttle, a form script or a captcha for it: a captcha is `KARNI_SITE_CAPTCHA` with its keys in the environment, and <code>karni mail test &lt;address&gt;</code> shows that the form email arrives. The site's page test, <code>&lt;app&gt;/tests/test_pages.py</code>, passes every page's URL to `assert_pages`: give a page whose path has a capture a real URL there. The React rules (K201, K202, K206) apply to app screens only. A site goes live with <code>karni launch --domain &lt;domain&gt; --dry-run</code>, then without `--dry-run`: never by editing indexing, HSTS or `KARNI_SITE_URL` by hand.
 
 **Why Karni objects.** A marketing site must be crawlable and faithful to the client's design, which the app-screen rules forbid for good reason. One Django app with plain views keeps the API, the admin and the access layer as the only write path.
 

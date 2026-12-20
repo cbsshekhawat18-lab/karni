@@ -253,3 +253,31 @@ DEFAULTS |= {
         "karni.queries",
     ],
 }
+
+
+# Launch: manage.py karni_site_launch, which `karni launch --domain` runs before it opens the
+# site to search engines.
+DEFAULTS |= {
+    # Text no launched page may show: a name for each regular expression, matched against the
+    # words of every page the site serves: its text, the alt, title and aria-label texts and
+    # the mailto addresses, never a field's placeholder hint. Write (?i) at the start of one
+    # that ignores case.
+    # A project's own dict replaces this one: start from karni_site.launch.PLACEHOLDERS to keep
+    # these and add or remove entries.
+    "KARNI_SITE_LAUNCH_PLACEHOLDERS": {
+        "sample text": r"(?i)\blorem ipsum\b",
+        "a note to finish it": r"\b(?:TODO|TBD|FIXME)\b",
+        "a run of X": r"\bXXX+\b",
+        "a bracketed blank": r"(?i)\[(?:your|insert|add|enter)\b[^\]]{0,40}\]",
+        "an unfilled template variable": r"\{\{[^}]{0,60}\}\}",
+        "an example address": r"(?i)\b[\w.+-]+@example\.(?:com|org|net)\b",
+        "details given on request": (
+            r"(?i)\b(?:email|e-mail|write to|contact|call|ask)\b(?:[^.?!]|[.](?=\w)){0,80}?"
+            r"\bfor (?:our|the|its) [\w -]{0,40}?details\b"
+        ),
+    },
+    # Settings that must hold a value before launch, the project's own included: the payment
+    # details a donate page shows, a phone number, a form's recipients. ["PAYMENT_ACCOUNT_ID"].
+    # The recipients setting of every notify_recipients() call is checked without being listed.
+    "KARNI_SITE_LAUNCH_SETTINGS": [],
+}

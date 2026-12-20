@@ -75,6 +75,8 @@ KARNI_SITE_SITEMAP_EXCLUDE = "array"
 KARNI_SITE_SITEMAPS = "string"
 KARNI_SITE_TECHNICAL_ROUTES = "array"
 KARNI_SITE_TITLE_FORMAT = "string"
+KARNI_SITE_LAUNCH_PLACEHOLDERS = "object"
+KARNI_SITE_LAUNCH_SETTINGS = "array"
 
 [[asks]]
 question = "Does an editor role edit only the site's content (empty: no such role)?"

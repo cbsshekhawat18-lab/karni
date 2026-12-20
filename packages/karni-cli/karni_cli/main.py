@@ -16,6 +16,7 @@ from karni_cli.commands.design import design_app
 from karni_cli.commands.doctor import doctor
 from karni_cli.commands.explain import explain
 from karni_cli.commands.import_design import import_app
+from karni_cli.commands.launch import launch
 from karni_cli.commands.load import load
 from karni_cli.commands.mail import mail_app
 from karni_cli.commands.make import make_app, register_aliases
@@ -128,6 +129,7 @@ app.command(context_settings=PASSTHROUGH)(worker)
 app.command(context_settings=PASSTHROUGH)(beat)
 app.add_typer(schedule_app, name="schedule")
 app.add_typer(mail_app, name="mail")
+app.command(help="Check a public site before launch, then let search engines in")(launch)
 app.command(context_settings=PASSTHROUGH)(seed)
 app.command(context_settings=PASSTHROUGH)(load)
 app.command("sync-roles", context_settings=PASSTHROUGH)(sync_roles)

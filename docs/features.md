@@ -322,6 +322,7 @@ Each command links to its entry in the [reference](REFERENCE.md#commands).
 | [`karni build`](REFERENCE.md#karni-build) | Make the project match karni.yaml, without touching hand-written code |
 | [`karni trace`](REFERENCE.md#karni-trace) | Follow a captured request: its tasks, retries, email, webhooks, audit |
 | [`karni replay`](REFERENCE.md#karni-replay) | Re-run a captured request against the current code, as any user |
+| [`karni launch`](REFERENCE.md#karni-launch) | Check a public site before launch, then let search engines in |
 | [`karni recipes`](REFERENCE.md#karni-recipes) | Recipes: ready-made karni.yaml files a new app starts from, matched to a one-line request (list, show), and the parts of a project (add, remove, upgrade): [list](REFERENCE.md#karni-recipes-list), [show](REFERENCE.md#karni-recipes-show), [add](REFERENCE.md#karni-recipes-add), [remove](REFERENCE.md#karni-recipes-remove), [upgrade](REFERENCE.md#karni-recipes-upgrade) |
 | [`karni starters`](REFERENCE.md#karni-starters) | Game starters: ready games karni new --kind game --genre &lt;genre&gt; writes, matched to a one-line request (list, show): [list](REFERENCE.md#karni-starters-list), [show](REFERENCE.md#karni-starters-show) |
 | [`karni mail`](REFERENCE.md#karni-mail) | Check the project's email: [test](REFERENCE.md#karni-mail-test) |

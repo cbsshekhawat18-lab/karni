@@ -50,6 +50,8 @@ def test_settings_fragment_is_import_light_and_read_through_get() -> None:
     assert set(conf.DEFAULTS) - SEO_SETTINGS == {
         "KARNI_SITE_ADMIN_MENU",
         "KARNI_SITE_IS_ACTIVE",
+        "KARNI_SITE_LAUNCH_PLACEHOLDERS",
+        "KARNI_SITE_LAUNCH_SETTINGS",
         "KARNI_SITE_SERVER_ERROR_TEMPLATES",
         "KARNI_SITE_NOT_FOUND_TEMPLATES",
         "KARNI_SITE_SETTINGS_MODEL",
@@ -115,7 +117,7 @@ def test_entry_points_register_codes_and_checks() -> None:
         {f"SITE00{n}" for n in range(1, 10)}
         | {f"SITE01{n}" for n in range(10)}
         | {f"SITE02{n}" for n in range(7)}
-        | {f"SITE05{n}" for n in range(5)}
+        | {f"SITE05{n}" for n in range(9)}
     )
 
 

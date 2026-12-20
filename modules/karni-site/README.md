@@ -782,6 +782,18 @@ request. If the page raises while it renders (a database that is down, a tag
 that fails), the next template in the list is tried. The last is this
 module's plain `karni_site/500.html` (or `404.html`), which needs nothing.
 
+### `manage.py karni_site_launch`: what the site lacks before launch
+
+`karni launch --domain example.org` opens the site to search engines once
+nothing is missing ([docs/site-launch.md](../../docs/site-launch.md)). Its
+checks that need the project run here, with indexing allowed and
+`KARNI_SITE_URL` at the domain: the form email (`SITE055`), robots.txt and the
+sitemap as the launched site serves them (`SITE056`), placeholder text the
+pages still show (`SITE057`, `KARNI_SITE_LAUNCH_PLACEHOLDERS`), and the site's
+name and email and the settings `KARNI_SITE_LAUNCH_SETTINGS` names
+(`SITE058`). It changes nothing, and `--json` prints the findings for
+`karni launch`.
+
 ## Settings
 
 Every setting arrives through the module's settings fragment
@@ -860,6 +872,8 @@ environment.
 | `KARNI_SITE_SEO_PIXEL_RATIO` | `2` | An image wider than this many times its `width` is oversized. |
 | `KARNI_SITE_SEO_IGNORE` | `[]` | Regular expressions of paths `karni check --seo` never requests. |
 | `KARNI_SITE_SEO_QUIET` | `["django_structlog", "django.request", "django.server", "karni.queries"]` | The loggers `karni check --seo` holds back while it requests the pages. Their errors are counted and the first is shown. `[]` keeps every line. |
+| `KARNI_SITE_LAUNCH_PLACEHOLDERS` | sample text, TODO, a run of X, `[your ...]`, `{{ ... }}`, an address at example.com, details given on request | Text no launched page may show: a name for each regular expression. Start from `karni_site.launch.PLACEHOLDERS` to add or remove one. |
+| `KARNI_SITE_LAUNCH_SETTINGS` | `[]` | Settings that must hold a value before launch: `["PAYMENT_ACCOUNT_ID"]`. |
 
 ## Checks
 

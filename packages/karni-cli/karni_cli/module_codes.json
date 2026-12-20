@@ -1016,6 +1016,38 @@
   "source": "karni_site.forms.privacy_url; karni_site.checks"
  },
  {
+  "code": "SITE055",
+  "title": "Before launch: nobody would receive the form email",
+  "kind": "check",
+  "why": "A form that emails staff (notify_recipients()) needs a setting that lists the recipients, a mail server that takes the connection, and a sender at the site's domain. An empty recipients setting sends nothing, a server that does not answer loses each message, and a sender at another domain is marked as spam or refused.",
+  "fix": "Set the recipients setting and EMAIL_URL in the environment file, and DEFAULT_FROM_EMAIL to an address at the domain. `karni mail test <address>` sends one email and says where it went.",
+  "source": "karni_site.launch.form_email (karni launch)"
+ },
+ {
+  "code": "SITE056",
+  "title": "Before launch: robots.txt or the sitemap is not what search engines need",
+  "kind": "check",
+  "why": "With indexing allowed and KARNI_SITE_URL at the domain, robots.txt lets crawlers in and names the sitemap, and the sitemap lists every page at https://<domain>/. A robots.txt or sitemap of the project's own, a URL setting at another host, or a view that fails, gives search engines the wrong pages or none.",
+  "fix": "Open /robots.txt and /sitemap.xml with `karni serve` and fix the view, the template or the setting the message names. KARNI_SITE_ROBOTS_DISALLOW keeps single paths out without closing the site.",
+  "source": "karni_site.launch.robots_and_sitemap (karni launch)"
+ },
+ {
+  "code": "SITE057",
+  "title": "Before launch: a page still shows placeholder text",
+  "kind": "check",
+  "why": "A design often holds blanks to fill in: sample text, a note such as TBD, [your name], an address at example.com, or a line that asks visitors to email for the payment details. karni launch reads the words of every page the site serves and matches them against KARNI_SITE_LAUNCH_PLACEHOLDERS.",
+  "fix": "Replace the text in the admin (Page content) or in the template the page names. An entry that matches real text on this site is the project's to remove: set KARNI_SITE_LAUNCH_PLACEHOLDERS to a copy of karni_site.launch.PLACEHOLDERS without it.",
+  "source": "karni_site.launch.placeholders (karni launch)"
+ },
+ {
+  "code": "SITE058",
+  "title": "Before launch: the site's details or a setting it needs are empty",
+  "kind": "check",
+  "why": "Templates show the site's name and email from Site settings, and a project may show details of its own from settings: payment details, a phone number. An empty value shows nothing where the page promises it.",
+  "fix": "Fill the site's name and email in the admin (Site settings). Set each setting the message names in the environment file. KARNI_SITE_LAUNCH_SETTINGS lists the settings the launch requires.",
+  "source": "karni_site.launch.site_details (karni launch)"
+ },
+ {
   "code": "STORE001",
   "title": "KARNI_STORAGE_PROVIDER names no preset",
   "kind": "check",

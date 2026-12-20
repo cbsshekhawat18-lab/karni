@@ -372,6 +372,10 @@ Experimental now:
   `KARNI_SITE_PRIVACY_URL`, the tag's `privacy=`), `karni mail test` and
   `karni.mailcheck`, and the deploy check `karni.SITE050`. New in 0.8.0, no
   site uses them yet.
+- [Site launch](site-launch.md#launching-a-public-site-experimental):
+  `karni launch` (`--dry-run`, `--undo`, `karni_cli.launch`), `manage.py
+  karni_site_launch`, `karni_site.launch`, `KARNI_SITE_LAUNCH_PLACEHOLDERS` and
+  `KARNI_SITE_LAUNCH_SETTINGS`. New in 0.8.0, no site has launched with it yet.
 
 Stable since 0.8.0. These were experimental and are now used for real, so the
 promise above covers them:

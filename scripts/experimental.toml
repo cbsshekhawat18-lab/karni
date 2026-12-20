@@ -251,6 +251,14 @@ marks = [
     "packages/karni/karni/mailcheck.py",
 ]
 
+[[feature]]
+name = "Site launch"
+docs = ["docs/site-launch.md#launching-a-public-site-experimental"]
+marks = [
+    "packages/karni-cli/karni_cli/launch.py",
+    "modules/karni-site/karni_site/launch.py",
+]
+
 [[allow]]
 path = "*"
 line = '''["']experimental["']'''

@@ -1640,6 +1640,23 @@ karni replay [OPTIONS] REQUEST_ID
 
 ### Other
 
+#### `karni launch`
+
+Check a public site before launch, then let search engines in
+
+```
+karni launch [OPTIONS]
+```
+
+| Argument / option | Default | Description |
+| --- | --- | --- |
+| `--domain` TEXT |  | The site's domain: example.org. |
+| `--dry-run` |  | List what is missing and what would be written. Nothing changes. |
+| `--env-file` PATH |  | The server's environment file (default .env.prod, else .env). |
+| `--undo` |  | Put back the values the last launch changed in the file. |
+| `--docker/--no-docker` |  |  |
+| `--service` TEXT | `django` | Env: `KARNI_COMPOSE_SERVICE`. |
+
 #### `karni recipes`
 
 Recipes: ready-made karni.yaml files a new app starts from, matched to a one-line request (list, show), and the parts of a project (add, remove, upgrade).
@@ -2339,6 +2356,8 @@ class Lead(BaseModel):
 | `KARNI_SITE_SEO_PIXEL_RATIO` |  | `2` | karni check --seo: an image is oversized when wider than this many times its width. |
 | `KARNI_SITE_SEO_IGNORE` |  | `[]` | karni check --seo: regular expressions of paths it never requests. |
 | `KARNI_SITE_SEO_QUIET` |  | `["django_structlog", "django.request", "django.server", "karni.queries"]` | karni check --seo: the loggers held back while it requests the pages (one or more lines per request). Their errors are counted, and the first is shown. [] keeps them. |
+| `KARNI_SITE_LAUNCH_PLACEHOLDERS` |  | `{"sample text": r"(?i)\blorem ipsum\b", "a note to finish it": r"\b(?:TODO\|TBD\|FIXME)\b", "a run of X": r"\bXXX+\b", "a bracketed blank": r"(?i)\[(?:your\|insert\|add\|enter)\b[^\]]{0,40}\]", "an unfilled template variable": r"\{\{[^}]{0,60}\}\}", "an example address": r"(?i)\b[\w.+-]+@example\.(?:com\|org\|net)\b", "details given on request": (r"(?i)\b(?:email\|e-mail\|write to\|contact\|call\|ask)\b(?:[^.?!]\|[.](?=\w)){0,80}?" r"\bfor (?:our\|the\|its) [\w -]{0,40}?details\b")}` | Text no launched page may show: a name for each regular expression, matched against the words of every page the site serves: its text, the alt, title and aria-label texts and the mailto addresses, never a field's placeholder hint. Write (?i) at the start of one that ignores case. A project's own dict replaces this one: start from karni_site.launch.PLACEHOLDERS to keep these and add or remove entries. |
+| `KARNI_SITE_LAUNCH_SETTINGS` |  | `[]` | Settings that must hold a value before launch, the project's own included: the payment details a donate page shows, a phone number, a form's recipients. ["PAYMENT_ACCOUNT_ID"]. The recipients setting of every notify_recipients() call is checked without being listed. |
 
 ### Module: karni-storage
 
@@ -3132,6 +3151,10 @@ Every code Karni, its modules, the CLI, the agent rules and the ESLint plugin ca
 | [`SITE052`](errors.md#site052) | warning | The form captcha uses the provider's test keys in production |
 | [`SITE053`](errors.md#site053) | exception | The form captcha's provider did not answer |
 | [`SITE054`](errors.md#site054) | check | The forms' privacy line has no page to link, or a form has two |
+| [`SITE055`](errors.md#site055) | check | Before launch: nobody would receive the form email |
+| [`SITE056`](errors.md#site056) | check | Before launch: robots.txt or the sitemap is not what search engines need |
+| [`SITE057`](errors.md#site057) | check | Before launch: a page still shows placeholder text |
+| [`SITE058`](errors.md#site058) | check | Before launch: the site's details or a setting it needs are empty |
 | [`STORE001`](errors.md#store001) | check | KARNI_STORAGE_PROVIDER names no preset |
 | [`STORE002`](errors.md#store002) | check | The storage provider has no credentials |
 | [`STORE003`](errors.md#store003) | check | The storage preset needs a value it does not have |
@@ -3338,6 +3361,14 @@ Every code Karni, its modules, the CLI, the agent rules and the ESLint plugin ca
 | [`C840`](errors.md#c840) | cli | karni add was given a name that is not a module |
 | [`C830`](errors.md#c830) | cli | karni make test --role names a role the project does not declare |
 | [`C860`](errors.md#c860) | cli | Tool-specific agent files are deprecated |
+| [`C890`](errors.md#c890) | cli | Something is missing before launch |
+| [`C891`](errors.md#c891) | cli | The environment file is missing or not production's |
+| [`C892`](errors.md#c892) | cli | The hosts settings or DNS leave the domain out |
+| [`C893`](errors.md#c893) | cli | The certificate of the domain or its www name is not valid |
+| [`C894`](errors.md#c894) | cli | The live robots.txt or sitemap.xml does not answer |
+| [`C895`](errors.md#c895) | cli | A setting or a web server file overrides what karni launch writes |
+| [`C896`](errors.md#c896) | cli | No launch to undo |
+| [`C897`](errors.md#c897) | cli | The deploy checks or the site's own checks fail with the launch's values |
 
 ### Agent rules (`K`)
 
