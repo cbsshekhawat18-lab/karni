@@ -6919,7 +6919,7 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 
 **Why Karni objects.** Float money, free-text codes and case-sensitive unique emails pass every test and fail in production. A database constraint is the one layer raw SQL, bulk updates and other services cannot skip.
 
-**Fix.** karni make model Product price:money:EUR stock:quantity country:country email:email:unique (field types: karni make model --help).
+**Fix.** karni make model Product price:money:EUR stock:quantity country:country email:email:unique (field types: karni make model --help). A list a non-technical team edits and sorts by hand: add --admin simple (plain names, drag to sort, new rows last).
 
 <a id="k115"></a>
 
