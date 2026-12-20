@@ -352,6 +352,7 @@ pass a line starting with `/` on to the agent. The block below is generated
 from the procedure data (a test fails when it is stale).
 
 <!-- karni:procedures:start (generated: `karni rules --prompts-doc`) -->
+<!-- karni:procedures:start (generated: `karni rules --prompts-doc`) -->
 
 ### `new-model`: Add a domain model the Karni way (model + viewset, nothing else)
 
@@ -497,4 +498,5 @@ Never hand-write what karni.yaml can express: change karni.yaml and run `karni b
 Rules that apply: K311, K310, K305, K301
 ```
 
+<!-- karni:procedures:end -->
 <!-- karni:procedures:end -->
