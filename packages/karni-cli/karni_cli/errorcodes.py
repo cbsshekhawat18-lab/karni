@@ -1691,10 +1691,11 @@ CODES: Final[tuple[CliCode, ...]] = (
         "karni launch (karni_cli.launch)",
         "karni launch writes the launch's settings in the environment file the server reads: "
         ".env.prod (karni make deploy compose), else .env (karni make deploy systemd-nginx "
-        "links it to the server's file). It also needs DJANGO_ENV=prod in it, and --domain "
-        "written as a domain.",
-        "Run it in the project on the server, or name the file with --env-file. Set "
-        "DJANGO_ENV=prod in the file. Write --domain example.org, without https:// or a path.",
+        "links it to the server's file). It also needs DJANGO_ENV=prod in it, a file the "
+        "user who runs it may read and write, and --domain written as a domain.",
+        "Run it in the project on the server, as the user who owns the file, or name the "
+        "file with --env-file. Set DJANGO_ENV=prod in the file. Write --domain example.org, "
+        "without https:// or a path.",
     ),
     _c(
         "C892",

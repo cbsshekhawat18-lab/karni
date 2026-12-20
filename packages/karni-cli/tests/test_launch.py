@@ -327,3 +327,13 @@ def test_the_command_wants_a_domain(cli: FakeManage) -> None:
     for argv in (["launch"], ["launch", "--domain", "localhost"]):
         result = CliRunner().invoke(app, argv)
         assert result.exit_code == 1 and _code(result) == "C891"
+
+
+def test_a_file_the_user_may_not_write_is_said(project: Path, cli: FakeManage) -> None:
+    (project / ".env.prod").chmod(0o444)
+    try:
+        result = CliRunner().invoke(app, ["launch", "--domain", DOMAIN])
+    finally:
+        (project / ".env.prod").chmod(0o644)
+    assert result.exit_code == 1 and _code(result) == "C891"
+    assert (project / ".env.prod").read_text(encoding="utf-8") == ENV

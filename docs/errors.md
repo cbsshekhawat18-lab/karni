@@ -6709,9 +6709,9 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 
 *karni command* · from `karni launch (karni_cli.launch)`
 
-**Why Karni objects.** karni launch writes the launch's settings in the environment file the server reads: .env.prod (karni make deploy compose), else .env (karni make deploy systemd-nginx links it to the server's file). It also needs DJANGO_ENV=prod in it, and --domain written as a domain.
+**Why Karni objects.** karni launch writes the launch's settings in the environment file the server reads: .env.prod (karni make deploy compose), else .env (karni make deploy systemd-nginx links it to the server's file). It also needs DJANGO_ENV=prod in it, a file the user who runs it may read and write, and --domain written as a domain.
 
-**Fix.** Run it in the project on the server, or name the file with --env-file. Set DJANGO_ENV=prod in the file. Write --domain example.org, without https:// or a path.
+**Fix.** Run it in the project on the server, as the user who owns the file, or name the file with --env-file. Set DJANGO_ENV=prod in the file. Write --domain example.org, without https:// or a path.
 
 <a id="c892"></a>
 

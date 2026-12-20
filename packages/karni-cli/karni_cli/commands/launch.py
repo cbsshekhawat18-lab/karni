@@ -78,14 +78,17 @@ def launch(
         raise CliError("karni launch needs --domain example.org.", code="C891")
     name = _domain(domain)
     path = (env_file if env_file is not None else launch_mod.default_env_file(project)).resolve()
-    outcome = launch_mod.run(
-        project,
-        name,
-        env_file=path,
-        network=launch_mod.SocketNetwork(),
-        manage=_manage(project, docker, service),
-        dry_run=dry_run,
-    )
+    try:
+        outcome = launch_mod.run(
+            project,
+            name,
+            env_file=path,
+            network=launch_mod.SocketNetwork(),
+            manage=_manage(project, docker, service),
+            dry_run=dry_run,
+        )
+    except OSError as exc:  # the file is the server's: another user may own it
+        raise CliError(f"{path} cannot be read or written: {exc}.", code="C891") from exc
     for missing in outcome.missing:
         typer.echo(missing.line())
     shown = ", ".join(f"{k}={v}" for k, v in outcome.written.items())
