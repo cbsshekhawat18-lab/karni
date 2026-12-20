@@ -243,6 +243,11 @@ docs = [
 # Parameters and fields of stable karni-ai names: no entry point of their own to mark.
 marks = []
 
+[[feature]]
+name = "Short output: karni --quiet and --json"
+docs = ["docs/agents.md#short-output-quiet-and-json"]
+marks = ["packages/karni-cli/karni_cli/output.py"]
+
 [[allow]]
 path = "*"
 line = '''["']experimental["']'''

@@ -38,6 +38,7 @@ from typing import Any
 
 import typer
 
+from karni_cli import output
 from karni_cli.design import compare
 from karni_cli.design import images as design_images
 from karni_cli.design import site as design_site
@@ -258,7 +259,8 @@ def _theme_from_css(ws: Workspace, plan: SitePlan, *, dry_run: bool) -> None:
         ws.note(f"{what}: not detected ({exc.message}). Run `karni ui detect --css`.")
         return
     if outcome:
-        ws.note(f"{what}: {outcome}")
+        # A theme file kept because the project edited it needs a decision: --quiet keeps the line.
+        ws.note(f"{what}: {outcome}", detail=not outcome.startswith("kept "))
 
 
 def _write_image_copies(
@@ -345,6 +347,34 @@ def _editable_lines(plan: SitePlan) -> list[str]:
     return lines
 
 
+def _detail_lines(plan: SitePlan) -> set[str]:
+    """The report lines that only describe what the import did: --quiet leaves them out.
+
+    The editable import's own notes stay (indented with a dash): two pages that
+    disagree on the hours or the address are the reader's to settle.
+    """
+    lines = {line for line in _editable_lines(plan) if not line.startswith("  - ")}
+    lines.update(
+        f"redirect: /{redirect.route} -> {redirect.to} (from {redirect.source})"
+        for redirect in plan.redirects
+    )
+    lines.update(line for line in _report_active(plan) if line)
+    return lines
+
+
+def _report_active(plan: SitePlan) -> list[str]:
+    active = plan.design.get("active", {})
+    markers = [f'class="{token}"' for token in active.get("class", [])]
+    markers += [f'{name}="{value}"' for name, value in active.get("attributes", {}).items()]
+    if not markers:
+        return []
+    return [
+        "current page: the design marks it with "
+        + ", ".join(markers)
+        + ", now {% ifactive %} on each link."
+    ]
+
+
 def _report(plan: SitePlan, writer: _Writer, copied: int, diff: list[str]) -> list[str]:
     lines: list[str] = []
     pages = len(plan.views)
@@ -356,15 +386,7 @@ def _report(plan: SitePlan, writer: _Writer, copied: int, diff: list[str]) -> li
     lines.extend(_editable_lines(plan))
     for redirect in plan.redirects:
         lines.append(f"redirect: /{redirect.route} -> {redirect.to} (from {redirect.source})")
-    active = plan.design.get("active", {})
-    markers = [f'class="{token}"' for token in active.get("class", [])]
-    markers += [f'{name}="{value}"' for name, value in active.get("attributes", {}).items()]
-    if markers:
-        lines.append(
-            "current page: the design marks it with "
-            + ", ".join(markers)
-            + ", now {% ifactive %} on each link."
-        )
+    lines.extend(_report_active(plan))
     if plan.unused_assets:
         lines.append(
             f"copied but unused by any page or stylesheet ({len(plan.unused_assets)}): "
@@ -514,8 +536,9 @@ def run(
             "map": Path(os.path.relpath(map_path, ws.root)).as_posix(),
         }
     ws.write(DESIGN_RECORD, json.dumps(record_out, indent=2, ensure_ascii=False) + "\n")
+    details = _detail_lines(plan)
     for line in _report(plan, writer, len(copies), changes):
-        ws.note(line)
+        ws.note(line, detail=line in details)
     ws.note("next: karni test (the page test covers every page), then karni serve.")
     ws.commit(dry_run=dry_run)
     if dry_run:
@@ -528,7 +551,10 @@ def run(
     for source_file, target in copies:
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source_file, target)
-        typer.echo(f"copied   {ws.rel(target)}")
+        output.detail(f"copied   {ws.rel(target)}")
+    if copies and output.is_quiet():
+        folder = Path(os.path.commonpath([target.parent for _, target in copies]))
+        typer.echo(f"copied {len(copies)} file(s) of the design into {ws.rel(folder)}/")
     _write_image_copies(ws, site_app, plan, record)
     if guidance:
         site_gen.record_site_guidance(ws)

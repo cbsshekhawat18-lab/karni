@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
-import typer
+from typing import Any
 
-from karni_cli import __version__
+import typer
+from typer.core import TyperGroup
+
+from karni_cli import __version__, output
 from karni_cli.commands.add import add
 from karni_cli.commands.beat import beat
 from karni_cli.commands.build import build
@@ -55,8 +58,81 @@ ROOT_HELP = (
     "rules` say what to do next."
 )
 
+
+class _RootGroup(TyperGroup):
+    """``karni``: applies the global ``--quiet`` and ``--json`` around the command (:mod:`karni_cli.output`)."""
+
+    # ctx: Typer >= 0.20 vendors its own click (typer._click), older ones use click
+    def invoke(self, ctx: Any) -> Any:
+        quiet = bool(ctx.params.get("quiet"))
+        as_json = bool(ctx.params.get("as_json"))
+        if not (quiet or as_json):
+            return super().invoke(ctx)
+        protected = getattr(ctx, "_protected_args", None)  # click < 8.2: protected_args
+        if protected is None:
+            protected = ctx.protected_args
+        path = output.command_path(self, [*protected, *ctx.args])
+        ctx.default_map = output.flag_defaults(self, quiet=quiet, as_json=as_json)
+        with output.using(quiet=quiet, as_json=as_json):
+            if not as_json:
+                return super().invoke(ctx)
+            name = " ".join(path)
+            output.run_as_json(
+                name,
+                lambda: _invoke_json(self, ctx, name),
+                native=bool(path) and output.own_flag(self, path, "--json"),
+                error_type=CliError,
+                exit_types=_EXITS,
+            )
+        return None
+
+
+def _invoke_json(group: _RootGroup, ctx: Any, name: str) -> Any:
+    top = name.split(" ", 1)[0]
+    if top in output.LIVE_COMMANDS:
+        raise CliError(
+            f"--json holds a command's output for one JSON object, and `karni {top}` runs "
+            "until it is stopped or asks questions. Run it without --json.",
+            code="C014",
+        )
+    return TyperGroup.invoke(group, ctx)
+
+
+def _click_exit(exc: Any) -> int:
+    message = exc.format_message() if hasattr(exc, "format_message") else str(exc)
+    typer.echo(f"error: {message}", err=True)
+    return int(getattr(exc, "exit_code", 1))
+
+
+def _system_exit(exc: SystemExit) -> int:
+    if isinstance(exc.code, str):
+        typer.echo(exc.code, err=True)
+        return 1
+    return int(exc.code or 0)
+
+
+def _usage_errors() -> type[Exception]:
+    """click's error class: typer's own since it vendors click (0.20), else click's."""
+    try:
+        from typer.exceptions import TyperException
+    except ImportError:  # typer < 0.20
+        import click
+
+        return click.ClickException
+    return TyperException
+
+
+#: The exits ``karni --json`` turns into the envelope's exit_code.
+_EXITS: dict[type[BaseException], Any] = {
+    typer.Exit: lambda exc: int(exc.exit_code),
+    typer.Abort: lambda exc: 1,
+    _usage_errors(): _click_exit,
+    SystemExit: _system_exit,
+}
+
 app = typer.Typer(
     name="karni",
+    cls=_RootGroup,
     help=ROOT_HELP,
     no_args_is_help=True,
     add_completion=False,
@@ -78,6 +154,19 @@ def _root(
         callback=_show_version,
         is_eager=True,
         help="Print the karni-cli version and exit (the project's karni: karni doctor).",
+    ),
+    quiet: bool = typer.Option(
+        False,
+        "--quiet",
+        "-q",
+        help="One line per step, with every warning and error and its code. Before the "
+        "command: karni --quiet import design ../design.",
+    ),
+    as_json: bool = typer.Option(
+        False,
+        "--json",
+        help="One JSON object for the command: {command, ok, exit_code, codes, data or "
+        "lines}. Before the command: karni --json check.",
     ),
 ) -> None:
     """The Karni framework CLI."""

@@ -21,6 +21,9 @@ Before any work, run these two commands and follow what they return:
 While you work:
 
 - Run `karni rules --check <file>` on every file you write and fix each violation it prints.
+- Run Karni commands with `--quiet` before the command (`karni --quiet import design
+  ../design`): one line per step, and every warning and error with its code.
+  `karni --json <command>` prints one JSON object instead.
 - Routine tasks are procedures: run `karni rules --procedure <name>` and follow every
   step. A request that starts with `/<name>` asks for that procedure, for the rest of
   the request:

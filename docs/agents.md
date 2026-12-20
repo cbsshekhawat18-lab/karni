@@ -48,6 +48,40 @@ stay authoritative, and cross-file rules (duplicates) are not checked per file.
 Path allowances use the documented defaults (`*/sql/*`, `*/services/*`,
 `src/api/`), matched relative to the project root.
 
+### Short output: `--quiet` and `--json`
+
+!!! warning "Experimental"
+    The global `--quiet` and `--json` options, the envelope `--json` prints and
+    `karni_cli.output` are [experimental](stability.md#experimental-names): the
+    lines each command marks as detail and the envelope's keys may change.
+
+Every token a command prints is a token the agent reads. Two options go before
+any command and change what it prints, never what it does:
+
+- `karni --quiet <command>` prints one line per step and every warning and
+  error with its code. A generator prints `wrote 22 file(s): 19 created, 3
+  modified` instead of a line per file, `karni design analyze` prints a line
+  per model and per decision and then every `karni make model` command, and
+  `karni import design` leaves out the wiring it did and the files it copied.
+- `karni --json <command>` prints one JSON object: `{"command", "ok",
+  "exit_code", "codes", "data" or "lines"}`. `codes` lists every code the output
+  names. A command with its own `--json` (`rules`, `design analyze`, `explain`,
+  `queries`, `routes`, `why` and others) gives its own JSON as `data`. A
+  command without one gives its text as `lines`, and `note` says so. `--json`
+  refuses `serve`, `shell`, `mcp`, `worker`, `beat`, `createsuperuser` and
+  `manage`, which run until stopped or ask questions ([C014](errors.md#c014)).
+
+A command's own `--quiet` (`check`, `doctor`) or `--json` is the same switch:
+`karni --json rules` runs `karni rules --json`. The two options combine:
+`karni --quiet --json import design ../design` gives the short lines in the
+envelope. Without them every command prints what it printed before. The
+generated `AGENTS.md` tells agents to use `--quiet`, and
+[the token benchmark](benchmarks/tokens.md#command-output-with-and-without-quiet)
+measures what it saves.
+
+A procedure is printed once: `karni new --design` prints the step it stops at
+and points to `karni rules --procedure site-from-design` for the rest.
+
 ### Large projects: one area at a time
 
 On a project with a hundred models or more the inventory caps the models it
@@ -168,7 +202,8 @@ stack, lists the procedures for routine tasks (`new-model`, `new-page`,
 `add-module`, `new-module`, `site-from-design` and `new-app`), and tells the
 agent that a request starting with `/<name>`, such as `/new-app a booking app
 for a yoga studio`, asks for that procedure. `karni rules --procedure <name>`
-prints the steps. The registry is
+prints the steps. It also says to run Karni commands with
+[`--quiet`](#short-output-quiet-and-json). The registry is
 `packages/karni-cli/karni_cli/agent_adapters.toml`.
 
 AGENTS.md is at most 100 lines and carries a

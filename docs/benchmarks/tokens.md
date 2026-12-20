@@ -313,3 +313,64 @@ checks can be passed and are never shown to the agents under test.
 - The checks measure the contract, not the quality or the look of the app.
 - The Karni condition may use a recipe the contract fits. The result describes tasks like these
   and not every project.
+
+## Command output with and without `--quiet`
+
+What a coding agent reads is also what the commands print. This section measures
+[`karni --quiet`](../agents.md#short-output-quiet-and-json) on its own, without an agent:
+the same fixed commands on the invented design fixtures of karni-cli's tests
+(`packages/karni-cli/tests/fixtures/designs/`), once with the default output and once with
+`--quiet`, each in a fresh folder. The commands are `karni new "Fixture Site" --kind site
+--design design --no-staff-app --no-git`, then in the new project `karni design analyze`,
+`karni import design --diff`, `karni make model`, `karni make form`, `karni design extract`,
+`karni rules --check` and `karni rules --procedure site-from-design`. The "0.8.0 before" column
+is the default output of karni-cli before the change, when `karni new --design` printed every
+remaining step of the procedure.
+
+The agent runs above count tokens as the agent CLI reports them. Here no agent runs, so the
+tokens are estimated as Karni estimates them elsewhere (`karni context --max-tokens`, the rules
+budget): the characters printed, stdout and stderr, divided by 4 and rounded up. The real
+count depends on the model's tokenizer.
+
+<!-- bench:output:start -->
+Measured with karni-cli 0.8.0 (this change): 4 design fixtures (bakery, clinic, practice, school), 8 commands each. The figures are tokens: the characters printed divided by 4, rounded up.
+
+Per command, summed over the fixtures:
+
+| Command | 0.8.0 before | now | now, --quiet | --quiet saves against now | --quiet saves against 0.8.0 before |
+|---|---:|---:|---:|---:|---:|
+| `karni new --design` | 10,959 | 6,419 | 2,844 | 56% | 74% |
+| `karni design analyze` | 1,920 | 1,920 | 901 | 53% | 53% |
+| `karni import design` | 914 | 914 | 914 | 0% | 0% |
+| `karni make model` | 68 | 68 | 68 | 0% | 0% |
+| `karni make form` | 1,009 | 1,009 | 949 | 6% | 6% |
+| `karni design extract` | 311 | 311 | 311 | 0% | 0% |
+| `karni rules --check` | 32 | 32 | 32 | 0% | 0% |
+| `karni rules --procedure` | 6,316 | 6,316 | 6,316 | 0% | 0% |
+| **All commands** | **21,529** | **16,989** | **12,335** | **27%** | **43%** |
+
+Per fixture, all commands:
+
+| Fixture | 0.8.0 before | now | now, --quiet | --quiet saves against now | --quiet saves against 0.8.0 before |
+|---|---:|---:|---:|---:|---:|
+| bakery | 4,607 | 3,472 | 2,855 | 18% | 38% |
+| clinic | 4,790 | 3,655 | 2,906 | 20% | 39% |
+| practice | 5,567 | 4,432 | 3,083 | 30% | 45% |
+| school | 6,565 | 5,430 | 3,491 | 36% | 47% |
+
+Characters, all fixtures and commands: 0.8.0 before 86,073, now 67,909, now, --quiet 49,294.
+
+Exited with an error, and counted (the same code under --quiet as without):
+
+- practice: `karni design extract` (exit 1, C122)
+- school: `karni design extract` (exit 1, C122)
+<!-- bench:output:end -->
+
+`scripts/benchmarks/tokens/output.py` produced the numbers (`--before <a karni-cli source
+folder>` adds the first column), and `data/output.json` beside it holds them per fixture and
+command. Commands that need the project's Django (`karni check`, `karni test`, `karni load`)
+are not in the sequence, because the new projects have no interpreter of their own. `karni
+rules` and `karni design extract` have no detail to leave out, and `karni import design
+--diff` prints its report as it did, so `--quiet` changes nothing there. A generator that
+writes one or two files names them under `--quiet` too, as the names are as short as the
+count.

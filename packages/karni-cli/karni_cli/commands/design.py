@@ -21,6 +21,7 @@ from typing import Any
 
 import typer
 
+from karni_cli import output
 from karni_cli.design.analyze import Analysis
 from karni_cli.design.analyze import analyze as run_analysis
 from karni_cli.design.extract import MapError, read_map
@@ -165,7 +166,7 @@ def analyze(
     if as_json:
         typer.echo(json.dumps(analysis.to_dict(), indent=2, ensure_ascii=False))
         return
-    typer.echo(analysis.render())
+    typer.echo(analysis.render(quiet=output.is_quiet()))
     if map_file is not None:
         typer.echo("")
         typer.echo(f"wrote the draft map {map_file}.")

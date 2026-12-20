@@ -71,7 +71,7 @@ from typing import TYPE_CHECKING
 
 import typer
 
-from karni_cli import agent_data, kinds, scaffold, starters
+from karni_cli import agent_data, kinds, output, scaffold, starters
 from karni_cli.adapters import MODULES_DIR, sync
 from karni_cli.brand import print_mark
 from karni_cli.generators import deploy
@@ -421,7 +421,7 @@ def _site_from_design(project: Path, design: Path, site_app: str) -> None:
     )
     record_site_guidance(project)
     typer.echo("")
-    typer.echo(analysis.render())
+    typer.echo(analysis.render(quiet=output.is_quiet()))
     typer.echo("")
     typer.echo(f"wrote the draft map {CONTENT_MAP.as_posix()}.")
 
@@ -443,7 +443,7 @@ def _setup_lines(
         *([] if here else [f"  cd {slug}"]),
         "  cp .env.example .env",
         "  docker compose up -d",
-        without_docker,
+        *([] if output.is_quiet() else [without_docker]),
     ]
     if staff_app:
         lines.append(
@@ -507,18 +507,33 @@ def _new_game_lines(game: str, starter: starters.Starter | None = None) -> list[
 
 
 def _procedure_lines(project: Path, design: Path, site_app: str) -> list[str]:
-    """The site-from-design steps after the ones ``karni new`` ran, with this project's names."""
+    """The site-from-design step ``karni new`` stops at, with this project's names.
+
+    Only that step: ``karni rules --procedure site-from-design`` prints every
+    step, so the rest is printed once, there, when the agent gets to it.
+    """
     found = agent_data.load(project).procedure(PROCEDURE)
     if found is None:  # an older karni in the project: point at the command instead
         return [f"  karni rules --procedure {PROCEDURE}"]
     design_label = _relative(design, project)
-    lines = []
-    for number, step in enumerate(found["steps"], start=1):
+    steps = list(enumerate(found["steps"], start=1))
+    for number, step in steps:
         if number == 1 or number in DONE_STEPS:
             continue
         text = str(step).replace("<design folder>", design_label).replace("<site app>", site_app)
-        lines.append(f"  {number}. {text}")
-    return lines
+        lines = [f"  {number}. {text}"]
+        if number < len(steps):
+            lines.append(
+                f"Steps {number + 1} to {len(steps)}: `karni rules --procedure {PROCEDURE}` "
+                f"(design folder {design_label}, site app {site_app})."
+            )
+        return lines
+    return []
+
+
+def _admin_account(kind: str) -> str:
+    """The first-account step: why a site needs it, unless ``karni --quiet``."""
+    return SITE_ADMIN_ACCOUNT if kind == "site" and not output.is_quiet() else ADMIN_ACCOUNT
 
 
 def choose_recipe(
@@ -919,7 +934,7 @@ def new(
     for line in game_lines:
         typer.echo(line)
     if not with_staff_app:
-        typer.echo("No staff app (frontend/): staff work in the admin.")
+        output.detail("No staff app (frontend/): staff work in the admin.")
     elif ui_source is not None:
         typer.echo(f"@karni/ui: {ui_spec} (local checkout)")
         if not ui_spec.startswith("file:.."):
@@ -928,7 +943,7 @@ def new(
                 f"range ({scaffold.UI_REGISTRY_SPEC}) before the project is shared."
             )
     else:
-        typer.echo(
+        output.detail(
             f"@karni/ui: {scaffold.UI_REGISTRY_SPEC} from npm "
             "(KARNI_UI_SRC=/path/to/Karni/packages/karni-ui uses a checkout instead)"
         )
@@ -953,18 +968,17 @@ def new(
         typer.echo(line)
     if source is not None:
         typer.echo("  karni migrate && karni test  # the page test covers every page")
-        typer.echo(SITE_ADMIN_ACCOUNT if chosen == "site" else ADMIN_ACCOUNT)
+        typer.echo(_admin_account(chosen))
         typer.echo(
-            f"Then the rest of the {PROCEDURE} procedure (`karni rules --procedure {PROCEDURE}` "
-            "prints all of it). karni new ran steps 2 and 3, the analysis and the import, so "
-            "it goes on at step 4:"
+            f"Then the {PROCEDURE} procedure. karni new ran steps 2 and 3, the analysis and the "
+            "import, so it goes on at step 4:"
         )
         for line in _procedure_lines(project, source, site_app):
             typer.echo(line)
         return
     if site:
         typer.echo("  karni migrate")
-        typer.echo(SITE_ADMIN_ACCOUNT if chosen == "site" else ADMIN_ACCOUNT)
+        typer.echo(_admin_account(chosen))
         typer.echo(
             f"  # pages: karni import design <design folder> --app {site_app} --editable for a "
             f"designer's pages (karni rules --procedure {PROCEDURE}), or karni make view <name> "

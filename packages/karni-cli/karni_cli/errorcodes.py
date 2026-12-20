@@ -170,6 +170,15 @@ CODES: Final[tuple[CliCode, ...]] = (
         "DATABASE_URL=sqlite:///db.sqlite3 needs no server. The message names the address and the "
         "driver's error. KARNI_DB_CHECK=false skips the check.",
     ),
+    _c(
+        "C014",
+        "--json cannot run a command that runs until stopped or asks questions",
+        "karni --json (serve, shell, mcp, worker, beat, createsuperuser, manage)",
+        "karni --json holds everything a command prints and prints one JSON object when it "
+        "ends. These commands run until they are stopped, or ask questions, so their output "
+        "cannot wait for the end.",
+        "Run the command without --json. karni --quiet runs it as it is.",
+    ),
     # C1xx karni make
     _c(
         "C101",
