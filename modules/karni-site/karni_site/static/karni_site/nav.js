@@ -1,5 +1,5 @@
 /*
- * karni-site: instant navigation between the site's pages (KARNI_SITE_INSTANT_NAV).
+ * Instant navigation between the site's pages.
  *
  * Every page works without this file. With it, a link to another page of the
  * site is fetched while the pointer rests on it (or a finger touches it), and
@@ -10,7 +10,7 @@
  * A link loads as usual when it goes to another origin, has `download` or a
  * `target`, points at a file (a path with an extension other than .html) or
  * at a path in the script's `data-skip` (the API, the staff app, static and
- * media files, KARNI_SITE_INSTANT_NAV_SKIP), or carries `data-no-swap`.
+ * media files, the paths the site adds), or carries `data-no-swap`.
  * An answer is swapped only when it is a page of this site with this script
  * on it: the admin, the staff app and an API answer load as usual, so the
  * admin's path never needs to be written into the page.
@@ -22,7 +22,7 @@
  * (forms.js does).
  *
  * It is a static file of the site, with no inline code, so it runs under
- * Karni's Content-Security-Policy as it is.
+ * the site's Content-Security-Policy as it is.
  */
 (function () {
   "use strict";

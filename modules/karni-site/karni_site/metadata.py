@@ -397,6 +397,10 @@ def generator() -> str:
     """
     from django.conf import settings
 
+    from karni_site.whitelabel import enabled
+
+    if enabled():
+        return ""  # KARNI_WHITE_LABEL: no generator tag, whatever KARNI_GENERATOR says
     value = getattr(settings, "KARNI_GENERATOR", "Karni")
     return str(value).strip() if value else ""
 

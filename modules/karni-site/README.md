@@ -827,6 +827,8 @@ environment.
 | `KARNI_SITE_FORM_SCRIPT` | `True` | Whether the tag loads `karni_site/forms.js`. `False` keeps the form working without it. |
 | `KARNI_SITE_INSTANT_NAV` | `False` | Whether `{% karni_seo %}` adds `karni_site/nav.js`, which swaps the site's pages in place ([instant navigation](../../docs/public-site.md#instant-navigation-experimental)). |
 | `KARNI_SITE_INSTANT_NAV_SKIP` | `[]` | More paths from the root whose links load as usual with it: `["/downloads/"]`. |
+| `KARNI_SITE_DATA_PREFIX` | `None` | The prefix of the forms' and pages' data attributes, `data-<prefix>-*`. `None`: `karni`, or `form` under `KARNI_WHITE_LABEL` ([white label](../../docs/public-site.md#white-label-experimental)). |
+| `KARNI_SITE_STATIC_DIR` | `"site"` | The static folder the module's scripts are served from under `KARNI_WHITE_LABEL`. |
 | `KARNI_SITE_FORM_SENT_PARAM` | `"sent"` | The query parameter a page gets after a form was sent. |
 | `KARNI_SITE_FORM_PAGE_TEMPLATE` | `"karni_site/forms/page.html"` | The page that shows a refused form when its own page cannot be rendered again. |
 | `KARNI_SITE_NOTIFY_FROM` | `""` | The sender of `notify_recipients` emails. Empty: `DEFAULT_FROM_EMAIL`. |

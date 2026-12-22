@@ -1,6 +1,11 @@
-// The browser half of test_instant_nav.py: node nav_browser.js <playwright> <base> <shots>
+// The browser half of test_instant_nav.py:
+// node nav_browser.js <playwright> <base> <shots> <data prefix> <form id>
 const { chromium } = require(process.argv[2]);
 const base = process.argv[3];
+const P = process.argv[5] || "karni"; // the forms' data prefix: data-<P>-form
+const FORM = `form[data-${P}-form="subscriber"]`;
+const EMAIL = `#${process.argv[6] || "karni-form-subscriber"}-email`;
+const TAG = process.argv[7] || "nav";
 
 (async () => {
   const browser = await chromium.launch();
@@ -56,22 +61,22 @@ const base = process.argv[3];
     }));
 
     // A form on the swapped-in page submits in place (forms.js bound again).
-    await page.waitForSelector('form[data-karni-form="subscriber"][data-karni-enhanced]');
-    await page.fill("#karni-form-subscriber-email", `reader-${name}@example.com`);
+    await page.waitForSelector(`${FORM}[data-${P}-enhanced]`);
+    await page.fill(EMAIL, `reader-${name}@example.com`);
     await Promise.all([
       page.waitForResponse((q) => q.url().endsWith("/forms/subscriber/")),
-      page.click('form[data-karni-form="subscriber"] [type="submit"]'),
+      page.click(`${FORM} [type="submit"]`),
     ]);
-    await page.waitForFunction(() => {
-      const s = document.querySelector('form[data-karni-form="subscriber"] [data-karni-form-message]');
+    await page.waitForFunction((selector) => {
+      const s = document.querySelector(selector);
       return s && s.textContent.trim() !== "";
-    });
+    }, `${FORM} [data-${P}-form-message]`);
     r.form = {
-      message: (await page.textContent('form[data-karni-form="subscriber"] [data-karni-form-message]')).trim(),
+      message: (await page.textContent(`${FORM} [data-${P}-form-message]`)).trim(),
       url: await page.evaluate(() => location.pathname),
       marker: await page.evaluate(() => window.marker),
     };
-    await page.screenshot({ path: process.argv[4] + `/nav-${name}-two.png` });
+    await page.screenshot({ path: process.argv[4] + `/${TAG}-${name}-two.png` });
 
     // A page further down, to a fragment: the swap scrolls to it.
     await page.click("#to-three");

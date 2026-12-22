@@ -21,6 +21,15 @@ class KarniSiteConfig(AppConfig):
     verbose_name = "Site"
     default_auto_field = "django.db.models.BigAutoField"
 
+    def static_aliases(self) -> dict[str, str]:
+        """The module's scripts under the site's own folder with ``KARNI_WHITE_LABEL``.
+
+        Served by :class:`karni.whitelabel.AliasFinder`.
+        """
+        from karni_site.whitelabel import aliases
+
+        return aliases()
+
     def ready(self) -> None:
         from karni_site.signals import connect
 

@@ -174,6 +174,7 @@ DESCRIPTIONS: Final[dict[str, str]] = {
     "KARNI_THEME_CSS": 'The project\'s `karni-theme.css` (relative to the project root, or absolute), the file `karni ui detect` writes for the staff app. The admin loads it too, so one file holds the brand. `""` turns it off. See [theming](theming.md#one-theme-for-the-staff-app-and-the-admin).',
     "KARNI_ADMIN_BASE": "Dotted path of the `ModelAdmin` every derived admin is built on.",
     "KARNI_GENERATOR": 'The `<meta name="generator">` value Karni\'s public pages carry (`{% karni_seo %}`), so tools that list a site\'s technologies see Karni. It names no version on purpose. `""` turns it off and keeps a design\'s own tag.',
+    "KARNI_WHITE_LABEL": "A site that names only itself: no generator tag, neutral form classes, ids and data attributes, the site's scripts under its own static folder, and no tool name on the admin sign-in screen. See [public site](public-site.md#white-label-experimental).",
     "KARNI_ADMIN_PATH": "URL path the scaffold mounts the Django admin at (trailing slash). Set it to something unguessable in production.",
     "KARNI_HEALTH_CHECKS": "Dotted paths of the checks `/health/ready/` runs (database, cache, Celery by default), comma-separated in the environment. A deployment without a Celery worker leaves `karni.health.checks.check_celery` out.",
     "KARNI_READYZ_CHECKS": "Dotted paths of the checks `/readyz` runs: the database, the cache and the Celery broker by default, comma-separated in the environment. See [deploy](deploy.md#12-health-checks).",

@@ -69,7 +69,7 @@ from rest_framework.negotiation import BaseContentNegotiation, DefaultContentNeg
 from rest_framework.request import Request
 from rest_framework.settings import api_settings
 
-from karni_site import conf
+from karni_site import conf, whitelabel
 
 __all__ = [
     "CLASS_KEYS",
@@ -253,7 +253,8 @@ def class_names(
             )
         layers.append(known[preset])
     layers.append(overrides)
-    merged = _merged(DEFAULT_CLASSES, *layers)
+    base = {**DEFAULT_CLASSES, **whitelabel.CLASSES} if whitelabel.enabled() else DEFAULT_CLASSES
+    merged = _merged(base, *layers)
     return {key: " ".join(str(merged.get(key) or "").split()) for key in CLASS_KEYS}
 
 
@@ -538,6 +539,12 @@ class FormView:
     items: list[FieldView | RowView]
     fields: list[FieldView]
     script: bool
+    #: The data attributes' prefix (``data-<prefix>-form``), the script's static path, the
+    #: hidden field with the page to go back to, the honeypot's class: KARNI_WHITE_LABEL.
+    prefix: str = "karni"
+    script_path: str = "karni_site/forms.js"
+    next_field: str = "karni-next"
+    trap_class: str = "karni-hp"
 
     @property
     def message_class(self) -> str:
@@ -546,14 +553,18 @@ class FormView:
 
     @property
     def data_attrs(self) -> SafeString:
-        """``data-karni-*`` attributes forms.js reads: classes and messages for in-place updates."""
-        values: dict[str, Any] = {"data-karni-form": self.name}
+        """``data-karni-*`` attributes forms.js reads: classes and messages for in-place updates.
+
+        ``karni`` is :attr:`prefix`, ``form`` under ``KARNI_WHITE_LABEL``.
+        """
+        data = f"data-{self.prefix}"
+        values: dict[str, Any] = {f"{data}-form": self.name}
         for key in ("error", "invalid", "success", "failure"):
-            values[f"data-karni-{key}-class"] = self.classes[key]
+            values[f"{data}-{key}-class"] = self.classes[key]
         for key in ("success", "invalid", "throttled", "refused", "failed"):
-            values[f"data-karni-{key}"] = str(self.messages[key])
+            values[f"{data}-{key}"] = str(self.messages[key])
         if self.follow:
-            values["data-karni-follow"] = True
+            values[f"{data}-follow"] = True
         return mark_safe(flatatt(values))  # noqa: S308 - flatatt escapes every value
 
 
@@ -973,8 +984,11 @@ class SiteForm:
             if key.endswith("_class") and key[: -len("_class")] in CLASS_KEYS
         }
         classes = class_names(_text(options.get("classes")) or None, overrides)
+        white = whitelabel.enabled()
         texts = messages({key: options[key] for key in MESSAGE_KEYS if options.get(key)})
-        form_id = _text(options.get("id")) or f"karni-form-{self.name}"
+        form_id = _text(options.get("id")) or (
+            f"{self.name}-form" if white else f"karni-form-{self.name}"
+        )
         state = states(request).get(self.name)
         values = state.values if state is not None else None
         errors = dict(state.outcome.errors) if state is not None else {}
@@ -1072,6 +1086,10 @@ class SiteForm:
             items=items,
             fields=list(views.values()),
             script=script,
+            prefix=whitelabel.prefix(),
+            script_path=whitelabel.static_path("forms.js"),
+            next_field=whitelabel.NEXT_FIELD[white],
+            trap_class=whitelabel.TRAP_CLASS[white],
         )
 
     def render(self, request: HttpRequest | None, options: Mapping[str, Any]) -> str:

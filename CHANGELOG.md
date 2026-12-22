@@ -263,6 +263,14 @@ apply codemods and list the manual steps. This file is the human summary.
   the staff app, files, other origins, `download` and `target` links, `data-no-swap`
   and `KARNI_SITE_INSTANT_NAV_SKIP` (SITE080) load as usual. `page:leave` and
   `page:load` fire on `document`, and `forms.js` binds the forms of each new page.
+- **Added: `KARNI_WHITE_LABEL` (experimental).** Off by default, and the generator tag
+  stays on by default. On, a site names only itself: no generator tag, neutral form
+  classes, ids and hidden field (`site-form`, `<form>-form`, `form-next`), data
+  attributes under `KARNI_SITE_DATA_PREFIX` (`data-form-*`, the ones a design import
+  wrote included), the scripts under the site's own static folder
+  (`/static/site/forms.js`, `KARNI_SITE_STATIC_DIR`, served by
+  `karni.whitelabel.AliasFinder`), and an admin sign-in screen without the tool's name
+  or mark. With instant navigation on too, no page's HTML, headers or file names hold it.
 
 ## 0.7.0 (2026-11-26)
 

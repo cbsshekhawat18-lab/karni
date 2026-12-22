@@ -34,7 +34,7 @@ from django.templatetags.static import static
 from karni_site import conf
 
 #: The static file, under the module's static folder.
-SCRIPT = "karni_site/nav.js"
+SCRIPT = "karni_site/nav.js"  # its path while KARNI_WHITE_LABEL is off
 SKIP_CODE = "SITE080"
 
 
@@ -69,7 +69,9 @@ def script_tag() -> str:
     """The ``<script>`` tag ``{% karni_seo %}`` adds, or ``""`` while the setting is off."""
     if not enabled():
         return ""
-    source = escape(static(SCRIPT))
+    from karni_site.whitelabel import static_path
+
+    source = escape(static(static_path("nav.js")))
     skip = escape(" ".join(skip_paths()))
     return f'<script src="{source}" defer data-skip="{skip}"></script>'
 

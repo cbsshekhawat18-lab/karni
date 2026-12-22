@@ -723,6 +723,8 @@ search engines without project code:
   no version on purpose, because a version tells an attacker which known
   flaws to try. `KARNI_GENERATOR` changes the text, and `""` turns it off and
   keeps a design's own generator tag (delete the line from `index.html` too).
+  It stays on by default. For a site that names only itself, see
+  [white label](#white-label-experimental).
 
 - **Detail pages.** A row in the context whose `get_absolute_url()` is the
   page's path gives the page its title ("Wedding cake | Crumb & Co"), its
@@ -781,6 +783,43 @@ broken internal links, and pages missing from the sitemap (`SITE010` to
 have none yet, in its own process, and names them, so it passes in
 development without a Celery worker. The site keeps queueing them. The [karni-site README](https://github.com/cbsshekhawat18-lab/karni/tree/main/modules/karni-site)
 lists every setting.
+
+### White label (experimental)
+
+Off by default: a site says it runs on Karni (the generator tag above) and
+Karni's names show in its markup, such as the `karni-form` class. A site
+built for a client who wants no trace of the tool sets
+`KARNI_WHITE_LABEL=True` in `.env` (or `KARNI_WHITE_LABEL = True` in
+`config/settings.py`). Then:
+
+- `{% karni_seo %}` writes no generator tag, whatever `KARNI_GENERATOR`
+  says, and the design's own generator tag stays.
+- `{% karni_form %}` writes neutral names: the classes `site-form`,
+  `form-row`, `form-field`, `form-check`, `field-error`, `field-help`,
+  `form-message` and `required-mark` (`KARNI_SITE_FORM_CLASSES` still
+  changes any of them), the id `<form>-form` (`contact-form`), the hidden
+  field `form-next` and the honeypot's class `form-trap`.
+- The data attributes the forms and the pages carry take another prefix:
+  `data-form-form`, `data-form-field` and so on in place of
+  `data-karni-form`. `KARNI_SITE_DATA_PREFIX = "bakery"` gives
+  `data-bakery-*` (it works without the white label too). The site
+  middleware also renames the ones a design import wrote into the templates
+  (`data-karni-image`, `data-karni-children-from`) in each page it sends, so
+  the templates need no change. The admin's pages are left as they are.
+- The scripts load from the site's own static folder: `/static/site/forms.js`
+  and `/static/site/nav.js` in place of `/static/karni_site/`.
+  `KARNI_SITE_STATIC_DIR` names the folder. `collectstatic` copies them
+  there (`karni.whitelabel.AliasFinder`, in `STATICFILES_FINDERS` by
+  default).
+- The admin's sign-in screen shows the project's name (`KARNI_ADMIN_TITLE`,
+  or `PROJECT_NAME` and "admin"). Without either it says "Admin". The tool's
+  own mark (`KARNI_ADMIN_LOGO = "karni"`) is left out.
+
+With instant navigation on as well, no page of the site holds the tool's
+name in its HTML, its response headers or the names of the files it loads.
+What it does not reach: the staff app's `frontend/index.html`, a file the
+build writes, carries its own generator line (delete it), and the admin's
+pages past the sign-in screen keep Karni's static files and class names.
 
 ## Public forms
 

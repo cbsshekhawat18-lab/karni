@@ -80,6 +80,8 @@ def test_settings_fragment_is_import_light_and_read_through_get() -> None:
         "KARNI_SITE_FORM_SCRIPT",
         "KARNI_SITE_INSTANT_NAV",
         "KARNI_SITE_INSTANT_NAV_SKIP",
+        "KARNI_SITE_DATA_PREFIX",
+        "KARNI_SITE_STATIC_DIR",
         "KARNI_SITE_FORM_SENT_PARAM",
         "KARNI_SITE_FORM_PAGE_TEMPLATE",
         "KARNI_SITE_NOTIFY_FROM",

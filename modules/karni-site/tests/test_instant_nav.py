@@ -124,8 +124,11 @@ def _playwright() -> tuple[str, str] | None:
     return None
 
 
+@pytest.mark.parametrize("white_label", [False, True], ids=["default", "white-label"])
 @pytest.mark.django_db(transaction=True)
-def test_pages_swap_in_place_in_a_browser(live_server: Any, nav: Settings, tmp_path: Path) -> None:
+def test_pages_swap_in_place_in_a_browser(
+    live_server: Any, nav: Settings, tmp_path: Path, white_label: bool
+) -> None:
     found = _playwright()
     if found is None:
         pytest.skip(
@@ -134,9 +137,19 @@ def test_pages_swap_in_place_in_a_browser(live_server: Any, nav: Settings, tmp_p
         )
     node, playwright = found
     nav.KARNI_CSP_REPORT_ONLY = False  # enforced, as in production
+    nav.KARNI_WHITE_LABEL = white_label  # the scripts from /static/site/, data-form-*
     shots = Path(os.environ.get("KARNI_TEST_SHOTS", tmp_path))
     run = subprocess.run(
-        [node, str(BROWSER), playwright, live_server.url, str(shots)],
+        [
+            node,
+            str(BROWSER),
+            playwright,
+            live_server.url,
+            str(shots),
+            "form" if white_label else "karni",
+            "subscriber-form" if white_label else "karni-form-subscriber",
+            "white-nav" if white_label else "nav",
+        ],
         text=True,
         capture_output=True,
         check=False,
