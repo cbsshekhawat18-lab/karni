@@ -276,6 +276,8 @@ apply codemods and list the manual steps. This file is the human summary.
   with `payment_status_changed`. Razorpay refuses an interval with `PAY010`. A
   provider's `ready()` says whether a payment can be taken now (the keys and the SDK).
   A checkout may return to `KARNI_SITE_URL` and the request's own origin.
+  `/api/payments/` gains a read-only `interval` ("" for a one-time payment) and an
+  `interval` filter, both additions to a project's schema snapshot.
 - **New (experimental): a site recipe.** `recipe.toml` takes `urls`, the Django
   includes of the recipe's own pages, which the first build places at config/urls.py's
   `# karni:urls` marker. A recipe of kind `site` goes with `--kind site` and
@@ -289,6 +291,10 @@ apply codemods and list the manual steps. This file is the human summary.
   and `karni plan` never matched. It now leaves out only the sign-up roles Karni ships
   (`user`, `customer`). Existing projects keep their line: change it by hand to keep a
   role of your own.
+- **Fixed: a new optional query parameter is no longer a breaking change in the schema
+  snapshot.** `assert_schema_snapshot` compares an operation's parameters by location
+  and name. Before, a new filter inserted in the list was reported as a changed list
+  and counted as breaking (`E608`). A new required parameter is still breaking.
 
 ## 0.7.0 (2026-11-26)
 
