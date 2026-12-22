@@ -35,10 +35,14 @@ apply codemods and list the manual steps. This file is the human summary.
   and monthly gifts through karni-payments.
   [Forms that deliver](docs/public-site.md#forms-that-deliver-experimental),
   [the donation recipe](docs/recipes/donation.md).
-- **Deploy, backups and launch on a plain server.** `karni publish nginx` writes the same
-  security headers for nginx, `karni backup` and `karni restore --check` run nightly
-  backups without Docker and prove they restore, and `karni launch --domain` runs the
-  launch checklist as checks. [Deploy without Docker](docs/deploy.md#without-docker-systemd-and-nginx),
+- **Deploy, backups and launch on a plain server.** `karni deploy vps` puts a site on a
+  server over ssh, several sites share one server with Let's Encrypt certificates got
+  for them, and `karni deploy move` takes a site with its data to another server.
+  `karni publish nginx` writes the same security headers for nginx, `karni backup` and
+  `karni restore --check` run nightly backups without Docker and prove they restore,
+  and `karni launch --domain` runs the launch checklist as checks.
+  [Deploy without Docker](docs/deploy.md#without-docker-systemd-and-nginx),
+  [several sites on one server](docs/deploy.md#several-sites-on-one-server-experimental),
   [launching a public site](docs/site-launch.md).
 - **Memory and setup.** What one site costs in memory, measured, with
   `KARNI_VALIDATE = "checks"` to keep Pydantic out of web workers. `karni new` makes the
