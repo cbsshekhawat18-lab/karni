@@ -104,6 +104,7 @@ the laptop, so read them as a slightly busy desktop, not a clean lab:
 | `karni new --recipe marketplace`, from scratch to a built project | 13.2 |
 | `karni new --recipe booking` | 13.8 |
 | `karni new --recipe lms` | 15.2 |
+| `karni new --recipe donation` (0.8.0, see below) | 16.8 |
 | `karni new --recipe data-portal` | 16.9 |
 | `karni new --recipe crm` | 21.9 |
 | `karni new --recipe shop` (0.6.0, see below) | 53.8 |
@@ -128,6 +129,10 @@ the comparison scales a run. It spends 28.5 seconds in its tests (77 of them,
 three of which seed the whole demo shop), 6.9 in its 99 migrations (commerce,
 payments, storage and the family parts), 5.3 in the demo data, 5.6 in the types
 and 4.1 in `karni check`.
+
+The donation row is from 0.8.0, where the recipe was added. Its build took
+12.9 seconds on the same laptop (the median of 3 builds), stored as 16.8 at
+the baseline's calibration in the same way.
 
 Each time has a budget: the baseline (`scripts/benchmark/speed-baseline.json`)
 times how much slower or faster the machine is than the one that recorded it
