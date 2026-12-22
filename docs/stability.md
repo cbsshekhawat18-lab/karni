@@ -365,6 +365,10 @@ Experimental now:
   its options and output, `karni_cli.design.models` and the record
   `.karni/design-models.json`. New in 0.8.0, no project has made its models
   with it yet.
+- [Ordered lists](models.md#ordered-lists): `karni.models.OrderedModel`,
+  `AdminMeta.simple` and `karni make model --admin simple`. Three real sites
+  wrote the same position, drag-to-sort and no-import settings by hand, and no
+  project uses these names yet.
 - [karni-ai for jobs other than extraction](ai-extraction.md#jobs-other-than-extraction):
   `StructuredRequest.metadata`, `Usage.unit` and `karni_ai.providers.base.TOKENS`,
   `AICall.kind` and `AICall.unit`, the `unit` of a `KARNI_AI_PRICES` entry,

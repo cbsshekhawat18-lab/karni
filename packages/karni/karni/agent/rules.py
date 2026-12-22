@@ -769,7 +769,9 @@ RULES: tuple[Rule, ...] = (
         ),
         fix=(
             "karni make model Product price:money:EUR stock:quantity country:country "
-            "email:email:unique (field types: karni make model --help)."
+            "email:email:unique (field types: karni make model --help). A list a "
+            "non-technical team edits and sorts by hand: add --admin simple (plain names, "
+            "drag to sort, new rows last)."
         ),
     ),
     # lifecycle and limited resources (karni.fields, karni.capacity, karni.constraints)

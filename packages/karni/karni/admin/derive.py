@@ -83,6 +83,21 @@ ADMIN_META_PASSTHROUGH = (
 )
 
 
+def simple_options() -> dict[str, Any]:
+    """Experimental. What ``AdminMeta.simple = True`` sets, under the options the model sets.
+
+    No date drill-down, no import or export, and rows sorted by dragging
+    ``position`` (hidden). Escape hatch: set any of them in ``AdminMeta`` or
+    its ``extra``, which win.
+    """
+    return {
+        "date_hierarchy": None,
+        "karni_transfer": False,
+        "ordering_field": "position",
+        "hide_ordering_field": True,
+    }
+
+
 def admin_meta_options(model: type[models.Model]) -> dict[str, Any]:
     """The ``ModelAdmin`` attributes the model's ``AdminMeta`` sets, by name.
 
@@ -90,7 +105,8 @@ def admin_meta_options(model: type[models.Model]) -> dict[str, Any]:
     ``ordering`` as they are, ``read_only`` as ``karni_read_only`` (it extends
     the derived ``readonly_fields``), ``per_page`` as ``list_per_page``,
     ``per_page_choices`` as ``karni_per_page_choices``, ``can_add`` and
-    ``can_delete`` as ``karni_can_add`` and ``karni_can_delete``, then every
+    ``can_delete`` as ``karni_can_add`` and ``karni_can_delete``, ``simple`` as
+    :func:`simple_options` (under the others), then every
     entry of ``extra``, which wins over the others. ``exclude``, ``register``,
     ``inline_on`` and ``mixins`` are not admin attributes and are not here.
 
@@ -101,9 +117,10 @@ def admin_meta_options(model: type[models.Model]) -> dict[str, Any]:
     meta = admin_meta(model)
     if meta is None:
         return {}
-    options: dict[str, Any] = {
-        name: getattr(meta, name) for name in ADMIN_META_PASSTHROUGH if hasattr(meta, name)
-    }
+    options: dict[str, Any] = simple_options() if getattr(meta, "simple", False) else {}
+    options.update(
+        {name: getattr(meta, name) for name in ADMIN_META_PASSTHROUGH if hasattr(meta, name)}
+    )
     if hasattr(meta, "read_only"):
         options["karni_read_only"] = tuple(meta.read_only or ())
     per_page = getattr(meta, "per_page", None)

@@ -406,6 +406,15 @@ apply codemods and list the manual steps. This file is the human summary.
   as C153, because after an edit in the admin the script would use the old value.
   Where it can, the import writes the attribute from the block in the template,
   so an edit changes both.
+- **New (experimental): `karni make model --admin simple`.** It writes a list a
+  non-technical team edits: the model inherits the new `karni.models.OrderedModel` (a
+  `position` that a new row fills with the next number, so rows are added last), orders by
+  `position`, names fields in plain words (`link_url` is "link address", `image` is
+  "picture") with a help line for `*_alt` and `published`, and sets `AdminMeta.simple =
+  True`, which turns off the date drill-down and import/export and lets the team drag rows
+  into order. Three real sites wrote the same settings and the same place-last code by
+  hand. `karni design models` does not exist on this base, so the option is not there yet.
+  See [admin](docs/admin.md#a-simple-admin-for-a-team).
 
 ## 0.7.0 (2026-11-26)
 
