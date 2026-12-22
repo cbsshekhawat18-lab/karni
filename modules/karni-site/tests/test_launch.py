@@ -10,17 +10,17 @@ from __future__ import annotations
 
 import io
 import json
+from types import TracebackType
 from typing import Any
 
 import pytest
-from django.core.management import CommandError, call_command
+from django.core.management import call_command
 from django.http import HttpRequest, HttpResponse
 from django.urls import path
 from karni.mailcheck import Delivery
 from pytest_django import Settings
 
 from karni_site import launch
-from karni_site.management.commands.karni_site_launch import Command
 from karni_site.sitesettings import get_site_settings
 from tests.urls import urlpatterns as site_urlpatterns
 
@@ -133,9 +133,14 @@ def test_a_sitemap_on_another_host_is_found(
                 self.inner = override_settings(KARNI_SITE_URL="https://old.example.net")
                 self.inner.__enter__()
 
-            def __exit__(self, *exc: object) -> None:
-                self.inner.__exit__(*exc)
-                self.outer.__exit__(*exc)
+            def __exit__(
+                self,
+                kind: type[BaseException] | None,
+                value: BaseException | None,
+                tb: TracebackType | None,
+            ) -> None:
+                self.inner.__exit__(kind, value, tb)
+                self.outer.__exit__(kind, value, tb)
 
         return Both()
 
@@ -210,9 +215,3 @@ def test_the_command_prints_json_for_karni_launch(
     assert out.getvalue().splitlines()[-1] == (
         "karni_site_launch: 1 thing(s) missing before launch at riverside.test."
     )
-
-
-def test_a_project_without_the_module_has_nothing_to_launch(settings: Settings) -> None:
-    settings.INSTALLED_APPS = [a for a in settings.INSTALLED_APPS if a != "karni_site"]
-    with pytest.raises(CommandError, match="no public site to launch"):
-        Command().handle(domain=DOMAIN, json=True)

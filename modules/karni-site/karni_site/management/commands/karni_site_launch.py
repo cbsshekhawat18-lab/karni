@@ -14,7 +14,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from django.core.management.base import BaseCommand, CommandError, CommandParser
+from django.core.management.base import BaseCommand, CommandParser
 
 
 class Command(BaseCommand):
@@ -28,11 +28,8 @@ class Command(BaseCommand):
         parser.add_argument("--json", action="store_true", help="Print the findings as JSON.")
 
     def handle(self, *args: Any, **options: Any) -> None:
-        from django.apps import apps
-
+        # The command lives in karni_site: Django finds it only when the app is installed.
         domain = str(options["domain"]).strip().lower().rstrip("/")
-        if not apps.is_installed("karni_site"):
-            raise CommandError("karni_site is not in INSTALLED_APPS: no public site to launch.")
         from karni_site.launch import run
 
         found = [finding.as_dict() for finding in run(domain)]
