@@ -184,6 +184,14 @@
   "source": "karni_approvals.meta.approval_policy"
  },
  {
+  "code": "APR008",
+  "title": "The password typed to confirm a change is not the maker's",
+  "kind": "api",
+  "why": "A model with approval_confirm = 'maker' lets the person who made a change confirm it alone, by typing their password again. The password tells them from someone else using their open session. A wrong one confirms nothing and the change waits.",
+  "fix": "Type your own sign-in password on the confirmation page. Forgotten: reset it, then confirm. Or withdraw the change, or have another holder of the approver role approve it in the queue.",
+  "source": "karni_approvals.services.confirm"
+ },
+ {
   "code": "CHART001",
   "title": "The chart's source is not a resource with an aggregation",
   "kind": "exception",
@@ -680,6 +688,14 @@
   "source": "karni_payments.services (webhook processing task)"
  },
  {
+  "code": "PAY010",
+  "title": "The payment provider cannot charge a payment again every interval",
+  "kind": "exception",
+  "why": "A checkout with an interval (a monthly gift, a subscription) needs a provider that opens subscriptions. This one opens one-time checkouts only, so nothing was created.",
+  "fix": "Use a provider whose recurring is True (stripe, or test locally), open a one-time checkout (interval=''), or set recurring = True on your own PaymentProvider subclass once its create_checkout reads payment.interval.",
+  "source": "karni_payments.services.create_checkout (interval=...)"
+ },
+ {
   "code": "REPORT001",
   "title": "No report has that name",
   "kind": "exception",
@@ -976,12 +992,196 @@
   "source": "karni_site.roles.check_grants"
  },
  {
+  "code": "SITE027",
+  "title": "A migration or seed creates a menu item its seed template has",
+  "kind": "warning",
+  "why": "A menu follows its seed template: a link added to the template appears in the menu by itself, and the seed makes the item. A data migration or seeds.py that creates the same MenuItem as well makes the link show twice. karni check reads the seed templates of {% get_menu %} and the project's migrations and seeds.py for a MenuItem they create with the title of a link the seed has. It is a warning: it never fails the run, and it cannot see a title built at run time.",
+  "fix": "Add the link to the seed template (the menu takes it on the next render), or add it in the admin's Menus. Remove the item the migration creates, and delete the duplicate row on the live site in the admin.",
+  "source": "karni_site.menu_checks (karni check)"
+ },
+ {
   "code": "SITE031",
   "title": "{% karni_form %} gives a placeholder to a field that has none",
   "kind": "warning",
   "why": "A placeholder shows inside an input or a textarea. A select, a group of radio buttons or a checkbox has none, so placeholders=\"area: Choose an area\" on one is never shown. A design's select has its own first option instead (the empty <option value=\"\">Choose an area</option>). karni check prints the warning and never fails because of it.",
   "fix": "Write choose=\"Choose an area\" for the empty first option of every select in the form (karni make form prints it from the design), and remove the placeholder of that field.",
   "source": "karni_site.form_checks.ignored_placeholders"
+ },
+ {
+  "code": "SITE040",
+  "title": "A review file cannot be written or read",
+  "kind": "exception",
+  "why": "karni content export writes the site's blocks to a .docx or Markdown file, and karni content import reads it back. The import reads a .docx (a zip of XML parts) or a .md file that the export wrote. A file of another kind, a damaged archive, a part larger than 25 MB or a file without blocks cannot be read. The export stops when the file is there already (it may be a reviewed copy) or when the site has no blocks yet: a page stores its blocks on its first render.",
+  "fix": "Import the file the export wrote, after the review, saved as .docx (not .doc or .pdf). Pass -o or --force to the export to write another file or replace it, and run `python manage.py karni_site_seed` first on a site whose pages were never rendered.",
+  "source": "karni_site.management.commands.karni_site_content_import"
+ },
+ {
+  "code": "SITE041",
+  "title": "The review file and the site have different blocks",
+  "kind": "warning",
+  "why": "Each block in the file names its key. A key the site does not have (a block whose tag left the template, or a key typed by hand) is not read. A block the export gave that the file no longer has (its box was deleted) is left as it is on the site. A block whose kind changed (a picture in the file where the site has text) is not read either.",
+  "fix": "Nothing changes for these blocks. When a reviewer meant a change there, make it in the admin's Page content, or export again and send the new file for review.",
+  "source": "karni_site.review.content"
+ },
+ {
+  "code": "SITE042",
+  "title": "A block changed in the review file and on the site since the export",
+  "kind": "warning",
+  "why": "The export records a digest of each block's text. A block whose text in the file differs from that record was changed by the reviewer. When the site's text also differs from it, someone edited the block after the export, and taking the file's text would undo that edit. The import leaves the block alone and shows both.",
+  "fix": "Compare the two texts the import printed and make the change in the admin, or run the import again with --force to take the file's text for every such block.",
+  "source": "karni_site.review.content"
+ },
+ {
+  "code": "SITE043",
+  "title": "The review file has notes for a person",
+  "kind": "warning",
+  "why": "A reviewer writes more than new text: a note in a picture's box (\"use the photo of the team\"), a changed picture name, a comment, a picture pasted into a text box, text outside every box. The import cannot turn these into a change, so it prints each with its block and applies nothing for it. A picture pasted into a picture's box is taken as its new image; one that is not an allowed image type is a note.",
+  "fix": "Read each note and make the change in the admin: upload the picture, change the text. The import printed the block key of each.",
+  "source": "karni_site.review.content"
+ },
+ {
+  "code": "SITE044",
+  "title": "The review file lost the record of the export",
+  "kind": "warning",
+  "why": "The export keeps a record of the text it gave each block (a hidden part of the .docx, the block lines of the Markdown). Some editors drop it when they convert a file. Without it a text that differs from the site counts as the reviewer's change, even where the site changed after the export, so the import could undo an edit made since.",
+  "fix": "Read the dry run's changes before applying them. To keep the record, ask the reviewer to edit and save the file in a word processor that keeps .docx parts, or export again and import soon after.",
+  "source": "karni_site.review.content"
+ },
+ {
+  "code": "SITE045",
+  "title": "The design has newer text than a staff edit",
+  "kind": "warning",
+  "why": "A block someone edited keeps their text when the template's text changes, so a designer's new copy never overwrites a client's edit. The new text is stored beside the edit (Block.newer_html), and the admin's Page content marks the block: the design has newer text. karni check counts these blocks.",
+  "fix": "Open the block in the admin and press Compare with the design: it shows both texts and the words that differ. Take the design's text, or keep the page's text, which clears the mark. The list's action takes the design's text for many blocks at once.",
+  "source": "karni_site.blocks (admin, karni check)"
+ },
+ {
+  "code": "SITE046",
+  "title": "A reviewed block loses markup the review file cannot carry",
+  "kind": "warning",
+  "why": "A review file carries bold, italic, links, line breaks and the highlight marker. A block whose HTML has other markup (a span with a class, a superscript) is exported as its text. When the reviewer changes that block, its new HTML is made from the file and that markup is gone. The import marks such a block.",
+  "fix": "After the import, open the block in the admin and put the markup back, or move that markup out of the {% editable %} tag into the template, around the tag.",
+  "source": "karni_site.review.content"
+ },
+ {
+  "code": "SITE050",
+  "title": "A form emails staff, but production has no mail server",
+  "kind": "warning",
+  "why": "A project that calls karni_site.notify.notify_recipients (karni make form --notify) tells staff about each submission by email. Without EMAIL_URL, Django sends to an SMTP server at localhost:25, which a web server rarely runs: the queued email fails in the worker or the web process, nobody is told, and the submission waits unseen in the admin. karni check --deploy fails on it, so the site is not launched so.",
+  "fix": "Set EMAIL_URL (smtp+tls://user:password@smtp.example.com:587) and DEFAULT_FROM_EMAIL in .env.prod, then send a test with karni mail test you@example.com. A server that really relays through its own SMTP server sets EMAIL_URL=smtp://localhost:25. A project that sends no email on purpose adds 'karni.SITE050' to SILENCED_SYSTEM_CHECKS.",
+  "source": "karni_site.deploy_checks.check_form_email (deploy)"
+ },
+ {
+  "code": "SITE051",
+  "title": "The form captcha is set up wrongly",
+  "kind": "check",
+  "why": "KARNI_SITE_CAPTCHA turns a captcha on for every {% karni_form %}: 'turnstile' (Cloudflare Turnstile), 'hcaptcha', or a dotted path to a karni_site.captcha.Provider. The widget needs the public site key and the form view needs the secret key to check each answer. A name Karni does not know or a missing key would stop every form from being sent, so karni check fails first.",
+  "fix": "Write a provider Karni knows, or empty KARNI_SITE_CAPTCHA to turn the captcha off. Set KARNI_SITE_CAPTCHA_SITE_KEY and KARNI_SITE_CAPTCHA_SECRET in the environment (.env for development, .env.prod for production), from the provider's dashboard. Never write a key in settings.py or another file of the repository.",
+  "source": "karni_site.captcha.provider; karni_site.captcha.problems"
+ },
+ {
+  "code": "SITE052",
+  "title": "The form captcha uses the provider's test keys in production",
+  "kind": "warning",
+  "why": "Cloudflare and hCaptcha publish keys for tests that accept every visitor (or none). They are right in development and in tests. In production they let every script through, so the captcha protects nothing.",
+  "fix": "Create a site in the provider's dashboard for the site's domain and set its own KARNI_SITE_CAPTCHA_SITE_KEY and KARNI_SITE_CAPTCHA_SECRET in .env.prod.",
+  "source": "karni_site.deploy_checks.check_captcha_keys (deploy)"
+ },
+ {
+  "code": "SITE053",
+  "title": "The form captcha's provider did not answer",
+  "kind": "exception",
+  "why": "The form view asks the provider whether the visitor's answer is good before anything is saved. When the provider cannot be reached in KARNI_SITE_CAPTCHA_TIMEOUT seconds, or answers something that is not JSON, the form is not sent (the visitor sees the 'failed' text and may try again) and the log gets this line. Nothing is saved without a checked answer.",
+  "fix": "Check that the server reaches the provider over https (a firewall that blocks outgoing traffic, a DNS failure) and the provider's status page. Raise KARNI_SITE_CAPTCHA_TIMEOUT for a slow network.",
+  "source": "karni_site.captcha.verify (logged)"
+ },
+ {
+  "code": "SITE054",
+  "title": "The forms' privacy line has no page to link, or a form has two",
+  "kind": "check",
+  "why": "Every {% karni_form %} ends with a privacy line that links to the site's privacy page (KARNI_SITE_FORM_PRIVACY). The page is KARNI_SITE_PRIVACY_URL, else the URL named privacy, privacy_policy or privacy-policy. A setting that names no page stops the form from rendering. A site without such a page shows no line, and karni check says so. A template that already writes its own privacy note next to the tag would show it twice.",
+  "fix": "Set KARNI_SITE_PRIVACY_URL to the privacy page's path or URL name, or add the page (karni make view privacy). For a form that keeps the design's own note, write privacy=\"off\" on its tag, or remove the note. KARNI_SITE_FORM_PRIVACY = False turns the line off for every form.",
+  "source": "karni_site.forms.privacy_url; karni_site.checks"
+ },
+ {
+  "code": "SITE055",
+  "title": "Before launch: nobody would receive the form email",
+  "kind": "check",
+  "why": "A form that emails staff (notify_recipients()) needs a setting that lists the recipients, a mail server that takes the connection, and a sender at the site's domain. An empty recipients setting sends nothing, a server that does not answer loses each message, and a sender at another domain is marked as spam or refused.",
+  "fix": "Set the recipients setting and EMAIL_URL in the environment file, and DEFAULT_FROM_EMAIL to an address at the domain. `karni mail test <address>` sends one email and says where it went.",
+  "source": "karni_site.launch.form_email (karni launch)"
+ },
+ {
+  "code": "SITE056",
+  "title": "Before launch: robots.txt or the sitemap is not what search engines need",
+  "kind": "check",
+  "why": "With indexing allowed and KARNI_SITE_URL at the domain, robots.txt lets crawlers in and names the sitemap, and the sitemap lists every page at https://<domain>/. A robots.txt or sitemap of the project's own, a URL setting at another host, or a view that fails, gives search engines the wrong pages or none.",
+  "fix": "Open /robots.txt and /sitemap.xml with `karni serve` and fix the view, the template or the setting the message names. KARNI_SITE_ROBOTS_DISALLOW keeps single paths out without closing the site.",
+  "source": "karni_site.launch.robots_and_sitemap (karni launch)"
+ },
+ {
+  "code": "SITE057",
+  "title": "Before launch: a page still shows placeholder text",
+  "kind": "check",
+  "why": "A design often holds blanks to fill in: sample text, a note such as TBD, [your name], an address at example.com, or a line that asks visitors to email for the payment details. karni launch reads the words of every page the site serves and matches them against KARNI_SITE_LAUNCH_PLACEHOLDERS.",
+  "fix": "Replace the text in the admin (Page content) or in the template the page names. An entry that matches real text on this site is the project's to remove: set KARNI_SITE_LAUNCH_PLACEHOLDERS to a copy of karni_site.launch.PLACEHOLDERS without it.",
+  "source": "karni_site.launch.placeholders (karni launch)"
+ },
+ {
+  "code": "SITE058",
+  "title": "Before launch: the site's details or a setting it needs are empty",
+  "kind": "check",
+  "why": "Templates show the site's name and email from Site settings, and a project may show details of its own from settings: payment details, a phone number. An empty value shows nothing where the page promises it.",
+  "fix": "Fill the site's name and email in the admin (Site settings). Set each setting the message names in the environment file. KARNI_SITE_LAUNCH_SETTINGS lists the settings the launch requires.",
+  "source": "karni_site.launch.site_details (karni launch)"
+ },
+ {
+  "code": "SITE060",
+  "title": "Only the role a template keeps a block for changes it",
+  "kind": "api",
+  "why": "{% editable \"giving.bank\" role=\"owner\" %} keeps the block for the holders of that role (and superusers): giving and bank details must not change because someone else typed into them. The admin shows the block read-only to everyone else, and a save or delete by a signed-in person without the role is refused before any SQL, from the admin, an API of the project's own or code.",
+  "fix": "Ask a holder of the role to make the change, or give the person the role in the admin's People. Code that must write the block runs as nobody (karni.middleware.current_user(None)). To let every editor change it, take role= off the tag.",
+  "source": "karni_site.guard.refuse"
+ },
+ {
+  "code": "SITE061",
+  "title": "Blocks are kept for a role, but karni-approvals is not installed",
+  "kind": "warning",
+  "why": "A change to a block a template keeps for a role waits for a confirmation through karni-approvals, and every holder of the role is emailed. Without the module the role still decides who changes the block, but a holder's change is written at once and nobody hears about it. It is a warning: it never fails the run.",
+  "fix": "Run `karni add approvals`, then `karni migrate`, and keep the Celery worker running.",
+  "source": "karni_site.guard.problems (karni check)"
+ },
+ {
+  "code": "SITE062",
+  "title": "A block is kept for a role nobody declared",
+  "kind": "check",
+  "why": "role= on {% editable %} or {% editable_image %} names a role slug that neither KARNI_ROLES nor an installed module declares (a typo, a renamed role), so nobody but a superuser could change the block.",
+  "fix": "Name a declared role (karni-site declares owner, editor and viewer, see KARNI_SITE_OWNER_ROLE), or declare the role in KARNI_ROLES.",
+  "source": "karni_site.guard.problems (karni check)"
+ },
+ {
+  "code": "SITE063",
+  "title": "KARNI_SITE_OWNER_CONFIRM is not 'maker' or 'checker'",
+  "kind": "check",
+  "why": "It says who confirms a change to a block kept for a role. 'maker': the person who made it types their password again (a site with one owner), or another holder approves it. 'checker': another holder of the role must approve it.",
+  "fix": "Set KARNI_SITE_OWNER_CONFIRM to 'maker' or 'checker', or remove it for 'maker'.",
+  "source": "karni_site.guard.problems (karni check)"
+ },
+ {
+  "code": "SITE064",
+  "title": "The owner role cannot see fields of a form's inbox",
+  "kind": "warning",
+  "why": "The owner role is everything, but a form model's Karni.field_roles hides its status and notes from every role it does not name, and forms made before 0.8 name only 'staff'. An owner would see the messages without their status or notes. It is a warning: it never fails the run.",
+  "fix": "Add 'owner' (and 'viewer', for the role that reads the inbox) to each entry: field_roles = {'status': ('staff', 'owner', 'viewer'), 'notes': ('staff', 'owner', 'viewer')}. karni make form writes that on a site.",
+  "source": "karni_site.guard.problems (karni check)"
+ },
+ {
+  "code": "SITE070",
+  "title": "{% karni_gift %} names a form that cannot take a gift",
+  "kind": "exception",
+  "why": "A gift form charges the amount a visitor chooses, so its model needs an amount field a visitor fills. A frequency choice must name how often the payment repeats (once, monthly, yearly), and other_ways must lead to a page, or the coming-soon state would point nowhere. The page fails while it is written, not when a visitor pays.",
+  "fix": "Give the model an amount (amount: money in karni.yaml, or a MoneyField), use choice values such as once and monthly for the frequency, and write other_ways as a URL name (website:other_ways) or a path. Other field names: subclass karni_site.gifts.GiftForm (amount_field, frequency_field) and name it in KARNI_SITE_GIFT_CLASS.",
+  "source": "karni_site.gifts (the tag, GiftForm.interval, GiftForm.other_ways)"
  },
  {
   "code": "STORE001",
