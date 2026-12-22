@@ -403,6 +403,9 @@ docs = ["docs/site-launch.md#launching-a-public-site-experimental"]
 marks = [
     "packages/karni-cli/karni_cli/launch.py",
     "modules/karni-site/karni_site/launch.py",
+]
+
+[[feature]]
 name = "karni-ai prompt tasks and the browser's on-device model"
 docs = [
     "docs/browser-ai.md",
