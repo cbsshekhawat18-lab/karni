@@ -7,6 +7,8 @@
 #   sudo deploy/deploy.sh --rollback         switch back to the release before the current one
 #   sudo deploy/deploy.sh --rollback <id>    switch to that release
 #   deploy/deploy.sh --list                  the releases on this server, the current one marked
+#   deploy/deploy.sh --check                 compare the server's files with deploy/, change nothing
+#   sudo deploy/deploy.sh --force            deploy over files changed on the server by hand
 #
 # It touches only its own paths: $ROOT (releases/, shared/, current), the units
 # <app>-<unit>.service in $SYSTEMD_DIR, and <app>.conf in nginx's sites-available with its
@@ -14,6 +16,11 @@
 # never writes over it or deletes it afterwards. It runs `nginx -t` before every reload,
 # and takes its own vhost out again when the test fails. Running it again is safe, and
 # every step that fails stops the run with a message.
+#
+# It keeps a copy of each unit and vhost it installs in $ROOT/shared/installed/. When one
+# of them was changed on the server since (by hand), it stops before changing anything and
+# shows the change (C900): put it into deploy/, or run with --force, which keeps the
+# server's copy beside the record.
 set -euo pipefail
 
 # The defaults `karni make deploy systemd-nginx` wrote. DEPLOY_<NAME> in the environment
@@ -25,6 +32,8 @@ RUN_AS="${DEPLOY_RUN_AS:-{{user}}}"
 KEEP="${DEPLOY_KEEP:-{{keep}}}"
 CERT="${DEPLOY_CERT:-{{cert}}}"
 CERT_KEY="${DEPLOY_CERT_KEY:-{{cert_key}}}"
+# www.<domain>, sent to the domain by the vhost. Empty when the vhost has no www. server.
+WWW="${DEPLOY_WWW:-{{www}}}"
 UNITS="${DEPLOY_UNITS:-{{units}}}"
 PYTHON="${DEPLOY_PYTHON:-python3}"
 SYSTEMD_DIR="${DEPLOY_SYSTEMD_DIR:-/etc/systemd/system}"
@@ -38,6 +47,7 @@ LOCK=""
 trap 'rm -rf "$TMP"; if [ -n "$LOCK" ]; then rmdir "$LOCK" 2>/dev/null || true; fi' EXIT
 RELEASE=""
 code=""
+FORCE=""
 
 say() { printf '\n== %s\n' "$*"; }
 fail() {
@@ -48,7 +58,7 @@ need() { command -v "$1" >/dev/null 2>&1 || fail "$1 is not installed. $2"; }
 as_root() { [ "$(id -u)" = 0 ]; }
 
 usage() {
-  sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 # Runs a command as the user the units run as (root runs it as RUN_AS, anyone else as
@@ -124,9 +134,12 @@ current() {
 render() {
   local app_id
   app_id="$(printf '%s' "$APP" | tr -c 'A-Za-z0-9_' '_')"
+  if [ -z "$WWW" ] && grep -q '@WWW@' "$1"; then
+    fail "$1 names @WWW@, and WWW is empty. Set WWW at the top of deploy/deploy.sh, or take the www. server out of $1."
+  fi
   sed -e "s|@APP_ID@|$app_id|g" -e "s|@APP@|$APP|g" -e "s|@DOMAIN@|$DOMAIN|g" -e "s|@ROOT@|$ROOT|g" \
     -e "s|@RUN_AS@|$RUN_AS|g" -e "s|@CERT@|$CERT|g" -e "s|@CERT_KEY@|$CERT_KEY|g" \
-    "$1" >"$2"
+    -e "s|@WWW@|$WWW|g" "$1" >"$2"
   if grep -q '@[A-Z_]*@' "$2"; then
     fail "$1 names $(grep -o '@[A-Z_]*@' "$2" | head -n 1), a value deploy.sh does not know."
   fi
@@ -141,6 +154,9 @@ check_values() {
       *'|'* | *' '*) fail "$name is '$value': a value here has no space and no |." ;;
     esac
   done
+  case "$WWW" in
+    *'|'* | *' '*) fail "WWW is '$WWW': a value here has no space and no |." ;;
+  esac
   case "$ROOT" in
     /*) ;;
     *) fail "ROOT is '$ROOT': give an absolute path, such as /srv/$APP." ;;
@@ -170,7 +186,8 @@ or set CERT and CERT_KEY at the top of deploy/deploy.sh to the certificate you h
 }
 
 shared() {
-  mkdir -p "$ROOT/releases" "$ROOT/shared/media" "$ROOT/shared/static"{{web_dir}}
+  mkdir -p "$ROOT/releases" "$ROOT/shared/media" "$ROOT/shared/static" "$ROOT/shared/web" \
+    "$ROOT/shared/installed"
   if [ ! -e "$ROOT/shared/.env" ]; then
     [ -f "$SRC/deploy/env.example" ] || fail "$SRC/deploy/env.example is missing: run karni make deploy systemd-nginx in the project."
     (umask 077 && cp "$SRC/deploy/env.example" "$ROOT/shared/.env")
@@ -182,7 +199,7 @@ shared() {
   fi
   echo "   $ROOT/shared/.env is there, left as it is"
   if as_root; then
-    chown -R "$RUN_AS:$RUN_AS" "$ROOT/shared/media" "$ROOT/shared/static"{{web_dir}}
+    chown -R "$RUN_AS:$RUN_AS" "$ROOT/shared/media" "$ROOT/shared/static" "$ROOT/shared/web"
   fi
 }
 
@@ -216,7 +233,7 @@ shutil.copytree(source, target, ignore=ignore, symlinks=True, dirs_exist_ok=True
 PY
 }
 
-{{games_functions}}build() {
+{{games_functions}}{{publish_web}}build() {
   local id rev rel old
   [ -f "$SRC/manage.py" ] || fail "$SRC has no manage.py: run deploy/deploy.sh from the project's deploy/ folder."
   id="$(date -u +%Y%m%d%H%M%S)"
@@ -250,7 +267,8 @@ PY
   manage "$rel" karni_check --deploy --no-cache
   manage "$rel" migrate --noinput
   manage "$rel" collectstatic --noinput -v 0
-{{seed_step}}{{games_step}}  touch "$rel/.built"
+{{seed_step}}{{games_step}}  publish_web "$rel"
+  touch "$rel/.built"
   RELEASE="$id"
 }
 
@@ -266,6 +284,7 @@ install_units() {
       install -m 644 "$TMP/$unit.service" "$target"
       changed=1
     fi
+    remember "$TMP/$unit.service" "$APP-$unit.service"
   done
   if [ -n "$changed" ]; then
     systemctl daemon-reload
@@ -293,6 +312,7 @@ install_vhost() {
   enabled="$NGINX_DIR/sites-enabled/$APP.conf"
   render "$release/deploy/nginx.conf" "$TMP/nginx.conf"
   if [ -L "$enabled" ] && cmp -s "$TMP/nginx.conf" "$available"; then
+    remember "$TMP/nginx.conf" "$APP.conf"
     echo "   nginx: the vhost is unchanged"
     return 0
   fi
@@ -308,6 +328,7 @@ install_vhost() {
   ln -sfn "$available" "$enabled"
   if nginx -t >"$TMP/nginx-test.log" 2>&1; then
     systemctl reload nginx
+    remember "$TMP/nginx.conf" "$APP.conf"
     echo "   nginx: vhost installed, nginx -t passed, nginx reloaded"
     return 0
   fi
@@ -328,6 +349,79 @@ install_vhost() {
     outcome="$outcome, but nginx -t still fails, for a reason outside this site"
   fi
   fail "nginx -t refused deploy/nginx.conf: $outcome. nginx was not reloaded, and the app runs the new release."
+}
+
+# The files deploy.sh installs, one per line: "<template in deploy/> <target> <record name>".
+installed_files() {
+  local unit
+  for unit in $UNITS; do
+    printf '%s %s %s\n' "$unit.service" "$SYSTEMD_DIR/$APP-$unit.service" "$APP-$unit.service"
+  done
+  printf '%s %s %s\n' nginx.conf "$NGINX_DIR/sites-available/$APP.conf" "$APP.conf"
+}
+
+# remember <file> <record name>: the copy of what this deploy installed, which the next one
+# compares the server's file with.
+remember() {
+  mkdir -p "$ROOT/shared/installed"
+  if ! cmp -s "$1" "$ROOT/shared/installed/$2"; then
+    install -m 644 "$1" "$ROOT/shared/installed/$2"
+  fi
+}
+
+# drift <release dir> [report]: each installed file that differs both from what the last
+# deploy installed and from what <release dir>/deploy/ writes now, that is a change made
+# on this server by hand, with its diff. With `report`, every file's state. Returns 1 when
+# one was changed by hand. Before the first record, the current release's deploy/ files
+# stand for what the last deploy installed.
+drift() {
+  local dir="$1" mode="${2:-}" template target name record new found=0
+  while read -r template target name; do
+    [ -f "$dir/deploy/$template" ] || continue
+    if [ ! -f "$target" ]; then
+      [ "$mode" = report ] && echo "   new:       $target"
+      continue
+    fi
+    new="$TMP/drift.$name"
+    render "$dir/deploy/$template" "$new"
+    record="$ROOT/shared/installed/$name"
+    if [ ! -f "$record" ] && [ -f "$ROOT/current/deploy/$template" ]; then
+      record="$TMP/drift.$name.current"
+      render "$ROOT/current/deploy/$template" "$record"
+    fi
+    if cmp -s "$target" "$new"; then
+      [ "$mode" = report ] && echo "   unchanged: $target"
+    elif [ -f "$record" ] && cmp -s "$target" "$record"; then
+      [ "$mode" = report ] && echo "   to update: $target (deploy/$template changed)"
+    else
+      found=1
+      echo "   changed on this server by hand: $target"
+      echo "   (- what deploy/$template writes, + what the server has)"
+      diff -u "$new" "$target" | tail -n +3 | sed 's/^/     /' || true
+    fi
+  done < <(installed_files)
+  return "$found"
+}
+
+# guard <release dir>: stop before anything changes when a file the deploy writes was
+# changed on this server by hand, unless --force, which keeps the server's copy.
+guard() {
+  local dir="$1" template target name kept
+  if drift "$dir" >"$TMP/drift.log"; then
+    return 0
+  fi
+  cat "$TMP/drift.log" >&2
+  if [ -z "$FORCE" ]; then
+    fail "C900 a file deploy.sh installs was changed on this server by hand, and this deploy would undo it (the diff above). Put the change into deploy/ and deploy again, or run deploy.sh --force to replace it (the server's copy is kept in $ROOT/shared/installed/). Nothing was changed."
+  fi
+  while read -r template target name; do
+    [ -f "$target" ] || continue
+    if ! cmp -s "$target" "$TMP/drift.$name" && ! cmp -s "$target" "$ROOT/shared/installed/$name"; then
+      kept="$ROOT/shared/installed/$name.by-hand.$(date -u +%Y%m%d%H%M%S)"
+      cp "$target" "$kept"
+    fi
+  done < <(installed_files)
+  echo "   --force: the server's copies are kept in $ROOT/shared/installed/ (*.by-hand.*)"
 }
 
 # activate <release id>: point current at it, install its units and vhost, restart.
@@ -404,20 +498,40 @@ rollback() {
   fi
   [ -f "$ROOT/releases/$target/.built" ] || fail "no release $target in $ROOT/releases (deploy.sh --list shows them)."
   [ "$target" != "$cur" ] || fail "$target is the current release already."
+  guard "$ROOT/releases/$target"
   say "rolling back from $cur to $target"
   manage "$ROOT/releases/$target" collectstatic --noinput -v 0
-{{games_rollback}}  activate "$target"
+  if ! publish_web "$ROOT/releases/$target"; then
+    echo "   $target cannot publish the web files: the ones in $ROOT/shared/web/ stay"
+  fi
+  activate "$target"
   say "rolled back to $target"
   echo "Migrations that $cur applied stay in the database. If $target cannot run with them,"
   echo "reverse them with $cur's code first (manage.py migrate <app> <migration>), then roll back."
 }
 
+check() {
+  check_values
+  say "the server's files against deploy/"
+  if drift "$SRC" report; then
+    echo "   no file was changed on this server by hand"
+    return 0
+  fi
+  echo "C900 a deploy would stop here: put each change above into deploy/, or deploy with --force." >&2
+  return 1
+}
+
 main() {
+  if [ "${1:-}" = --force ]; then
+    FORCE=1
+    shift
+  fi
   case "${1:-}" in
     "")
       preflight
       lock
       shared
+      guard "$SRC"
       build
       activate "$RELEASE"
       prune
@@ -431,6 +545,9 @@ main() {
       ;;
     --list)
       list
+      ;;
+    --check)
+      check
       ;;
     -h | --help)
       usage

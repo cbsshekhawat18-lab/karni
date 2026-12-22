@@ -384,6 +384,13 @@ Experimental now:
   `AdminMeta.simple` and `karni make model --admin simple`. Three real sites
   wrote the same position, drag-to-sort and no-import settings by hand, and no
   project uses these names yet.
+- [The security headers and the staff app on nginx](deploy.md#the-security-headers-and-the-staff-app-experimental):
+  `karni publish`, the `--server` option of `manage.py karni_publish_web`,
+  `karni.deploy.web.nginx_headers` and `NGINX_HEADERS_FILE`, and in the
+  files of `karni make deploy systemd-nginx` the staff app at `/app/`,
+  `--www`, and [the records of what a deploy installed](deploy.md#changes-made-on-the-server-experimental)
+  with `deploy.sh --check` and `--force`. New in 0.8.0, no project deploys
+  with them yet.
 - [karni-ai for jobs other than extraction](ai-extraction.md#jobs-other-than-extraction):
   `StructuredRequest.metadata`, `Usage.unit` and `karni_ai.providers.base.TOKENS`,
   `AICall.kind` and `AICall.unit`, the `unit` of a `KARNI_AI_PRICES` entry,

@@ -145,6 +145,15 @@ def _report_codes() -> set[str]:
     return found
 
 
+def _script_codes() -> set[str]:
+    """The codes the shell scripts a generator writes print (deploy/deploy.sh's C900)."""
+    return {
+        match
+        for path in PACKAGE.rglob("*.sh")
+        for match in re.findall(r"\bC\d{3}\b", path.read_text(encoding="utf-8"))
+    }
+
+
 def test_every_cli_error_carries_a_registered_code() -> None:
     calls = _calls()
     assert len(calls) > 100
@@ -163,7 +172,7 @@ def test_every_cli_code_is_used() -> None:
 
     # karni spec validate reports its codes as issues, not CliErrors (tests/test_spec.py
     # produces each one).
-    used = {code for _, _, code in _calls()} | set(iter_codes()) | _report_codes()
+    used = {code for _, _, code in _calls()} | set(iter_codes()) | _report_codes() | _script_codes()
     unused = [code.code for code in errorcodes.CODES if code.code not in used]
     assert not unused, f"retire or use: {unused}"
 

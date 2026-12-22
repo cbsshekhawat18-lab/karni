@@ -326,7 +326,10 @@ RULES: tuple[Rule, ...] = (
             "Granted() already reads. If you think you need one, you need an override on an "
             "existing Karni base instead. The tables, forms and detail views meant here are app "
             "screens. A public server-rendered site (K309) is the one place for hand-written "
-            "HTML pages, and its forms still post to a BaseViewSet."
+            "HTML pages, and its forms still post to a BaseViewSet. The deploy is not written "
+            "either: `karni make deploy compose` or `karni make deploy systemd-nginx` writes it "
+            "into the project, and a change for the server goes into those files, never onto "
+            "the server by hand (`deploy/deploy.sh --check` shows one, C900)."
         ),
         rationale=(
             "Each of these ships in Karni with tested defaults and override points. A public "

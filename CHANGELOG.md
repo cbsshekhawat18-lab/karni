@@ -534,6 +534,20 @@ apply codemods and list the manual steps. This file is the human summary.
   snapshot.** `assert_schema_snapshot` compares an operation's parameters by location
   and name. Before, a new filter inserted in the list was reported as a changed list
   and counted as breaking (`E608`). A new required parameter is still breaking.
+- **New: `karni publish nginx`, and a server's own changes are kept (experimental).**
+  On a server with nginx and systemd, the files nginx serves itself (static files,
+  the staff app, the games) had only `nosniff`, not the Content-Security-Policy, HSTS
+  and the other headers Caddy gets in the compose stack. `manage.py karni_publish_web
+  --server nginx` (`karni publish nginx`) writes them, from the same function, as
+  `karni-headers.conf`, and the vhost of `karni make deploy systemd-nginx` includes it
+  in each such location. The vhost now serves the staff app at `/app/` (each release
+  builds and publishes it) and, for a domain of two labels, sends `www.<domain>` to the
+  domain (`--www`, `--no-www`). `deploy.sh` keeps a copy of each unit and vhost it
+  installs: a file changed on the server by hand since stops the deploy before any
+  change, with the diff and `C900`, where it used to be written over. `deploy.sh
+  --check` shows every file's state, `--force` replaces the change and keeps the
+  server's copy. A header value with a `$` is `E512`. An existing `deploy/` folder gets
+  this with `karni make deploy systemd-nginx --force`.
 
 ## 0.7.0 (2026-11-26)
 

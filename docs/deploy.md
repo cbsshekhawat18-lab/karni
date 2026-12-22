@@ -631,13 +631,15 @@ karni make deploy systemd-nginx --domain example.com
 | `deploy/deploy.sh` | The deploy, run on the server from the project's folder. |
 | `deploy/web.service` | gunicorn with uvicorn workers on a Unix socket, installed as `<project>-web.service`. |
 | `deploy/worker.service`, `deploy/beat.service` | The Celery worker and beat (`--no-celery` leaves them out). |
-| `deploy/nginx.conf` | The vhost: TLS for the domain, `/static/` and `/media/` from disk, everything else proxied to the socket. |
+| `deploy/nginx.conf` | The vhost: TLS for the domain (and `www.<domain>` sent to it), `/static/` and `/media/` from disk with the security headers Django sends, the staff app at `/app/`, everything else proxied to the socket. |
 | `deploy/env.example` | Every production value for this server. |
 | `deploy/README.md` | Preparing the server, the first deploy, updates, rollback, logs. |
 
 | Flag | Default | Effect |
 |---|---|---|
 | `--domain` | `DOMAIN` in `.env.example` | The site's host, in the vhost and the `.env`. |
+| `--www`, `--no-www` | on for a domain of two labels (`example.org`) | `www.<domain>` answers too, with a redirect to the domain. |
+| `--no-app` | the staff app is served when `frontend/` exists | No staff app at `/app/`. |
 | `--root` | `/srv/<project>` | The folder for the releases, the uploads and the `.env`. |
 | `--user` | `www-data` | The user the units run as. nginx runs as `www-data` on Debian and Ubuntu, so it can open the socket. |
 | `--keep` | `5` | The releases kept for a rollback, at least 2. |
@@ -668,17 +670,20 @@ Each run, in order, and each step stops the run with a message when it fails:
    and that `nginx -t` passes before anything changes.
 2. Writes `<root>/shared/.env` from `deploy/env.example` when it does not
    exist, and stops so you fill it in. Once it exists, the script never
-   writes over it or deletes it.
+   writes over it or deletes it. Then it compares the units and the vhost on
+   the server with what it last installed, and stops when one was changed by
+   hand ([below](#changes-made-on-the-server-experimental)).
 3. Copies the project into `<root>/releases/<time>-<commit>/`, without
    `.git`, virtual environments, `data/` and the `.env` files, and installs
    its dependencies into the release's own `.venv`.
 4. Runs `karni_check --deploy`, `migrate` and `collectstatic` with the
    server's `.env`, as the units' user, and in a project with a public site
    `karni_site_seed`, which renders every page once so a visitor's request
-   never stores a template's defaults. In a project with games, it builds
-   each game with npm (unless the game's `dist/` came with the project) and
-   publishes the builds to `<root>/shared/web/play/`, which nginx serves at
-   `/play/<slug>/`. That needs Node.js 20.19 or later on the server.
+   never stores a template's defaults. It builds the staff app for `/app/`
+   and each game with npm (unless a `dist/` came with the project), which
+   needs Node.js 20.19 or later on the server. Then `karni_publish_web
+   --server nginx` writes the security headers and the builds into
+   `<root>/shared/web/` ([below](#the-security-headers-and-the-staff-app-experimental)).
 5. Points `<root>/current` at the release (an atomic switch), installs the
    units, restarts them and asks `/readyz` on gunicorn's socket until it
    answers 200. When it does not, the run stops before nginx and says which
@@ -694,6 +699,68 @@ installed again, and nginx is not reloaded. Two runs at once are refused.
 
 The script touches only its own paths: `<root>/`, the units named
 `<project>-*.service` and the vhost `<project>.conf` with its link.
+
+### The security headers and the staff app (experimental)
+
+The files nginx serves itself get the security headers a Django page gets:
+the Content-Security-Policy, the Permissions-Policy, HSTS, `nosniff`,
+`X-Frame-Options`, the Referrer-Policy and the Cross-Origin-Opener-Policy,
+computed from the project's settings by the same function that writes
+Caddy's snippet in the compose stack. Each release writes them as
+`<root>/shared/web/karni-headers.conf`, one `add_header` line each:
+
+```sh
+karni publish nginx --root /srv/your_project/shared/web   # what deploy.sh runs, as manage.py karni_publish_web --server nginx
+```
+
+The vhost includes the file in each location that serves files from disk
+(`/static/`, `/app/`, `/play/`), because nginx drops a server's `add_header`
+lines in a location that has its own. Uploads under `/media/` get
+`nosniff` and `script-src 'none'` instead, as in the Caddyfile. A change to
+`KARNI_CSP` reaches the static files with the next deploy, with no edit to
+the vhost. A header value with a `$` cannot be an nginx line (nginx reads it
+as a variable), so the command stops with `E512`.
+
+`karni publish nginx` also copies the built staff app (`frontend/dist`, or
+`--app`) into `app/` and each `--front PATH=DIR` build into its folder, the
+same way the compose stack's release step does: the files of the previous
+build stay a week, for pages still open. The staff app is built for `/app/`,
+and nginx answers every path under it with its `index.html`. `karni publish
+caddy` is the compose stack's step, which writes Caddy's snippet and copies
+the Caddyfile.
+
+### Changes made on the server (experimental)
+
+A file changed on the server by hand is a change the next deploy would undo
+without a word: a `www.` redirect added to the vhost, a timeout raised in a
+unit. `deploy.sh` keeps a copy of each unit and vhost it installs in
+`<root>/shared/installed/`, and before it changes anything it compares the
+server's files with them:
+
+| The server's file | What a deploy does |
+|---|---|
+| equals what `deploy/` writes now | nothing to do |
+| equals what the last deploy installed | installs the new version from `deploy/` |
+| differs from both | stops before any change, prints the diff and `C900` |
+
+So `deploy/` stays the one description of the server's setup. Put the
+change into the file in `deploy/` (with `@DOMAIN@`, `@ROOT@` and the like in
+place of the server's values), commit it and deploy again. Or let the deploy
+replace it:
+
+```sh
+deploy/deploy.sh --check           # every file's state, and the diff of a change by hand; changes nothing
+sudo deploy/deploy.sh --force      # replaces it, and keeps the server's copy as shared/installed/<name>.by-hand.<time>
+```
+
+Before the first copy exists (a server deployed with an earlier Karni), the
+running release's `deploy/` files stand for what the last deploy installed.
+A file of the same name set up by hand before the first deploy counts as a
+change by hand, so it is shown, not lost. A rollback compares with the files
+of the release it goes back to. Keeping a record of what was installed is
+what tells a change in `deploy/` from a change on the server: a plain
+comparison of the server's file with `deploy/` cannot tell which side
+changed.
 
 ### A small server: one process
 
@@ -752,9 +819,10 @@ migrations, reverse them first with the newer code, as in
 - Backups are not included: back up the database with the server's own
   tools (`pg_dump` on a timer), or run `python -m karni.deploy.backup run`
   from a release's `.venv` ([backups](#10-backups)).
-- The staff app in `frontend/` is not served. Serve its build with a
-  `location` of your own in `deploy/nginx.conf`, or use the compose stack.
-  The games are served, at `/play/<slug>/`.
+- The staff app in `frontend/` is served at `/app/` only (the compose
+  stack also serves it at another path or on its own host), and it is built
+  on the server unless `frontend/dist/` comes with the project. The games
+  are served at `/play/<slug>/`.
 - `KARNI_NUM_PROXIES=1` counts nginx. Behind a CDN or a load balancer as
   well, set it to 2, so rate limits see the visitor's address.
 
