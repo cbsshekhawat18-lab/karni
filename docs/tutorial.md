@@ -28,7 +28,9 @@ karni make app events
 `karni_settings(globals())`, that fills in Django, DRF, Celery, storage,
 logging and security from environment variables. Anything you assign after
 the call wins. It also wrote the frontend, the compose stack and the agent
-guidance files. `karni make app` added the app to `INSTALLED_APPS` through a
+guidance files, and made the project's own `.venv` with the project
+installed in it ([the project's .venv](quickstart.md#the-projects-venv-experimental)).
+`karni make app` added the app to `INSTALLED_APPS` through a
 marker in `settings.py` that every later generator uses.
 
 ## 1. The domain, on the command line

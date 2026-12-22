@@ -13,7 +13,7 @@ Reference or Debugging sections.
 
 ## Start fast
 
-- **[Quickstart](quickstart.md)**: from an empty folder to a running app with demo data, run verbatim by CI.
+- **[Quickstart](quickstart.md)**: from an empty folder to a running app with demo data, run verbatim by CI. `karni new` makes the project's own [`.venv`](quickstart.md#the-projects-venv-experimental), and `--python 3.14` picks its Python.
 - **[Recipes](recipes/index.md)**: seven ready apps built by `karni new --recipe`: an [online shop](recipes/shop.md), [booking](recipes/booking.md), a [CRM](recipes/crm.md), [online courses](recipes/lms.md), a [marketplace](recipes/marketplace.md), a [data portal](recipes/data-portal.md) and a charity's [donations](recipes/donation.md).
 - **[The app spec, `karni.yaml`](app-spec.md)**: the app in one small file, with `karni spec validate`, `karni plan`, its questions and `karni build`.
 - **[The `karni` command](cli.md)**: every command and option, from `karni new` to `karni upgrade`.
@@ -21,8 +21,9 @@ Reference or Debugging sections.
 - **[Demo data](seeding.md)**: `karni seed` fills every table with realistic, connected rows and prints a demo login.
 - **[Demo mode](demo-mode.md)**: put a project online for anyone to try. One demo login per role, a write rule that lets only those accounts write, a reset every N hours, one boot command and the sign-in notice, from settings.
 - **[Real content](content-loading.md)**: `karni load` reads a JSON or YAML file by natural key, in one transaction.
-- **[A public website](public-site.md)**: server-rendered pages at `/`, every text and image editable in the admin.
-- **[From a design to content](design-content.md)**: a designer's static pages become models and real rows.
+- **[A public website](public-site.md)**: server-rendered pages at `/`, every text and image editable in the admin, with [owner, editor and viewer roles](public-site.md#owner-editor-and-viewer), [one sign-in](public-site.md#one-sign-in-experimental) for the admin and the staff app, [instant navigation](public-site.md#instant-navigation-experimental) and a [white label](public-site.md#white-label-experimental).
+- **[From a design to content](design-content.md)**: a designer's static pages, or [one HTML file](public-site.md#a-single-file-design), become models and real rows. `karni design models --apply` writes the [models from the map](design-content.md#models-from-the-map), and `karni content export --docx` gives a client the copy to [review in a document](public-site.md#review-the-copy-in-a-document-experimental).
+- **[Forms and gifts](public-site.md#forms-that-deliver-experimental)**: public forms that deliver (`karni mail test`, a captcha, a privacy line), and [gift forms](public-site.md#gift-forms) that take one-time and monthly gifts through karni-payments.
 - **[Tutorial: EventHub](tutorial.md)** and **[adding an entity end to end](adding-an-entity.md)**: a whole app, step by step.
 
 ## Data and access
@@ -33,7 +34,7 @@ Reference or Debugging sections.
 - **[Rules](rules.md)**: bounds, unique among live rows, which rows a relation may point at, frozen fields, delete rules, what a state change needs and stamps, and row actions with the states and roles where each is legal, declared in karni.yaml.
 - **[The API](api.md)**: `BaseViewSet` with a required `access` rule, generated serializers, filters, search, `?expand=`, query budgets and the OpenAPI schema.
 - **[Permissions at the queryset](concepts/queryset-permissions.md)**: one row filter for list, detail, relations and expansion, so a row outside your scope is a 404.
-- **[Accounts](accounts.md)**: email sign-in, the auth endpoints, roles as data, per-user grants, two-factor and social login.
+- **[Accounts](accounts.md)**: email sign-in, the auth endpoints, roles as data, per-user grants, two-factor and social login, and [sign-in safety](accounts.md#sign-in-safety): a lock-out after wrong passwords and roles that must use two-factor sign-in.
 - **[Change history](change-history.md)**: who changed which field from what to what, in the admin, the API and the UI.
 - **[Events and listeners](events.md)**: react to model changes from `listeners.py`, inline or queued to Celery.
 - **[Family events](family-events.md)**: one app reacts to another by an event's name, through an outbox written in the writer's transaction and delivered after the commit, with retries.
@@ -56,6 +57,8 @@ Reference or Debugging sections.
 
 - **[The admin](admin.md)**: every model registered with derived columns, filters, search, pagination and bulk edit, with no `admin.py`.
 - **[Row scope and field visibility](admin.md#row-scope)**: the admin opens rows and fields by the same rules as the API.
+- **[The simple admin](admin.md#the-simple-admin)**: `karni add admin-simple` gives the people who run a site a plain admin in their own words, and [`KARNI_ADMIN_MENU`](admin.md#the-side-menu) groups the side menu.
+- **[Restore a version](change-history.md#restore-this-version)**: the History tab restores an older version of a row with one ordinary save.
 - **[Saved charts](charts.md)**: charts defined and previewed in the admin, served under each resource's access (a module).
 
 ## UI
@@ -86,6 +89,7 @@ Reference or Debugging sections.
 - **[Building with an agent](guide/with-ai.md)** and **[without one](guide/without-ai.md)**: the same project, both ways.
 - **[Enforcement](enforcement.md)**: `karni check` and the ESLint preset fail the build when code rebuilds what Karni ships, with an inline opt-out and a reason ([why](concepts/enforcement-layer.md)).
 - **[Error codes](errors.md)**: every code with its cause and fix, offline through `karni explain <code>`.
+- **[Short output](agents.md#short-output-quiet-and-json)**: `karni --quiet` and `karni --json` for every command, so an agent reads less.
 - **[Coding-agent benchmark](benchmarks/tokens.md)**: three apps built by a coding agent on plain Django + React and on Karni, with the method and the raw data.
 
 ## Debugging
@@ -99,7 +103,9 @@ Reference or Debugging sections.
 
 ## Production
 
-- **[Deploying to a server](deploy.md)**: the production Docker Compose stack with Caddy and automatic TLS, `karni check --deploy`, backups, restore and health checks.
+- **[Deploying to a server](deploy.md)**: the production Docker Compose stack with Caddy and automatic TLS, `karni check --deploy`, backups, restore and health checks, or [a plain server with systemd and nginx](deploy.md#without-docker-systemd-and-nginx) (`karni publish nginx`, nightly `karni backup` and `karni restore --check`).
+- **[Launching a public site](site-launch.md)**: `karni launch --domain` runs the launch checklist as checks and turns on indexing and HSTS when nothing is missing.
+- **[Memory per site](memory.md)**: what one site holds in memory, measured, the settings that lower it (`KARNI_VALIDATE = "checks"`) and how many sites fit on 1 GB.
 - **[Security](security.md)**: safe defaults, the security headers and the deploy checks.
 - **[Testing](testing.md)**: `assert_crud`, `assert_isolated` and `assert_pages`, query budgets and the architecture rules.
 - **[Stability promise](stability.md)**: what is public API, the deprecation cycle, and `karni upgrade` with its codemods.

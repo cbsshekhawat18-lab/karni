@@ -139,10 +139,12 @@ The [benchmark report](benchmarks/tokens.md) has every figure with its range, th
 
     ---
 
-    [`karni new`](quickstart.md), six [recipes](recipes/index.md), the
+    [`karni new`](quickstart.md), seven [recipes](recipes/index.md), the
     [app spec](app-spec.md) with `karni plan` and `karni build`,
     [demo data](seeding.md) and [real content](content-loading.md), and a
-    [public website](public-site.md) next to the app.
+    [public website](public-site.md) next to the app, from a designer's
+    pages, with [forms that deliver](public-site.md#forms-that-deliver-experimental)
+    and [gift forms](public-site.md#gift-forms).
 
 -   **Data and access**
 
@@ -150,7 +152,8 @@ The [benchmark report](benchmarks/tokens.md) has every figure with its range, th
 
     [`BaseModel`](models.md), [typed fields](fields.md),
     [states and capacity](lifecycle-and-capacity.md), [`BaseViewSet`](api.md)
-    with a required `access` rule, [accounts and roles](accounts.md) and
+    with a required `access` rule, [accounts and roles](accounts.md) with
+    [a sign-in lock-out](accounts.md#sign-in-safety), and
     [change history](change-history.md).
 
 -   **Large apps**
@@ -168,8 +171,10 @@ The [benchmark report](benchmarks/tokens.md) has every figure with its range, th
     ---
 
     [An admin for every model](admin.md) with no `admin.py`: derived columns,
-    filters, pagination, bulk edit, [row scope](admin.md#row-scope) and a
-    [permission matrix](admin.md#permission-matrix).
+    filters, pagination, bulk edit, [row scope](admin.md#row-scope), a
+    [permission matrix](admin.md#permission-matrix), a
+    [side menu in groups](admin.md#the-side-menu) and
+    [the simple admin](admin.md#the-simple-admin) for the people who run a site.
 
 -   **UI**
 
@@ -185,7 +190,8 @@ The [benchmark report](benchmarks/tokens.md) has every figure with its range, th
 
     Payments, approvals, impersonation, a public site,
     [charts](charts.md), [PDF reports](reports.md),
-    [extraction](ai-extraction.md) and [protected files](storage.md), each
+    [extraction](ai-extraction.md), [browser AI](browser-ai.md) and
+    [protected files](storage.md), each
     added with [one command](modules.md).
 
 -   **Coding agents**
@@ -193,8 +199,9 @@ The [benchmark report](benchmarks/tokens.md) has every figure with its range, th
     ---
 
     [AGENTS.md](agents.md#agentsmd) from one rule set, `karni context`, the
-    [MCP server](agents.md#mcp), [`karni check`](enforcement.md) and the
-    [debugging commands](debugging/why.md).
+    [MCP server](agents.md#mcp), [`karni check`](enforcement.md), the
+    [debugging commands](debugging/why.md) and
+    [short output](agents.md#short-output-quiet-and-json) (`--quiet`, `--json`).
 
 -   **Build games**
 
@@ -214,9 +221,11 @@ The [benchmark report](benchmarks/tokens.md) has every figure with its range, th
 
     ---
 
-    [A production Docker Compose stack](deploy.md) with Caddy and TLS,
-    [safe defaults](security.md), [one-line tests](testing.md) and
-    [`karni upgrade`](stability.md).
+    [A production Docker Compose stack](deploy.md) with Caddy and TLS, or
+    [a plain server with nginx](deploy.md#without-docker-systemd-and-nginx)
+    and nightly backups, [`karni launch`](site-launch.md),
+    [memory per site](memory.md), [safe defaults](security.md),
+    [one-line tests](testing.md) and [`karni upgrade`](stability.md).
 
 </div>
 
@@ -232,16 +241,17 @@ The [benchmark report](benchmarks/tokens.md) has every figure with its range, th
 | [`lms`](recipes/lms.md) | Courses with lessons in order, enrolments and each student's progress | `karni new "Course Hub" --recipe lms` |
 | [`marketplace`](recipes/marketplace.md) | Sellers, listings, orders and the payout after the fee | `karni new "Market Hall" --recipe marketplace` |
 | [`data-portal`](recipes/data-portal.md) | Datasets and indicators by region and sector, with saved charts | `karni new "Data Portal" --recipe data-portal` |
+| [`donation`](recipes/donation.md) | A charity's site: one-time and monthly gifts to a program, receipts, the gifts in the admin | `karni new "Harbour Community Trust" --recipe donation` |
 
 | Module | What it gives | One command |
 |---|---|---|
 | `karni-payments` | Hosted checkout, refunds and signature-verified webhooks for Stripe and Razorpay, with a test provider for CI | `pip install karni-payments && karni add payments` |
 | `karni-approvals` | A second person approves high-value changes before they are written, with a queue and an audit trail | `pip install karni-approvals && karni add approvals` |
 | `karni-impersonation` | Safe "log in as user" for support staff: a banner, a time limit, both identities in the audit trail | `pip install karni-impersonation && karni add impersonation` |
-| [`karni-site`](public-site.md) | A public website whose every text, image and menu is editable in the admin, with forms and redirects | `pip install "karni-site[images]" && karni add site` |
+| [`karni-site`](public-site.md) | A public website whose every text, image and menu is editable in the admin, with forms, gift forms, roles and redirects | `pip install "karni-site[images]" && karni add site` |
 | [`karni-charts`](charts.md) | Charts defined and previewed in the admin, served under each resource's access | `pip install karni-charts && karni add charts` |
 | [`karni-reports`](reports.md) | A row printed to PDF from an HTML template in the background, served only to users who may see the row | `pip install karni-reports && karni add reports` |
-| [`karni-ai`](ai-extraction.md) | Rows for any resource read from text, a web page or a PDF by a language model, always through the import preview | `pip install "karni-ai[<provider>]" && karni add ai` |
+| [`karni-ai`](ai-extraction.md) | Rows for any resource read from text, a web page or a PDF by a language model, always through the import preview, and small tasks on the browser's on-device model | `pip install "karni-ai[<provider>]" && karni add ai` |
 | [`karni-storage`](storage.md) | Files a row owns, in S3 or an S3-compatible service, served only to whoever may read the row | `pip install "karni-storage[images]" && karni add storage` |
 | [`karni-commerce`](commerce.md) | One cart, checkout and order path for anything a project sells: products, seats, bookings | `pip install karni-commerce && karni add commerce` |
 | [`karni-game`](game.md) | The server side of a game: guest players, cloud saves, leaderboards, a soft-currency wallet, daily content, achievements | `pip install karni-game && karni add game` |
