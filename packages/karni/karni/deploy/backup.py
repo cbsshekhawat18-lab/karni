@@ -92,6 +92,8 @@ __all__ = [
     "main",
     "prune",
     "restore",
+    "known_settings_only",
+    "newer_client",
     "row_counts",
     "run_backup",
     "rsync_backups",
@@ -649,6 +651,158 @@ def create_database(config: Config, database_url: str) -> None:
     )
 
 
+@dataclass(frozen=True)
+class NewerClient:
+    """pg_restore's major version above the server's, and the settings the server has."""
+
+    client: int
+    server: int
+    settings: frozenset[str]
+
+
+#: A session setting at the start of a line of pg_restore's script: ``SET name = value;``.
+_SET_LINE = re.compile(rb"^SET ([a-z_][a-z0-9_]*) = .*;\r?\n?$")
+
+
+def _major(version: str) -> int | None:
+    found = re.search(r"\b(\d+)(?:\.\d+)*", version)
+    return int(found.group(1)) if found else None
+
+
+def newer_client(config: Config, conn: Connection) -> NewerClient | None:
+    """The versions when ``pg_restore`` is of a newer major version than the server, else None.
+
+    A newer ``pg_restore`` restores into an older server, except that it starts with
+    session settings the older server does not have (``SET transaction_timeout = 0`` from
+    PostgreSQL 17 on), which the server refuses. :func:`restore` then sends the script
+    through ``psql`` without those settings. None also when a version cannot be read: the
+    restore then runs as before, and its error says what failed.
+    """
+    env = {**os.environ, **conn.env}
+    version = subprocess.run(
+        [_tool(config, "pg_restore"), "--version"],
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    client = _major(version.stdout) if version.returncode == 0 else None
+    if client is None:
+        return None
+    server = subprocess.run(
+        [
+            _tool(config, "psql"),
+            "--no-psqlrc",
+            "--no-align",
+            "--tuples-only",
+            "-c",
+            "SHOW server_version_num",
+            "-c",
+            "SELECT name FROM pg_settings",
+            f"--dbname={conn.url}",
+        ],
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    lines = [line.strip() for line in server.stdout.splitlines() if line.strip()]
+    if server.returncode != 0 or not lines or not lines[0].isdigit():
+        return None
+    major = int(lines[0]) // 10000
+    if client <= major:
+        return None
+    return NewerClient(client, major, frozenset(name.lower() for name in lines[1:]))
+
+
+def known_settings_only(
+    lines: Iterator[bytes], settings: frozenset[str], dropped: set[str]
+) -> Iterator[bytes]:
+    """The lines of a pg_restore script without the ``SET`` of a setting not in ``settings``.
+
+    The rows of a ``COPY ... FROM stdin`` block pass as they are, whatever they hold. Each
+    setting left out is added to ``dropped``.
+    """
+    copying = False
+    for line in lines:
+        if copying:
+            if line.rstrip(b"\r\n") == b"\\.":
+                copying = False
+        elif line.startswith(b"COPY ") and line.rstrip().endswith(b"FROM stdin;"):
+            copying = True
+        else:
+            found = _SET_LINE.match(line)
+            if found is not None and found.group(1).decode() not in settings:
+                dropped.add(found.group(1).decode())
+                continue
+        yield line
+
+
+def _restore_through_psql(
+    config: Config, conn: Connection, script: Sequence[str], newer: NewerClient
+) -> None:
+    """``pg_restore --file=-`` into ``psql``, without the settings the server does not have.
+
+    The script holds the restore's own BEGIN and COMMIT (``--single-transaction``), and
+    psql stops at the first error (``ON_ERROR_STOP``), so a restore that fails half way
+    still changes nothing.
+    """
+    psql = [
+        _tool(config, "psql"),
+        "--no-psqlrc",
+        "--quiet",
+        "--set=ON_ERROR_STOP=1",
+        f"--dbname={conn.url}",
+    ]
+    env = {**os.environ, **conn.env}
+    dropped: set[str] = set()
+    with tempfile.TemporaryFile() as restore_errors, tempfile.TemporaryFile() as psql_errors:
+        producer = subprocess.Popen(
+            list(script), stdout=subprocess.PIPE, stderr=restore_errors, env=env
+        )
+        consumer = subprocess.Popen(
+            psql,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.DEVNULL,
+            stderr=psql_errors,
+            env=env,
+        )
+        if producer.stdout is None or consumer.stdin is None:  # pragma: no cover
+            raise BackupError("pg_restore and psql could not be connected by a pipe.")
+        try:
+            for line in known_settings_only(iter(producer.stdout), newer.settings, dropped):
+                consumer.stdin.write(line)
+        except BrokenPipeError:
+            pass  # psql stopped at an error: its message says which
+        finally:
+            try:
+                consumer.stdin.close()
+            except BrokenPipeError:
+                pass
+            producer.stdout.close()
+        psql_status = consumer.wait()
+        restore_status = producer.wait()
+        psql_errors.seek(0)
+        restore_errors.seek(0)
+        failed = (
+            psql_errors.read().decode("utf-8", "replace").strip()
+            or restore_errors.read().decode("utf-8", "replace").strip()
+        )
+    if psql_status != 0 or restore_status != 0:
+        raise BackupError(
+            f"pg_restore failed: {failed or f'exit status {psql_status or restore_status}'} "
+            f"pg_restore {newer.client} is newer than the server ({newer.server}), and the "
+            "dump holds something the server cannot run. Restore with the client tools of "
+            f"the server's major version ({newer.server}): the backup image's "
+            "POSTGRES_VERSION, or KARNI_BACKUP_PG_BIN."
+        )
+    if dropped:
+        _say(
+            f"pg_restore {newer.client} is newer than the server ({newer.server}): left out "
+            f"the session settings the server does not have ({', '.join(sorted(dropped))})."
+        )
+
+
 def restore(
     config: Config,
     backup: Path,
@@ -672,7 +826,11 @@ def restore(
     argv = [_tool(config, "pg_restore"), "--no-owner", "--no-privileges", "--single-transaction"]
     if clean:
         argv += ["--clean", "--if-exists"]
-    _postgres(config, conn, [*argv, f"--dbname={conn.url}", str(dump)], "pg_restore")
+    newer = newer_client(config, conn)
+    if newer is None:
+        _postgres(config, conn, [*argv, f"--dbname={conn.url}", str(dump)], "pg_restore")
+    else:
+        _restore_through_psql(config, conn, [*argv, "--file=-", str(dump)], newer)
     archive = backup / MEDIA_FILE
     if media_root is not None and archive.is_file():
         if clean and media_root.is_dir():

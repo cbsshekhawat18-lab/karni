@@ -423,8 +423,12 @@ backup there, with the same retention
 | `POSTGRES_VERSION` | `16` | the database's major version, which the backup image's `pg_dump` matches |
 
 The backup service uses the PostgreSQL client tools of `POSTGRES_VERSION`.
-Tools of a newer major version write dumps an older server may refuse to
-restore, so keep it equal to the database's version, a managed one included.
+Keep it equal to the database's version, a managed one included. Client
+tools of an older major version refuse a newer server. A `pg_restore` of a
+newer major version starts its restore with session settings the older
+server does not have (`SET transaction_timeout = 0` from PostgreSQL 17 on),
+so the restore leaves those out and says which. Anything else in the dump
+that the older server cannot run still stops the restore, with `E521`.
 
 The tool is a standard-library Python file of Karni, so another scheduler can
 run it too: `python -m karni.deploy.backup run` wherever `pg_dump` is

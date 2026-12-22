@@ -223,11 +223,10 @@ def run(
         with using_database(scratch), override_settings(MEDIA_ROOT=str(media_root or folder)):
             checked.pages, checked.links = check_pages(extra)
     except backup.BackupError as exc:
-        raise KarniCommandError(f"{CODE} the restore failed: {exc}", code=CODE) from exc
+        raise KarniCommandError(f"The restore failed: {exc}", code=CODE) from exc
     except KarniAssertionError as exc:
         raise KarniCommandError(
-            f"{CODE} the restored site does not pass the page checks "
-            f"({checked.backup}):\n{exc.message}",
+            f"The restored site does not pass the page checks ({checked.backup}):\n{exc.message}",
             code=CODE,
         ) from exc
     finally:
