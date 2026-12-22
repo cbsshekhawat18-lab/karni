@@ -39,6 +39,7 @@ from typing import Any
 import typer
 
 from karni_cli.design import compare
+from karni_cli.design import folder as design_folder
 from karni_cli.design import images as design_images
 from karni_cli.design import site as design_site
 from karni_cli.design.site import DESIGN_RECORD, SitePlan
@@ -433,15 +434,29 @@ def run(
     editable: bool | None = None,
     content_map: Path | None = None,
     guidance: bool = True,
+    copy_design: bool = True,
 ) -> None:
     """Import the design folder ``directory`` into the project ``ws`` is over.
 
     The command's whole work, for any workspace: ``karni new --design`` runs it
     on the project it just made, with ``guidance=False`` (it writes the agent
     files itself, after the import).
+
+    With ``copy_design`` the folder is copied into the project's ``design/``
+    first (:mod:`karni_cli.design.folder`) and the record names ``design``.
+    Without it the record names the folder's absolute path when it is outside
+    the project.
     """
     source = _design_dir(directory)
-    label = Path(os.path.relpath(source, ws.root)).as_posix()
+    copying = copy_design and not diff
+    if copying:
+        try:
+            copied = design_folder.copy_design(source, ws.root, dry_run=True)
+        except ValueError as exc:
+            raise CliError(str(exc), code="C111") from None
+        label = design_folder.design_label(copied.folder, ws.root)
+    else:
+        label = design_folder.design_label(source, ws.root)
     existing_text = ws.read(DESIGN_RECORD)
     record: dict[str, Any] | None = None
     if existing_text is not None:
@@ -518,6 +533,10 @@ def run(
         ws.note(line)
     ws.note("next: karni test (the page test covers every page), then karni serve.")
     ws.commit(dry_run=dry_run)
+    if copying:
+        done = design_folder.copy_design(source, ws.root, dry_run=dry_run)
+        for line in done.lines():
+            typer.echo(("would have " if dry_run and line.startswith("copied") else "") + line)
     if dry_run:
         for source_file, target in copies:
             typer.echo(f"would copy {ws.rel(target)}")
@@ -562,6 +581,15 @@ def design(
             "templates render it from the rows. Remembered for later imports."
         ),
     ),
+    copy_design: bool = typer.Option(
+        True,
+        "--copy-design/--no-copy-design",
+        help=(
+            "Copy the design into the project's design/ folder and record that (the default), "
+            "so a later import runs from the copy. --no-copy-design records the folder's "
+            "absolute path instead."
+        ),
+    ),
 ) -> None:
     """Build the public site from a folder of static pages, keeping the design as written.
 
@@ -592,6 +620,12 @@ def design(
     reports the changes and keeps every file the project edited since, and
     every block keeps its key.
 
+    The design is copied into the project's design/ folder first (without
+    .git, node_modules and files over 20 MB), and the record names design,
+    so the next import runs from the copy: karni import design design.
+    Nothing is copied when the folder is design/ already. --no-copy-design
+    keeps the folder where it is and records its absolute path.
+
     With --map content/design-map.json (karni design analyze --map writes
     it), the content the map reads into rows gets no blocks: the cards,
     detail pages and galleries that become models are rendered from the
@@ -605,4 +639,5 @@ def design(
         dry_run=dry_run,
         editable=editable,
         content_map=content_map,
+        copy_design=copy_design,
     )

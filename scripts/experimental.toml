@@ -255,6 +255,9 @@ marks = [
     "packages/karni-cli/karni_cli/design/confidence.py",
     "packages/karni-cli/karni_cli/design/choices.py",
 ]
+name = "The design folder"
+docs = ["docs/public-site.md#the-design-folder"]
+marks = ["packages/karni-cli/karni_cli/design/folder.py"]
 
 [[allow]]
 path = "*"
