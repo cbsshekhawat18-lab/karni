@@ -366,6 +366,14 @@ Experimental now:
   `AICall.kind` and `AICall.unit`, the `unit` of a `KARNI_AI_PRICES` entry,
   `spent(unit=)` and `log_call(kind=)`. No project uses a provider for another
   job yet.
+- [karni-ai prompt tasks and the browser's on-device model](browser-ai.md):
+  `POST /api/ai/prompt/` and `GET /api/ai/prompt/tasks/` and their answers,
+  `karni_ai.prompts` (`PromptTask`, `Prompter`, `prompt_tasks`, the built-in
+  tasks and their instructions), `KARNI_AI_PROMPT_TASKS`, `KARNI_AI_PROMPTER`,
+  the `ai.prompt` throttle scope, `AICall.PROMPT`, and in `@karni/ai-ui`
+  `useAIPrompt`, `useBrowserAI`, `KarniAIProvider` and the Prompt API types.
+  New in 0.8.0, and Chrome's Prompt API (the browser's on-device model) is
+  itself new and still changing.
 
 Stable since 0.8.0. These were experimental and are now used for real, so the
 promise above covers them:

@@ -243,6 +243,19 @@ docs = [
 # Parameters and fields of stable karni-ai names: no entry point of their own to mark.
 marks = []
 
+[[feature]]
+name = "karni-ai prompt tasks and the browser's on-device model"
+docs = [
+    "docs/browser-ai.md",
+    "modules/karni-ai/README.md#prompt-tasks-and-the-browsers-on-device-model",
+    "modules/karni-ai/ui/README.md#useaiprompt-and-usebrowserai",
+]
+marks = [
+    "modules/karni-ai/karni_ai/prompts.py",
+    "modules/karni-ai/ui/src/browser.ts",
+    "modules/karni-ai/ui/src/prompt.ts",
+]
+
 [[allow]]
 path = "*"
 line = '''["']experimental["']'''

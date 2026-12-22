@@ -3495,13 +3495,53 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 
 <a id="ai016"></a>
 
-### AI016: KARNI_AI_EXTRACTOR or KARNI_AI_FETCHER cannot be loaded
+### AI016: KARNI_AI_EXTRACTOR, KARNI_AI_FETCHER or KARNI_AI_PROMPTER cannot be loaded
 
-*exception* · from `karni_ai.extraction.get_extractor, karni_ai.sources`
+*exception* · from `karni_ai.extraction.get_extractor, karni_ai.sources, karni_ai.prompts.get_prompter`
 
-**Why Karni objects.** Both settings are escape hatches: dotted paths to a subclass of the class they replace.
+**Why Karni objects.** These settings are escape hatches: dotted paths to a subclass of the class they replace.
 
-**Fix.** Point KARNI_AI_EXTRACTOR at a karni_ai.extraction.Extractor subclass and KARNI_AI_FETCHER at a karni_ai.services.fetch.Fetcher subclass, or remove the setting.
+**Fix.** Point KARNI_AI_EXTRACTOR at a karni_ai.extraction.Extractor subclass, KARNI_AI_FETCHER at a karni_ai.services.fetch.Fetcher subclass and KARNI_AI_PROMPTER at a karni_ai.prompts.Prompter subclass, or remove the setting.
+
+<a id="ai017"></a>
+
+### AI017: No prompt task has this name
+
+*API 400 response* · from `karni_ai.prompts.Prompter.task (answered with HTTP 400)`
+
+**Why Karni objects.** POST /api/ai/prompt/ runs only the tasks registered on the server, so a browser never sends a system prompt of its own. The message lists the known tasks.
+
+**Fix.** Use a registered name (summarise, rewrite, classify), or register the task in KARNI_AI_PROMPT_TASKS with its instructions.
+
+<a id="ai018"></a>
+
+### AI018: The prompt's input or schema is refused
+
+*API 400 response* · from `karni_ai.prompts.Prompter (answered with HTTP 400), @karni/ai-ui useAIPrompt`
+
+**Why Karni objects.** The input is empty or longer than the task's max_input_chars (it is refused, never cut), or the schema is not a JSON Schema, is too long, is sent for a task that has its own, or is missing for a task that requires one (classify).
+
+**Fix.** Send a shorter input, or raise the task's max_input_chars in KARNI_AI_PROMPT_TASKS. Send a schema only to a task without its own, and always to classify (its allowed answers).
+
+<a id="ai019"></a>
+
+### AI019: A KARNI_AI_PROMPT_TASKS entry is not a valid task
+
+*system check (error)* · from `karni_ai.checks (and prompts.prompt_tasks)`
+
+**Why Karni objects.** Each entry is a task the browser may name: a lower-case name, non-empty instructions, an optional JSON Schema, and whole-number limits.
+
+**Fix.** Write {'&lt;name>': {'instructions': '...', 'schema': None, 'max_input_chars': 4000, 'max_output_tokens': 1000}}, or None to remove a built-in task.
+
+<a id="ai020"></a>
+
+### AI020: No model may answer the prompt in this browser
+
+*exception* · from `@karni/ai-ui useAIPrompt`
+
+**Why Karni objects.** The browser's on-device model is not available here (another browser, a phone, too little memory or disk, not downloaded yet) and the server fallback is turned off (allowServerFallback={false}).
+
+**Fix.** Leave allowServerFallback on, or check useBrowserAI().availability first and offer another way when it is not 'available'.
 
 ## APR (`APR`)
 

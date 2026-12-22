@@ -248,6 +248,8 @@ Assign them in `config/settings.py`. A module's README says more about each.
 | <a id="karni_ai_fetch_ports"></a>`KARNI_AI_FETCH_PORTS` | `KARNI_AI_FETCH_PORTS` | `[80, 443]` | The ports a URL may name (AI011). |
 | <a id="karni_ai_fetcher"></a>`KARNI_AI_FETCHER` | `KARNI_AI_FETCHER` | `"karni_ai.services.fetch.Fetcher"` | The dotted path of the class that fetches a URL (karni_ai.services.fetch.Fetcher). |
 | <a id="karni_ai_extractor"></a>`KARNI_AI_EXTRACTOR` | `KARNI_AI_EXTRACTOR` | `"karni_ai.extraction.Extractor"` | The dotted path of the class that runs an extraction (karni_ai.extraction.Extractor). |
+| <a id="karni_ai_prompt_tasks"></a>`KARNI_AI_PROMPT_TASKS` |  | `{}` | Prompt tasks the browser may name (POST /api/ai/prompt/), by name, over the built-in summarise, rewrite and classify: {"<name>": {"instructions": "...", "schema": None, "max_input_chars": 4000, "max_output_tokens": 1000}}. None removes a task. An entry that is not a valid task fails karni check (AI019). |
+| <a id="karni_ai_prompter"></a>`KARNI_AI_PROMPTER` | `KARNI_AI_PROMPTER` | `"karni_ai.prompts.Prompter"` | The dotted path of the class that runs a prompt task (karni_ai.prompts.Prompter). |
 | <a id="karni_ai_prices"></a>`KARNI_AI_PRICES` |  | `{}` | Prices per million tokens, by model name: {"<model>": {"input": "1.00", "output": "4.00"}}. A model missing from the table logs no cost. |
 | <a id="karni_ai_monthly_tokens_per_user"></a>`KARNI_AI_MONTHLY_TOKENS_PER_USER` | `KARNI_AI_MONTHLY_TOKENS_PER_USER` | `None` | Tokens one user may spend in a calendar month (None: no budget, AI013). |
 | <a id="karni_ai_monthly_tokens"></a>`KARNI_AI_MONTHLY_TOKENS` | `KARNI_AI_MONTHLY_TOKENS` | `None` | Tokens the whole project may spend in a calendar month (None: no budget, AI014). |
