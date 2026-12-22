@@ -1184,6 +1184,14 @@
   "source": "karni_site.gifts (the tag, GiftForm.interval, GiftForm.other_ways)"
  },
  {
+  "code": "SITE080",
+  "title": "KARNI_SITE_INSTANT_NAV_SKIP holds something that is not a path from the root",
+  "kind": "check",
+  "why": "With KARNI_SITE_INSTANT_NAV on, karni_site/nav.js swaps the site's pages in place, except the links whose path starts with one of the paths it is given: the API, the staff app, static and media files, then KARNI_SITE_INSTANT_NAV_SKIP. A path there that does not start with '/' (or a string in place of the list) matches no link, so the links it was meant for are still swapped.",
+  "fix": "Make KARNI_SITE_INSTANT_NAV_SKIP a list of paths from the site's root, each starting with '/': ['/downloads/']. A single link can carry data-no-swap instead.",
+  "source": "karni_site.instantnav.check_skip"
+ },
+ {
   "code": "STORE001",
   "title": "KARNI_STORAGE_PROVIDER names no preset",
   "kind": "check",

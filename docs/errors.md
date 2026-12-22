@@ -4929,6 +4929,16 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 
 **Fix.** Give the model an amount (amount: money in karni.yaml, or a MoneyField), use choice values such as once and monthly for the frequency, and write other_ways as a URL name (website:other_ways) or a path. Other field names: subclass karni_site.gifts.GiftForm (amount_field, frequency_field) and name it in KARNI_SITE_GIFT_CLASS.
 
+<a id="site080"></a>
+
+### SITE080: KARNI_SITE_INSTANT_NAV_SKIP holds something that is not a path from the root
+
+*system check (error)* · from `karni_site.instantnav.check_skip`
+
+**Why Karni objects.** With KARNI_SITE_INSTANT_NAV on, karni_site/nav.js swaps the site's pages in place, except the links whose path starts with one of the paths it is given: the API, the staff app, static and media files, then KARNI_SITE_INSTANT_NAV_SKIP. A path there that does not start with '/' (or a string in place of the list) matches no link, so the links it was meant for are still swapped.
+
+**Fix.** Make KARNI_SITE_INSTANT_NAV_SKIP a list of paths from the site's root, each starting with '/': ['/downloads/']. A single link can carry data-no-swap instead.
+
 ## STORE (`STORE`)
 
 <a id="store001"></a>
@@ -7002,6 +7012,16 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 **Why Karni objects.** deploy.sh keeps a copy of each systemd unit and nginx vhost it installs, in &lt;root>/shared/installed/. A file on the server that differs both from that copy and from what deploy/ writes now was changed on the server since, by hand (a www. redirect added to the vhost, a timeout raised in a unit). Writing over it would lose that change without a word, so the deploy stops before it changes anything and shows the change as a diff. Before the first copy exists, the running release's deploy/ files stand for what the last deploy installed.
 
 **Fix.** Put the change into the file in deploy/ (the + lines of the diff, with @DOMAIN@, @ROOT@ and the like in place of the server's values), commit it and deploy again. Or run `sudo deploy/deploy.sh --force`, which replaces the server's file and keeps its copy in &lt;root>/shared/installed/ as &lt;name>.by-hand.&lt;time>. `deploy/deploy.sh --check` lists every file's state and changes nothing.
+
+<a id="c920"></a>
+
+### C920: karni add staff-app found a frontend/ folder that is not a staff app
+
+*karni command* · from `karni add staff-app (karni_cli.commands.staff_app)`
+
+**Why Karni objects.** The staff app is written into frontend/. That folder already holds files but no package.json, so they are not a staff app karni could keep, and writing over them would lose them.
+
+**Fix.** Move the folder away (or delete it), then run karni add staff-app again. A project whose frontend/ has a package.json already has its staff app: nothing is added.
 
 <a id="c860"></a>
 

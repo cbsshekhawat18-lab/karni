@@ -245,7 +245,7 @@ karni add MODULE
 
 | Argument / option | Default | Description |
 | --- | --- | --- |
-| `MODULE` (required) |  | Module short name, e.g. "payments" (karni modules list), or "admin-simple" for the simple admin's settings. An unknown name is C840. |
+| `MODULE` (required) |  | Module short name, e.g. "payments" (karni modules list), "admin-simple" for the simple admin's settings, or "staff-app" for the staff app (frontend/) of a project made without one. An unknown name is C840. |
 
 #### `karni remove`
 
@@ -2282,6 +2282,7 @@ class Lead(BaseModel):
 | `KARNI_ADMIN_AUTODISCOVER` | `KARNI_ADMIN_AUTODISCOVER` | `True` | Register every unregistered model in the admin at startup (`karni.admin`). |
 | `KARNI_ADMIN_GRANTS_OPEN_PAGES` | `KARNI_ADMIN_GRANTS_OPEN_PAGES` | `True` | A role's grant (`app.model:<action>`) opens that model's admin page for that action, inside the grant's scope. `False` restores the 0.4.0 rule: only Django's model permissions open pages. Signing in to the admin still needs `is_staff`. See [admin](admin.md#who-may-open-a-page). |
 | `KARNI_GENERATOR` | `KARNI_GENERATOR` | `"Karni"` | The `<meta name="generator">` value Karni's public pages carry (`{% karni_seo %}`), so tools that list a site's technologies see Karni. It names no version on purpose. `""` turns it off and keeps a design's own tag. |
+| `KARNI_WHITE_LABEL` | `KARNI_WHITE_LABEL` | `False` | A site that names only itself: no generator tag, neutral form classes, ids and data attributes, the site's scripts under its own static folder, and no tool name on the admin sign-in screen. See [public site](public-site.md#white-label-experimental). |
 | `KARNI_ADMIN_LOGO` | `KARNI_ADMIN_LOGO` | `env("KARNI_ADMIN_LOGO", default="") or None` | Logo for the admin header and login: `karni` for Karni's mark, or `{"light": <static path>, "dark": ..., "icon": ...}`. Its icon is the admin's favicon. Leaving it unset keeps the text header and a neutral favicon. See [admin](admin.md#theming). |
 | `KARNI_ADMIN_MENU` |  | `None` | The admin's side menu in groups: `[{"title": ..., "icon": ..., "items": [...]}]`, each item an app label, a model label (`app_label.ModelName`) or `"@project"` (the project's own apps). Each user sees the entries they may open, and superusers the rest in a last group. `None` keeps unfold's list of every app. A site project starts with karni-site's `KARNI_SITE_ADMIN_MENU`. See [admin](admin.md#the-side-menu). |
 | `KARNI_ADMIN_SIMPLE` |  | `None` | The simple admin (`karni add admin-simple`): one dict with the side menu in plain words (`menu`, a `KARNI_ADMIN_MENU` value that replaces it), the dashboard's `jobs`, `inbox`, `welcome` and `help`, the sign-in page (`sign_in`), the add buttons' words (`add_label`) and page names (`pages`). `True` keeps every default, `None` turns it off. Colours come from `KARNI_THEME_CSS`. See [admin](admin.md#the-simple-admin). |
@@ -2541,6 +2542,10 @@ class Lead(BaseModel):
 | `KARNI_SITE_FORM_MESSAGES` |  | `{}` | The texts a form shows, merged over the defaults: success, invalid, throttled, refused, failed, choose (a select's empty option) and button. A tag's own success="..." wins. |
 | `KARNI_SITE_FORM_REQUIRED_MARK` |  | `"*"` | The text after a required field's label. |
 | `KARNI_SITE_FORM_SCRIPT` |  | `True` | Whether {% karni_form %} adds karni_site/forms.js (submit in place, inline errors). False leaves the form working without JavaScript, and a site may load its own script. |
+| `KARNI_SITE_INSTANT_NAV` |  | `False` | Whether {% karni_seo %} adds karni_site/nav.js to every page: links to the site's own pages are fetched on pointer rest and swapped in place (karni_site.instantnav). Off: every page loads as usual. |
+| `KARNI_SITE_INSTANT_NAV_SKIP` |  | `[]` | More paths whose links load as usual with KARNI_SITE_INSTANT_NAV, from the site's root: ["/downloads/"]. The API, the staff app, static and media files always do. |
+| `KARNI_SITE_DATA_PREFIX` |  | `None` | The prefix of the data attributes the forms and the site's pages carry: data-&lt;prefix&gt;-*. None: "karni", or "form" under KARNI_WHITE_LABEL (karni_site.whitelabel). |
+| `KARNI_SITE_STATIC_DIR` |  | `"site"` | The static folder the module's scripts are served from under KARNI_WHITE_LABEL: /static/&lt;folder&gt;/forms.js and nav.js, in place of /static/karni_site/. |
 | `KARNI_SITE_FORM_SENT_PARAM` |  | `"sent"` | The query parameter the page gets after a form was sent without JavaScript: ?sent=&lt;form&gt;. |
 | `KARNI_SITE_FORM_PAGE_TEMPLATE` |  | `"karni_site/forms/page.html"` | The page that shows a form with its errors when the page it was sent from cannot be rendered again (no page, a page that needs a POST, a page that fails). |
 | `KARNI_SITE_NOTIFY_FROM` | `KARNI_SITE_NOTIFY_FROM` | `""` | The sender of karni_site.notify emails. Empty: Django's DEFAULT_FROM_EMAIL. |
@@ -2730,6 +2735,7 @@ Every value `@karni/ui` exports, read from its barrel (`src/index.ts`) with the 
 | `useAggregate` | `resource: string`, `params: AggregateParams`, `options?: Omit<UseQueryOptions<AggregateResult, Error, AggregateResult, readonly unknown[]>, "queryKey" \| "queryFn"> \| undefined` | Fetches grouped counts and sums of a resource (`GET /<resource>/aggregate/`). | [useAggregate.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/hooks/useAggregate.ts) |
 | `useGlobalSearch` | `params: GlobalSearchParams<R>`, `options?: UseGlobalSearchOptions<R> \| undefined` | Searches every model that opts in (`GET /search/?q=`), grouped per resource. | [useGlobalSearch.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/hooks/useGlobalSearch.ts) |
 | `useKarniClient` |  |  | [provider.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/schema/provider.tsx) |
+| `useParsedSchemaIfKnown` |  | The whole parsed registry when it has loaded, else `undefined`: never throws, and outside a &lt;KarniProvider&gt; it reads nothing. | [useSchema.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/schema/useSchema.ts) |
 | `useResourceSchemaIfKnown` | `resource: string` | One resource's parsed schema when it is known, else `undefined`: never throws, and outside a &lt;KarniProvider&gt; it reads nothing. | [useSchema.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/schema/useSchema.ts) |
 | `useSchema` | `resource: string` | Returns one resource's parsed schema (fields, types, relations, operations) from the backend's OpenAPI document, fetched once per app. | [useSchema.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/schema/useSchema.ts) |
 | `useAuth` |  | Returns the signed-in user, auth status, `login` and `logout`, and throws a descriptive error outside `AuthProvider`. | [provider.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/auth/provider.tsx) |
@@ -2737,6 +2743,7 @@ Every value `@karni/ui` exports, read from its barrel (`src/index.ts`) with the 
 | `usePermission` |  | `isAuthenticated` and `hasRole(...names)` for the signed-in user. | [usePermission.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/auth/usePermission.ts) |
 | `useSocialLogin` | `provider: string` | Sign in with a provider's ID token: `{ signIn, status, error, reset }`. | [useSocialLogin.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/auth/useSocialLogin.ts) |
 | `useOtpLogin` | `options?: UseOtpLoginOptions` | Sign in with a code sent by email: `{ step, send, verify, resend, back, status }`. | [useOtpLogin.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/auth/useOtpLogin.ts) |
+| `useRouteLabel` | `fallback?: (path: string) => string` | The menu text for a route: its resource's label, else {@link routeLabel}. | [use-route-label.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/layout/use-route-label.ts) |
 | `useNavigation` | `options?: UseNavigationOptions \| undefined` | The menu for the signed-in user (`GET /navigation/`), cached per user. | [useNavigation.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/hooks/useNavigation.ts) |
 | `useToast` |  | Imperative toast API + the live toast list. | [use-toast.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/toast/use-toast.ts) |
 | `useDashboardTiles` |  | The home tiles of the signed-in person (`GET /dashboard/`), cached per user. | [dashboard-tiles.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/dashboard/dashboard-tiles.tsx) |
@@ -2823,6 +2830,7 @@ Every value `@karni/ui` exports, read from its barrel (`src/index.ts`) with the 
 | `defaultLayoutSlots` | constant | The default pieces of the shell, which you spread to wrap one (`{ ...defaultLayoutSlots }`). | [layout.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/layout/layout.tsx) |
 | `isNavGroup` | function | Whether a nav entry is a group (it has `children`). | [layout.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/layout/layout.tsx) |
 | `isSignInRoute` | function | A sign-in page: a path whose last segment is `login` or `sign-in` (`/login`, `/staff/login`). | [route-nav.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/layout/route-nav.ts) |
+| `resourceRouteLabel` | function | Route labels from the API's schema: a route whose last segment is a resource (`/faqs`, `/staff/faqs`) is called what the model calls its rows, its `verbose_name_plural` ("Questions (FAQ)"). | [route-nav.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/layout/route-nav.ts) |
 | `routeLabel` | function | `/orders/line-items` → "Line items", `/` → "Home". | [route-nav.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/layout/route-nav.ts) |
 | `routeNavItems` | function | Layout `navItems` for a router's route paths (TanStack Router: `Object.keys(router.routesByPath)`), with the active one marked. | [route-nav.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/layout/route-nav.ts) |
 | `activeRoute` | function | The route of the current page among `items`, or null: exact first, then the longest prefix. | [navigation.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/layout/navigation.ts) |
@@ -3398,6 +3406,7 @@ Every code Karni, its modules, the CLI, the agent rules and the ESLint plugin ca
 | [`SITE063`](errors.md#site063) | check | KARNI_SITE_OWNER_CONFIRM is not 'maker' or 'checker' |
 | [`SITE064`](errors.md#site064) | warning | The owner role cannot see fields of a form's inbox |
 | [`SITE070`](errors.md#site070) | exception | {% karni_gift %} names a form that cannot take a gift |
+| [`SITE080`](errors.md#site080) | check | KARNI_SITE_INSTANT_NAV_SKIP holds something that is not a path from the root |
 | [`STORE001`](errors.md#store001) | check | KARNI_STORAGE_PROVIDER names no preset |
 | [`STORE002`](errors.md#store002) | check | The storage provider has no credentials |
 | [`STORE003`](errors.md#store003) | check | The storage preset needs a value it does not have |
@@ -3610,6 +3619,7 @@ Every code Karni, its modules, the CLI, the agent rules and the ESLint plugin ca
 | [`C840`](errors.md#c840) | cli | karni add was given a name that is not a module |
 | [`C830`](errors.md#c830) | cli | karni make test --role names a role the project does not declare |
 | [`C900`](errors.md#c900) | cli | A server file was changed by hand, and the deploy would undo it |
+| [`C920`](errors.md#c920) | cli | karni add staff-app found a frontend/ folder that is not a staff app |
 | [`C860`](errors.md#c860) | cli | Tool-specific agent files are deprecated |
 | [`C890`](errors.md#c890) | cli | Something is missing before launch |
 | [`C891`](errors.md#c891) | cli | The environment file is missing or not production's |
