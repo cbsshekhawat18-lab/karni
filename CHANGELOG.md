@@ -278,6 +278,13 @@ apply codemods and list the manual steps. This file is the human summary.
   operations carry `x-karni-label` (the model's `verbose_name_plural`), and the
   scaffold's layout names each resource's page with `useRouteLabel()`: `/faqs` reads
   "Questions (FAQ)", not "Faqs".
+- **Changed: one sign-in for a site (experimental).** A new site defaults to
+  `KARNI_AUTH_MODE=session` (in `.env.example`, `.env.prod.example` and as the
+  settings' default), so signing in to the admin signs in to the staff app at `/app/`
+  and back, and signing out of one signs out of both. `<AuthProvider>` asks `/me/`
+  again when the window regains focus (`recheckOnFocus={false}` turns it off). An app
+  keeps `jwt`, and an existing site keeps its mode: set `KARNI_AUTH_MODE=session` to
+  opt in. `karni add staff-app` says which mode the project uses.
 
 ## 0.7.0 (2026-11-26)
 

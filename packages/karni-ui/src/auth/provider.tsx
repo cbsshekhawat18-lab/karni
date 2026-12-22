@@ -18,7 +18,14 @@
  * (recommended for cross-origin session setups so the very first requests
  * already include cookies), `tokenStorage` swaps the refresh-token store,
  * `csrfCookieName` / `csrfHeaderName` re-pin the session CSRF names (A4),
- * and `authBasePath` moves the auth endpoints off `/auth`.
+ * `authBasePath` moves the auth endpoints off `/auth`, and
+ * `recheckOnFocus={false}` turns off the session re-check below.
+ *
+ * Session mode shares its sign-in with the Django admin on the same origin.
+ * Signing in or out there changes the session cookie under the app, so the
+ * provider asks `/me/` again when the window regains focus or the tab becomes
+ * visible: a sign-in made in the admin shows in the app, and a sign-out there
+ * signs the app out too.
  *
  * The OpenAPI document is generated per role (`Karni.field_roles`, ADR 0002
  * P3): a field a role may not read is absent from its schema. When the
@@ -79,6 +86,12 @@ export interface AuthProviderProps {
   csrfHeaderName?: string;
   /** Path prefix of the auth endpoints relative to baseUrl. Default "/auth". */
   authBasePath?: string;
+  /**
+   * Session mode: asks `/me/` again when the window regains focus or the tab
+   * becomes visible, so a sign-in or sign-out made in the admin (same session
+   * cookie) shows in the app. Default true. JWT mode ignores it.
+   */
+  recheckOnFocus?: boolean;
   children?: ReactNode;
 }
 
@@ -147,6 +160,7 @@ export function AuthProvider({
   csrfCookieName,
   csrfHeaderName,
   authBasePath,
+  recheckOnFocus = true,
   children,
 }: AuthProviderProps): ReactElement {
   const client = useKarniClient();
@@ -179,6 +193,27 @@ export function AuthProvider({
   }, [engine]);
 
   const snapshot = useSyncExternalStore(engine.subscribe, engine.getSnapshot, engine.getSnapshot);
+
+  // Session mode: the admin shares the session cookie, so look again when the
+  // person comes back to this tab or window.
+  const sessionMode = snapshot.mode === "session";
+  useEffect(() => {
+    if (!recheckOnFocus || !sessionMode) return undefined;
+    let inFlight = false;
+    const recheck = (): void => {
+      if (inFlight || document.visibilityState === "hidden") return;
+      inFlight = true;
+      void engine.refresh().finally(() => {
+        inFlight = false;
+      });
+    };
+    window.addEventListener("focus", recheck);
+    document.addEventListener("visibilitychange", recheck);
+    return () => {
+      window.removeEventListener("focus", recheck);
+      document.removeEventListener("visibilitychange", recheck);
+    };
+  }, [engine, recheckOnFocus, sessionMode]);
 
   // The schema is per role: a new identity (or none) means a new field set.
   const identity = snapshot.user?.id ?? null;

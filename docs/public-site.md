@@ -143,6 +143,39 @@ What every site's staff app gets, from `karni new` or `karni add staff-app`:
   `x-karni-label`, read by `useRouteLabel()` in `src/layout.tsx`), so
   `/faqs` reads "Questions (FAQ)", not "Faqs".
 
+### One sign-in (experimental)
+
+A site signs its staff in once. The staff app at `/app/` uses the admin's
+session (`KARNI_AUTH_MODE=session`): the session cookie belongs to the site's
+own origin, so signing in to the admin signs in to the staff app and back, and
+signing out of one signs out of both. A site made by `karni new` has it in
+three places:
+
+- `.env.example`: `KARNI_AUTH_MODE=session`,
+- `.env.prod.example`, which `karni make deploy compose` writes from it,
+- `config/settings.py`, as the default when the environment sets nothing:
+  `KARNI_AUTH_MODE = os.environ.get("KARNI_AUTH_MODE", "session")`, above
+  `karni_settings(globals())`, which computes other settings from it.
+
+The staff app follows the admin while it is open: `<AuthProvider>` asks
+`/me/` again when its window regains focus or its tab becomes visible. Signing
+out of the admin in another tab shows the staff app's sign-in form when the
+person comes back to it. `<AuthProvider recheckOnFocus={false}>` turns that
+off.
+
+Escape hatch: `KARNI_AUTH_MODE=jwt` in `.env` (and in the production
+environment) gives the staff app tokens of its own, with a sign-in of its own,
+as an app has. Do it when other clients, such as a mobile app, use the API with
+tokens.
+
+An app project keeps `jwt`. A site made before Karni 0.8.0 keeps the mode it
+has: its `.env.example` says `jwt` and its settings set no default.
+`karni add staff-app` does not change it, and says which mode the project uses.
+To opt in, set `KARNI_AUTH_MODE=session` in `.env`, `.env.example` and the
+production environment, then restart. People signed in to the staff app sign
+in once more. Nothing else changes: the URLs, the API and the migrations are
+the same in both modes ([auth modes](accounts.md#auth-modes)).
+
 ## Create the site
 
 ```bash

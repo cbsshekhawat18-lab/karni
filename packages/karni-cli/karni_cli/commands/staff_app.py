@@ -17,6 +17,11 @@ written, in place:
 * a complete ``package-lock.json`` (:func:`karni_cli.scaffold.lock_frontend`);
 * AGENTS.md, which then names the staff app.
 
+It does not change how people sign in. A site made by Karni 0.8.0 or later
+signs in with the admin's session (``KARNI_AUTH_MODE=session``), so one
+sign-in serves the admin and the app. An older site keeps ``jwt``, and the
+command says how to opt in (:func:`sign_in_line`).
+
 It runs again safely: a project that has ``frontend/package.json`` is left
 as it is.
 
@@ -50,6 +55,10 @@ _THEME_BLOCK = re.compile(
     r"\n*# No staff app \(frontend/\): the admin wears the design's colours and fonts from\n"
     r"(?:#.*\n)*"
     r'KARNI_THEME_CSS = "karni-theme\.css"\n'
+)
+_SESSION_DEFAULT = re.compile(
+    r'^KARNI_AUTH_MODE\s*=\s*os\.environ\.get\(\s*"KARNI_AUTH_MODE"\s*,\s*"session"\s*\)',
+    re.MULTILINE,
 )
 _DESCRIPTION = re.compile(r"^(?P<name>.+), a Karni project\.$")
 
@@ -200,6 +209,35 @@ def _deploy(project: Path) -> list[str]:
     return [f"{deploy.COMPOSE_FILE}, {deploy.CADDYFILE}: the staff app at /app/"]
 
 
+def auth_mode(project: Path) -> str:
+    """The KARNI_AUTH_MODE a project runs with when .env does not set one."""
+    from karni_cli.generators.deploy import _env_value
+
+    example = project / ".env.example"
+    text = example.read_text(encoding="utf-8") if example.is_file() else ""
+    value = _env_value(text, "KARNI_AUTH_MODE")
+    if value:
+        return value
+    settings = project / SETTINGS
+    source = settings.read_text(encoding="utf-8") if settings.is_file() else ""
+    return "session" if _SESSION_DEFAULT.search(source) else "jwt"
+
+
+def sign_in_line(project: Path) -> str:
+    """One line on how staff sign in to the new app."""
+    if auth_mode(project) == "session":
+        return (
+            "sign-in: session (KARNI_AUTH_MODE=session), one sign-in for the admin and "
+            "the staff app"
+        )
+    return (
+        "sign-in: this project uses KARNI_AUTH_MODE=jwt, so the staff app has a sign-in of its "
+        "own. For one sign-in with the admin, set KARNI_AUTH_MODE=session in .env, "
+        ".env.example and the production environment "
+        "(docs/public-site.md#one-sign-in-experimental)."
+    )
+
+
 def add() -> None:
     """Write the staff app and say what comes next, in a few lines."""
     from karni_cli.commands.add import _refresh_adapters
@@ -226,6 +264,7 @@ def add() -> None:
     lines += _deploy(project)
     lines += staffbrand.apply(project)
     lines.append(lock_line(frontend))
+    lines.append(sign_in_line(project))
     for line in lines:
         typer.echo(line)
     _refresh_adapters(project)

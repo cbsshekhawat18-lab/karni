@@ -372,6 +372,9 @@ Experimental now:
   `karniTheme()`'s options, `useRouteLabel`, `resourceRouteLabel`,
   `useParsedSchemaIfKnown` and the schema's `x-karni-label`. No project uses
   them yet.
+- [One sign-in for a site](public-site.md#one-sign-in-experimental): the
+  session default of a new site and `AuthProvider`'s `recheckOnFocus`. No
+  project uses them yet.
 
 Stable since 0.8.0. These were experimental and are now used for real, so the
 promise above covers them:

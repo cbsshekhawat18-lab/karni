@@ -354,7 +354,9 @@ class ProjectKind:
         elif self.kind == "site":
             staff = (
                 "Staff also have the React staff app in `frontend/` (@karni/ui), for the "
-                "requests a form collects."
+                "requests a form collects. With `KARNI_AUTH_MODE=session` (a new site's default) "
+                "it signs in with the admin's session: one sign-in for both, so write no "
+                "second one."
                 if self.staff_app
                 else "There is no React staff app: staff work in the admin, the requests a form "
                 "collects included (`karni add staff-app` adds one)."

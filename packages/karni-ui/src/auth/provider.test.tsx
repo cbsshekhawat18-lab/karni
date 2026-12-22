@@ -18,7 +18,11 @@ import { usePermission } from "./usePermission";
 const BASE = "http://karni.test/api";
 const USER = { id: 1, email: "ada@example.com", roles: ["admin"] };
 
-function setup(options?: { storage?: TokenStorage }) {
+function setup(options?: {
+  storage?: TokenStorage;
+  mode?: "jwt" | "session";
+  recheckOnFocus?: boolean;
+}) {
   const client = createKarniClient({ baseUrl: BASE });
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
@@ -26,7 +30,13 @@ function setup(options?: { storage?: TokenStorage }) {
   const storage = options?.storage ?? createMemoryTokenStorage();
   const wrapper = ({ children }: { children: ReactNode }) => (
     <KarniProvider client={client} queryClient={queryClient}>
-      <AuthProvider mode="jwt" tokenStorage={storage}>
+      <AuthProvider
+        mode={options?.mode ?? "jwt"}
+        tokenStorage={storage}
+        {...(options?.recheckOnFocus !== undefined
+          ? { recheckOnFocus: options.recheckOnFocus }
+          : {})}
+      >
         {children}
       </AuthProvider>
     </KarniProvider>
@@ -115,6 +125,79 @@ describe("AuthProvider + useAuth", () => {
     await waitFor(() =>
       expect(queryClient.getQueryState(karniKeys.schema())?.isInvalidated).toBe(true),
     );
+  });
+
+  it("session mode: a sign-in or sign-out made in the admin shows when the tab regains focus", async () => {
+    // The admin and the app share one session cookie: /me/ answers for both.
+    document.cookie = "csrftoken=tok123; path=/";
+    let signedIn = false;
+    server.use(
+      http.get(`${BASE}/auth/me/`, () =>
+        signedIn ? HttpResponse.json(USER) : HttpResponse.json({ detail: "no" }, { status: 401 }),
+      ),
+    );
+    try {
+      const { wrapper } = setup({ mode: "session" });
+      const { result } = renderHook(() => useAuth(), { wrapper });
+      await waitFor(() => expect(result.current.status).toBe("anonymous"));
+
+      signedIn = true; // signed in to the admin in another tab
+      act(() => {
+        window.dispatchEvent(new Event("focus"));
+      });
+      await waitFor(() => expect(result.current.status).toBe("authenticated"));
+      expect(result.current.user?.email).toBe("ada@example.com");
+
+      signedIn = false; // signed out of the admin
+      act(() => {
+        document.dispatchEvent(new Event("visibilitychange"));
+      });
+      await waitFor(() => expect(result.current.status).toBe("anonymous"));
+    } finally {
+      document.cookie = "csrftoken=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
+    }
+  });
+
+  it("session mode: recheckOnFocus={false} keeps the state until the app asks", async () => {
+    document.cookie = "csrftoken=tok123; path=/";
+    let calls = 0;
+    server.use(
+      http.get(`${BASE}/auth/me/`, () => {
+        calls += 1;
+        return HttpResponse.json(USER);
+      }),
+    );
+    try {
+      const { wrapper } = setup({ mode: "session", recheckOnFocus: false });
+      const { result } = renderHook(() => useAuth(), { wrapper });
+      await waitFor(() => expect(result.current.status).toBe("authenticated"));
+      const before = calls;
+      act(() => {
+        window.dispatchEvent(new Event("focus"));
+      });
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(calls).toBe(before);
+    } finally {
+      document.cookie = "csrftoken=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
+    }
+  });
+
+  it("jwt mode does not ask /me/ again on focus", async () => {
+    let calls = 0;
+    server.use(
+      http.get(`${BASE}/auth/me/`, () => {
+        calls += 1;
+        return HttpResponse.json(USER);
+      }),
+    );
+    const { wrapper } = setup();
+    const { result } = renderHook(() => useAuth(), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe("anonymous"));
+    act(() => {
+      window.dispatchEvent(new Event("focus"));
+    });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(calls).toBe(0);
   });
 
   it("throws a descriptive error outside <AuthProvider>", () => {

@@ -248,6 +248,13 @@ marks = [
 ]
 
 [[feature]]
+name = "One sign-in for a site"
+docs = ["docs/public-site.md#one-sign-in-experimental"]
+# The session default is a value of a stable setting, and recheckOnFocus a parameter of
+# AuthProvider: no entry point of their own to mark.
+marks = []
+
+[[feature]]
 name = "karni-ai for jobs other than extraction"
 docs = [
     "docs/ai-extraction.md#jobs-other-than-extraction",

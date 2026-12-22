@@ -61,6 +61,8 @@ afterwards. Notes:
 ## Auth modes
 
 `KARNI_AUTH_MODE` (env or setting) is `"jwt"` (default) or `"session"`.
+A site made by `karni new` defaults to `"session"`, so its staff app shares the
+admin's sign-in ([one sign-in](public-site.md#one-sign-in-experimental)).
 
 - The URLconf is mode-independent and **the mode is read per request**, so
   `override_settings(KARNI_AUTH_MODE=...)` works in tests. In session mode
