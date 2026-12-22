@@ -8,7 +8,8 @@
  * posts the form and follows the answer to the payment page. A static file
  * with no inline code, so it runs under the site's Content-Security-Policy.
  * The data attributes' prefix is the script tag's data-prefix, as in forms.js
- * (data-<prefix>-gift, data-<prefix>-amount, ...).
+ * (data-<prefix>-gift, data-<prefix>-amount, ...). With instant navigation it
+ * runs once and binds the gift forms of each page swapped in on `page:load`.
  */
 (function () {
   "use strict";
@@ -128,4 +129,5 @@
   } else {
     start();
   }
+  document.addEventListener("page:load", start);
 })();

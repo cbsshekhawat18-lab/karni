@@ -10,6 +10,7 @@ names only the site. Off, everything is as before: the generator tag stays.
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -138,7 +139,8 @@ def test_a_gift_page_names_the_tool_nowhere(
     assert traces(response) == []
     html = response.content.decode()
     # gift.js from the site's own folder, told the prefix the way forms.js is.
-    assert '<script src="/static/site/gift.js" defer data-prefix="form"></script>' in html
+    tag = '<script src="/static/site/gift.js" defer data-nav-once data-prefix="form"></script>'
+    assert tag in html
     assert finders.find("site/gift.js")
     script = Path(str(finders.find("site/gift.js"))).read_text()
     assert 'getAttribute("data-prefix")' in script and "data-karni-" not in script
@@ -199,3 +201,31 @@ def test_the_gift_planner_works_under_either_prefix(
     assert result["frequency"] == "monthly"
     assert result["shows"]["amount"] == "$100.00 / month"
     assert result["shows"]["frequency"] == "Monthly"
+
+
+@needs_gifts
+def test_the_gift_planner_binds_a_page_instant_navigation_swaps_in(
+    client: Client, tmp_path: Path, _payments: Any
+) -> None:
+    # gift.js runs once (data-nav-once) and binds the next page's form on page:load.
+    found = _jsdom()
+    if found is None:
+        pytest.skip("needs node and jsdom (npm ci in packages/karni-ui)")
+    node, jsdom = found
+    html = client.get("/give/").content.decode()
+    assert re.search(r'<script src="[^"]*gift\.js" defer data-nav-once', html)
+    page = tmp_path / "give.html"
+    page.write_text(html)
+    script = str(finders.find("karni_site/gift.js"))
+    run = subprocess.run(
+        [node, str(GIFT_DOM), jsdom, str(page), script],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=60,
+        env={**os.environ, "GIFT_DOM_SWAP": "1"},
+    )
+    assert run.returncode == 0, run.stderr
+    result = json.loads(run.stdout)
+    assert result["ready"] is True
+    assert result["amount"] == "100" and result["frequency"] == "monthly"

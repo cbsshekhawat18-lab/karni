@@ -5,6 +5,8 @@
  *
  * The script is added the way the page loads it (with its data-prefix), then a
  * preset amount and the second frequency are clicked. Prints what changed, as JSON.
+ * With GIFT_DOM_SWAP=1 the form is first replaced by a fresh copy and `page:load`
+ * fires, as instant navigation does after a swap.
  */
 "use strict";
 
@@ -26,6 +28,13 @@ document.body.appendChild(script);
 document.addEventListener("DOMContentLoaded", () => setTimeout(check, 0));
 
 function check() {
+  if (process.env.GIFT_DOM_SWAP === "1") {
+    const old = document.querySelector("form");
+    const fresh = old.cloneNode(true);
+    fresh.removeAttribute("data-" + (prefix || "karni") + "-gift-ready");
+    old.replaceWith(fresh);
+    document.dispatchEvent(new dom.window.Event("page:load"));
+  }
   const form = document.querySelector("form");
   const amount = form.querySelector('input[name="amount"]');
   const preset = Array.from(form.querySelectorAll("button[aria-pressed]")).find(

@@ -17,4 +17,4 @@
 </form>{% if form.captcha.script %}
 <script src="{{ form.captcha.script }}" async defer></script>{% endif %}{% if form.script %}
 <script src="{% static form.script_path %}" defer data-nav-once{% if form.prefix != "karni" %} data-prefix="{{ form.prefix }}"{% endif %}></script>{% endif %}{% if gift.gift_script %}
-<script src="{% static gift.gift_script_path %}" defer{% if form.prefix != "karni" %} data-prefix="{{ form.prefix }}"{% endif %}></script>{% endif %}
+<script src="{% static gift.gift_script_path %}" defer data-nav-once{% if form.prefix != "karni" %} data-prefix="{{ form.prefix }}"{% endif %}></script>{% endif %}
