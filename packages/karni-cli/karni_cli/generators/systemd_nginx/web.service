@@ -13,6 +13,8 @@ Group=@RUN_AS@
 WorkingDirectory=@ROOT@/current
 {{concurrency}}
 EnvironmentFile=@ROOT@/shared/.env
+# The server's address in ALLOWED_HOSTS while the site answers there (deploy.sh).
+EnvironmentFile=-@ROOT@/shared/address.env
 # /run/@APP@/, where the socket nginx proxies to lives.
 RuntimeDirectory=@APP@
 ExecStart=@ROOT@/current/.venv/bin/gunicorn {{server}} \

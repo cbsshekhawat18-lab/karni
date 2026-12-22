@@ -19,17 +19,22 @@ It writes a ``deploy/`` folder:
   ``.env`` names a target. A systemd timer, not Celery beat: a one-process server runs
   no beat, a timer runs while the site is down, and ``Persistent`` catches up a night
   the server was off. ``--no-backups`` leaves them out.
-* ``nginx.conf``: the vhost, TLS for the domain (and ``www.<domain>`` sent there),
-  ``/static/`` and ``/media/`` from disk, everything else proxied to gunicorn's
-  socket. Each release publishes into ``<root>/shared/web/`` with ``manage.py
+* ``nginx.conf``: the vhost, TLS for the domain (and ``www.<domain>`` sent there), and
+  for the server's address on the site's own port until the domain points there.
+  ``nginx-locations.conf``, which both include: ``/static/`` and ``/media/`` from
+  disk, everything else proxied to gunicorn's socket. Each release publishes into ``<root>/shared/web/`` with ``manage.py
   karni_publish_web --server nginx`` (``karni publish nginx``): the security headers
   Django sends, as ``karni-headers.conf``, which each location that serves files
   includes, the built staff app (``frontend/``, at ``/app/``) and the games' builds. A
   project with games (``game/<slug>/``) gets ``/play/<slug>/``: each release builds
   the games and the staff app (npm, unless a ``dist/`` came with the source), and a
   game-first project's ``/`` goes to its game.
-* ``env.example``: every production value for this server. The first run copies it
-  to ``<root>/shared/.env`` and stops, so the values are filled in on the server.
+* ``karni-acme.conf``: the port-80 server all sites on the server share, for Let's
+  Encrypt's challenges. With ``--certs certbot`` (the default) deploy.sh gets the
+  certificates itself: the server address's, and the domain's once it points there.
+* ``env.example``: every production value for this server. The first run writes it to
+  ``<root>/shared/.env`` with a new secret key, admin path and database password, and
+  stops while a value is still empty, so the rest is filled in on the server.
 * ``README.md``: preparing the server, the first deploy, updates, rollback, logs.
 
 The units and the vhost hold ``@APP@``, ``@ROOT@`` and the like, which ``deploy.sh``
@@ -40,6 +45,12 @@ file changed on the server by hand since (a ``www.`` redirect added in the vhost
 stops the deploy with the diff (``C900``), instead of being written over: the change
 goes into ``deploy/`` or ``deploy.sh --force`` replaces it, keeping the server's copy.
 ``deploy.sh --check`` reports the same without changing anything.
+
+Several sites share one server: each one's folder, virtual environments, PostgreSQL
+role and database (deploy.sh creates them), units and vhost are its own, and
+``/etc/karni/sites`` lists them with their ports and Redis databases, so a second
+site never takes the first one's. ``karni deploy vps`` and ``karni deploy move``
+(:mod:`karni_cli.commands.deploy`) run this script on a server over ssh.
 
 Override / escape hatch: every file is the project's to edit, ``--force`` writes them
 again, and each value at the top of ``deploy.sh`` can be given for one run as
@@ -97,6 +108,8 @@ class Options:
     www: bool = False
     #: The nightly backup: ``backup.service`` and ``backup.timer``.
     backups: bool = True
+    #: ``certbot``: deploy.sh gets the certificates from Let's Encrypt. ``manual``: yours.
+    certs: str = "certbot"
 
     @property
     def www_name(self) -> str:
@@ -178,14 +191,14 @@ build_games() {
 
 _GAME_LOCATIONS = """\
 
-    # The games (game/<slug>/: {games}), each at /play/<slug>/. Every release publishes
-    # their builds to @ROOT@/shared/web/play/, so only the builds are served, never a
-    # game's source. A build's assets carry their content's hash in their names.
-    location /play/ {{
-        alias @ROOT@/shared/web/play/;
-        include @ROOT@/shared/web/karni-headers.conf;
-        add_header Cache-Control $@APP_ID@_play_cache;
-    }}
+# The games (game/<slug>/: {games}), each at /play/<slug>/. Every release publishes
+# their builds to @ROOT@/shared/web/play/, so only the builds are served, never a
+# game's source. A build's assets carry their content's hash in their names.
+location /play/ {{
+    alias @ROOT@/shared/web/play/;
+    include @ROOT@/shared/web/karni-headers.conf;
+    add_header Cache-Control $@APP_ID@_play_cache;
+}}
 """
 
 _APP_FUNCTIONS = """\
@@ -212,30 +225,30 @@ build_app() {
 
 _APP_LOCATIONS = """\
 
-    # The staff app (frontend/), built for /app/. Every release publishes its build to
-    # @ROOT@/shared/web/app/. A route of the app (a reload, a link) answers with its
-    # index.html, which is never cached. Its assets carry their content's hash: a year.
-    location = /app {
-        return 301 /app/;
-    }
-    location /app/ {
-        alias @ROOT@/shared/web/app/;
-        try_files $uri $uri/ /app/index.html;
-        include @ROOT@/shared/web/karni-headers.conf;
-        add_header Cache-Control "no-cache" always;
-    }
-    location /app/assets/ {
-        alias @ROOT@/shared/web/app/assets/;
-        include @ROOT@/shared/web/karni-headers.conf;
-        add_header Cache-Control "public, max-age=31536000, immutable" always;
-        access_log off;
-    }
+# The staff app (frontend/), built for /app/. Every release publishes its build to
+# @ROOT@/shared/web/app/. A route of the app (a reload, a link) answers with its
+# index.html, which is never cached. Its assets carry their content's hash: a year.
+location = /app {
+    return 301 /app/;
+}
+location /app/ {
+    alias @ROOT@/shared/web/app/;
+    try_files $uri $uri/ /app/index.html;
+    include @ROOT@/shared/web/karni-headers.conf;
+    add_header Cache-Control "no-cache" always;
+}
+location /app/assets/ {
+    alias @ROOT@/shared/web/app/assets/;
+    include @ROOT@/shared/web/karni-headers.conf;
+    add_header Cache-Control "public, max-age=31536000, immutable" always;
+    access_log off;
+}
 """
 
 _WWW_SERVER = """\
 
 # www.@DOMAIN@ goes to the domain itself, one address for every page. The certificate
-# names both (certbot certonly --nginx -d @DOMAIN@ -d @WWW@).
+# names both (deploy.sh asks Let's Encrypt for -d @DOMAIN@ -d @WWW@).
 server {
     listen 443 ssl;
     listen [::]:443 ssl;
@@ -315,6 +328,7 @@ def _fill(name: str, options: Options) -> str:
         "cert_key": options.certificate_key,
         "units": " ".join(options.units),
         "timers": " ".join(options.timers),
+        "certs": options.certs,
         "ready_path": options.ready_path,
         "server_kind": (
             "one process, its threads share the cache"
@@ -357,8 +371,8 @@ def _fill(name: str, options: Options) -> str:
             _GAME_LOCATIONS.format(games=", ".join(options.games)) if options.games else ""
         ),
         "front_door": (
-            "\n    # The front door of a game-first project: its game.\n"
-            f"    location = / {{\n        return 302 /play/{options.front_door}/;\n    }}\n"
+            "\n# The front door of a game-first project: its game.\n"
+            f"location = / {{\n    return 302 /play/{options.front_door}/;\n}}\n"
             if options.front_door is not None and options.front_door in options.games
             else ""
         ),
@@ -381,10 +395,11 @@ def env_example(
     static = static or []
     out = [
         f"# Production environment for {options.slug} on one server with systemd and nginx.",
-        "# `karni make deploy systemd-nginx` wrote it. The first run of deploy/deploy.sh copies",
-        f"# it to {root}/shared/.env and stops: fill in every empty value there, then run",
-        "# deploy.sh again. deploy.sh never writes over that file. The units read it, and",
-        "# `karni check --deploy` refuses to start while a value is unsafe.",
+        "# `karni make deploy systemd-nginx` wrote it. The first run of deploy/deploy.sh writes",
+        f"# it to {root}/shared/.env with a new SECRET_KEY, KARNI_ADMIN_PATH and database",
+        "# password (and its own Redis database), and stops while a value is still empty: fill",
+        "# it in there, then run deploy.sh again. deploy.sh never writes over that file. The",
+        "# units read it, and `karni check --deploy` refuses to start while a value is unsafe.",
         "",
         "# --- The site -------------------------------------------------------------------",
         "DJANGO_ENV=prod",
@@ -408,8 +423,8 @@ def env_example(
         *email,
         "",
         "# --- Database and Redis ---------------------------------------------------------",
-        "# PostgreSQL on this server: the role and database deploy/README.md creates. Letters",
-        '# and digits need no escaping in the URL: python3 -c "import secrets; print(secrets.token_hex(24))"',
+        "# PostgreSQL on this server: deploy.sh creates the role and the database when they are",
+        "# not there, with this password. Letters and digits need no escaping in the URL.",
         f"DATABASE_URL=postgres://{options.slug}:<password>@127.0.0.1:5432/{options.slug}",
     ]
     if options.single_process:
@@ -423,7 +438,8 @@ def env_example(
     else:
         out += [
             "# Redis on this server: the cache"
-            + (" and the Celery broker." if options.celery else "."),
+            + (" and the Celery broker" if options.celery else "")
+            + ". Each site on the server has its own database (/0, /1, ...).",
             "REDIS_URL=redis://127.0.0.1:6379/0",
         ]
     if not options.celery and not options.single_process:
@@ -546,7 +562,7 @@ def readme(options: Options) -> str:
     )
     units = ", ".join(f"`{slug}-{unit}`" for unit in options.units)
     redis = "" if options.single_process else " redis-server"
-    packages = f"python3 python3-venv nginx postgresql{redis} curl certbot python3-certbot-nginx"
+    packages = f"python3 python3-venv nginx postgresql{redis} curl certbot"
     services = (
         "PostgreSQL on the same server. It is one process (`KARNI_SINGLE_PROCESS`): no Redis,"
         " no Celery worker, tasks run in the web process."
@@ -579,6 +595,8 @@ def readme(options: Options) -> str:
             "| `deploy.sh` | The deploy, run on the server: a new release, its checks and migrations, the switch, the units, nginx. `--rollback` and `--list` too. |",
             *unit_rows,
             f"| `nginx.conf` | {vhost} |",
+            f"| `nginx-locations.conf` | The locations, as `/etc/nginx/snippets/{slug}-locations.conf`: static files, uploads, the app. |",
+            "| `karni-acme.conf` | Port 80 for Let's Encrypt, shared by the sites on the server, installed by the first. |",
             f"| `env.example` | Every production value. The first deploy copies it to `{root}/shared/.env`. |",
             "",
             "The units and the vhost hold `@APP@`, `@ROOT@` and the like. `deploy.sh` fills",
@@ -594,7 +612,11 @@ def readme(options: Options) -> str:
             "  front ends, from `manage.py karni_publish_web --server nginx`) and",
             "  `shared/installed/` (a copy of each unit and vhost it installed).",
             f"- `/etc/systemd/system/{slug}-*.service`.",
-            f"- `/etc/nginx/sites-available/{slug}.conf` and its link in `sites-enabled/`.",
+            f"- `/etc/nginx/sites-available/{slug}.conf` and its link in `sites-enabled/`, and",
+            f"  `/etc/nginx/snippets/{slug}-locations.conf`.",
+            "- Its line in `/etc/karni/sites`, the PostgreSQL role and database of its",
+            "  `DATABASE_URL`, and with `CERTS=certbot` its certificates and, once for every",
+            "  site, `karni-acme.conf` in `sites-available/`.",
             "",
             "Nothing else: other sites on the server, their vhosts and their units stay as",
             "they are. `nginx -t` runs before every reload. When it fails, deploy.sh puts the",
@@ -619,24 +641,45 @@ def readme(options: Options) -> str:
             "",
             "```sh",
             f"sudo apt install {packages}",
-            f"sudo -u postgres createuser --createdb --pwprompt {slug}   # the password goes in DATABASE_URL",
-            f"sudo -u postgres createdb --owner {slug} {slug}",
-            f"sudo certbot certonly --nginx {names}   # or set CERT and CERT_KEY in deploy.sh",
+            "sudo rm /etc/nginx/sites-enabled/default   # port 80 is the sites' shared server",
             "```",
+            "",
+            "deploy.sh creates the PostgreSQL role and database `DATABASE_URL` names (with",
+            "`CREATEDB`, for the restore check), and gets the certificates from Let's Encrypt",
+            f"({names}) through port 80. The server address's certificate needs certbot 5",
+            "or later. With `CERTS=manual` at the top of `deploy.sh`, `CERT` and `CERT_KEY` are",
+            "a certificate you provide instead.",
             "",
             f"The units run as `{options.user}`. With `www-data`, the user nginx runs as on",
             "Debian and Ubuntu, nginx can open gunicorn's socket.",
             "",
             "## The first deploy",
             "",
-            "Put the project on the server, for example with git, then run the script:",
+            "From the project's folder on your machine, over ssh:",
+            "",
+            "```sh",
+            "karni deploy vps root@203.0.113.10        # copies the project there, runs deploy.sh",
+            "```",
+            "",
+            "Or put the project on the server, for example with git, and run the script there:",
             "",
             "```sh",
             f"git clone https://git.example.com/you/{slug}.git && cd {slug}",
-            f"sudo deploy/deploy.sh                     # writes {root}/shared/.env and stops",
-            f"sudo editor {root}/shared/.env            # fill in every empty value",
+            f"sudo DEPLOY_IP=203.0.113.10 deploy/deploy.sh   # writes {root}/shared/.env",
+            f"sudo editor {root}/shared/.env            # fill in any value still empty",
             "sudo deploy/deploy.sh                     # the release, the units, nginx",
             "```",
+            "",
+            "## Several sites on one server",
+            "",
+            "Until the domain points to the server, the site answers at the server's address on",
+            "a port of its own, `https://<IP>:<port>/` (the first free one from 8441, or",
+            "`DEPLOY_IP_PORT`), with a certificate for the address. Once the domain points",
+            "there, the next deploy gets its certificate and serves it (and sends `www.` to",
+            "it), and the address sends each request to the domain. Each site has its own",
+            "folder, virtual environments, database, Redis database, units and vhost;",
+            "`/etc/karni/sites` lists them. `karni deploy move` moves the site to another",
+            "server with its database and uploads, and its `.env`, so its admin path stays.",
             "",
             *_backups_readme(options),
             *_app_readme(options),
@@ -690,6 +733,8 @@ def files(
             for kind in ("service", "timer")
         },
         f"{FOLDER}/nginx.conf": _fill("nginx.conf", options),
+        f"{FOLDER}/nginx-locations.conf": _fill("nginx-locations.conf", options),
+        f"{FOLDER}/karni-acme.conf": _fill("karni-acme.conf", options),
         f"{FOLDER}/env.example": env_example(options, email, static, app),
         f"{FOLDER}/README.md": readme(options),
     }
