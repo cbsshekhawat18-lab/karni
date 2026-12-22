@@ -366,6 +366,12 @@ Experimental now:
   `AICall.kind` and `AICall.unit`, the `unit` of a `KARNI_AI_PRICES` entry,
   `spent(unit=)` and `log_call(kind=)`. No project uses a provider for another
   job yet.
+- [The staff app of a site](public-site.md#the-staff-app-of-a-site-experimental):
+  `karni add staff-app` (`karni_cli.commands.staff_app`), the brand from the
+  design (`karni_cli.staffbrand`), `ThemeProvider`'s `only` and
+  `karniTheme()`'s options, `useRouteLabel`, `resourceRouteLabel`,
+  `useParsedSchemaIfKnown` and the schema's `x-karni-label`. No project uses
+  them yet.
 
 Stable since 0.8.0. These were experimental and are now used for real, so the
 promise above covers them:

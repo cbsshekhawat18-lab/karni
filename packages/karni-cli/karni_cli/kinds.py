@@ -357,7 +357,7 @@ class ProjectKind:
                 "requests a form collects."
                 if self.staff_app
                 else "There is no React staff app: staff work in the admin, the requests a form "
-                "collects included."
+                "collects included (`karni add staff-app` adds one)."
             )
             text = (
                 f"A public website ({recorded}). {stack}, and {site}. The client edits every "

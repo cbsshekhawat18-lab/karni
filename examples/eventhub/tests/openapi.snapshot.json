@@ -2977,6 +2977,7 @@
             "confirmed"
           ]
         },
+        "x-karni-label": "Bookings",
         "x-karni-resource": "bookings"
       },
       "post": {
@@ -4077,6 +4078,7 @@
             "cancelled"
           ]
         },
+        "x-karni-label": "Events",
         "x-karni-related": [
           {
             "field": "event",
@@ -5177,6 +5179,7 @@
             }
           ]
         },
+        "x-karni-label": "Payments",
         "x-karni-related": [
           {
             "field": "payment",
@@ -6180,6 +6183,7 @@
             "payments-admin"
           ]
         },
+        "x-karni-label": "Refunds",
         "x-karni-resource": "refunds"
       },
       "post": {
@@ -7096,6 +7100,7 @@
             }
           ]
         },
+        "x-karni-label": "Ticket tiers",
         "x-karni-related": [
           {
             "field": "tier",
@@ -8043,6 +8048,7 @@
         "x-karni-access": {
           "public": true
         },
+        "x-karni-label": "Venues",
         "x-karni-related": [
           {
             "field": "venue",

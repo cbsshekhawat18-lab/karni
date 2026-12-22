@@ -2830,6 +2830,7 @@
             "crm.contact:view"
           ]
         },
+        "x-karni-label": "Contacts",
         "x-karni-related": [
           {
             "field": "contact",
@@ -3709,6 +3710,7 @@
             "crm.leadactivity:view"
           ]
         },
+        "x-karni-label": "Lead activities",
         "x-karni-resource": "lead-activities"
       },
       "post": {
@@ -4825,6 +4827,7 @@
             "crm.lead:view"
           ]
         },
+        "x-karni-label": "Leads",
         "x-karni-related": [
           {
             "field": "lead",
@@ -6669,6 +6672,7 @@
             "crm.workspace:view"
           ]
         },
+        "x-karni-label": "Workspaces",
         "x-karni-related": [
           {
             "field": "workspace",

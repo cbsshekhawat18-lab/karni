@@ -111,7 +111,7 @@ karni add MODULE
 
 | Argument / option | Default | Description |
 | --- | --- | --- |
-| `MODULE` (required) |  | Module short name, e.g. "payments" (karni modules list). An unknown name is C840. |
+| `MODULE` (required) |  | Module short name, e.g. "payments" (karni modules list), or "staff-app" for the staff app (frontend/) of a project made without one. An unknown name is C840. |
 
 ### `karni remove`
 

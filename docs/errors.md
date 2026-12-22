@@ -6583,6 +6583,16 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 
 **Fix.** Pass one of the declared roles the error lists, or declare the role in KARNI_ROLES (config/settings.py) first.
 
+<a id="c920"></a>
+
+### C920: karni add staff-app found a frontend/ folder that is not a staff app
+
+*karni command* · from `karni add staff-app (karni_cli.commands.staff_app)`
+
+**Why Karni objects.** The staff app is written into frontend/. That folder already holds files but no package.json, so they are not a staff app karni could keep, and writing over them would lose them.
+
+**Fix.** Move the folder away (or delete it), then run karni add staff-app again. A project whose frontend/ has a package.json already has its staff app: nothing is added.
+
 <a id="c860"></a>
 
 ### C860: Tool-specific agent files are deprecated

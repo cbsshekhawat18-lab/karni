@@ -97,6 +97,52 @@ back, set `kind = "app"` again and run `karni rules sync`. The site's files
 stay until you delete them: the site app and its include in
 `config/urls.py`, and karni-site in pyproject.toml and config/settings.py.
 
+### The staff app of a site (experimental)
+
+A site made with `--no-staff-app` gets its staff app later, in place:
+
+```sh
+karni add staff-app
+```
+
+It writes what `karni new` writes for a site with a staff app: `frontend/`
+from the project template, the `frontend` service in `docker-compose.yml`,
+and the production stack at `/app/` when `docker-compose.prod.yml`, the
+`Caddyfile` and `.env.prod.example` are still as `karni new` wrote them (else
+it says to run `karni make deploy compose --force`). The design's theme moves
+from `karni-theme.css` to `frontend/src/karni-theme.css`, the file both the
+staff app and the admin read, and the `KARNI_THEME_CSS` line leaves
+`config/settings.py`. A project that has `frontend/package.json` is left as
+it is, so the command runs again safely. A `frontend/` folder that holds
+other files stops it (C920).
+
+What every site's staff app gets, from `karni new` or `karni add staff-app`:
+
+- **A lock `npm ci` accepts.** The template's `frontend/package-lock.json`
+  leaves out `@karni/ui`, whose version is the project's. `karni new` runs
+  `npm install --package-lock-only` in `frontend/`, which writes it in and
+  installs nothing. Without npm or the network it says so in one line: run
+  `npm install` in `frontend/` once and commit the lock.
+- **The site's brand.** `{% site_defaults %}` in the site app's `base.html`
+  holds the design's name, logo and favicon. The staff app gets the same:
+  the logo and the favicon are copied to `frontend/public/` (`logo.<ext>`,
+  `favicon.<ext>`), `index.html` gets the name as its title and the favicon,
+  and the side menu in `src/layout.tsx` shows the logo and the name instead
+  of the placeholder square. `karni import design` writes them again after
+  each import. A file edited since is left as it is, and the report says what
+  to change by hand.
+- **Light only.** Like the admin, a site's staff app has one light theme:
+  `<ThemeProvider only="light">` in `src/App.tsx`, under which
+  `<ThemeToggle>` renders nothing, and `karniTheme({ only: "light" })` in
+  `vite.config.ts`, which adds no script. Remove both `only`s for light, dark
+  or the system's choice. An app's staff app keeps the choice, and its
+  theme script is a file of the app (`assets/karni-theme-<hash>.js`), which
+  a policy of `script-src 'self'` allows wherever the app is served.
+- **Menu entries named after the models.** Each page of a resource is named
+  in the menu after its model's `verbose_name_plural` (the schema's
+  `x-karni-label`, read by `useRouteLabel()` in `src/layout.tsx`), so
+  `/faqs` reads "Questions (FAQ)", not "Faqs".
+
 ## Create the site
 
 ```bash

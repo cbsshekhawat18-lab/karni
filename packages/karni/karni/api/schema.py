@@ -6,7 +6,10 @@ retrieve operations (an enum of the allowed top-level keys) — plus the
 vendor extensions the ``@karni/ui`` frontend consumes:
 
 * ``x-karni-resource: "<router prefix>"`` on the list operation of every
-  ``BaseViewSet`` registered with the default router;
+  ``BaseViewSet`` registered with the default router, with
+  ``x-karni-label``: what people call the rows, the model's
+  ``verbose_name_plural`` capitalised ("Questions (FAQ)"). The staff app's
+  menu names the resource's page with it (``useRouteLabel`` in @karni/ui);
 * ``x-karni-relation: {"resource": "<router prefix>", "many": bool}`` on
   every relation field of a generated serializer whose target model has a
   registered route (omitted silently otherwise), with ``"label"`` (the
@@ -87,7 +90,7 @@ import sys
 from collections import Counter, defaultdict
 from collections.abc import Callable, Iterator, Mapping
 from functools import partial
-from typing import Any, NamedTuple
+from typing import Any, NamedTuple, cast
 
 from django.conf import settings
 from django.core.exceptions import FieldDoesNotExist, ImproperlyConfigured
@@ -147,6 +150,9 @@ class KarniAutoSchema(AutoSchema):
             prefix = _route_for_viewset(type(self.view))
             if prefix is not None:
                 operation["x-karni-resource"] = prefix
+                label = self.get_karni_label()
+                if label:
+                    operation["x-karni-label"] = label
                 dashboard = self._karni_dashboard()
                 if dashboard is not None:
                     operation["x-karni-dashboard"] = dashboard
@@ -209,6 +215,19 @@ class KarniAutoSchema(AutoSchema):
             return view.get_aggregation()
         except (KarniError, ImproperlyConfigured):
             return None  # karni check reports a malformed declaration (E380)
+
+    def get_karni_label(self) -> str | None:
+        """The list operation's ``x-karni-label``: the model's ``verbose_name_plural``.
+
+        Capitalised, as the admin writes it. Override to name the rows
+        otherwise. Return ``None`` to publish none.
+        """
+        model = getattr(self.view, "model", None) or getattr(
+            getattr(self.view, "queryset", None), "model", None
+        )
+        if not isinstance(model, type) or not issubclass(model, Model):
+            return None
+        return str(capfirst(str(cast("type[Model]", model)._meta.verbose_name_plural)))
 
     def _karni_dashboard(self) -> dict[str, Any] | None:
         """The model's ``Karni.dashboard`` (:mod:`karni.dashboard`), when it opts in.

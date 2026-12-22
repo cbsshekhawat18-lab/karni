@@ -3633,6 +3633,7 @@
         "x-karni-access": {
           "owned": "cart__customer"
         },
+        "x-karni-label": "Cart items",
         "x-karni-resource": "cart-items"
       },
       "post": {
@@ -4411,6 +4412,7 @@
         "x-karni-access": {
           "owned": "customer"
         },
+        "x-karni-label": "Carts",
         "x-karni-related": [
           {
             "field": "cart",
@@ -5197,6 +5199,7 @@
         "x-karni-access": {
           "public": true
         },
+        "x-karni-label": "Categories",
         "x-karni-related": [
           {
             "field": "category",
@@ -6089,6 +6092,7 @@
             }
           ]
         },
+        "x-karni-label": "Order items",
         "x-karni-resource": "order-items"
       },
       "post": {
@@ -6977,6 +6981,7 @@
             }
           ]
         },
+        "x-karni-label": "Orders",
         "x-karni-related": [
           {
             "field": "order",
@@ -8106,6 +8111,7 @@
             }
           ]
         },
+        "x-karni-label": "Payments",
         "x-karni-related": [
           {
             "field": "payment",
@@ -9132,6 +9138,7 @@
         "x-karni-access": {
           "public": true
         },
+        "x-karni-label": "Products",
         "x-karni-related": [
           {
             "field": "product",
@@ -10022,6 +10029,7 @@
             "payments-admin"
           ]
         },
+        "x-karni-label": "Refunds",
         "x-karni-resource": "refunds"
       },
       "post": {

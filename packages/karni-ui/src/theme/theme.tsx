@@ -10,6 +10,11 @@
  * KARNI_THEME_SCRIPT in index.html's <head> (in a Vite app, `karniTheme()`
  * from `@karni/ui/vite` does) so the first paint already has the right
  * theme (no light flash before React starts).
+ *
+ * A light-only app: `<ThemeProvider only="light">` ignores any stored or
+ * system choice, and `<ThemeToggle>` renders nothing, so the layout needs no
+ * change. Pair it with `karniTheme({ only: "light" })`, which then adds no
+ * script at all.
  */
 import * as React from "react";
 import { registerComponentRole } from "../lib/roles";
@@ -30,6 +35,8 @@ interface ThemeContextValue {
   /** What is applied right now. */
   resolvedTheme: ResolvedTheme;
   setTheme: (theme: ThemePreference) => void;
+  /** The one theme of a single-theme app (ThemeProvider's `only`), else undefined. */
+  only?: ResolvedTheme;
 }
 
 const ThemeContext = React.createContext<ThemeContextValue | null>(null);
@@ -56,6 +63,11 @@ export interface ThemeProviderProps {
   storageKey?: string;
   /** The element that gets the `dark` class, <html> by default. */
   target?: () => HTMLElement;
+  /**
+   * One theme for good ("light" for a light-only app): the stored and the
+   * system's choice are ignored, and <ThemeToggle> renders nothing.
+   */
+  only?: ResolvedTheme;
   children?: React.ReactNode;
 }
 
@@ -64,11 +76,13 @@ export function ThemeProvider({
   defaultTheme = "system",
   storageKey = THEME_STORAGE_KEY,
   target,
+  only,
   children,
 }: ThemeProviderProps): React.ReactElement {
-  const [theme, setThemeState] = React.useState<ThemePreference>(
+  const [chosen, setThemeState] = React.useState<ThemePreference>(
     () => readStored(storageKey) ?? defaultTheme,
   );
+  const theme: ThemePreference = only ?? chosen;
   const [system, setSystem] = React.useState<ResolvedTheme>(systemTheme);
 
   React.useEffect(() => {
@@ -89,6 +103,7 @@ export function ThemeProvider({
 
   const setTheme = React.useCallback(
     (next: ThemePreference) => {
+      if (only !== undefined) return; // one theme for good: nothing to choose or keep
       setThemeState(next);
       try {
         localStorage.setItem(storageKey, next);
@@ -96,12 +111,12 @@ export function ThemeProvider({
         // Private windows and blocked storage: the choice lasts for this page.
       }
     },
-    [storageKey],
+    [storageKey, only],
   );
 
   const value = React.useMemo(
-    () => ({ theme, resolvedTheme, setTheme }),
-    [theme, resolvedTheme, setTheme],
+    () => ({ theme, resolvedTheme, setTheme, ...(only === undefined ? {} : { only }) }),
+    [theme, resolvedTheme, setTheme, only],
   );
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }
@@ -134,10 +149,12 @@ export interface ThemeToggleProps {
 
 /**
  * One button that cycles Light → Dark → System. Its accessible name says the
- * current choice and the next one ("Theme: Dark. Switch to System").
+ * current choice and the next one ("Theme: Dark. Switch to System"). Under
+ * `<ThemeProvider only="light">` there is nothing to choose: it renders nothing.
  */
-export function ThemeToggle({ className }: ThemeToggleProps): React.ReactElement {
-  const { theme, setTheme } = useTheme();
+export function ThemeToggle({ className }: ThemeToggleProps): React.ReactElement | null {
+  const { theme, setTheme, only } = useTheme();
+  if (only !== undefined) return null;
   const Icon = theme === "light" ? SunIcon : theme === "dark" ? MoonIcon : MonitorIcon;
   const label = `Theme: ${LABEL[theme]}. Switch to ${LABEL[NEXT[theme]]}`;
   return (

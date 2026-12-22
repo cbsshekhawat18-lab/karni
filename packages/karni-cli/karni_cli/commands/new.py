@@ -426,6 +426,26 @@ def _site_from_design(project: Path, design: Path, site_app: str) -> None:
     typer.echo(f"wrote the draft map {CONTENT_MAP.as_posix()}.")
 
 
+def _lock_and_brand(project: Path) -> str:
+    """The staff app's lock completed and its brand from the design; the line to print."""
+    from karni_cli import staffbrand
+
+    for line in staffbrand.apply(project):
+        typer.echo(line)
+    return lock_line(project / "frontend")
+
+
+def lock_line(frontend: Path) -> str:
+    """Complete ``frontend``'s lock (:func:`scaffold.lock_frontend`); the line that says so."""
+    failure = scaffold.lock_frontend(frontend)
+    if failure is None:
+        return "frontend/package-lock.json: complete, so `npm ci` installs from it."
+    return (
+        f"frontend/package-lock.json: not completed ({failure.rstrip('.')}). Run `npm install` in "
+        "frontend/ once and commit the lock it writes: `npm ci` refuses it until then."
+    )
+
+
 def _setup_lines(
     slug: str,
     project: Path,
@@ -905,6 +925,7 @@ def new(
     elif site:
         _make_site(project, site_app)
     game_lines = _make_game(project, name, slug, chosen, starter) if kinds.has_game(chosen) else []
+    lock_note = _lock_and_brand(project) if with_staff_app else ""
     # The production stack: the same files `karni make deploy compose` writes.
     deploy.write_new_project(project, domain=domain, staff_app=with_staff_app)
     write_agent_adapters(project)
@@ -932,6 +953,8 @@ def new(
             f"@karni/ui: {scaffold.UI_REGISTRY_SPEC} from npm "
             "(KARNI_UI_SRC=/path/to/Karni/packages/karni-ui uses a checkout instead)"
         )
+    if lock_note:
+        typer.echo(lock_note)
     if recipe:
         typer.echo(_recipe_line(picked, write_recipe_spec(project, name, chosen, picked)))
         for line in add_more_recipes(project, more):
