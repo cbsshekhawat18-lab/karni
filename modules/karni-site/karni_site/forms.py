@@ -389,13 +389,16 @@ class Outcome:
 
     ``kind`` is one of ``success`` (2xx, including the honeypot's 202),
     ``invalid`` (400, with ``errors``), ``throttled`` (429), ``refused``
-    (401, 403, 404, 405) and ``failed`` (anything else).
+    (401, 403, 404, 405) and ``failed`` (anything else). ``redirect`` is
+    where a sent form takes the visitor instead of back to its page: a gift
+    form's checkout page (:mod:`karni_site.gifts`).
     """
 
     status: int
     kind: str
     errors: dict[str, list[str]] = field(default_factory=dict)
     retry_after: str | None = None
+    redirect: str | None = None
 
     @property
     def ok(self) -> bool:

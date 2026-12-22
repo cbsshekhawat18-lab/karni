@@ -48,6 +48,7 @@ docs = [
     "docs/recipes/lms.md",
     "docs/recipes/marketplace.md",
     "docs/recipes/data-portal.md",
+    "docs/recipes/donation.md",
 ]
 marks = ["packages/karni-cli/karni_cli/recipes/apply.py"]
 
@@ -190,6 +191,19 @@ marks = [
 name = "karni-payments' signals"
 docs = ["modules/karni-payments/README.md#signals-experimental"]
 marks = ["modules/karni-payments/karni_payments/events.py"]
+
+[[feature]]
+name = "Gift forms"
+docs = ["docs/public-site.md#gift-forms", "modules/karni-site/README.md#-karni_gift--a-gift-planner-that-opens-the-payment-experimental"]
+marks = ["modules/karni-site/karni_site/gifts.py"]
+
+[[feature]]
+name = "karni-payments' repeating payments and readiness"
+docs = ["modules/karni-payments/README.md#repeating-payments-readiness-and-the-way-back-experimental"]
+marks = [
+    "modules/karni-payments/karni_payments/providers/base.py::installed",
+    "modules/karni-payments/karni_payments/providers/base.py::RecurringNotSupportedError",
+]
 
 [[feature]]
 name = "Volume seeding"

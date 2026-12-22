@@ -504,6 +504,8 @@ The generated schema is compared with `tests/openapi.snapshot.json`
 32-bit on PostgreSQL and 64-bit on SQLite, so a snapshot written on one
 matches CI on the other). A
 difference fails, listing breaking changes (removed and changed paths) first.
+A parameter is compared by its location and name, so a new optional filter is
+an addition and a new required parameter is a breaking change.
 A missing snapshot is written and the test passes, except under CI, where it
 fails, because a snapshot that was never committed protects nothing. To
 accept an intended change, run `KARNI_UPDATE_SNAPSHOTS=1 karni test` (or

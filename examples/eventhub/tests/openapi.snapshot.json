@@ -1,6 +1,11 @@
 {
   "components": {
     "schemas": {
+      "BlankEnum": {
+        "enum": [
+          ""
+        ]
+      },
       "BookingStatusEnum": {
         "description": "* `pending` - Pending\n* `confirmed` - Confirmed\n* `cancelled` - Cancelled",
         "enum": [
@@ -934,6 +939,16 @@
         ],
         "type": "object"
       },
+      "IntervalEnum": {
+        "description": "* `` - one time\n* `day` - every day\n* `week` - every week\n* `month` - every month\n* `year` - every year",
+        "enum": [
+          "day",
+          "week",
+          "month",
+          "year"
+        ],
+        "type": "string"
+      },
       "KarniPaymentsPayment": {
         "description": "Auto-generated serializer for karni_payments.Payment. See karni.api.serializers.build_serializer.",
         "properties": {
@@ -962,6 +977,17 @@
             "format": "uuid",
             "readOnly": true,
             "type": "string"
+          },
+          "interval": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IntervalEnum"
+              },
+              {
+                "$ref": "#/components/schemas/BlankEnum"
+              }
+            ],
+            "readOnly": true
           },
           "metadata": {},
           "provider": {
@@ -1007,6 +1033,7 @@
           "created_by",
           "currency",
           "id",
+          "interval",
           "provider",
           "provider_payment_id",
           "status",
@@ -5028,6 +5055,21 @@
               "type": "array"
             },
             "style": "form"
+          },
+          {
+            "description": "* `` - one time\n* `day` - every day\n* `week` - every week\n* `month` - every month\n* `year` - every year",
+            "in": "query",
+            "name": "interval",
+            "schema": {
+              "enum": [
+                "",
+                "day",
+                "month",
+                "week",
+                "year"
+              ],
+              "type": "string"
+            }
           },
           {
             "description": "Which field to use when ordering the results.",

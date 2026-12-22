@@ -32,7 +32,20 @@ class Payment(BaseModel):
 
     Status only ever advances (see ``karni_payments.services.apply_event``):
     ``succeeded`` / ``refunded`` / ``failed`` / ``canceled`` never regress.
+
+    ``interval`` makes the checkout a subscription that charges again every
+    day, week, month or year (blank: one payment). ``subscription_id`` is the
+    provider's subscription once the first payment went through. Each later
+    charge of it is a payment of its own, made by the provider's webhook,
+    whose ``metadata["renewal_of"]`` names the first one.
     """
+
+    class Interval(models.TextChoices):
+        ONCE = "", "one time"
+        DAY = "day", "every day"
+        WEEK = "week", "every week"
+        MONTH = "month", "every month"
+        YEAR = "year", "every year"
 
     class Status(models.TextChoices):
         PENDING = "pending"
@@ -57,6 +70,8 @@ class Payment(BaseModel):
         related_name="payments",
     )
     metadata = models.JSONField(default=dict, blank=True)
+    interval = models.CharField(max_length=5, choices=Interval.choices, blank=True, default="")
+    subscription_id = models.CharField(max_length=255, blank=True, default="")
 
     class Meta:
         constraints = [
@@ -72,13 +87,27 @@ class Payment(BaseModel):
     class APIMeta:
         # Checkout internals stay off the API; provider-owned fields are
         # read-only (clients never write payment state).
-        exclude = ["checkout_session_id"]
-        read_only = ["status", "provider", "provider_payment_id"]
+        exclude = ["checkout_session_id", "subscription_id"]
+        read_only = ["status", "provider", "provider_payment_id", "interval"]
 
     class AdminMeta:
-        list_display = ["amount", "currency", "status", "provider", "user", "created_at"]
-        search_fields = ["provider_payment_id", "checkout_session_id"]
-        read_only = ["provider", "provider_payment_id", "checkout_session_id"]
+        list_display = [
+            "amount",
+            "currency",
+            "status",
+            "interval",
+            "provider",
+            "user",
+            "created_at",
+        ]
+        search_fields = ["provider_payment_id", "checkout_session_id", "subscription_id"]
+        read_only = [
+            "provider",
+            "provider_payment_id",
+            "checkout_session_id",
+            "interval",
+            "subscription_id",
+        ]
 
     def __str__(self) -> str:
         return f"{self.amount} {self.currency.upper()} [{self.status}]"

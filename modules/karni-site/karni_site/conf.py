@@ -217,6 +217,9 @@ DEFAULTS |= {
     # The class that renders and submits a form. A dotted path to a karni_site.forms.SiteForm
     # subclass, to change how fields are described or how a submission is saved.
     "KARNI_SITE_FORM_CLASS": "karni_site.forms.SiteForm",
+    # The class that renders a gift form ({% karni_gift %}) and opens its checkout. A dotted
+    # path to a karni_site.gifts.GiftForm subclass (its field names, intervals, description).
+    "KARNI_SITE_GIFT_CLASS": "karni_site.gifts.GiftForm",
     # The template {% karni_form %} renders. Each field renders karni_site/forms/field.html, or
     # karni_site/forms/<form>/<field>.html or karni_site/forms/<form>/field.html when one exists.
     "KARNI_SITE_FORM_TEMPLATE": "karni_site/forms/form.html",

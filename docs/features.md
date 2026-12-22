@@ -14,7 +14,7 @@ Reference or Debugging sections.
 ## Start fast
 
 - **[Quickstart](quickstart.md)**: from an empty folder to a running app with demo data, run verbatim by CI.
-- **[Recipes](recipes/index.md)**: six ready apps built by `karni new --recipe`: an [online shop](recipes/shop.md), [booking](recipes/booking.md), a [CRM](recipes/crm.md), [online courses](recipes/lms.md), a [marketplace](recipes/marketplace.md) and a [data portal](recipes/data-portal.md).
+- **[Recipes](recipes/index.md)**: seven ready apps built by `karni new --recipe`: an [online shop](recipes/shop.md), [booking](recipes/booking.md), a [CRM](recipes/crm.md), [online courses](recipes/lms.md), a [marketplace](recipes/marketplace.md), a [data portal](recipes/data-portal.md) and a charity's [donations](recipes/donation.md).
 - **[The app spec, `karni.yaml`](app-spec.md)**: the app in one small file, with `karni spec validate`, `karni plan`, its questions and `karni build`.
 - **[The `karni` command](cli.md)**: every command and option, from `karni new` to `karni upgrade`.
 - **[Settings](settings.md)**: one `karni_settings(globals())` call, driven by the environment and validated at startup.

@@ -143,6 +143,7 @@ nav:
           - Online courses: recipes/lms.md
           - Marketplace: recipes/marketplace.md
           - Data portal: recipes/data-portal.md
+          - Donations: recipes/donation.md
   - Benchmarks:
       - Token benchmark: benchmarks/tokens.md
   - Debugging:

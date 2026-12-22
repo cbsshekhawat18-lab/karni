@@ -580,15 +580,21 @@ def choose_recipe(
 
     if recipe == recipes.BLANK:
         return None, kind
+    found = recipes.load().require(recipe) if design is None else None
+    data = load(found.spec()).data if found is not None else {}
+    app = data.get("app") if isinstance(data, dict) else None
+    given = str(app.get("kind") or "") if isinstance(app, dict) else ""
+    # A site recipe (app.kind site, its pages Django templates) needs no React app.
+    site_recipe = given == "site" and found is not None and not found.routes
     clash = (
         "--design builds a public site from a designer's pages"
         if design is not None
         else "--kind site has no React app for the recipe's pages"
-        if kind == "site"
+        if kind == "site" and not site_recipe
         else f"--kind {kind} makes a game on karni-game, without a karni.yaml"
         if kind is not None and kinds.has_game(kind)
         else "--no-staff-app leaves out the React app the recipe's pages live in"
-        if staff_app is False
+        if staff_app is False and not site_recipe
         else None
     )
     if clash is not None:
@@ -597,13 +603,9 @@ def choose_recipe(
             "that option out (--kind app or site+app go with a recipe).",
             code="C440",
         )
-    found = recipes.load().require(recipe)
     if found is None:  # pragma: no cover - require returns None only for the blank start
         return None, kind
-    data = load(found.spec()).data
-    app = data.get("app") if isinstance(data, dict) else None
-    given = app.get("kind") if isinstance(app, dict) else None
-    return found, kind or (str(given) if given else kinds.DEFAULT)
+    return found, kind or (given or kinds.DEFAULT)
 
 
 def more_recipes(names: list[str]) -> list[Recipe]:

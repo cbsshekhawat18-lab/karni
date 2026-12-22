@@ -42,6 +42,8 @@ site = (
         path("book/", page("website/book.html"), name="book"),
         path("apply/", page("website/apply.html"), name="apply"),
         path("give/", page("website/give.html"), name="give"),
+        path("bank-details/", page("website/bank_details.html"), name="bank_details"),
+        path("give/other-ways/", page("website/other_ways.html"), name="other_ways"),
     ],
     "website",
 )
@@ -51,6 +53,7 @@ urlpatterns = [
     path("api/", include("karni.api.urls")),
     path("boom/", boom),
     path("", include("karni_site.urls")),
+    *([path("payments/", include("karni_payments.urls"))] if settings.GIFTS else []),
     path("", include(site)),
 ]
 

@@ -12,6 +12,12 @@ Webhook format: the body is a JSON object like::
 where ``status`` is a :class:`ParsedEventStatus` value (or absent for a
 no-op event), signed with ``X-Test-Signature: sha256(body + secret)``.
 :meth:`TestProvider.build_webhook` assembles body + headers for you.
+``subscription_id`` names a subscription, and ``"renewal": true`` with an
+``amount`` is a later charge of it (:meth:`TestProvider.renewal` builds one).
+
+The provider opens subscriptions (``recurring``): a payment with an
+``interval`` gets the subscription ``test_sub_<n>`` when the page or a test
+settles it.
 
 The checkout page: while
 ``KARNI_PAYMENTS_TEST_CHECKOUT_PAGE`` is on (by default, while ``DEBUG``
@@ -32,6 +38,7 @@ import hashlib
 import hmac
 import json
 from collections.abc import Mapping
+from decimal import Decimal
 from itertools import count
 from typing import TYPE_CHECKING, Any, ClassVar
 
@@ -58,6 +65,7 @@ class TestProvider(PaymentProvider):
     """Deterministic in-memory provider for test suites."""
 
     name: ClassVar[str] = "test"
+    recurring: ClassVar[bool] = True
     secret: ClassVar[str] = "karni-test-secret"
     signature_header: ClassVar[str] = "X-Test-Signature"
 
@@ -84,6 +92,32 @@ class TestProvider(PaymentProvider):
         """Return ``(body, headers)`` for a signed test webhook delivery."""
         body = json.dumps(dict(event)).encode()
         return body, {cls.signature_header: cls.sign(body)}
+
+    @classmethod
+    def renewal(
+        cls, subscription_id: str, amount: Any, *, event_id: str, payment_id: str
+    ) -> dict[str, Any]:
+        """The event of a later charge of ``subscription_id``: give it to :meth:`build_webhook`."""
+        return {
+            "id": event_id,
+            "type": "subscription.renewed",
+            "status": "succeeded",
+            "renewal": True,
+            "subscription_id": subscription_id,
+            "payment_id": payment_id,
+            "amount": str(amount),
+        }
+
+    def ready(self) -> bool:
+        """Whether a checkout leads to a page: the test checkout page is served.
+
+        It is while ``KARNI_PAYMENTS_TEST_CHECKOUT_PAGE`` is on (by default,
+        while ``DEBUG`` is). Otherwise a checkout's address is the imaginary
+        ``https://checkout.test/``, which no page answers.
+        """
+        from karni_payments import test_checkout
+
+        return test_checkout.enabled()
 
     def create_checkout(
         self, payment: Payment, success_url: str, cancel_url: str
@@ -150,6 +184,7 @@ class TestProvider(PaymentProvider):
             status = ParsedEventStatus(str(payload["status"])) if payload.get("status") else None
         except ValueError:
             status = None
+        amount = payload.get("amount")
         return ParsedEvent(
             event_id=event_id,
             event_type=event_type,
@@ -157,6 +192,9 @@ class TestProvider(PaymentProvider):
             checkout_session_id=payload.get("checkout_session_id"),
             status=status,
             raw=payload,
+            subscription_id=payload.get("subscription_id"),
+            renewal=bool(payload.get("renewal")),
+            amount=Decimal(str(amount)) if amount not in (None, "") else None,
         )
 
 

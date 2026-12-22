@@ -216,7 +216,8 @@ Experimental now:
   the `karni-game` command. The next milestones extend the game side, and no
   real project uses it yet.
 - [The built-in recipes](recipes/index.md): `shop`, `booking`, `crm`, `lms`,
-  `marketplace` and `data-portal` (their specs, files and names), `karni new
+  `marketplace`, `data-portal` and `donation` (their specs, files and names), the
+  `urls` key of `recipe.toml`, `karni new
   --recipe`, the `recipe` key of `.karni/build.json` (`Record.recipe`), the
   stub rule (`karni_cli.recipes.apply`, `karni_cli.builder.render.is_stub_file`,
   `karni_cli.recipes.karni_owned`) and the `recipes` pytest marker of
@@ -235,6 +236,14 @@ Experimental now:
   `part-role-prefix`, `part-route` (K315), `karni.testing.parts` and the `//`
   form of the `karni: allow(...)` marker). Only Karni's own family builds use
   it, and it moves with the recipes.
+- [Gift forms](public-site.md#gift-forms): `{% karni_gift %}`, `karni_site.gifts`
+  (`GiftForm`, `GiftView`), `karni_site/gift.js`, the `/forms/<name>/gift/` view and
+  `KARNI_SITE_GIFT_CLASS`. New in 0.8.0, used by the donation recipe only.
+- [karni-payments' repeating payments and readiness](https://github.com/cbsshekhawat18-lab/karni/blob/main/modules/karni-payments/README.md#repeating-payments-readiness-and-the-way-back-experimental):
+  `create_checkout`'s `interval` and `description`, `Payment.interval` and
+  `subscription_id`, renewals (`metadata["renewal_of"]`), `PaymentProvider.recurring`,
+  `PaymentProvider.ready()`, `providers.base.installed` and
+  `RecurringNotSupportedError`. New in 0.8.0.
 - [The /new-app flow](agents.md#agents-the-new-app-flow): the `new-app`
   procedure and rule K311, [recipes](app-spec.md#recipes) (`karni recipes
   list` and `show`, `--match` and its ranking, the blank start, the

@@ -216,6 +216,7 @@ def build(root: Path, spec: schema.Spec, facts: dict[str, Any], file: str, opts:
         ws = Workspace(root)
         module_lines = _plan_modules(ws, plan)
         _plan_extras(ws, feature_extras(spec))
+        _plan_module_extras(ws, spec)
         rendered = render.render(ws, inputs)
         staged = _recipe_files(ws, rec)
         render.render_parts(ws, rendered, inputs)
@@ -472,6 +473,38 @@ def _plan_modules(ws: Workspace, plan: plan_mod.Plan) -> list[str]:
     return lines
 
 
+def module_extras(root: Path, spec: schema.Spec) -> list[tuple[str, str]]:
+    """``(distribution, extra)`` for each module option whose value names one of the
+    module's extras: ``payments: {provider: stripe}`` needs ``karni-payments[stripe]``."""
+    from karni_cli.commands.add import find_manifest
+
+    found: list[tuple[str, str]] = []
+    for module, options in spec.modules.items():
+        values = {str(value) for value in (options or {}).values() if isinstance(value, str)}
+        if not values:
+            continue
+        try:
+            manifest, _loaded = find_manifest(root, module)
+        except CliError:  # a built-in feature has no dependency of its own
+            continue
+        if manifest is None or not manifest.distribution:
+            continue
+        for extra in sorted(values & set(manifest.wiring.extras)):
+            found.append((manifest.distribution, extra))
+    return found
+
+
+def _plan_module_extras(ws: Workspace, spec: schema.Spec) -> None:
+    """Name the extra a module's option needs on its dependency (the provider's SDK)."""
+    from karni_cli.commands.add import add_extra_text
+
+    for distribution, extra in module_extras(ws.root, spec):
+        text = ws.read("pyproject.toml")
+        updated = add_extra_text(text, extra, distribution) if text is not None else None
+        if updated is not None:
+            ws.write("pyproject.toml", updated)
+
+
 #: The import that shows a Karni extra is installed. Only features with an ``extra`` in
 #: their manifest need one.
 EXTRA_IMPORTS: dict[str, str] = {"2fa": "django_otp", "social-token": "cryptography"}
@@ -572,25 +605,12 @@ def _plan_module_urls(ws: Workspace, module: str) -> None:
     ``# karni:urls`` marker is left alone.
     """
     from karni_cli.commands.add import find_manifest
-    from karni_cli.generators.pysource import Import, ensure_imports
-    from karni_cli.urls_edit import add_route, has_marker, routes
+    from karni_cli.recipes.apply import include_url
 
     manifest, _loaded = find_manifest(ws.root, module)
     entry = manifest.wiring.urls if manifest is not None else ""
-    text = ws.read(_URLS)
-    if not entry or text is None or not has_marker(text):
-        return
-    included = re.search(r"""include\(\s*["']([^"']+)["']""", entry)
-    if included and any(found == included.group(1) for _r, _n, found in routes(text)):
-        return
-    text = ensure_imports(ws, _URLS, text, [Import("django.urls", "include")])
-    added = add_route(text, f"{entry},", filename=_URLS, manual="")
-    if added is not None:
-        ws.write(_URLS, added)
-
-
-#: The project's root URLconf, where a module's include goes.
-_URLS: Final = "config/urls.py"
+    if entry:
+        include_url(ws, entry)
 
 
 def _deletions(root: Path, rec: Record, rendered: render.Output) -> list[str]:

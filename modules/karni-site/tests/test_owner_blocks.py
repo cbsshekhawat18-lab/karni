@@ -35,7 +35,7 @@ def signed_in(user: Any) -> Client:
 @pytest.fixture
 def page(roles: None) -> dict[str, Block]:
     """The giving page rendered once: its blocks stored, two of them kept for the owner."""
-    assert Client().get(reverse("website:give")).status_code == 200
+    assert Client().get(reverse("website:bank_details")).status_code == 200
     return {block.key: block for block in Block.objects.filter(page="give")}
 
 
@@ -122,7 +122,7 @@ def test_an_owners_change_needs_a_confirmation_and_emails_every_owner(
     (message,) = mail.outbox
     assert sorted(message.to) == sorted([owner.email, second.email])
     assert "Account 2222" in message.body
-    rendered = Client().get(reverse("website:give")).content.decode()
+    rendered = Client().get(reverse("website:bank_details")).content.decode()
     assert "Account 2222" in rendered
 
 
@@ -150,7 +150,7 @@ def test_a_block_whose_page_has_not_rendered_since_is_kept_by_the_template(
 
 
 def test_staff_opening_the_page_stores_its_blocks_as_nobody(roles: None, editor: Any) -> None:
-    assert signed_in(editor).get(reverse("website:give")).status_code == 200
+    assert signed_in(editor).get(reverse("website:bank_details")).status_code == 200
     assert Block.objects.get(key="give.bank").role == "owner"
     assert not PendingChange.objects.exists()
 

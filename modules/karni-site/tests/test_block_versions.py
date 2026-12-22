@@ -38,7 +38,7 @@ def _fresh_cache() -> Any:
 
 @pytest.fixture
 def page(roles: None) -> dict[str, Block]:
-    assert Client().get(reverse("website:give")).status_code == 200
+    assert Client().get(reverse("website:bank_details")).status_code == 200
     return {block.key: block for block in Block.objects.filter(page="give")}
 
 
@@ -62,7 +62,7 @@ def test_the_editor_restores_an_earlier_text(page: dict[str, Block], editor: Any
     assert client.post(url).status_code == 302
     title.refresh_from_db()
     assert title.html == "First words"
-    assert "First words" in Client().get(reverse("website:give")).content.decode()
+    assert "First words" in Client().get(reverse("website:bank_details")).content.decode()
 
 
 def _owner_edit(client: Client, block: Block, text: str) -> None:
@@ -135,7 +135,7 @@ def test_preview_shows_the_unsaved_text_on_the_page_and_saves_nothing(
     assert shown["X-Robots-Tag"] == "noindex" and "no-store" in shown["Cache-Control"]
     title.refresh_from_db()
     assert title.html == before
-    assert "Words not saved yet" not in Client().get(reverse("website:give")).content.decode()
+    assert "Words not saved yet" not in Client().get(reverse("website:bank_details")).content.decode()
 
 
 def test_preview_cleans_the_text_as_a_save_would(page: dict[str, Block], editor: Any) -> None:

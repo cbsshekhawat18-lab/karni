@@ -48,6 +48,18 @@ Arguments (every one optional, each a string or a variable):
   texts above as their defaults. The client changes them in the admin's
   Page content.
 
+``{% karni_gift "donation" amounts="25,50,100" other_ways="website:ways" %}``
+is a gift form (:mod:`karni_site.gifts`): the same options, and the preset
+``amounts``, the chosen ``amount``, the ``symbol``, the ``frequencies`` shown
+(``"once: One-time | monthly: Monthly"``), the page of the
+``other_ways`` to give, the planner's texts (``frequency_label``,
+``amounts_label``, ``summary``, ``supporting``, ``frequency_summary``,
+``soon``, ``other_ways_label``... see :data:`karni_site.gifts.GIFT_MESSAGES`) and the
+class of each part of the planner (``frequency_class``,
+``frequency_button_class``, ``amounts_class``, ``amount_button_class``,
+``chosen_class``, ``group_label_class``, ``summary_class``,
+``summary_label_class``, ``summary_amount_class``, ``soon_class``).
+
 Override / escape hatch: the settings ``KARNI_SITE_FORM_CLASSES``,
 ``KARNI_SITE_FORM_PRESETS``, ``KARNI_SITE_FORM_MESSAGES``,
 ``KARNI_SITE_FORM_TEMPLATE`` and ``KARNI_SITE_FORM_SCRIPT``. The templates
@@ -67,8 +79,17 @@ from django.utils.safestring import SafeString, mark_safe
 from karni.errorcodes import docs_url
 
 from karni_site.forms import CLASS_KEYS, MESSAGE_KEYS, resolve_form
+from karni_site.gifts import GIFT_CLASS_KEYS, GIFT_MESSAGE_KEYS, resolve_gift
 
-__all__ = ["OPTIONS", "KarniFormNode", "do_karni_form", "register"]
+__all__ = [
+    "GIFT_OPTIONS",
+    "OPTIONS",
+    "KarniFormNode",
+    "KarniGiftNode",
+    "do_karni_form",
+    "do_karni_gift",
+    "register",
+]
 
 register = template.Library()
 
@@ -98,6 +119,20 @@ OPTIONS: Final[frozenset[str]] = frozenset(
 )
 
 
+#: Every argument ``{% karni_gift %}`` takes: the form's, and the planner's own.
+GIFT_OPTIONS: Final[frozenset[str]] = OPTIONS | frozenset(
+    {
+        "amounts",
+        "amount",
+        "symbol",
+        "other_ways",
+        "frequencies",
+        *GIFT_MESSAGE_KEYS,
+        *(f"{key}_class" for key in GIFT_CLASS_KEYS),
+    }
+)
+
+
 def _syntax_error(message: str) -> template.TemplateSyntaxError:
     return template.TemplateSyntaxError(f"{SYNTAX_CODE}: {message} See {docs_url(SYNTAX_CODE)}")
 
@@ -119,25 +154,50 @@ class KarniFormNode(Node):
         return mark_safe(form.render(request, options))  # noqa: S308 - rendered by a template
 
 
-@register.tag("karni_form")
-def do_karni_form(parser: Parser, token: Token) -> KarniFormNode:
-    """``{% karni_form "<name>" option="value" ... %}``."""
+class KarniGiftNode(KarniFormNode):
+    def render(self, context: Context) -> SafeString:
+        request = getattr(context, "request", None)
+        if request is None:
+            request = context.get("request")
+        name = str(self.name.resolve(context))
+        options: dict[str, Any] = {
+            key: value.resolve(context) for key, value in self.options.items()
+        }
+        form = resolve_gift(name)
+        return mark_safe(form.render(request, options))  # noqa: S308 - rendered by a template
+
+
+def _options(
+    parser: Parser, token: Token, tag: str, known: frozenset[str]
+) -> tuple[FilterExpression, dict[str, FilterExpression]]:
     bits = token.split_contents()
     if len(bits) < 2:
         raise _syntax_error(
-            '{% karni_form %} needs the form\'s name, for example {% karni_form "contact" %}.'
+            f"{{% {tag} %}} needs the form's name, for example {{% {tag} "
+            f'"{"donation" if tag == "karni_gift" else "contact"}" %}}.'
         )
     options: dict[str, FilterExpression] = {}
     for bit in bits[2:]:
         match = kwarg_re.match(bit)
         key = match.group(1) if match else None
-        if not key or key not in OPTIONS:
-            known = ", ".join(sorted(OPTIONS))
+        if not key or key not in known:
             raise _syntax_error(
-                f'{{% karni_form %}} does not take {bit!r}. Write option="value" with one of: '
-                f"{known}."
+                f'{{% {tag} %}} does not take {bit!r}. Write option="value" with one of: '
+                f"{', '.join(sorted(known))}."
             )
         if key in options:
-            raise _syntax_error(f"{{% karni_form %}} got {key} twice.")
+            raise _syntax_error(f"{{% {tag} %}} got {key} twice.")
         options[key] = parser.compile_filter(match.group(2))
-    return KarniFormNode(parser.compile_filter(bits[1]), options)
+    return parser.compile_filter(bits[1]), options
+
+
+@register.tag("karni_form")
+def do_karni_form(parser: Parser, token: Token) -> KarniFormNode:
+    """``{% karni_form "<name>" option="value" ... %}``."""
+    return KarniFormNode(*_options(parser, token, "karni_form", OPTIONS))
+
+
+@register.tag("karni_gift")
+def do_karni_gift(parser: Parser, token: Token) -> KarniGiftNode:
+    """``{% karni_gift "<name>" option="value" ... %}``: a gift form (:mod:`karni_site.gifts`)."""
+    return KarniGiftNode(*_options(parser, token, "karni_gift", GIFT_OPTIONS))

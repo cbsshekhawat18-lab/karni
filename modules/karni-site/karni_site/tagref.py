@@ -107,6 +107,13 @@ TAGS: Final[tuple[Tag, ...]] = (
         "the-tag",
     ),
     Tag(
+        "karni_gift",
+        "tag",
+        '{% karni_gift "donation" amounts="25,50,100,250" amount="100" other_ways="website:other_ways" %}',
+        "A gift form, a public form whose model holds an amount and a frequency: the frequency as buttons, the preset amounts as buttons beside the visitor's own amount, the other fields as {% karni_form %} renders them and a summary of the gift. Sent, the gift is saved through the viewset, then a checkout of karni-payments opens for its amount (every month for a monthly gift) and the visitor goes to the provider's page. Until a payment can be taken (no payment key or provider SDK yet) it renders the coming-soon text and a link to other_ways instead. Every {% karni_form %} option applies, with a class for each part of the planner (frequency_class, amounts_class, chosen_class, summary_class...).",
+        "gift-forms",
+    ),
+    Tag(
         "csp_hash",
         "tag",
         "<script>{% csp_hash %}...{% endcsp_hash %}</script>",

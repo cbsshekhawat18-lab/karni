@@ -72,6 +72,13 @@
           },
           "type": "array"
         },
+        "urls": {
+          "description": "The Django URL includes of its own site pages, which the first karni build places in config/urls.py.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
         "version": {
           "anyOf": [
             {
@@ -136,6 +143,7 @@
         "source",
         "files",
         "routes",
+        "urls",
         "version",
         "requires",
         "conflicts",

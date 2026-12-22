@@ -1,0 +1,2 @@
+{% if gift.renewal %}Your monthly gift receipt{% else %}Thank you for
+your gift{% endif %} {% if organization.name %}to {{ organization.name }}{% endif %}
