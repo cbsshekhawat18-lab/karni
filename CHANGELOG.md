@@ -393,6 +393,13 @@ apply codemods and list the manual steps. This file is the human summary.
   A menu is named from its navigation's `aria-label` or `id` (`main`, `giving`), not
   `header-2`. A menu the last import named keeps its name, so the client's changes
   to it stay.
+- **Fixed: two wrong guesses of `karni import design --editable`.** A text with a
+  number and words beside the email link ("Effective December 6, 2026") became the
+  site's address. An address now needs a street and its number, a flat or box number,
+  or a postcode, and a date is never one. Pages the content map put in one model
+  from the top of the design shared block keys under that model's name
+  (`way.main.…`). A key now starts with its page's name, and only a model's detail
+  pages in one folder share keys under the model's name.
 
 ## 0.7.0 (2026-11-26)
 

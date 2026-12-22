@@ -186,7 +186,10 @@ client edits the rows in the admin. A block over the same text would be a
 copy that the page never shows. The rest of each page (its headings, its
 own text) stays a block, and the copy a model's detail pages share has one
 key on all of them, which starts with the model's name (`course.`), so the
-one template that replaces them keeps it. The record remembers the
+one template that replaces them keeps it. That holds for detail pages in one
+folder (`courses/pottery.html`, `courses/drawing.html`). Pages the map puts
+in one model from anywhere else keep their own names as their keys' prefix
+(`involved.main.…`), never a model's name the client never sees. The record remembers the
 map. Delete a source from the map and import again, and its markup is
 editable again.
 
@@ -415,8 +418,10 @@ What the import marks:
   profile take their addresses from `site`.
 - the business's address becomes `site.address`, seeded with the design's
   text: an `<address>` of text and line breaks, or a block that reads like a
-  postal address (a number, two to six parts parted by commas or line
-  breaks) beside the phone, email or map link or shown on another page too.
+  postal address (two to six parts parted by commas or line breaks, with a
+  street and its number, a flat or box number, or a postcode) beside the
+  phone, email or map link or shown on another page too. A date
+  (`Effective December 6, 2026`) is never an address.
   A block with line breaks renders `{{ site.address|linebreaksbr }}`, one
   with commas `{{ site.address_lines|join:", " }}`, so each place keeps its
   look and the client enters the address once. Places that show different

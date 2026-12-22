@@ -349,9 +349,7 @@ class Editable:
         self.detail_rows: dict[str, tuple[str, str]] = dict(detail_rows or {})
         #: Page path → the key prefix of a model's detail pages (``course``), which
         #: share their blocks' keys (:func:`karni_cli.design.regions.detail_pages`).
-        self.shared: dict[str, str] = {
-            page: key_part(model, "page") for page, model in (shared or {}).items()
-        }
+        self.shared: dict[str, str] = _detail_families(shared or {})
         #: Page path → starts of the elements a content map reads into rows
         #: (:mod:`karni_cli.design.regions`): rendered from the rows, so never a block.
         self.rows: dict[str, set[int]] = {page: set(s) for page, s in (rows or {}).items()}
@@ -1812,6 +1810,24 @@ def _label_words(value: str) -> str:
     return "-".join(kept)[:40].strip("-")
 
 
+def _detail_families(pages: Mapping[str, str]) -> dict[str, str]:
+    """Page path → its model's key prefix, for the detail pages that share one folder.
+
+    A model's detail pages in one folder (``courses/pottery.html``,
+    ``courses/drawing.html``) share their blocks' keys under the model's name. Pages
+    the map names elsewhere (two pages at the top) keep their own names: a key's
+    prefix is a page the client knows, never a name only the map has.
+    """
+    folders: dict[str, set[str]] = {}
+    for page, model in pages.items():
+        folders.setdefault(model, set()).add(posixpath.dirname(page))
+    return {
+        page: key_part(model, "page")
+        for page, model in pages.items()
+        if len(folders[model]) == 1 and "" not in folders[model]
+    }
+
+
 def _inside(node: Node, tag: str) -> bool:
     parent = node.parent
     while parent is not None:
@@ -1849,6 +1865,33 @@ def _same_number(shown: str, number: str) -> bool:
 _NEWLINE: Final = "\\n"
 #: An address part: a few words with a letter, at most 60 characters.
 _ADDRESS_PART = re.compile(r"^[^\W_][\w\s.'#/&-]{1,59}$")
+_MONTHS: Final = (
+    "january|february|march|april|may|june|july|august|september|october|november|december"
+    "|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec"
+)
+#: A date (``December 6``, ``6 December``) or a part that is a year alone.
+_DATE: Final = re.compile(
+    rf"\b(?:{_MONTHS})\.?\s+\d{{1,2}}(?:st|nd|rd|th)?\b"
+    rf"|\b\d{{1,2}}(?:st|nd|rd|th)?\s+(?:of\s+)?(?:{_MONTHS})\b|^(?:1[89]|20)\d\d$",
+    re.IGNORECASE,
+)
+#: A street: a house number before a name (``12 Harbour Street``, ``221B Baker``), a
+#: street word with a number (``Rue de Rivoli 10``, ``Calle Mayor 5``), or a box,
+#: flat or unit.
+_STREET: Final = re.compile(
+    r"^\d+[A-Za-z]?,?\s+[^\W\d_]{2,}"
+    r"|\b(?:street|st|road|rd|avenue|ave|lane|ln|drive|dr|way|boulevard|blvd|court|ct|place"
+    r"|square|sq|terrace|close|crescent|highway|hwy|parkway|row|walk|marg|nagar|rue|calle|via"
+    r"|strasse|straße|str|weg|gasse|plaza|plein|carrer|rua|ulica|avenida)\b.*\d"
+    r"|\b(?:p\.?\s?o\.?\s+box|box|suite|unit|flat|apt|apartment|floor)\s+\d",
+    re.IGNORECASE,
+)
+#: A postcode: US (``78701``, ``78701-1234``), UK (``NW1 6XE``), Canadian (``K1A 0B1``),
+#: or four to six digits beside a place name (``75001 Paris``, ``Pune 411001``).
+_POSTCODE: Final = re.compile(
+    r"\b\d{5}(?:-\d{4})?\b|\b[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}\b|\b[A-Z]\d[A-Z]\s?\d[A-Z]\d\b"
+    r"|^\d{4,6}\s+[^\W\d_]{2,}|[^\W\d_]{2,}\s+\d{3}\s?\d{3}$|[^\W\d_]{2,}\s+\d{4,6}$"
+)
 #: Elements an address is written in.
 _ADDRESS_TAGS: Final = frozenset({"address", "p", "div", "span", "li", "dd", "td", "small"})
 
@@ -1903,6 +1946,10 @@ def _address_parts(node: Node, source: str) -> list[str] | None:
         return None  # a sentence
     if not all(_ADDRESS_PART.match(part) for part in parts):
         return None
+    if any(_DATE.search(part) for part in parts):
+        return None  # "Effective December 6, 2026": a date, never an address
+    if not any(_STREET.search(part) or _POSTCODE.search(part) for part in parts):
+        return None  # a number and words, but no street and no postcode
     return parts
 
 
