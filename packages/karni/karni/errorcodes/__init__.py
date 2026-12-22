@@ -1034,6 +1034,55 @@ CODES: Final[tuple[ErrorCode, ...]] = (
         "Set KARNI_EMAIL_OTP = True (or KARNI_EMAIL_OTP=True in the environment) to offer "
         "sign-in with a code, or sign in with login/.",
     ),
+    # E237-E238, W237-W238 sign-in safety (karni.accounts.signin, karni.admin.signin)
+    _e(
+        "E237",
+        "The account is locked after too many wrong passwords",
+        "api",
+        "karni.accounts.signin.LockoutModelBackend; karni.accounts.api.views.LoginView",
+        "KARNI_SIGNIN_LOCKOUT_ATTEMPTS wrong passwords for one sign-in name inside "
+        "KARNI_SIGNIN_LOCKOUT_MINUTES lock it for that many minutes. While it is locked even "
+        "the right password is refused (403 with retry_after, and the admin's sign-in page "
+        "says so). A name without an account locks the same way, so the answer tells nobody "
+        "whether an account exists.",
+        "Wait the minutes the answer names, or reset the password by email (the admin's "
+        "'Forgotten your password?' or POST password/reset/): a new password opens the lock. "
+        "In code, karni.accounts.signin.unlock(email) opens it.",
+    ),
+    _e(
+        "E238",
+        "The role needs two-factor sign-in, and it is not set up",
+        "api",
+        "karni.accounts.signin.setup_refusal (login/, social/<provider>/, otp/verify/)",
+        "The user holds a role in KARNI_2FA_REQUIRED_ROLES and has no confirmed TOTP device, "
+        "so the API gives no session or token (403). The admin instead sends the user to "
+        "its two-factor setup page.",
+        "Sign in to the admin once and set up the authenticator app there, then sign in "
+        "again. Or take the role off KARNI_2FA_REQUIRED_ROLES.",
+    ),
+    _e(
+        "W237",
+        "Roles need two-factor sign-in, but two-factor sign-in is off",
+        "warning",
+        "karni.checks.check_signin_safety",
+        "With DEBUG off, KARNI_2FA_REQUIRED_ROLES names roles, but KARNI_2FA is False, so "
+        "there is no code to ask for and the holders of these roles sign in with a password "
+        "only. A site project names the owner role.",
+        "Install karni[2fa] and set KARNI_2FA=True (a site project turns it on in "
+        "production), or empty KARNI_2FA_REQUIRED_ROLES.",
+    ),
+    _e(
+        "W238",
+        "Sign-in lock-out is on, but no backend enforces it",
+        "warning",
+        "karni.checks.check_signin_safety",
+        "The project sets AUTHENTICATION_BACKENDS itself and none of them is "
+        "karni.accounts.signin.LockoutModelBackend, so wrong passwords are counted and no "
+        "sign-in name is ever locked.",
+        "Put 'karni.accounts.signin.LockoutModelBackend' first in AUTHENTICATION_BACKENDS in "
+        "place of Django's ModelBackend (subclass it to combine it with a backend of your "
+        "own), or set KARNI_SIGNIN_LOCKOUT_ATTEMPTS = 0 to turn lock-out off.",
+    ),
     # E245-E249 terms acceptance (karni.accounts.terms)
     _e(
         "E245",

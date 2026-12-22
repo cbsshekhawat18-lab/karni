@@ -69,6 +69,21 @@ def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return root
 
 
+def test_on_a_site_the_owner_and_viewer_read_the_staff_fields(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """karni-site declares owner (everything) and viewer (reads the inbox): both see status."""
+    monkeypatch.setenv("KARNI_TEMPLATES", str(TEMPLATE))
+    made = CliRunner().invoke(
+        app, ["new", "Form Site", "--kind", "site", "--no-staff-app", "-o", str(tmp_path)]
+    )
+    assert made.exit_code == 0, made.output
+    monkeypatch.chdir(tmp_path / "form_site")
+    ok("make", "form", *NEWSLETTER)
+    models = next((tmp_path / "form_site").glob("*/models.py")).read_text()
+    assert '"status": ("staff", "owner", "viewer")' in models
+
+
 # what it writes
 
 

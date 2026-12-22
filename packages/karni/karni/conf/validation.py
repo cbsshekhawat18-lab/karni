@@ -198,6 +198,10 @@ class KarniSettingsModel(BaseModel):
     KARNI_EMAIL_OTP_LENGTH: Any = 6
     KARNI_EMAIL_OTP_MAX_ATTEMPTS: Any = 5
     KARNI_EMAIL_OTP_SIGNUP: Any = None
+    KARNI_SIGNIN_LOCKOUT_ATTEMPTS: Any = 5
+    KARNI_SIGNIN_LOCKOUT_MINUTES: Any = 15
+    KARNI_2FA_REQUIRED_ROLES: Any = Field(default_factory=list)
+    KARNI_ADMIN_PASSWORD_RESET: bool = True
     KARNI_TERMS: Any = None
     KARNI_USER_GRANTS: Any = False
     KARNI_NAVIGATION: Any = None
@@ -227,6 +231,7 @@ class KarniSettingsModel(BaseModel):
         errors.extend(self._check_accounts())
         errors.extend(self._check_social_token())
         errors.extend(self._check_email_otp())
+        errors.extend(self._check_signin())
         errors.extend(self._check_terms())
         errors.extend(self._check_user_grants())
         errors.extend(self._check_navigation())
@@ -601,6 +606,33 @@ class KarniSettingsModel(BaseModel):
             errors.append(
                 f"KARNI_EMAIL_OTP_SIGNUP = {signup!r} must be 'open', 'approval', 'existing' or "
                 "None (None follows KARNI_ACCOUNTS_REGISTRATION)"
+            )
+        return errors
+
+    def _check_signin(self) -> list[str]:
+        """Sign-in safety: the lock-out numbers and the roles that need 2FA."""
+        from karni.accounts.signin import ATTEMPTS_RANGE, MINUTES_RANGE
+
+        errors: list[str] = []
+        for name, (low, high), what in (
+            ("KARNI_SIGNIN_LOCKOUT_ATTEMPTS", ATTEMPTS_RANGE, "wrong passwords that lock, 0 off"),
+            ("KARNI_SIGNIN_LOCKOUT_MINUTES", MINUTES_RANGE, "minutes a lock lasts"),
+        ):
+            value = getattr(self, name)
+            if not (
+                isinstance(value, int) and not isinstance(value, bool) and low <= value <= high
+            ):
+                errors.append(
+                    f"{name} = {value!r} must be an integer from {low} to {high} ({what})"
+                )
+        roles = self.KARNI_2FA_REQUIRED_ROLES
+        if not (
+            isinstance(roles, (list, tuple))
+            and all(isinstance(role, str) and role for role in roles)
+        ):
+            errors.append(
+                f"KARNI_2FA_REQUIRED_ROLES = {roles!r} must be a list of role names, "
+                'such as ["owner"]'
             )
         return errors
 

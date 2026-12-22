@@ -249,6 +249,21 @@ def _admin_meta(specs: list[FieldSpec], line: int) -> list[str]:
     return lines
 
 
+#: The roles karni-site declares for a site that read a form's staff-only fields too:
+#: the owner (everything) and the viewer (reads the inbox).
+SITE_READERS = ("owner", "viewer")
+
+
+def site_readers(ws: Workspace, role: str) -> tuple[str, ...]:
+    """Who reads the inbox's status and notes: ``role``, and on a site the owner and viewer."""
+    from karni_cli.kinds import project_kind
+
+    kind = project_kind(ws.root)
+    if kind is None or not kind.site:
+        return (role,)
+    return tuple(dict.fromkeys((role, *SITE_READERS)))
+
+
 def plan_model(
     ws: Workspace, app: App, model: str, name: str, specs: list[FieldSpec], states: str, role: str
 ) -> None:
@@ -271,7 +286,8 @@ def plan_model(
         f"class {model}(BaseModel):",
         docstring(
             f"What a visitor sends with {{% karni_form {pystr(name)} %}} on the public site. "
-            f"Visitors fill the fields above {STATUS}. Only role {role!r} reads them.",
+            f"Visitors fill the fields above {STATUS}. Only role {role!r} reads them"
+            + (" (and the site's owner and viewer)." if site_readers(ws, role) != (role,) else "."),
             "    ",
             line,
         ),
@@ -306,7 +322,10 @@ def plan_model(
             ),
         ]
         imports.append(Import("karni.fields", "SearchField"))
-    roles = "(" + pystr(role) + ",)"
+    readers = site_readers(ws, role)
+    roles = (
+        "(" + ", ".join(pystr(slug) for slug in readers) + ("," if len(readers) == 1 else "") + ")"
+    )
     head = "        field_roles: ClassVar[dict[str, tuple[str, ...]]] = "
     entries = [f"{pystr(STATUS)}: {roles}", f"{pystr(NOTES)}: {roles}"]
     rule = head + "{" + ", ".join(entries) + "}"

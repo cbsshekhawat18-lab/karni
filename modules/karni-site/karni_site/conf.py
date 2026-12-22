@@ -186,6 +186,20 @@ DEFAULTS: dict[str, Any] = {
     # KARNI_ROLES. An entry the role cannot grant is left out and karni check names it
     # (SITE026). A role of the same slug in KARNI_ROLES still replaces the whole role.
     "KARNI_SITE_EDITOR_GRANTS": {},
+    # The slug of the owner role this module declares (karni.roles): every model and
+    # action, the only role that changes a {% editable "key" role="owner" %} block,
+    # and the one that decides its pending changes. None declares none. A role of the
+    # same slug in KARNI_ROLES replaces it.
+    "KARNI_SITE_OWNER_ROLE": "owner",
+    # The slug of the viewer role this module declares: it reads the inbox (the rows of
+    # every model a public form creates) and exports it, and changes nothing. None
+    # declares none. A role of the same slug in KARNI_ROLES replaces it.
+    "KARNI_SITE_VIEWER_ROLE": "viewer",
+    # Who confirms a change to a block only a role may change ({% editable "key"
+    # role="owner" %}), through karni-approvals: "maker" (the person who made it types
+    # their password again, or another holder of the role approves it) or "checker"
+    # (another holder of the role must approve it). Read when the models load.
+    "KARNI_SITE_OWNER_CONFIRM": env("KARNI_SITE_OWNER_CONFIRM", default="maker"),
 }
 
 

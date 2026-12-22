@@ -458,6 +458,41 @@ apply codemods and list the manual steps. This file is the human summary.
   `karni_site.0003`), *Compare with the design* shows both texts and the words that differ
   and takes the design's text or keeps the page's, and `karni check` counts such blocks
   (`SITE045`).
+- **Added: a site's roles are owner, editor and viewer, and a block can be kept for
+  one** (site report 5, item 3). karni-site declares `owner` (everything) and `viewer`
+  (reads the inbox and exports it) beside `editor` (`KARNI_SITE_OWNER_ROLE`,
+  `KARNI_SITE_VIEWER_ROLE`). `{% editable "give.bank" role="owner" %}` (and
+  `{% editable_image %}`) keeps a block for that role: everyone else sees it read-only
+  and a save by them is refused (`SITE060`). An owner's change waits for a
+  confirmation through karni-approvals: the admin opens a page where the owner types
+  their password again, or another owner approves it, and every owner is emailed
+  (`KARNI_SITE_OWNER_CONFIRM`). `karni check` adds `SITE061` to `SITE064`, and
+  `karni make form` on a site lets the owner and viewer read the inbox's status and
+  notes. karni-approvals gains `approval_when`, `approver_roles` as a method of the
+  row, `approval_confirm = "maker"`, `services.confirm` and `withdraw` (`APR008`),
+  `PendingChange.roles` (migration 0003) and `KARNI_APPROVALS_NOTIFY_APPLIED`.
+  `KarniWriteDeferred` takes `admin_view`, the admin page that opens next.
+- **Added: sign-in safety** (site report 5, item 3). Five wrong passwords for one
+  sign-in name in 15 minutes lock it for 15 minutes, even for the right password
+  (`KARNI_SIGNIN_LOCKOUT_ATTEMPTS`, `KARNI_SIGNIN_LOCKOUT_MINUTES`): the admin's sign-in
+  page says so and `login/` answers 403 `E237`. A password reset by email opens the
+  lock. `karni_settings()` now sets `AUTHENTICATION_BACKENDS` to
+  `karni.accounts.signin.LockoutModelBackend` (Django's `ModelBackend` with the check),
+  unless the project sets it, and `karni.W238` says when no backend enforces the lock.
+  `KARNI_2FA_REQUIRED_ROLES` names roles that must use TOTP: the admin sends them to a
+  setup page with a QR code, the API refuses them with `E238` until they have, and
+  `karni.W237` warns in production while `KARNI_2FA` is off. A site project names the
+  owner role, and karni-site depends on `karni[2fa]`, which adds `segno`. The admin now
+  asks for the TOTP code after the password (before, only the API did), and has
+  "Forgotten your password?" pages that email a link
+  (`KARNI_ADMIN_PASSWORD_RESET`). `request_password_reset` takes `link=`.
+- **Added: restore this version, and a preview of a block's unsaved change** (site
+  report 5, item 3). The History tab of every audited model offers *Restore this
+  version* on each older version: it shows what would change, then restores with one
+  ordinary save, so the history records it and approvals and role rules apply as to any
+  edit (`karni.audit.versions`, `restorable_fields`). In karni-site a text block's form
+  has *Preview on the page*, which renders the page that shows the block with the
+  unsaved text, as a visitor sees it, and saves nothing (`karni_site.preview`).
 
 ## 0.7.0 (2026-11-26)
 

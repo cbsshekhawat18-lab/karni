@@ -22,7 +22,8 @@ APPOINTMENT_RECIPIENTS = ["desk@example.com", "doctor@example.com"]
 
 karni_settings(globals(), env_name="dev")
 
-INSTALLED_APPS += ["karni_site", "tests.testapp", "tests.formapp"]  # type: ignore[name-defined]  # noqa: F821
+# karni-approvals: a change to a block a template keeps for a role waits for a confirmation.
+INSTALLED_APPS += ["karni_site", "karni_approvals", "tests.testapp", "tests.formapp"]  # type: ignore[name-defined]  # noqa: F821
 MIDDLEWARE += ["karni_site.middleware.RedirectMiddleware"]  # type: ignore[name-defined]  # noqa: F821
 TEMPLATES[0]["DIRS"] = [Path(__file__).resolve().parent / "templates"]  # type: ignore[name-defined]  # noqa: F821
 TEMPLATES[0]["OPTIONS"]["context_processors"] += ["karni_site.context_processors.site"]  # type: ignore[name-defined]  # noqa: F821

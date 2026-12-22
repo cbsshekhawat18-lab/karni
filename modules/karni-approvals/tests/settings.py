@@ -47,6 +47,16 @@ KARNI_ROLES = {
             "karni_approvals.pendingchange:reject": "all",
         },
     },
+    # Holders of a Payee row's role decide (or, the maker, confirm) its changes.
+    "owner": {
+        "name": "Owner",
+        "grants": {
+            "testapp.payee:*": "all",
+            "karni_approvals.pendingchange:view": "all",
+            "karni_approvals.pendingchange:approve": "all",
+            "karni_approvals.pendingchange:reject": "all",
+        },
+    },
     "branch_checker": {
         "name": "Branch checker",
         "grants": {

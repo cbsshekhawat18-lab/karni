@@ -116,6 +116,8 @@ marks = [
     "packages/karni/karni/admin/derive.py::simple_options",
     "packages/karni-cli/karni_cli/generators/plain.py",
 ]
+
+[[feature]]
 name = "Content review in a document"
 docs = ["docs/public-site.md#review-the-copy-in-a-document-experimental"]
 marks = ["modules/karni-site/karni_site/review/__init__.py"]
@@ -267,17 +269,53 @@ marks = [
     "packages/karni-cli/karni_cli/design/confidence.py",
     "packages/karni-cli/karni_cli/design/choices.py",
 ]
+
+[[feature]]
 name = "The design folder"
 docs = ["docs/public-site.md#the-design-folder"]
 marks = ["packages/karni-cli/karni_cli/design/folder.py"]
+
+[[feature]]
 name = "Short output: karni --quiet and --json"
 docs = ["docs/agents.md#short-output-quiet-and-json"]
 marks = ["packages/karni-cli/karni_cli/output.py"]
+
+[[feature]]
 name = "The simple admin"
 docs = ["docs/admin.md#the-simple-admin"]
 marks = [
     "packages/karni/karni/admin/simple.py",
     "packages/karni-cli/karni_cli/commands/admin_simple.py",
+]
+
+[[feature]]
+name = "Owner, editor and viewer"
+docs = [
+    "docs/public-site.md#owner-editor-and-viewer",
+    "modules/karni-approvals/README.md#some-rows-and-a-team-of-one",
+]
+marks = [
+    "modules/karni-site/karni_site/guard.py",
+    "modules/karni-approvals/karni_approvals/services.py::confirm",
+]
+
+[[feature]]
+name = "Sign-in safety"
+docs = ["docs/accounts.md#sign-in-safety"]
+marks = [
+    "packages/karni/karni/accounts/signin.py",
+    "packages/karni/karni/admin/signin.py",
+]
+
+[[feature]]
+name = "Restore this version"
+docs = [
+    "docs/change-history.md#restore-this-version",
+    "docs/public-site.md#versions-and-preview",
+]
+marks = [
+    "packages/karni/karni/audit/versions.py",
+    "modules/karni-site/karni_site/preview.py",
 ]
 
 [[allow]]

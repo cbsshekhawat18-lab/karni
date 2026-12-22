@@ -281,6 +281,13 @@ class Block(BaseModel):
     )
     default_alt = models.CharField(max_length=300, blank=True, editable=False)
     default_src = models.CharField(max_length=500, blank=True, editable=False)
+    role = models.CharField(
+        _("only for"),
+        max_length=150,
+        blank=True,
+        editable=False,
+        help_text=_("The role a template keeps this block for: only its holders change it."),
+    )
 
     class Meta(BaseModel.Meta):
         ordering: ClassVar[list[str]] = ["page", "position", "key"]
@@ -290,6 +297,13 @@ class Block(BaseModel):
 
     class Karni:
         audit = ["html", "image", "alt"]
+        # A block a template keeps for a role ({% editable "key" role="owner" %}): with
+        # karni-approvals installed, its change waits for a confirmation, and every
+        # holder of the role hears about it (karni_site.guard). Without it these are unread.
+        requires_approval = ["html", "image", "alt"]
+        approval_when = "kept_for_role"
+        approver_roles = "approver_roles"
+        approval_confirm = conf.get("KARNI_SITE_OWNER_CONFIRM")
 
     def __str__(self) -> str:
         return self.key
@@ -297,6 +311,25 @@ class Block(BaseModel):
     @staticmethod
     def page_of(key: str) -> str:
         return key.split(".", 1)[0]
+
+    def kept_for_role(self, action: str) -> bool:
+        """Whether a change of this block waits for a confirmation: a role keeps it.
+
+        karni-approvals asks it first, whatever order the ``pre_write`` receivers run
+        in, so it refuses a person without the role here too (``SITE060``): their
+        change must be refused, never proposed.
+        """
+        from karni_site import guard
+
+        guard.refuse(type(self), self, action)
+        return action == "update" and bool(guard.kept_for(self))
+
+    def approver_roles(self) -> list[str]:
+        """Who confirms a change of it: the holders of the role the template names."""
+        from karni_site import guard
+
+        role = guard.kept_for(self)
+        return [role] if role else []
 
     @property
     def design_has_newer_text(self) -> bool:

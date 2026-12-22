@@ -47,7 +47,7 @@ from django.db import models
 from django.db.models import Q
 from django.forms import ModelForm
 from django.http import HttpRequest, HttpResponseRedirect
-from django.urls import reverse
+from django.urls import NoReverseMatch, reverse
 from django.utils.html import format_html, format_html_join
 from django.utils.module_loading import import_string
 from django.utils.translation import gettext as _
@@ -864,12 +864,131 @@ class KarniAdminMixin(admin.ModelAdmin):
             obj = self.get_object(request, object_id)
             entries: list[Any] = []
             if obj is not None:
-                for entry in history_for(obj)[:200]:
+                may_restore = self.has_change_permission(request, obj)
+                for index, entry in enumerate(history_for(obj)[:200]):
                     entry.visible = entry.visible_diff(request.user)
+                    entry.restore_url = (
+                        self._restore_url(obj, entry)
+                        if may_restore and index > 0 and entry.action != "delete"
+                        else ""
+                    )
                     entries.append(entry)
             context["karni_change_logs"] = entries
             self.object_history_template = "karni_admin/object_history.html"
         return super().history_view(request, object_id, context)
+
+    # -- restore this version (karni.audit.versions) ----------------------------
+
+    restore_version_template: str = "karni_admin/restore_version.html"
+
+    def get_urls(self) -> Any:
+        """The model's URLs, plus *Restore this version* for an audited model."""
+        from django.urls import path
+
+        from karni.audit.services import audited
+
+        urls = list(super().get_urls())
+        if not audited(self.model):
+            return urls
+        opts = self.model._meta
+        restore = path(
+            "<path:object_id>/history/<int:entry_id>/",
+            self.admin_site.admin_view(self.restore_version_view),
+            name=f"{opts.app_label}_{opts.model_name}_restore_version",
+        )
+        return [restore, *urls]
+
+    def _restore_url(self, obj: models.Model, entry: Any) -> str:
+        opts = self.model._meta
+        return reverse(
+            f"{self.admin_site.name}:{opts.app_label}_{opts.model_name}_restore_version",
+            args=[quote(obj.pk), entry.pk],
+        )
+
+    def restorable_fields(self, request: HttpRequest, obj: models.Model) -> list[str]:
+        """The fields *Restore this version* may write for this user.
+
+        The audited fields the user sees (``Karni.field_roles``) and may edit
+        here: not read-only in this admin, editable on the model.
+        Override it to restore fewer or more.
+        """
+        from karni.accounts.visibility import hidden_fields
+        from karni.audit.capture import audited_fields
+
+        hidden = hidden_fields(self.model, request.user)
+        readonly = set(self.get_readonly_fields(request, obj))
+        names: list[str] = []
+        for name in audited_fields(self.model) or ():
+            field = self.model._meta.get_field(name)
+            if name in hidden or name in readonly or not getattr(field, "editable", False):
+                continue
+            names.append(name)
+        return names
+
+    def restore_version_view(self, request: HttpRequest, object_id: str, entry_id: int) -> Any:
+        """*Restore this version*: GET shows what would change, POST restores it.
+
+        The restore is one ordinary save (:func:`karni.audit.versions.restore`):
+        a ``pre_write`` receiver may refuse it or hold it for approval, as for
+        any change made in the form.
+        """
+        from django.core.exceptions import PermissionDenied
+        from django.http import Http404
+        from django.template.response import TemplateResponse
+
+        from karni.audit.models import ChangeLog
+        from karni.audit.versions import changes_to_restore, restore
+
+        obj = self.get_object(request, object_id)
+        if obj is None:
+            raise Http404
+        if not self.has_change_permission(request, obj):
+            raise PermissionDenied
+        entry = ChangeLog.objects.for_object(obj).filter(pk=entry_id).first()
+        if entry is None:
+            raise Http404
+        opts = self.model._meta
+        change_url = reverse(
+            f"{self.admin_site.name}:{opts.app_label}_{opts.model_name}_change",
+            args=[quote(obj.pk)],
+        )
+        history_url = reverse(
+            f"{self.admin_site.name}:{opts.app_label}_{opts.model_name}_history",
+            args=[quote(obj.pk)],
+        )
+        fields = self.restorable_fields(request, obj)
+        if request.method == "POST":
+            try:
+                changed = restore(obj, entry, fields)
+            except KarniWriteDeferred as exc:
+                self._defer(request, exc)
+                return self._deferred_redirect(request)
+            except PermissionDenied as exc:
+                self.message_user(request, str(exc), messages.ERROR)
+                return HttpResponseRedirect(history_url)
+            if changed:
+                self.log_change(request, obj, [{"changed": {"fields": changed}}])
+                self.message_user(request, _("The version is restored."), messages.SUCCESS)
+            else:
+                self.message_user(request, _("Nothing differed from that version."), messages.INFO)
+            return HttpResponseRedirect(change_url)
+        rows = [
+            (str(opts.get_field(name).verbose_name).capitalize(), now, then)
+            for name, (now, then) in changes_to_restore(obj, entry, fields).items()
+        ]
+        context = {
+            **self.admin_site.each_context(request),
+            "title": _("Restore this version"),
+            "opts": opts,
+            "object": obj,
+            "original": obj,
+            "entry": entry,
+            "rows": rows,
+            "change_url": change_url,
+            "history_url": history_url,
+        }
+        request.current_app = self.admin_site.name
+        return TemplateResponse(request, self.restore_version_template, context)
 
     def formfield_for_manytomany(
         self, db_field: models.ManyToManyField, request: HttpRequest, **kwargs: Any
@@ -974,6 +1093,13 @@ class KarniAdminMixin(admin.ModelAdmin):
         if exc is None:
             return None
         self.message_user(request, str(exc), messages.INFO)
+        if exc.admin_view:  # the receiver's own page: where the person finishes the change
+            try:
+                return HttpResponseRedirect(
+                    reverse(f"{self.admin_site.name}:{exc.admin_view}", args=exc.admin_args)
+                )
+            except NoReverseMatch:
+                pass
         opts = self.model._meta
         return HttpResponseRedirect(
             reverse(f"{self.admin_site.name}:{opts.app_label}_{opts.model_name}_changelist")

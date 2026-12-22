@@ -66,6 +66,12 @@ KARNI_ROLES = {"staff": KARNI_ROLES["staff"]}  # noqa: F821
 # group. Write groups of your own (docs/admin.md, "The side menu"), or set
 # None for the list of every app.
 KARNI_ADMIN_MENU = KARNI_SITE_ADMIN_MENU  # noqa: F821
+# Owners (karni-site's role for giving and bank details) sign in with a code
+# from an authenticator app once KARNI_2FA=True is in .env, which production
+# needs: with DEBUG off and KARNI_2FA off, karni.W237 says so at every start.
+KARNI_2FA_REQUIRED_ROLES = env.list(  # noqa: F821
+    "KARNI_2FA_REQUIRED_ROLES", default=["owner"]
+)
 {%- endif %}
 {%- if cookiecutter.staff_app == "no" %}
 

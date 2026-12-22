@@ -60,6 +60,13 @@ TWOFA_APPS: tuple[str, ...] = ("django_otp", "django_otp.plugins.otp_totp")
 ALLAUTH_MIDDLEWARE = "allauth.account.middleware.AccountMiddleware"
 """Middleware appended when ``KARNI_SOCIAL_AUTH`` is enabled."""
 
+MODEL_BACKEND = "karni.accounts.signin.LockoutModelBackend"
+"""The default ``AUTHENTICATION_BACKENDS`` entry: Django's ``ModelBackend``
+with the sign-in lock-out (:mod:`karni.accounts.signin`)."""
+
+ALLAUTH_BACKEND = "allauth.account.auth_backends.AuthenticationBackend"
+"""Backend appended after :data:`MODEL_BACKEND` when ``KARNI_SOCIAL_AUTH`` is enabled."""
+
 OTP_MIDDLEWARE = "django_otp.middleware.OTPMiddleware"
 """Middleware inserted after ``AuthenticationMiddleware`` when ``KARNI_2FA``
 is enabled in session auth mode (JWT mode never installs it)."""
@@ -318,6 +325,9 @@ BASE: dict[str, Any] = {
     # Swap path: subclass karni.accounts.models.AbstractKarniUser in your app
     # and set AUTH_USER_MODEL = "myapp.User" BEFORE the first migrate.
     "AUTH_USER_MODEL": "karni_accounts.User",
+    # Django's ModelBackend with the sign-in lock-out (karni.accounts.signin).
+    # Social auth appends allauth's backend after it.
+    "AUTHENTICATION_BACKENDS": [MODEL_BACKEND],
     "KARNI_AUTH_MODE": env("KARNI_AUTH_MODE", default="jwt"),
     "KARNI_2FA": env.bool("KARNI_2FA", default=False),
     "KARNI_SOCIAL_AUTH": env.bool("KARNI_SOCIAL_AUTH", default=False),
@@ -349,6 +359,14 @@ BASE: dict[str, Any] = {
     # Who an address without an account may become: "open", "approval" or "existing".
     # None follows KARNI_ACCOUNTS_REGISTRATION ("open" while it is on, else "existing").
     "KARNI_EMAIL_OTP_SIGNUP": env("KARNI_EMAIL_OTP_SIGNUP", default=None),
+    # Wrong passwords for one sign-in name that lock it (0 turns lock-out off),
+    # and the minutes the count lives and a lock lasts (karni.accounts.signin).
+    "KARNI_SIGNIN_LOCKOUT_ATTEMPTS": env.int("KARNI_SIGNIN_LOCKOUT_ATTEMPTS", default=5),
+    "KARNI_SIGNIN_LOCKOUT_MINUTES": env.int("KARNI_SIGNIN_LOCKOUT_MINUTES", default=15),
+    # Roles whose holders must sign in with a TOTP code (needs KARNI_2FA).
+    "KARNI_2FA_REQUIRED_ROLES": env.list("KARNI_2FA_REQUIRED_ROLES", default=[]),
+    # The admin's "Forgotten your password?" pages (karni.admin.signin).
+    "KARNI_ADMIN_PASSWORD_RESET": env.bool("KARNI_ADMIN_PASSWORD_RESET", default=True),
     # A versioned terms (EULA) acceptance gate: {"version": "2026-11",
     # "url": "/terms/", "required": True}, plus "paths" (default ["/api/"]) and "exempt".
     # Set, it mounts terms/ and terms/accept/. None (the default) gates nothing.

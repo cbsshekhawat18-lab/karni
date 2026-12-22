@@ -41,6 +41,7 @@ site = (
         path("contact/", page("website/contact.html"), name="contact"),
         path("book/", page("website/book.html"), name="book"),
         path("apply/", page("website/apply.html"), name="apply"),
+        path("give/", page("website/give.html"), name="give"),
     ],
     "website",
 )

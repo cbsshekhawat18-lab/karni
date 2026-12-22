@@ -402,6 +402,25 @@ Experimental now:
   item and its mapping items, and the templates
   `karni_admin/includes/simple_dashboard.html` and
   `karni_admin/sign_in_layout.html`. New in 0.8.0, no project uses it yet.
+- [Owner, editor and viewer](public-site.md#owner-editor-and-viewer): the
+  owner and viewer roles of karni-site, `role=` on `{% editable %}` and
+  `{% editable_image %}`, `Block.role`, `karni_site.guard`,
+  `KARNI_SITE_OWNER_ROLE`, `KARNI_SITE_VIEWER_ROLE` and
+  `KARNI_SITE_OWNER_CONFIRM`, and in karni-approvals `approval_when`,
+  `approver_roles` as a method, `approval_confirm`, `PendingChange.roles`,
+  `services.confirm`, `withdraw` and `may_confirm`, the confirmation page and
+  `KARNI_APPROVALS_NOTIFY_APPLIED`, and `KarniWriteDeferred`'s `admin_view`.
+- [Sign-in safety](accounts.md#sign-in-safety): `karni.accounts.signin`
+  (lock-out, `LockoutModelBackend`, `unlock`), `karni.admin.signin` (the
+  admin's two-factor and password reset pages), `KARNI_SIGNIN_LOCKOUT_ATTEMPTS`,
+  `KARNI_SIGNIN_LOCKOUT_MINUTES`, `KARNI_2FA_REQUIRED_ROLES`,
+  `KARNI_ADMIN_PASSWORD_RESET`, and `request_password_reset`'s `link=`.
+- [Restore this version](change-history.md#restore-this-version):
+  `karni.audit.versions`, the History tab's restore page,
+  `restorable_fields` and `restore_version_template` on Karni's admin classes,
+  and karni-site's block preview (`karni_site.preview`, `blocks.previewing`,
+  `blocks.seen_at`).
+  No real site uses them yet.
 
 Stable since 0.8.0. These were experimental and are now used for real, so the
 promise above covers them:

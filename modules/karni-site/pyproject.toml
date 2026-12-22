@@ -26,8 +26,9 @@ classifiers = [
     "Topic :: Internet :: WWW/HTTP :: Site Management",
     "Typing :: Typed",
 ]
-# Range-pinned per the module contract (docs/modules.md).
-dependencies = ["karni>=0.8,<0.9"]
+# Range-pinned per the module contract (docs/modules.md). The 2fa extra: a
+# site's owners sign in with a code (KARNI_2FA_REQUIRED_ROLES in the scaffold).
+dependencies = ["karni[2fa]>=0.8,<0.9"]
 
 [project.urls]
 Homepage = "https://github.com/cbsshekhawat18-lab/karni"

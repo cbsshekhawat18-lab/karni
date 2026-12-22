@@ -99,6 +99,12 @@ class TemplateKeys:
     unread: tuple[Unread, ...]
     #: How many block tags there are: ``{% editable %}``, ``{% editable_image %}``, editable forms.
     tags: int
+    #: ``{key: role}`` of every block tag with a quoted key and ``role="<slug>"``.
+    roles: Any = None
+
+    def role(self, key: str) -> str:
+        """The role a template keeps ``key`` for (``role=``), ``""`` for none."""
+        return str((self.roles or {}).get(key, ""))
 
     def status(self, key: str, code: Iterable[str] = ()) -> bool | None:
         """``True`` in a template, ``False`` an orphan, ``None`` not seen (see the module)."""
@@ -169,6 +175,7 @@ class _Reading:
     prefixes: set[str]
     unread: list[Unread]
     tags: int = 0
+    roles: dict[str, str] | None = None
 
 
 def _read(path: Path, text: str, reading: _Reading, key: re.Pattern[str]) -> None:
@@ -201,8 +208,13 @@ def _read(path: Path, text: str, reading: _Reading, key: re.Pattern[str]) -> Non
         where = f"{path}:{token.lineno}"
         if bits[0] in BLOCK_TAGS and len(bits) >= 2:
             reading.tags += 1
-            if _literal(bits[1]) is None:
+            key_literal = _literal(bits[1])
+            if key_literal is None:
                 reading.unread.append(Unread(_start(bits[1]), where))
+            elif bits[-1].startswith("role="):
+                role = _literal(bits[-1].removeprefix("role="))
+                if role and reading.roles is not None:
+                    reading.roles[key_literal] = role
         elif bits[0] == "karni_form":
             for bit in bits[2:]:
                 if not bit.startswith("editable="):
@@ -217,7 +229,7 @@ def _read(path: Path, text: str, reading: _Reading, key: re.Pattern[str]) -> Non
 
 
 def _scan(files: list[tuple[Path, int, int]]) -> TemplateKeys:
-    reading = _Reading(set(), set(), [])
+    reading = _Reading(set(), set(), [], roles={})
     pattern = _key_pattern()
     for path, _mtime, _size in files:
         try:
@@ -227,7 +239,11 @@ def _scan(files: list[tuple[Path, int, int]]) -> TemplateKeys:
         if "{%" in text or "{{" in text:
             _read(path, text, reading, pattern)
     return TemplateKeys(
-        frozenset(reading.keys), frozenset(reading.prefixes), tuple(reading.unread), reading.tags
+        frozenset(reading.keys),
+        frozenset(reading.prefixes),
+        tuple(reading.unread),
+        reading.tags,
+        dict(reading.roles or {}),
     )
 
 
