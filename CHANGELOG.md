@@ -284,6 +284,23 @@ apply codemods and list the manual steps. This file is the human summary.
   of a newer major version than the server (17 into 16) failed at its first line, `SET
   transaction_timeout`: it now leaves out the session settings the server does not
   have, and says which.
+- **New: several sites on one server, `karni deploy vps` and `karni deploy move`
+  (experimental).** A second site on a server shared nothing safely: each deploy
+  needed its own port-80 setup, a certificate got by hand, a database created by hand,
+  and a Redis database picked by hand. `karni deploy vps root@<address>` streams the
+  project to the server over ssh (no `.git`, no `.env`) and runs its `deploy/deploy.sh`
+  there. `deploy.sh` now writes the first `.env` with a new secret key, admin path and
+  database password, creates the PostgreSQL role and database, keeps each site's port
+  and Redis database in `/etc/karni/sites` (`C911`, `C914`), and with `--certs certbot`
+  (the default) gets the certificates from Let's Encrypt through one port-80 server all
+  sites share (`karni-acme.conf`, `C910`). Until the domain points to the server, the
+  site answers at `https://<address>:<port>/` with a certificate for the address
+  (`C913`); the deploy after it points there serves the domain, sends `www.` to it and
+  sends the address to it. `karni deploy move FROM TO` backs the site up on FROM, copies
+  the backup and the `.env` (so the admin path stays) to TO, deploys there and restores
+  it (`deploy.sh --restore`). The locations of the vhost moved to `nginx-locations.conf`.
+  An existing `deploy/` folder gets this with `karni make deploy systemd-nginx --force`,
+  and `--certs manual` keeps a certificate you provide.
 
 ## 0.7.0 (2026-11-26)
 

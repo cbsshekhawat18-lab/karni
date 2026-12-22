@@ -1679,6 +1679,130 @@ CODES: Final[tuple[CliCode, ...]] = (
         "copy in <root>/shared/installed/ as <name>.by-hand.<time>. `deploy/deploy.sh --check` "
         "lists every file's state and changes nothing.",
     ),
+    # C910-C919 several sites on one server (deploy.sh, karni deploy vps and move)
+    _c(
+        "C910",
+        "Port 80 has another default server, so Let's Encrypt cannot reach this one",
+        "deploy/deploy.sh with CERTS=certbot (karni make deploy systemd-nginx, karni deploy vps)",
+        "deploy.sh gets the certificates from Let's Encrypt through one port-80 server all "
+        "sites on the server share (karni-acme.conf, the default server on port 80). It "
+        "answers the challenge for any name or address, so a domain whose site is not served "
+        "yet and the server's own address get a certificate. nginx -t refuses two default "
+        "servers on one port, and a distribution's own site (sites-enabled/default) usually "
+        "is one. deploy.sh takes karni-acme.conf out again and stops.",
+        "Remove the other default server's link (sudo rm /etc/nginx/sites-enabled/default) "
+        "and deploy again. Or keep it, have it serve the challenge folder (ACME_ROOT, "
+        "/var/www/karni-acme) at /.well-known/acme-challenge/, and set ACME_SERVER=no at the "
+        "top of deploy/deploy.sh.",
+    ),
+    _c(
+        "C911",
+        "That port on the server's address is another site's",
+        "deploy/deploy.sh: IP_PORT (DEPLOY_IP_PORT, karni deploy vps --ip-port)",
+        "Until a site's domain points to the server, the site answers at the server's address "
+        "on a port of its own, https://<IP>:<port>/. Each site keeps its port in "
+        "/etc/karni/sites, and other vhosts in sites-enabled listen on theirs. Two sites on "
+        "one port would answer for each other, so deploy.sh stops before it changes anything.",
+        "Give this site the free port the message names (DEPLOY_IP_PORT=<port>, or karni "
+        "deploy vps --ip-port <port>), or leave IP_PORT empty: deploy.sh then takes the "
+        "port the site had, or the first free one from 8441.",
+    ),
+    _c(
+        "C912",
+        "There is no certificate for the domain, and no server address to serve the site at",
+        "deploy/deploy.sh (karni make deploy systemd-nginx)",
+        "A site needs a certificate before nginx serves it: the domain's, or, while the "
+        "domain does not point to the server yet, the server address's. With CERTS=certbot "
+        "deploy.sh asks Let's Encrypt for the domain's when it points here, and for the "
+        "address's when it knows the address (IP). Here it had neither.",
+        "Point the domain (and www.) to the server and deploy again. Or give the server's "
+        "address: karni deploy vps root@<address> does, or DEPLOY_IP=<address>. Or set "
+        "CERTS=manual at the top of deploy/deploy.sh with CERT and CERT_KEY naming a "
+        "certificate you have.",
+    ),
+    _c(
+        "C913",
+        "Let's Encrypt gave no certificate for the server's address",
+        "deploy/deploy.sh with CERTS=certbot and IP set",
+        "The site answers at https://<IP>:<port>/ with a certificate for the address itself, "
+        "a short-lived one Let's Encrypt renews every few days. Let's Encrypt checks the "
+        "address over port 80, and certbot asks for it with --ip-address, which certbot 5 "
+        "and later know. The lines certbot printed say which step failed.",
+        "Check that port 80 of the address reaches this server's nginx (a firewall, a cloud "
+        "provider's security group), and that certbot --version says 5 or later (the "
+        "distribution's package may be older: install certbot with pip or snap). Then deploy "
+        "again.",
+    ),
+    _c(
+        "C914",
+        "Two sites on the server would share one Redis database",
+        "deploy/deploy.sh: REDIS_URL in <root>/shared/.env and /etc/karni/sites",
+        "Each site's cache keys and Celery queues live in its Redis database. Two sites on "
+        "the same one would read each other's cache and run each other's tasks. The first "
+        ".env deploy.sh writes takes a free database (0 to 15). A .env written by hand, or "
+        "brought from another server by karni deploy move, can name one a site here has.",
+        "Set REDIS_URL in <root>/shared/.env to the free database the message names "
+        "(redis://127.0.0.1:6379/<n>), then deploy again. With all 16 taken, give Redis more "
+        "databases (databases in redis.conf) or this site a Redis of its own.",
+    ),
+    _c(
+        "C915",
+        "PostgreSQL did not create the site's role and database",
+        "deploy/deploy.sh: DATABASE_URL in <root>/shared/.env",
+        "deploy.sh creates the role and the database DATABASE_URL names when they are on "
+        "this server and missing, with the URL's password (as the postgres user, through "
+        "psql). An existing role or database is left as it is. PostgreSQL refused: its "
+        "error is printed above.",
+        "Check that PostgreSQL runs on this server (systemctl status postgresql) and that "
+        "DATABASE_URL names a role and a database it may create. Or create them yourself: "
+        "sudo -u postgres createuser --createdb --pwprompt <role>, then sudo -u postgres "
+        "createdb --owner <role> <database>, and deploy again.",
+    ),
+    _c(
+        "C916",
+        "The project has no deploy/ folder for a server",
+        "karni deploy vps, karni deploy move",
+        "karni deploy vps copies the project to the server and runs deploy/deploy.sh there, "
+        "the script karni make deploy systemd-nginx writes. Without it there is nothing to "
+        "run.",
+        "Run karni make deploy systemd-nginx --domain <domain>, commit the deploy/ folder, "
+        "then karni deploy vps <user>@<server> again.",
+    ),
+    _c(
+        "C917",
+        "A step on the server over ssh failed",
+        "karni deploy vps, karni deploy move",
+        "Every step on a server is an ssh command: copying the project there (tar over ssh), "
+        "running deploy.sh as root (sudo -n), copying a backup between two servers. The "
+        "command that failed is named, and its output is above.",
+        "Check that `ssh <user>@<server> true` works without a password prompt (an ssh key, "
+        "--key), and that the user is root or may run sudo without a password. "
+        "`karni deploy vps --print` shows every command without running it.",
+    ),
+    _c(
+        "C918",
+        "The old server made no backup to move",
+        "karni deploy move",
+        "karni deploy move backs up the site on the old server first (deploy.sh --backup: "
+        "the database and the uploads), then copies that backup and the site's .env to the "
+        "new one. The backup did not finish, or its name was not in its output, so nothing "
+        "was copied and the new server is untouched.",
+        "Run `sudo <root>/current/deploy/deploy.sh --backup` on the old server and read its "
+        "E521 line. Check the free space and the PostgreSQL client tools there, then run "
+        "karni deploy move again.",
+    ),
+    _c(
+        "C919",
+        "The new server runs this site already",
+        "karni deploy move",
+        "karni deploy move copies the site's .env (its secret key, its admin path, its "
+        "database password) to the new server, then restores the backup over its database. "
+        "Where the site's .env is there already, that would replace a site that runs, so it "
+        "stops before it copies anything.",
+        "Move to a server without the site. To update the site on that server instead, run "
+        "karni deploy vps <server>. To replace it on purpose, remove <root>/shared/.env "
+        "there first.",
+    ),
     # C860-C869 agent files
     _c(
         "C860",

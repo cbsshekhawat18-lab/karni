@@ -251,6 +251,14 @@ marks = [
 ]
 
 [[feature]]
+name = "Several sites on one server"
+docs = ["docs/deploy.md#several-sites-on-one-server-experimental"]
+marks = [
+    "packages/karni-cli/karni_cli/commands/deploy.py",
+    "packages/karni-cli/karni_cli/remote.py",
+]
+
+[[feature]]
 name = "karni-ai for jobs other than extraction"
 docs = [
     "docs/ai-extraction.md#jobs-other-than-extraction",

@@ -643,7 +643,9 @@ karni make deploy systemd-nginx --domain example.com
 | `deploy/web.service` | gunicorn with uvicorn workers on a Unix socket, installed as `<project>-web.service`. |
 | `deploy/worker.service`, `deploy/beat.service` | The Celery worker and beat (`--no-celery` leaves them out). |
 | `deploy/backup.service`, `deploy/backup.timer` | The nightly backup ([below](#backups-without-docker-experimental), `--no-backups` leaves them out). |
-| `deploy/nginx.conf` | The vhost: TLS for the domain (and `www.<domain>` sent to it), `/static/` and `/media/` from disk with the security headers Django sends, the staff app at `/app/`, everything else proxied to the socket. |
+| `deploy/nginx.conf` | The vhost: TLS for the domain (and `www.<domain>` sent to it), and for the server's address on the site's own port until the domain points there. |
+| `deploy/nginx-locations.conf` | What both serve: `/static/` and `/media/` from disk with the security headers Django sends, the staff app at `/app/`, everything else proxied to the socket. |
+| `deploy/karni-acme.conf` | Port 80 for Let's Encrypt, one for all the sites on the server ([below](#several-sites-on-one-server-experimental)). |
 | `deploy/env.example` | Every production value for this server. |
 | `deploy/README.md` | Preparing the server, the first deploy, updates, rollback, logs. |
 
@@ -655,6 +657,7 @@ karni make deploy systemd-nginx --domain example.com
 | `--root` | `/srv/<project>` | The folder for the releases, the uploads and the `.env`. |
 | `--user` | `www-data` | The user the units run as. nginx runs as `www-data` on Debian and Ubuntu, so it can open the socket. |
 | `--keep` | `5` | The releases kept for a rollback, at least 2. |
+| `--certs` | `certbot` (`manual` with `--cert`) | `certbot`: `deploy.sh` gets the certificates from Let's Encrypt itself. `manual`: `--cert` and `--cert-key` are yours. |
 | `--cert`, `--cert-key` | Let's Encrypt's for the domain | The certificate and its key, for example a CDN's origin certificate. |
 | `--no-celery` | Celery on | No worker and no beat. |
 | `--no-backups` | backups on | No backup timer. |
@@ -667,25 +670,31 @@ replaces one for a single run (`sudo DEPLOY_KEEP=10 deploy/deploy.sh`).
 
 ### What a deploy does
 
-Prepare the server once (the packages, a PostgreSQL role and database, a
-certificate: `deploy/README.md` lists the commands), put the project on it,
-for example with `git clone`, and run the script from the project's folder:
+Prepare the server once (the packages: `deploy/README.md` lists them),
+then deploy from the project's folder on your machine with `karni deploy
+vps` ([below](#several-sites-on-one-server-experimental)), or put the
+project on the server, for example with `git clone`, and run the script
+there:
 
 ```sh
-sudo deploy/deploy.sh                   # the first run writes <root>/shared/.env and stops
-sudo editor /srv/your_project/shared/.env
-sudo deploy/deploy.sh                   # every later deploy: git pull, then this
+sudo deploy/deploy.sh                   # every deploy: git pull, then this
 ```
 
 Each run, in order, and each step stops the run with a message when it fails:
 
-1. Checks that Python, nginx, systemd, curl and the certificate are there,
-   and that `nginx -t` passes before anything changes.
+1. Checks that Python, nginx, systemd, curl and certbot (or, with
+   `CERTS=manual`, the certificate) are there, and that `nginx -t` passes
+   before anything changes.
 2. Writes `<root>/shared/.env` from `deploy/env.example` when it does not
-   exist, and stops so you fill it in. Once it exists, the script never
+   exist, with a new `SECRET_KEY`, admin path and database password and a
+   Redis database no other site on the server uses. It stops while a value
+   there is still empty, so you fill it in. Once it exists, the script never
    writes over it or deletes it. Then it compares the units and the vhost on
    the server with what it last installed, and stops when one was changed by
-   hand ([below](#changes-made-on-the-server-experimental)).
+   hand ([below](#changes-made-on-the-server-experimental)). Run as root, it
+   creates the PostgreSQL role and database `DATABASE_URL` names when they
+   are missing (`CREATE_DATABASE` at the top of `deploy.sh`: `auto`, `yes`
+   or `no`), and gets the certificates ([below](#several-sites-on-one-server-experimental)).
 3. Copies the project into `<root>/releases/<time>-<commit>/`, without
    `.git`, virtual environments, `data/` and the `.env` files, and installs
    its dependencies into the release's own `.venv`.
@@ -711,7 +720,67 @@ Running it again is safe: a unit or a vhost that did not change is not
 installed again, and nginx is not reloaded. Two runs at once are refused.
 
 The script touches only its own paths: `<root>/`, the units named
-`<project>-*.service` and the vhost `<project>.conf` with its link.
+`<project>-*.service`, the vhost `<project>.conf` with its link and
+`snippets/<project>-locations.conf`, its line in `/etc/karni/sites`, its
+PostgreSQL role and database, and with `CERTS=certbot` its certificates and
+the shared `karni-acme.conf`.
+
+### Several sites on one server (experimental)
+
+One server runs any number of sites, each deployed by its own project's
+`deploy/`. From the project's folder on your machine:
+
+```sh
+karni deploy vps root@203.0.113.10                       # copy the project there and deploy it
+karni deploy vps root@203.0.113.10 --check               # compare the server's files with deploy/
+karni deploy vps root@203.0.113.10 --print               # show every command, run none
+karni deploy move root@203.0.113.10 root@198.51.100.20   # move the site to another server
+```
+
+`karni deploy vps` streams the project to `<root>/incoming/<time>/` on
+the server over ssh, without `.git`, virtual environments, `data/` and the
+`.env` files, runs its `deploy/deploy.sh` as root with the server's address,
+and removes the copy. The user is `root`, or one who may run `sudo` without
+a password. Each site keeps its own folder, virtual environments,
+PostgreSQL role and database, Redis database, units and vhost.
+`/etc/karni/sites` lists the sites, one line each, with their port on the
+server's address and their Redis database, so a second site never takes
+the first one's (`C911`, `C914`).
+
+The certificates come from Let's Encrypt (`--certs certbot`, the default),
+through one port-80 server all the sites share, `karni-acme.conf`: it
+answers Let's Encrypt's challenge for any name or address and sends every
+other request to `https://`. The first site installs it. A distribution's
+own default site on port 80 is in its way (`C910`): remove its link.
+
+| The site's domain | What the deploy does |
+|---|---|
+| does not point to the server yet | gets a certificate for the server's address (short-lived, renewed by certbot's timer) and serves the site at `https://<address>:<port>/`, on the first free port from 8441 or `--ip-port` |
+| points to the server | gets the domain's certificate (with `www.`), serves the domain, sends `www.` to it, and the address's port sends each request to the domain |
+
+So a new site is on line before its DNS changes, and the deploy after the
+DNS points there moves it to the domain. While the site answers at the
+address, `<root>/shared/address.env` adds the address to `ALLOWED_HOSTS`
+and `CSRF_TRUSTED_ORIGINS` for the web unit, beside the `.env`. The
+address's certificate needs certbot 5 or later (`--ip-address`, `C913`).
+Without an address and without the domain's certificate there is nothing
+to serve (`C912`).
+
+`karni deploy move FROM TO` moves a site with its data:
+
+1. backs it up on FROM (`deploy.sh --backup`: the database and the uploads),
+2. copies that backup and the site's `.env` to TO, so its secret key, its
+   admin path and its database password stay (`C919` when TO runs the site
+   already),
+3. deploys it on TO as `karni deploy vps` does, where `deploy.sh` creates
+   the role and the database with the `.env`'s password,
+4. restores the backup over them (`deploy.sh --restore <name>`, with the
+   units stopped, then the migrations).
+
+FROM is not changed and keeps running. Point the domain to TO, run `karni
+deploy vps TO` again for the domain's certificate, then stop the units on
+FROM. A step over ssh that fails is `C917`, a backup that did not finish
+on FROM is `C918`, and nothing is copied then.
 
 ### The security headers and the staff app (experimental)
 
@@ -889,7 +958,8 @@ the compose stack, restore into a second database with the backup service
 ### Differences from the compose stack
 
 - The database and Redis are the server's: `DATABASE_URL` and `REDIS_URL`
-  in its `.env` point at `127.0.0.1`.
+  in its `.env` point at `127.0.0.1`, and `deploy.sh` creates the role and
+  the database.
 - nginx serves `/static/` and `/media/` from `<root>/shared/`. Uploads get
   `X-Content-Type-Options: nosniff` and `Content-Security-Policy:
   script-src 'none'`, as in the Caddyfile.

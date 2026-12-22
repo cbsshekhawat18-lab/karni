@@ -329,7 +329,9 @@ RULES: tuple[Rule, ...] = (
             "HTML pages, and its forms still post to a BaseViewSet. The deploy is not written "
             "either: `karni make deploy compose` or `karni make deploy systemd-nginx` writes it "
             "into the project, and a change for the server goes into those files, never onto "
-            "the server by hand (`deploy/deploy.sh --check` shows one, C900). Nor a backup "
+            "the server by hand (`deploy/deploy.sh --check` shows one, C900): `karni deploy vps` "
+            "runs it on a server, beside other sites, and `karni deploy move` moves a site. Nor "
+            "a backup "
             "script: `karni backup` (a nightly systemd timer on a server without Docker) and "
             "`karni restore --check` do that."
         ),

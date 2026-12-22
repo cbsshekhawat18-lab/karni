@@ -312,6 +312,7 @@ Each command links to its entry in the [reference](REFERENCE.md#commands).
 | [`karni publish`](REFERENCE.md#karni-publish) | Publish the web server's files: `manage.py karni_publish_web --server SERVER` |
 | [`karni backup`](REFERENCE.md#karni-backup) | Back up the database and the uploads |
 | [`karni restore`](REFERENCE.md#karni-restore) | Restore a backup |
+| [`karni deploy`](REFERENCE.md#karni-deploy) | Run the project on a server over ssh, with deploy/ (karni make deploy systemd-nginx): [vps](REFERENCE.md#karni-deploy-vps), [move](REFERENCE.md#karni-deploy-move) |
 | [`karni sync-roles`](REFERENCE.md#karni-sync-roles) | Create or update the roles KARNI_ROLES declares |
 | [`karni createsuperuser`](REFERENCE.md#karni-createsuperuser) | Create an admin user |
 | [`karni manage`](REFERENCE.md#karni-manage) | Run any management command |

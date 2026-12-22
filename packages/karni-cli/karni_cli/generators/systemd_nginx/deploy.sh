@@ -66,6 +66,9 @@ ACME_ROOT="${DEPLOY_ACME_ROOT:-/var/www/karni-acme}"
 # server serves $ACME_ROOT at /.well-known/acme-challenge/.
 ACME_SERVER="${DEPLOY_ACME_SERVER:-yes}"
 LETSENCRYPT="${DEPLOY_LETSENCRYPT:-/etc/letsencrypt}"
+# auto: deploy.sh creates the PostgreSQL role and database of DATABASE_URL when it runs as
+# root (as the postgres user). yes: also as another user, with that user's psql. no: never.
+CREATE_DATABASE="${DEPLOY_CREATE_DATABASE:-auto}"
 # The release's revision when the folder is no git checkout (karni deploy vps gives it).
 REVISION="${DEPLOY_REVISION:-}"
 UNITS="${DEPLOY_UNITS:-{{units}}}"
@@ -454,6 +457,15 @@ as_postgres() {
 # database: the PostgreSQL role and database DATABASE_URL names, when they are on this
 # server and do not exist yet, with the URL's password. An existing one is left as it is.
 database() {
+  case "$CREATE_DATABASE" in
+    no) return 0 ;;
+    auto)
+      if ! as_root; then
+        echo "   not root: the role and database DATABASE_URL names are left to you (CREATE_DATABASE)"
+        return 0
+      fi
+      ;;
+  esac
   envtool sql "$ROOT/shared/.env" >"$TMP/database.sql"
   [ -s "$TMP/database.sql" ] || return 0
   if ! command -v psql >/dev/null 2>&1; then
