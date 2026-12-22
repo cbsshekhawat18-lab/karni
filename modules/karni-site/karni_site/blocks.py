@@ -20,6 +20,12 @@ a confirmation. A person's edit in the admin is recorded as every other save.
 stored with the block and followed whenever the template changes it, edited
 or not (:mod:`karni_site.guard`).
 
+Preview: inside :func:`previewing` a text block shows the HTML it is given
+instead of the stored text, so the admin renders a page with an unsaved
+change and saves nothing (:mod:`karni_site.preview`). Each page a request
+renders blocks for is remembered as where that page's blocks show
+(:func:`seen_at`), so the preview knows which address to render.
+
 Override / escape hatch: ``KARNI_SITE_SEED_ON_RENDER = False`` stores
 nothing while a page renders (load blocks with ``karni load`` instead), and
 ``KARNI_SITE_CACHE`` / ``KARNI_SITE_CACHE_TIMEOUT`` choose the cache.
@@ -28,6 +34,9 @@ nothing while a page renders (load blocks with ``karni load`` instead), and
 from __future__ import annotations
 
 import logging
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from html import escape
 from typing import Any
@@ -39,7 +48,16 @@ from karni.middleware import current_user
 from karni_site import caching, conf
 from karni_site.images import img_attributes, replace_image
 
-__all__ = ["SEEDING", "Stored", "forget", "image", "load_page", "text"]
+__all__ = [
+    "SEEDING",
+    "Stored",
+    "forget",
+    "image",
+    "load_page",
+    "previewing",
+    "seen_at",
+    "text",
+]
 
 logger = logging.getLogger("karni_site")
 _MEMO = "_karni_site_blocks"
@@ -70,6 +88,44 @@ class Stored:
     @property
     def alt_edited(self) -> bool:
         return self.alt != self.default_alt
+
+
+_PREVIEW: ContextVar[dict[str, str] | None] = ContextVar("karni_site_preview", default=None)
+
+
+@contextmanager
+def previewing(texts: dict[str, str]) -> Iterator[None]:
+    """Text blocks show these HTML values (by key) inside the block: nothing is stored."""
+    token = _PREVIEW.set(dict(texts))
+    try:
+        yield
+    finally:
+        _PREVIEW.reset(token)
+
+
+def seen_at(page: str) -> str | None:
+    """The last address that showed ``page``'s blocks, ``None`` when none did yet."""
+    found = caching.cache().get(caching.key("seen", page))
+    return str(found) if found else None
+
+
+def _remember(page: str, request: Any) -> None:
+    """Keep the address of a page view that shows ``page``'s blocks (one cache write)."""
+    path = getattr(request, "path", None)
+    if getattr(request, "method", None) != "GET" or not isinstance(path, str):
+        return
+    if _PREVIEW.get() is not None or path.startswith(_admin_prefix()):
+        return
+    caching.cache().set(caching.key("seen", page), path, None)
+
+
+def _admin_prefix() -> str:
+    from django.urls import NoReverseMatch, reverse
+
+    try:
+        return reverse("admin:index")
+    except NoReverseMatch:
+        return "/admin/"
 
 
 def _page_key(page: str) -> str:
@@ -123,6 +179,7 @@ def _blocks(page: str, request: Any) -> dict[str, Stored]:
             return dict(load_page(page))
     if page not in memo:
         memo[page] = dict(load_page(page))
+        _remember(page, request)
     return memo[page]
 
 
@@ -176,6 +233,9 @@ def text(key: str, default: str, request: Any = None, *, role: str = "") -> str:
     """
     from karni_site.models import Block
 
+    preview = _PREVIEW.get()
+    if preview is not None and key in preview:
+        return preview[key]
     page = Block.page_of(key)
     try:
         blocks = _blocks(page, request)

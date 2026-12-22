@@ -262,6 +262,17 @@ marks = [
     "packages/karni/karni/admin/signin.py",
 ]
 
+[[feature]]
+name = "Restore this version"
+docs = [
+    "docs/change-history.md#restore-this-version",
+    "docs/public-site.md#versions-and-preview",
+]
+marks = [
+    "packages/karni/karni/audit/versions.py",
+    "modules/karni-site/karni_site/preview.py",
+]
+
 [[allow]]
 path = "*"
 line = '''["']experimental["']'''

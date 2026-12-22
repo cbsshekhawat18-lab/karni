@@ -283,6 +283,7 @@ class BlockAdmin(SiteAdmin):
     """
 
     form = BlockForm
+    change_form_template = "karni_site/admin/block_change_form.html"
     list_display = ("key", "kind", "in_template", "kept_for", "shows", "changed", "updated_at")
     list_display_links = ("key",)
     list_filter = ("page", "kind", InTemplateFilter)
@@ -331,7 +332,7 @@ class BlockAdmin(SiteAdmin):
 
         return may_change(request.user, obj)
 
-    def render_change_form(
+    def _render_block_form(
         self,
         request: HttpRequest,
         context: dict[str, Any],
@@ -373,6 +374,65 @@ class BlockAdmin(SiteAdmin):
                 messages.WARNING,
             )
         return super().render_change_form(request, context, add, change, form_url, obj)
+
+    def get_urls(self) -> Any:
+        """The block URLs, plus *Preview* (:mod:`karni_site.preview`)."""
+        from django.urls import path
+
+        preview = path(
+            "<path:object_id>/preview/",
+            self.admin_site.admin_view(self.preview_view),
+            name="karni_site_block_preview",
+        )
+        return [preview, *super().get_urls()]
+
+    def preview_view(self, request: HttpRequest, object_id: str) -> HttpResponse:
+        """POST the block's form: the page that shows the block, with the unsaved text.
+
+        Nothing is saved. Only for a text block the user may change.
+        """
+        from django.core.exceptions import PermissionDenied
+        from django.http import Http404, HttpResponseNotAllowed
+
+        from karni_site import preview
+        from karni_site.sanitize import clean, from_editing
+
+        if request.method != "POST":
+            return HttpResponseNotAllowed(["POST"])
+        block = self.get_object(request, object_id)
+        if block is None or block.kind != Block.Kind.TEXT:
+            raise Http404
+        if not self.has_change_permission(request, block):
+            raise PermissionDenied
+        submitted = str(request.POST.get("text") or "")
+        if submitted.strip() == to_editing(block.default_html).strip():
+            html = block.default_html
+        else:
+            html = clean(from_editing(submitted))
+        path = str(request.POST.get("preview_path") or "") or None
+        return preview.render(request, block.key, html, path)
+
+    def render_change_form(
+        self,
+        request: HttpRequest,
+        context: dict[str, Any],
+        add: bool = False,
+        change: bool = False,
+        form_url: str = "",
+        obj: Any = None,
+    ) -> Any:
+        """The form, with *Preview* for a text block the user may change."""
+        from django.urls import reverse
+
+        if (
+            obj is not None
+            and obj.kind == Block.Kind.TEXT
+            and self.has_change_permission(request, obj)
+        ):
+            context["karni_site_preview_url"] = reverse(
+                f"{self.admin_site.name}:karni_site_block_preview", args=[obj.pk]
+            )
+        return self._render_block_form(request, context, add, change, form_url, obj)
 
     def get_fields(self, request: HttpRequest, obj: Any = None) -> Any:
         from karni_site.guard import may_change

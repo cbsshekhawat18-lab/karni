@@ -484,7 +484,9 @@ not reach, so an explicit `AdminMeta` or subclass still works.
 A model that opts in with `class Karni: audit = True` gets its field-level
 changes on the History tab of its change page, with the same visibility
 rules applied. The tab shows date, user, action and each field's old → new,
-above Django's own admin-action log. See [change history](change-history.md).
+above Django's own admin-action log. Each older version has **Restore this
+version**, which shows what would change before it restores. See
+[change history](change-history.md#restore-this-version).
 
 ## Permission matrix
 

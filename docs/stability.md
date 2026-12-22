@@ -379,6 +379,11 @@ Experimental now:
   admin's two-factor and password reset pages), `KARNI_SIGNIN_LOCKOUT_ATTEMPTS`,
   `KARNI_SIGNIN_LOCKOUT_MINUTES`, `KARNI_2FA_REQUIRED_ROLES`,
   `KARNI_ADMIN_PASSWORD_RESET`, and `request_password_reset`'s `link=`.
+- [Restore this version](change-history.md#restore-this-version):
+  `karni.audit.versions`, the History tab's restore page,
+  `restorable_fields` and `restore_version_template` on Karni's admin classes,
+  and karni-site's block preview (`karni_site.preview`, `blocks.previewing`,
+  `blocks.seen_at`).
   No real site uses them yet.
 
 Stable since 0.8.0. These were experimental and are now used for real, so the

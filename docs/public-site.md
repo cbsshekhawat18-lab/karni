@@ -489,6 +489,25 @@ notes from the owner (`SITE064`): `karni make form` on a site writes
 `("staff", "owner", "viewer")`, and a form made before 0.8 names `"staff"`
 only.
 
+### Versions and preview
+
+> **Experimental.** The block preview is new in 0.8 and may change before 1.0.
+
+Every block, menu, page title and setting of the site keeps its change
+history (`class Karni: audit`), and its History tab offers **Restore this
+version** on each earlier version ([change history](change-history.md#restore-this-version)).
+A restore is a change like any other: the editor cannot restore a block kept
+for the owner, and an owner's restore of one waits for the confirmation and
+emails every owner.
+
+A text block's form has **Preview on the page**. It opens the page that shows
+the block in a new tab, as a visitor sees it, with the text from the form,
+cleaned as a save would clean it. Nothing is saved. The page is the last
+address that showed the block's page (each page view keeps it in the site's
+cache, one write a page). Before any visit there is nothing to preview, and
+the preview says so. An image is previewed after it is saved: an upload is
+not stored before the save.
+
 ## The karni-site module
 
 A site app loads its runtime from the `karni-site` module

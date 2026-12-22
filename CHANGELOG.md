@@ -282,6 +282,13 @@ apply codemods and list the manual steps. This file is the human summary.
   asks for the TOTP code after the password (before, only the API did), and has
   "Forgotten your password?" pages that email a link
   (`KARNI_ADMIN_PASSWORD_RESET`). `request_password_reset` takes `link=`.
+- **Added: restore this version, and a preview of a block's unsaved change** (site
+  report 5, item 3). The History tab of every audited model offers *Restore this
+  version* on each older version: it shows what would change, then restores with one
+  ordinary save, so the history records it and approvals and role rules apply as to any
+  edit (`karni.audit.versions`, `restorable_fields`). In karni-site a text block's form
+  has *Preview on the page*, which renders the page that shows the block with the
+  unsaved text, as a visitor sees it, and saves nothing (`karni_site.preview`).
 
 ## 0.7.0 (2026-11-26)
 
