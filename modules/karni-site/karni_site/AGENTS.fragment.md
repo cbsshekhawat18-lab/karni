@@ -7,7 +7,7 @@
   `{% editable_image %}`, and `site` (`{{ site.name }}`, `site.phone_href`, `site.hours`).
 - Menus: `{% get_menu "header" as items %}` looped in the design's markup (`item.url`, `item.title`,
   `item.active`, `item.children`). Outside a menu: `{% ifactive "<app>:<name>" %}`.
-- Inline scripts: `{% csp_hash %}`, another origin: `{% csp_allow %}`. Never 'unsafe-inline'.
+- Inline scripts: `{% csp_hash %}`, another origin: `{% csp_allow %}`. Never 'unsafe-inline'. Pages swap in place with KARNI_SITE_INSTANT_NAV.
 - A public form: `karni make form <name> <field:type> ... [--notify SETTING]`, then
   `{% karni_form "<name>" %}`, a gift form `{% karni_gift %}`. Select labels: `area:choice:a=Alpha|b=Beta`, its empty option `choose="..."`, not `placeholders=` (SITE031). Never hand-write a form view, throttle, script or captcha (keys in .env only). Then `karni mail test`.
 - Redirects, page titles, roles: the admin (plain words: `karni add admin-simple`). Bank/giving details: `{% editable "<key>" role="owner" %}`.

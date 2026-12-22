@@ -304,6 +304,17 @@ docs = ["docs/public-site.md#one-sign-in-experimental"]
 marks = []
 
 [[feature]]
+name = "Instant navigation between a site's pages"
+docs = ["docs/public-site.md#instant-navigation-experimental"]
+marks = ["modules/karni-site/karni_site/instantnav.py"]
+
+[[feature]]
+name = "White label"
+docs = ["docs/public-site.md#white-label-experimental"]
+# KARNI_SITE_DATA_PREFIX and KARNI_SITE_STATIC_DIR are settings of karni_site.whitelabel.
+marks = ["packages/karni/karni/whitelabel.py"]
+
+[[feature]]
 name = "karni-ai for jobs other than extraction"
 docs = [
     "docs/ai-extraction.md#jobs-other-than-extraction",

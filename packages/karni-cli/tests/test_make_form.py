@@ -693,7 +693,7 @@ with override_settings(
         assert shown.status_code == 200 and f'data-karni-form="{name}"' in html, name
         policy = shown.headers["Content-Security-Policy"]
         assert "'unsafe-inline'" not in policy.split("script-src", 1)[1].split(";", 1)[0]
-        assert html.count('<script src="/static/karni_site/forms.js" defer></script>') == 1
+        assert html.count('<script src="/static/karni_site/forms.js" defer data-nav-once></script>') == 1
         post = {**form["valid"], "karni-next": page + anchor}
 
         # sent: back to the page, which says so, and the email went through the queue

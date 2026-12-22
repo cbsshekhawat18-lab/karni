@@ -873,6 +873,61 @@ handler it cannot move, and lists each with the reason:
 Change the design and import again, or pass `--keep-handlers` to keep such
 a handler as written under `{% csp_hash attribute %}`, which allows it by
 its hash with `'unsafe-hashes'`.
+### Instant navigation (experimental)
+
+Off by default. With `KARNI_SITE_INSTANT_NAV = True` in `config/settings.py`,
+a link to another page of the site replaces the page in place instead of
+loading a new one: the styles, fonts and scripts already loaded stay.
+
+`{% karni_seo %}` adds one tag to each page's head,
+`<script src="/static/karni_site/nav.js" defer data-skip="...">`, a static
+file of the site, so the Content-Security-Policy allows it as it is. The
+script:
+
+- fetches a link to another page of the site while the pointer rests on it
+  (65 ms), when a finger touches it or when the keyboard focuses it, and
+  keeps the answer for 30 seconds,
+- on click, swaps the page in place: the title, the description, the robots
+  tag, the canonical link, the language links, the share tags, the JSON-LD,
+  the `lang` of `<html>`, stylesheets the new page adds, and the body. It
+  scrolls to the top (or to the link's `#fragment`) and moves the focus to
+  `<main>` for screen readers,
+- keeps the address bar and the history in step, so Back and Forward swap
+  the pages again and restore where the page was scrolled to,
+- loads the page as usual on any error: a failed request, an answer that is
+  not HTML, or a page without the script.
+
+A link loads as usual when it goes to another origin, has `download` or a
+`target`, points at a file (a path that ends in an extension other than
+`.html`), carries `data-no-swap`, or starts with a path in `data-skip`:
+`/api/`, the staff app (the path of `KARNI_FRONTEND_URL`, `/app/` by
+default), `STATIC_URL`, `MEDIA_URL`, then `KARNI_SITE_INSTANT_NAV_SKIP` (a
+list of paths from the root, such as `["/downloads/"]`; `karni check` reports
+one that is not, SITE080). The admin is not in that list, so its path, kept
+secret in production, is never written into a public page: its answer has no
+`nav.js`, so it loads as usual.
+
+Scripts. The body's scripts run again after each swap, as on a first load,
+so a design's script that binds to the page's elements keeps working. A
+script that should run once per visit carries `data-nav-once` and binds
+again on `page:load`. `forms.js` does: a form on a page reached by a swap
+submits in place as on any page.
+
+Events, on `document`:
+
+- `page:leave` before the swap, `event.detail.url` the page being left,
+- `page:load` after it, `event.detail.url` the new page.
+
+```js
+document.addEventListener("page:load", () => {
+  // bind what the new page needs
+});
+```
+
+Escape hatches: `data-no-swap` on a link, `KARNI_SITE_INSTANT_NAV_SKIP` for
+a whole path, the setting off for the whole site, or
+`karni_site.instantnav.script_tag()` to write the tag in a template that does
+not use `{% karni_seo %}`.
 
 ## The page test
 
@@ -1041,6 +1096,8 @@ search engines without project code:
   no version on purpose, because a version tells an attacker which known
   flaws to try. `KARNI_GENERATOR` changes the text, and `""` turns it off and
   keeps a design's own generator tag (delete the line from `index.html` too).
+  It stays on by default. For a site that names only itself, see
+  [white label](#white-label-experimental).
 
 - **Detail pages.** A row in the context whose `get_absolute_url()` is the
   page's path gives the page its title ("Wedding cake | Crumb & Co"), its
@@ -1107,6 +1164,43 @@ broken internal links, and pages missing from the sitemap (`SITE010` to
 have none yet, in its own process, and names them, so it passes in
 development without a Celery worker. The site keeps queueing them. The [karni-site README](https://github.com/cbsshekhawat18-lab/karni/tree/main/modules/karni-site)
 lists every setting.
+
+### White label (experimental)
+
+Off by default: a site says it runs on Karni (the generator tag above) and
+Karni's names show in its markup, such as the `karni-form` class. A site
+built for a client who wants no trace of the tool sets
+`KARNI_WHITE_LABEL=True` in `.env` (or `KARNI_WHITE_LABEL = True` in
+`config/settings.py`). Then:
+
+- `{% karni_seo %}` writes no generator tag, whatever `KARNI_GENERATOR`
+  says, and the design's own generator tag stays.
+- `{% karni_form %}` writes neutral names: the classes `site-form`,
+  `form-row`, `form-field`, `form-check`, `field-error`, `field-help`,
+  `form-message` and `required-mark` (`KARNI_SITE_FORM_CLASSES` still
+  changes any of them), the id `<form>-form` (`contact-form`), the hidden
+  field `form-next` and the honeypot's class `form-trap`.
+- The data attributes the forms and the pages carry take another prefix:
+  `data-form-form`, `data-form-field` and so on in place of
+  `data-karni-form`. `KARNI_SITE_DATA_PREFIX = "bakery"` gives
+  `data-bakery-*` (it works without the white label too). The site
+  middleware also renames the ones a design import wrote into the templates
+  (`data-karni-image`, `data-karni-children-from`) in each page it sends, so
+  the templates need no change. The admin's pages are left as they are.
+- The scripts load from the site's own static folder: `/static/site/forms.js`
+  and `/static/site/nav.js` in place of `/static/karni_site/`.
+  `KARNI_SITE_STATIC_DIR` names the folder. `collectstatic` copies them
+  there (`karni.whitelabel.AliasFinder`, in `STATICFILES_FINDERS` by
+  default).
+- The admin's sign-in screen shows the project's name (`KARNI_ADMIN_TITLE`,
+  or `PROJECT_NAME` and "admin"). Without either it says "Admin". The tool's
+  own mark (`KARNI_ADMIN_LOGO = "karni"`) is left out.
+
+With instant navigation on as well, no page of the site holds the tool's
+name in its HTML, its response headers or the names of the files it loads.
+What it does not reach: the staff app's `frontend/index.html`, a file the
+build writes, carries its own generator line (delete it), and the admin's
+pages past the sign-in screen keep Karni's static files and class names.
 
 ## Public forms
 

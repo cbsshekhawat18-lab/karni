@@ -471,6 +471,13 @@ Experimental now:
 - [One sign-in for a site](public-site.md#one-sign-in-experimental): the
   session default of a new site and `AuthProvider`'s `recheckOnFocus`. No
   project uses them yet.
+- [Instant navigation between a site's pages](public-site.md#instant-navigation-experimental):
+  `KARNI_SITE_INSTANT_NAV`, `KARNI_SITE_INSTANT_NAV_SKIP`, `karni_site/nav.js`
+  with its `page:leave` and `page:load` events, `data-no-swap` and
+  `data-nav-once` (`karni_site.instantnav`). No project uses it yet.
+- [White label](public-site.md#white-label-experimental): `KARNI_WHITE_LABEL`,
+  `KARNI_SITE_DATA_PREFIX`, `KARNI_SITE_STATIC_DIR`, `karni.whitelabel` and
+  `karni_site.whitelabel`. No project uses them yet.
 
 Stable since 0.8.0. These were experimental and are now used for real, so the
 promise above covers them:

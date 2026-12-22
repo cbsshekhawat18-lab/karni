@@ -14,6 +14,8 @@ privacy page to link, and a template with its own privacy note after a form
 (:func:`karni_site.form_checks.privacy_notes`).
 SITE026: every grant ``KARNI_SITE_EDITOR_GRANTS`` adds can be given, and the editor role it
 adds to is the module's (:func:`karni_site.roles.check_grants`).
+SITE080: ``KARNI_SITE_INSTANT_NAV_SKIP`` is a list of paths from the site's root
+(:func:`karni_site.instantnav.check_skip`).
 
 SITE025 is a warning, printed and never a failure: blocks no template names any
 more (:mod:`karni_site.orphans`), read from the database when it answers. So is
@@ -216,6 +218,9 @@ def run_checks() -> list[str]:
     from karni_site.roles import check_grants  # SITE026: KARNI_SITE_EDITOR_GRANTS
 
     failures.extend(check_grants())
+    from karni_site.instantnav import check_skip  # SITE080: KARNI_SITE_INSTANT_NAV_SKIP
+
+    failures.extend(check_skip())
     from karni_site.guard import problems  # SITE061-SITE064: blocks kept for a role
 
     kept_failures, kept_warnings = problems()

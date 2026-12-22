@@ -238,6 +238,19 @@ DEFAULTS |= {
     # Whether {% karni_form %} adds karni_site/forms.js (submit in place, inline errors).
     # False leaves the form working without JavaScript, and a site may load its own script.
     "KARNI_SITE_FORM_SCRIPT": True,
+    # Whether {% karni_seo %} adds karni_site/nav.js to every page:
+    # links to the site's own pages are fetched on pointer rest and swapped in place
+    # (karni_site.instantnav). Off: every page loads as usual.
+    "KARNI_SITE_INSTANT_NAV": False,
+    # More paths whose links load as usual with KARNI_SITE_INSTANT_NAV, from the site's
+    # root: ["/downloads/"]. The API, the staff app, static and media files always do.
+    "KARNI_SITE_INSTANT_NAV_SKIP": [],
+    # The prefix of the data attributes the forms and the site's pages carry: data-<prefix>-*.
+    # None: "karni", or "form" under KARNI_WHITE_LABEL (karni_site.whitelabel).
+    "KARNI_SITE_DATA_PREFIX": None,
+    # The static folder the module's scripts are served from under KARNI_WHITE_LABEL:
+    # /static/<folder>/forms.js and nav.js, in place of /static/karni_site/.
+    "KARNI_SITE_STATIC_DIR": "site",
     # The query parameter the page gets after a form was sent without JavaScript: ?sent=<form>.
     "KARNI_SITE_FORM_SENT_PARAM": "sent",
     # The page that shows a form with its errors when the page it was sent from cannot be

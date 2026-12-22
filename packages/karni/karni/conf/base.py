@@ -582,6 +582,9 @@ BASE: dict[str, Any] = {
         "django.contrib.staticfiles.finders.FileSystemFinder",
         "django.contrib.staticfiles.finders.AppDirectoriesFinder",
         "karni.admin.theme.ProjectThemeFinder",
+        # An app's static_aliases(): karni-site's scripts under the site's own folder
+        # with KARNI_WHITE_LABEL (karni.whitelabel).
+        "karni.whitelabel.AliasFinder",
     ],
     # --- CORS and CSRF ------------------------------------------------------
     "CORS_ALLOWED_ORIGINS": env.list("CORS_ALLOWED_ORIGINS", default=[]),
@@ -664,8 +667,10 @@ BASE: dict[str, Any] = {
     "KARNI_API_CACHE_LEGACY_HEADER": env.bool("KARNI_API_CACHE_LEGACY_HEADER", default=True),
     # --- Admin (karni.admin + django-unfold) --------------------------------
     "UNFOLD": {
-        "SITE_TITLE": _ADMIN_TITLE,
-        "SITE_HEADER": _ADMIN_TITLE,
+        # KARNI_ADMIN_TITLE, read on each page: "Admin" for a project without a name of
+        # its own under KARNI_WHITE_LABEL (karni.whitelabel.site_title).
+        "SITE_TITLE": "karni.whitelabel.site_title",
+        "SITE_HEADER": "karni.whitelabel.site_title",
         "SITE_URL": "/",
         # The admin wears @karni/ui's brand (see karni.admin.theme): the token
         # stylesheet and the unfold bridge load first, and the colours below
@@ -737,6 +742,9 @@ BASE: dict[str, Any] = {
     # <meta name="generator"> on Karni's public pages ({% karni_seo %}), so tools
     # that list a site's technologies see Karni. No version on purpose. "" turns it off.
     "KARNI_GENERATOR": env("KARNI_GENERATOR", default="Karni"),
+    # A site that names only itself: no generator tag, no tool name in the site's markup,
+    # static paths or admin sign-in screen (karni.whitelabel). Off by default.
+    "KARNI_WHITE_LABEL": env.bool("KARNI_WHITE_LABEL", default=False),
     # Logo for the admin header and login screen: "" (none, the default),
     # "karni" (Karni's own mark) or {"light": <static path>, "dark": ..., "icon": ...}.
     # Its icon is the favicon of every admin page (a neutral one without a logo).

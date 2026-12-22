@@ -90,7 +90,8 @@ def test_the_tag_renders_the_fields_a_visitor_fills(client: Client) -> None:
 def test_one_script_per_page_from_the_site_itself(client: Client) -> None:
     response = client.get("/book/")
     html = response.content.decode()
-    assert html.count('<script src="/static/karni_site/forms.js" defer></script>') == 1
+    tag = '<script src="/static/karni_site/forms.js" defer data-nav-once></script>'
+    assert html.count(tag) == 1
     policy = response.headers["Content-Security-Policy"]  # enforced: DEBUG is off in tests
     script_src = next(d for d in policy.split("; ") if d.startswith("script-src"))
     assert "'self'" in script_src and "'unsafe-inline'" not in script_src

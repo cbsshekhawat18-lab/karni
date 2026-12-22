@@ -491,6 +491,23 @@ CONTENT_CODES: Final[tuple[ErrorCode, ...]] = (
             "'viewer')}. karni make form writes that on a site."
         ),
     ),
+    ErrorCode(
+        code="SITE080",
+        title="KARNI_SITE_INSTANT_NAV_SKIP holds something that is not a path from the root",
+        kind="check",
+        source=f"{_SOURCE}.instantnav.check_skip",
+        why=(
+            "With KARNI_SITE_INSTANT_NAV on, karni_site/nav.js swaps the site's pages in place, "
+            "except the links whose path starts with one of the paths it is given: the API, the "
+            "staff app, static and media files, then KARNI_SITE_INSTANT_NAV_SKIP. A path there "
+            "that does not start with '/' (or a string in place of the list) matches no link, so "
+            "the links it was meant for are still swapped."
+        ),
+        fix=(
+            "Make KARNI_SITE_INSTANT_NAV_SKIP a list of paths from the site's root, each "
+            "starting with '/': ['/downloads/']. A single link can carry data-no-swap instead."
+        ),
+    ),
 )
 
 #: The content review loop: karni content export and import (karni_site.review).

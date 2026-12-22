@@ -55,6 +55,7 @@ from karni_site import conf
 from karni_site.forms import NEXT_FIELD, FormState, Outcome, SiteForm, UnknownForm, resolve_form
 from karni_site.forms import messages as form_messages
 from karni_site.forms import states as form_states
+from karni_site.whitelabel import NEXT_FIELD as NEXT_FIELDS
 
 __all__ = ["answer", "gift", "render_again", "submit", "success_url", "wants_json"]
 
@@ -99,13 +100,15 @@ def _is_form_view(func: Any) -> bool:
 
 
 def page_of(request: HttpRequest) -> str:
-    """The page the form was sent from: ``karni-next``, else the ``Referer``, else ``/``.
+    """The page the form was sent from: the next field, else the ``Referer``, else ``/``.
+
+    The next field is ``karni-next``, or ``form-next`` under ``KARNI_WHITE_LABEL``.
 
     The form's own address is never the page (a ``GET`` there is a 405): a
     client that sends it as the ``Referer`` lands on ``/`` instead.
     """
     return (
-        _safe_path(request, request.POST.get(NEXT_FIELD))
+        _safe_path(request, request.POST.get(NEXT_FIELDS[True]) or request.POST.get(NEXT_FIELD))
         or _safe_path(request, request.headers.get("Referer"))
         or "/"
     )

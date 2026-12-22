@@ -42,6 +42,15 @@ KARNI_MARK: Final[dict[str, str]] = {
 DEFAULT_ICON: Final = "karni/admin-icon.svg"
 
 
+def _white_label() -> bool:
+    try:
+        from karni.whitelabel import enabled
+
+        return enabled()
+    except Exception:  # noqa: BLE001 - settings not configured yet: no white label
+        return False
+
+
 def _static(path: str) -> Callable[[Any], str]:
     def resolve(request: Any) -> str:
         from django.templatetags.static import static
@@ -59,6 +68,8 @@ def logo_paths(setting: Any) -> dict[str, str] | None:
     """
     if not setting:
         return None
+    if setting == "karni" and _white_label():
+        return None  # the tool's own mark, left out under KARNI_WHITE_LABEL
     paths: Mapping[str, str]
     if setting == "karni":
         paths = KARNI_MARK
