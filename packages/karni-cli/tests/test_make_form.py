@@ -154,7 +154,17 @@ def test_the_command_chooses_the_lifecycle_and_the_role(project: Path) -> None:
     tests = (project / "website" / "tests" / "test_booking_request_form.py").read_text()
     assert '"day": "2030-01-15",' in tests and '"service": "cut",' in tests
     assert '"phone"' not in tests  # optional: the sample sends only what is required
-    assert 'client_as("front-desk")' in tests and 'status == "requested"' in tests
+    assert 'client_as("front-desk")' in tests and "BookingRequest().status" in tests
+    # The tests read the initial state from the model: none names a state, so editing the
+    # model's states later (subscribed, unsubscribed) cannot break them.
+    assert '"requested"' not in tests.replace('"service"', "")
+
+
+def test_the_tests_do_not_hard_code_the_states(project: Path) -> None:
+    ok("make", "form", *NEWSLETTER, "--states", "subscribed>unsubscribed")
+    tests = (project / "website" / "tests" / "test_newsletter_form.py").read_text()
+    assert "subscribed" not in tests
+    assert "Newsletter().status" in tests
 
 
 @pytest.mark.parametrize(

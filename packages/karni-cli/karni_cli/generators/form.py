@@ -794,11 +794,12 @@ def render_tests(
     *,
     setting: str | None,
     role: str,
-    first_state: str,
 ) -> str:
     """The form's test module, ruff-clean in the project's layout."""
     route = default_route(model)
     verbose = humanize(name).lower()
+    # The initial state is read from the model, so editing the states later keeps the tests true.
+    initial = f"{model}().{STATUS}"
     required = [spec for spec in specs if not spec.optional]
     sample = required or specs
     email = _first(specs, {"email"})
@@ -834,7 +835,7 @@ def render_tests(
         "def test_anyone_may_send_it(client: Client) -> None:",
         "    response = client.post(API, valid())",
         "    assert response.status_code == 201, response.content",
-        f"    assert {model}.objects.get().{STATUS} == {pystr(first_state)}",
+        f"    assert {model}.objects.get().{STATUS} == {initial}",
         "",
         "",
         "def test_it_works_without_javascript(client: Client) -> None:",
@@ -876,7 +877,7 @@ def render_tests(
         "def test_visitors_cannot_set_the_staff_fields(client: Client) -> None:",
         f'    client.post(API, {{**valid(), "{STATUS}": "x", "{NOTES}": "set by a visitor"}})',
         f"    row = {model}.objects.get()",
-        f'    assert (row.{STATUS}, row.{NOTES}) == ({pystr(first_state)}, "")',
+        f'    assert (row.{STATUS}, row.{NOTES}) == ({initial}, "")',
         "",
         "",
         "def test_sending_is_rate_limited(client: Client, settings: Settings) -> None:",
@@ -941,7 +942,7 @@ def plan(
     specs = form_fields(tokens)
     setting = setting_name(notify)
     spec = states_spec(states)
-    first_state = _states(STATUS, spec)[0][0]
+    _states(STATUS, spec)  # the same check the model's field makes (C370)
     if not re.match(r"^[A-Za-z0-9][A-Za-z0-9_.:-]*$", role):
         raise CliError(f"--role {role!r}: name a role (a group), e.g. staff.", code="C106")
     plan_model(ws, app, model, name, specs, spec, role)
@@ -972,7 +973,6 @@ def plan(
             specs,
             setting=setting,
             role=role,
-            first_state=first_state,
         ),
     )
     if ws.is_dir("frontend"):

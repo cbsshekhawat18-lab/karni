@@ -322,6 +322,10 @@ apply codemods and list the manual steps. This file is the human summary.
   is `design/` already. `--no-copy-design` keeps the folder where it is and records
   its absolute path, and `karni design analyze --map` writes an absolute path for a
   folder outside the project.
+- **Fixed: the tests `karni make form` writes read the initial state from the model.**
+  They compared the new row's status with the first state named at generation time, so
+  changing the model's states afterwards (subscribed, unsubscribed) broke them. They
+  now compare with `Model().status`.
 
 ## 0.7.0 (2026-11-26)
 
