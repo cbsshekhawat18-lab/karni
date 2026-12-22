@@ -254,6 +254,19 @@ apply codemods and list the manual steps. This file is the human summary.
 - **Fixed: the browser tests of `@karni/game` keep their screenshots in the package's
   own cache folder** (`node_modules/.cache/shots`, or `KARNI_SHOTS`), not in a folder
   under the home directory.
+- **Added: [memory per site](docs/memory.md).** What a gunicorn worker of a new site,
+  site with a staff app and app holds after start and after its first requests, what
+  it imports, the settings that lower it, why preload does not help, and how to count
+  the sites a 1 GB server holds, with the measured numbers.
+- **Added (experimental): `KARNI_VALIDATE = "checks"`.** The settings are validated by
+  the system checks (`manage.py check`, `migrate`, `runserver` and the deploy gate)
+  instead of in every process at start, so a web worker never loads Pydantic: about
+  7 MB less per worker. The default still validates at start.
+- **Fixed: Karni's throttles loaded Pydantic into every web worker.** They read the
+  rate format from the settings validation module, which imports Pydantic. The format
+  now lives in `karni.conf.rates`, and `karni.conf.validation.THROTTLE_RATE_RE` still
+  names it. A test now fails when a worker starts with Pillow, openpyxl, boto3,
+  WeasyPrint, factory_boy or Faker loaded.
 
 ## 0.7.0 (2026-11-26)
 

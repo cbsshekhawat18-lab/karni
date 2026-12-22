@@ -366,6 +366,10 @@ Experimental now:
   `AICall.kind` and `AICall.unit`, the `unit` of a `KARNI_AI_PRICES` entry,
   `spent(unit=)` and `log_call(kind=)`. No project uses a provider for another
   job yet.
+- [Validating settings in the checks only](memory.md#validating-settings-in-the-checks-only-experimental):
+  the `"checks"` value of `KARNI_VALIDATE` and the system check
+  `karni.checks.check_settings_validation`. New in 0.8.0, and no project
+  uses it yet.
 
 Stable since 0.8.0. These were experimental and are now used for real, so the
 promise above covers them:

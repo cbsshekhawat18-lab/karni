@@ -882,6 +882,36 @@ def check_throttle_cache(app_configs: Any = None, **kwargs: Any) -> list[checks.
     ]
 
 
+@checks.register()
+def check_settings_validation(app_configs: Any = None, **kwargs: Any) -> list[checks.CheckMessage]:
+    """Experimental. karni.E504 as a system check, when ``KARNI_VALIDATE = "checks"``.
+
+    By default every process validates the merged settings in
+    ``KarniAppConfig.ready()``, which loads Pydantic and the settings model
+    into each web worker (about 7 MB each). With ``KARNI_VALIDATE = "checks"``
+    that start-up step is skipped and this check validates instead, so
+    ``manage.py check``, ``migrate``, ``runserver`` and the deploy gate
+    (``karni_check --deploy``, which the production image and
+    ``deploy/deploy.sh`` run before the server starts) still refuse a bad
+    value. A Celery worker or beat runs the system checks as it starts
+    (Celery's Django fixup), so it validates either way. Otherwise the check
+    does nothing: startup has already validated.
+    """
+    from django.conf import settings
+
+    from karni.apps import CHECKS_ONLY
+
+    if getattr(settings, "KARNI_VALIDATE", True) != CHECKS_ONLY:
+        return []
+    from karni.conf.validation import validate_settings
+
+    try:
+        validate_settings(settings)
+    except KarniError as exc:
+        return [check_error("E504", exc.message, hint=_fix("E504"))]
+    return []
+
+
 def _short(value: Any) -> str:
     text = repr(value)
     return text if len(text) <= 60 else text[:57] + "..."

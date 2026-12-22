@@ -71,7 +71,7 @@ def storage_rate(action: str) -> str | None:
 
 def rate_problems() -> list[str]:
     """What is wrong with ``KARNI_STORAGE_THROTTLE_RATES``, as ``STORE005`` messages."""
-    from karni.conf.validation import THROTTLE_RATE_RE
+    from karni.conf.rates import THROTTLE_RATE_RE
 
     from karni_storage.presets import SETTING_CODE
 

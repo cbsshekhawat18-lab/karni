@@ -243,6 +243,11 @@ docs = [
 # Parameters and fields of stable karni-ai names: no entry point of their own to mark.
 marks = []
 
+[[feature]]
+name = "Validating settings in the checks only"
+docs = ["docs/memory.md#validating-settings-in-the-checks-only-experimental"]
+marks = ["packages/karni/karni/checks.py::check_settings_validation"]
+
 [[allow]]
 path = "*"
 line = '''["']experimental["']'''

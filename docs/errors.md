@@ -1883,9 +1883,9 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 
 #### E504: Karni settings failed validation
 
-*exception* · from `karni.conf.validation.validate_settings (at startup)`
+*exception* · from `karni.conf.validation.validate_settings (at startup, or as a system check with KARNI_VALIDATE = "checks")`
 
-**Why Karni objects.** Settings are validated once at boot so a bad value fails the deploy, not the first request that reads it.
+**Why Karni objects.** Settings are validated once at boot so a bad value fails the deploy, not the first request that reads it. With KARNI_VALIDATE = "checks" the system checks validate them (manage.py check, migrate, runserver and the deploy gate) and each process skips the step at startup.
 
 **Fix.** Fix every setting the message lists. KARNI_VALIDATE = False skips validation (not recommended).
 
