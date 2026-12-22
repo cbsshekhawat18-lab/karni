@@ -11,7 +11,9 @@ SITE026: every grant ``KARNI_SITE_EDITOR_GRANTS`` adds can be given, and the edi
 adds to is the module's (:func:`karni_site.roles.check_grants`).
 
 SITE025 is a warning, printed and never a failure: blocks no template names any
-more (:mod:`karni_site.orphans`), read from the database when it answers.
+more (:mod:`karni_site.orphans`), read from the database when it answers. So is
+SITE027: a migration that creates a menu item its seed template has
+(:mod:`karni_site.menu_checks`).
 
 Every check is skipped when ``karni_site`` is not in ``INSTALLED_APPS``.
 """
@@ -205,4 +207,9 @@ def run_checks() -> list[str]:
     found = warning()
     if found:
         sys.stdout.write(f"site: {found}\n")
+    from karni_site.menu_checks import warning as menu_warning  # SITE027: same warning style
+
+    duplicated = menu_warning()
+    if duplicated:
+        sys.stdout.write(f"site: {duplicated}\n")
     return failures

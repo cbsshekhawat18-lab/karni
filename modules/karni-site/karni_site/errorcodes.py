@@ -376,6 +376,25 @@ CONTENT_CODES: Final[tuple[ErrorCode, ...]] = (
         ),
     ),
     ErrorCode(
+        code="SITE027",
+        title="A migration or seed creates a menu item its seed template has",
+        kind="warning",
+        source=f"{_SOURCE}.menu_checks (karni check)",
+        why=(
+            "A menu follows its seed template: a link added to the template appears in the "
+            "menu by itself, and the seed makes the item. A data migration or seeds.py that "
+            "creates the same MenuItem as well makes the link show twice. karni check reads "
+            "the seed templates of {% get_menu %} and the project's migrations and seeds.py "
+            "for a MenuItem they create with the title of a link the seed has. It is a "
+            "warning: it never fails the run, and it cannot see a title built at run time."
+        ),
+        fix=(
+            "Add the link to the seed template (the menu takes it on the next render), or "
+            "add it in the admin's Menus. Remove the item the migration creates, and delete "
+            "the duplicate row on the live site in the admin."
+        ),
+    ),
+    ErrorCode(
         code="SITE026",
         title="KARNI_SITE_EDITOR_GRANTS adds a grant the editor role cannot give",
         kind="check",

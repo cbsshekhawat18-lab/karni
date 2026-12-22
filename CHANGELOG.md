@@ -415,6 +415,17 @@ apply codemods and list the manual steps. This file is the human summary.
   into order. Three real sites wrote the same settings and the same place-last code by
   hand. `karni design models` does not exist on this base, so the option is not there yet.
   See [admin](docs/admin.md#a-simple-admin-for-a-team).
+- **New: `karni seo seed`, and a warning for a menu link added twice.** `karni seo seed`
+  (`manage.py karni_site_seo_seed`) writes a "Page titles and descriptions" row for every
+  page that has none, from the title and description its template gives, so a client finds
+  each page in the admin. A page with a row of its address or its URL name, a page that is
+  not indexed and a page whose address takes arguments are left alone, a second run writes
+  nothing, and it writes like `karni seed` unless `--dry-run` is given. A menu follows its
+  seed template, so a data migration that adds a link the seed already has shows it twice:
+  `karni check` now prints `SITE027` (a warning, never a failure) for a migration or
+  `seeds.py` that creates a `MenuItem` with the title of a seed link, and `karni rules` and
+  [the public site page](docs/public-site.md#adding-a-link-to-a-live-site) say to add the
+  link to the seed or in the admin.
 
 ## 0.7.0 (2026-11-26)
 

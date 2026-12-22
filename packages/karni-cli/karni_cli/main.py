@@ -37,6 +37,7 @@ from karni_cli.commands.run_tests import test
 from karni_cli.commands.schedule import schedule_app
 from karni_cli.commands.schema import schema
 from karni_cli.commands.seed import seed
+from karni_cli.commands.seo import seo_app
 from karni_cli.commands.serve import serve
 from karni_cli.commands.shell import shell
 from karni_cli.commands.spec import spec_app
@@ -215,6 +216,7 @@ app.command()(queries)
 app.command(context_settings=PASSTHROUGH)(worker)
 app.command(context_settings=PASSTHROUGH)(beat)
 app.add_typer(schedule_app, name="schedule")
+app.add_typer(seo_app, name="seo")
 app.command(context_settings=PASSTHROUGH)(seed)
 app.command(context_settings=PASSTHROUGH)(load)
 app.command("sync-roles", context_settings=PASSTHROUGH)(sync_roles)
