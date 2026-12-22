@@ -1,0 +1,20 @@
+/* The admin's "Compare with the design" page (karni_site/admin/design_text.html),
+   on the tokens karni_admin/includes/page_styles.html loads. */
+.karni-compare {
+  margin: 0 0 calc(var(--karni-space-unit) * 4);
+  padding: calc(var(--karni-space-unit) * 3);
+  border: var(--karni-border-width) solid var(--karni-color-border);
+  border-radius: var(--karni-radius-md);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.karni-compare del {
+  margin-right: 0.25em;
+  background: var(--karni-color-destructive-subtle);
+  color: var(--karni-color-destructive);
+}
+.karni-compare ins {
+  background: var(--karni-color-accent);
+  color: var(--karni-color-accent-foreground);
+  text-decoration: underline;
+}

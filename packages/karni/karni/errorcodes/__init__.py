@@ -1034,6 +1034,55 @@ CODES: Final[tuple[ErrorCode, ...]] = (
         "Set KARNI_EMAIL_OTP = True (or KARNI_EMAIL_OTP=True in the environment) to offer "
         "sign-in with a code, or sign in with login/.",
     ),
+    # E237-E238, W237-W238 sign-in safety (karni.accounts.signin, karni.admin.signin)
+    _e(
+        "E237",
+        "The account is locked after too many wrong passwords",
+        "api",
+        "karni.accounts.signin.LockoutModelBackend; karni.accounts.api.views.LoginView",
+        "KARNI_SIGNIN_LOCKOUT_ATTEMPTS wrong passwords for one sign-in name inside "
+        "KARNI_SIGNIN_LOCKOUT_MINUTES lock it for that many minutes. While it is locked even "
+        "the right password is refused (403 with retry_after, and the admin's sign-in page "
+        "says so). A name without an account locks the same way, so the answer tells nobody "
+        "whether an account exists.",
+        "Wait the minutes the answer names, or reset the password by email (the admin's "
+        "'Forgotten your password?' or POST password/reset/): a new password opens the lock. "
+        "In code, karni.accounts.signin.unlock(email) opens it.",
+    ),
+    _e(
+        "E238",
+        "The role needs two-factor sign-in, and it is not set up",
+        "api",
+        "karni.accounts.signin.setup_refusal (login/, social/<provider>/, otp/verify/)",
+        "The user holds a role in KARNI_2FA_REQUIRED_ROLES and has no confirmed TOTP device, "
+        "so the API gives no session or token (403). The admin instead sends the user to "
+        "its two-factor setup page.",
+        "Sign in to the admin once and set up the authenticator app there, then sign in "
+        "again. Or take the role off KARNI_2FA_REQUIRED_ROLES.",
+    ),
+    _e(
+        "W237",
+        "Roles need two-factor sign-in, but two-factor sign-in is off",
+        "warning",
+        "karni.checks.check_signin_safety",
+        "With DEBUG off, KARNI_2FA_REQUIRED_ROLES names roles, but KARNI_2FA is False, so "
+        "there is no code to ask for and the holders of these roles sign in with a password "
+        "only. A site project names the owner role.",
+        "Install karni[2fa] and set KARNI_2FA=True (a site project turns it on in "
+        "production), or empty KARNI_2FA_REQUIRED_ROLES.",
+    ),
+    _e(
+        "W238",
+        "Sign-in lock-out is on, but no backend enforces it",
+        "warning",
+        "karni.checks.check_signin_safety",
+        "The project sets AUTHENTICATION_BACKENDS itself and none of them is "
+        "karni.accounts.signin.LockoutModelBackend, so wrong passwords are counted and no "
+        "sign-in name is ever locked.",
+        "Put 'karni.accounts.signin.LockoutModelBackend' first in AUTHENTICATION_BACKENDS in "
+        "place of Django's ModelBackend (subclass it to combine it with a backend of your "
+        "own), or set KARNI_SIGNIN_LOCKOUT_ATTEMPTS = 0 to turn lock-out off.",
+    ),
     # E245-E249 terms acceptance (karni.accounts.terms)
     _e(
         "E245",
@@ -1464,6 +1513,30 @@ CODES: Final[tuple[ErrorCode, ...]] = (
         "project's own wins, so the setting changes nothing.",
         "Keep one of the two: delete KARNI_ADMIN_MENU, or drop the project's "
         "UNFOLD['SIDEBAR'] (or set its 'navigation' to 'karni.admin.menu.sidebar_navigation').",
+    ),
+    # W303-W304 the simple admin (KARNI_ADMIN_SIMPLE)
+    _e(
+        "W303",
+        "KARNI_ADMIN_SIMPLE names a model that is not installed",
+        "warning",
+        "karni.checks.check_admin_menu",
+        "Each job and inbox entry of the simple admin's dashboard names a model "
+        "('app_label.ModelName'). A label that matches no installed model shows no button and "
+        "no card, so a typo would silently drop it from the dashboard.",
+        "Fix the label in KARNI_ADMIN_SIMPLE['jobs'] or ['inbox'] to an installed model, e.g. "
+        "'website.Contact'. Remove the entry if the model is gone. A job that is not a model's "
+        "list takes a 'url' instead.",
+    ),
+    _e(
+        "W304",
+        "A KARNI_ADMIN_SIMPLE inbox filter does not fit its model",
+        "warning",
+        "karni.checks.check_admin_menu",
+        "An inbox entry's filter holds lookups of its model, as in Model.objects.filter(). A "
+        "field the model does not have, or a value the field cannot hold, selects nothing, so "
+        "the dashboard leaves the card out.",
+        "Correct the field name or the value, e.g. {'model': 'website.Contact', 'filter': "
+        "{'status': 'new'}}, or remove the filter for the model's own new rows.",
     ),
     # E31x the module catalog
     _e(
@@ -2339,9 +2412,12 @@ CODES: Final[tuple[ErrorCode, ...]] = (
         "E504",
         "Karni settings failed validation",
         "exception",
-        "karni.conf.validation.validate_settings (at startup)",
+        "karni.conf.validation.validate_settings (at startup, or as a system check with "
+        'KARNI_VALIDATE = "checks")',
         "Settings are validated once at boot so a bad value fails the deploy, not the "
-        "first request that reads it.",
+        'first request that reads it. With KARNI_VALIDATE = "checks" the system checks '
+        "validate them (manage.py check, migrate, runserver and the deploy gate) and each "
+        "process skips the step at startup.",
         "Fix every setting the message lists. KARNI_VALIDATE = False skips validation "
         "(not recommended).",
     ),
@@ -2655,6 +2731,21 @@ CODES: Final[tuple[ErrorCode, ...]] = (
         "KARNI_RESTORE_CHECK_DATABASE_URL to a scratch database it may use. For a page that "
         "failed: the same page fails `karni test` with the restored rows, so fix it there; "
         "`--keep` keeps the scratch database to look at it.",
+    ),
+    _e(
+        "E522",
+        "The test email was not delivered",
+        "exception",
+        "karni.mailcheck.send_test; karni.mailcheck.probe (karni mail test)",
+        "karni mail test sends one message through the project's mail settings, the way "
+        "password resets and form notifications go out. It fails when the mail server refuses "
+        "the connection, the sign-in or the sender, does not answer, or when EMAIL_BACKEND is "
+        "one that delivers nothing (console, locmem, dummy, file).",
+        "Read the reason after E522. Set EMAIL_URL to the provider's SMTP address "
+        "(smtp+tls://user:password@smtp.example.com:587, smtps:// for port 465) and "
+        "DEFAULT_FROM_EMAIL to an address the provider lets the account send from, then run "
+        "karni mail test you@example.com again with the same environment as the server "
+        "(DJANGO_ENV=prod and .env.prod).",
     ),
     # W521 one version line (karni.versions)
     _e(

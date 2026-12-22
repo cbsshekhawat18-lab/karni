@@ -41,7 +41,8 @@ PostgreSQL 16 from that stack, published on localhost only (set
 `KARNI_DB_PORT` in `.env` when port 5432 is taken). The two `.env` lines point
 the app at it and at an in-process cache instead of Redis. Uploads go to
 `data/media` in the project, which git ignores. pytest and pytest-django are the project's dev dependencies
-(`karni test` runs them), and they go into the same venv.
+(`karni test` runs them). `karni new` also made the project's own
+`ticket_shop/.venv` with them in it (see "The project's .venv" below).
 
 PostgreSQL is Karni's default and the database it is built and tested for:
 range columns, `EXCLUDE` constraints, trigram search and advisory locks exist
@@ -50,6 +51,34 @@ only there. Without Docker, use a PostgreSQL installed on the machine (the
 server at all, SQLite: leave out the `docker compose` line and use
 `DATABASE_URL=sqlite:///data/db.sqlite3` in the `printf` line. Karni's system
 checks say which guarantees SQLite cannot give.
+
+### The project's .venv (experimental)
+
+`karni new` making the project's `.venv` (`--venv/--no-venv`, `--python`,
+`KARNI_NEW_VENV`) is new in 0.8.0, and no project has used it yet. The
+options may change in a minor release ([stability](stability.md#experimental-names)).
+
+The last step of `karni new` makes `.venv` in the project and installs into
+it the project (`pip install -e .`), its dev group (pytest, pytest-django)
+and karni-cli. Every `karni` command finds that interpreter first, and
+`.venv/bin/karni` is the command itself, for an agent or a shell where
+`karni` is not on PATH.
+
+- It uses uv when uv is on PATH (`uv venv`, `uv pip install`), else `python -m
+  venv` and the new environment's pip.
+- `--python` picks the interpreter: a path, or a version such as `3.14`
+  (`python3.14` on PATH, or the one uv finds). The default is the Python that
+  runs `karni`. The project's Dockerfile builds its images on the same version
+  (`PYTHON_VERSION`, 3.12 to 3.14).
+- When `karni` runs from a Karni checkout, karni, karni-cli and the modules the
+  project lists come from that checkout, in editable mode. Otherwise they come
+  from the package index.
+- Without a network the step fails, removes the half-made `.venv` and prints
+  the commands to run once the network is back (`karni explain C852`). The
+  project itself is complete.
+- `--no-venv`, or `KARNI_NEW_VENV=0` in the environment, skips it. The `karni`
+  container image sets `KARNI_NEW_VENV=0`: a `.venv` made in it would point at
+  the image's Python.
 
 ### Without Docker
 

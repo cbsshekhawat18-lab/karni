@@ -199,13 +199,15 @@ def test_selection_between_versions() -> None:
     assert in_0_7_0 <= set(_ids("0.6.0", "0.7.0"))
     assert not in_0_7_0 & set(_ids("0.5.1", "0.6.0"))
     # 0.8.0's changes, every one a manual step: the version ranges, the site's side menu,
-    # Karni's makemigrations and migrate, AdminMeta on an admin registered by hand, E971.
+    # Karni's makemigrations and migrate, AdminMeta on an admin registered by hand, E971, the
+    # forms' privacy line and SITE050.
     assert in_0_8_0 == {
         "karni-version-ranges",
         "site-admin-menu",
         "karni-makemigrations-migrate",
         "admin-subclass-adminmeta",
         "languages-lang-info-check",
+        "site-forms-deliver",
     }
     assert in_0_8_0 <= set(_ids("0.7.0", "0.8.0"))
     assert not in_0_8_0 & set(_ids("0.6.0", "0.7.0"))
@@ -321,7 +323,7 @@ def test_apply_and_report(runner, git_project: Path) -> None:
     result = runner.invoke(app, ["upgrade"])
     assert result.exit_code == 0, result.output
     out = result.output
-    assert "karni 0.1.0 -> 0.8.0: 111 change(s), 8 mechanical, 103 manual" in out
+    assert "karni 0.1.0 -> 0.8.0: 112 change(s), 8 mechanical, 104 manual" in out
 
     views = (git_project / "library" / "views.py").read_text()
     assert (
@@ -600,3 +602,27 @@ def test_the_npm_floor_codemod_leaves_a_project_range_alone(tmp_path: Path) -> N
     outcome = codemod.apply(tmp_path)
     assert outcome.files == {} and package.read_text() == odd
     assert len(outcome.sites) == 1 and '"npm": ">=10.8"' in outcome.sites[0].render()
+
+
+def test_a_project_without_an_environment_starts_from_its_baseline(
+    runner, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The interpreter karni-cli runs on holds the CLI's karni, not the project's."""
+    (tmp_path / "manage.py").write_text("")
+    (tmp_path / "pyproject.toml").write_text('[tool.karni]\nbaseline = "0.7.0"\n')
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("VIRTUAL_ENV", raising=False)
+    newest = changelog.newest_release(changelog.load())
+    # What the CLI's own interpreter answers: the newest release.
+    monkeypatch.setattr(upgrade_mod, "_installed_version", lambda *args: newest)
+    monkeypatch.setattr(upgrade_mod.project_mod, "resolve_execution", lambda *a: "venv")
+    result = runner.invoke(app, ["upgrade", "--dry-run"])
+    assert result.exit_code == 0, result.output
+    assert "starting from [tool.karni] baseline 0.7.0" in result.output
+    assert f"karni 0.7.0 -> {newest}" in result.output
+
+    # With an environment of its own, its installed version is asked, as before.
+    (tmp_path / ".venv" / "bin").mkdir(parents=True)
+    (tmp_path / ".venv" / "bin" / "python").write_text("")
+    result = runner.invoke(app, ["upgrade", "--dry-run"])
+    assert "starting from" not in result.output

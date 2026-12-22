@@ -60,6 +60,13 @@ TWOFA_APPS: tuple[str, ...] = ("django_otp", "django_otp.plugins.otp_totp")
 ALLAUTH_MIDDLEWARE = "allauth.account.middleware.AccountMiddleware"
 """Middleware appended when ``KARNI_SOCIAL_AUTH`` is enabled."""
 
+MODEL_BACKEND = "karni.accounts.signin.LockoutModelBackend"
+"""The default ``AUTHENTICATION_BACKENDS`` entry: Django's ``ModelBackend``
+with the sign-in lock-out (:mod:`karni.accounts.signin`)."""
+
+ALLAUTH_BACKEND = "allauth.account.auth_backends.AuthenticationBackend"
+"""Backend appended after :data:`MODEL_BACKEND` when ``KARNI_SOCIAL_AUTH`` is enabled."""
+
 OTP_MIDDLEWARE = "django_otp.middleware.OTPMiddleware"
 """Middleware inserted after ``AuthenticationMiddleware`` when ``KARNI_2FA``
 is enabled in session auth mode (JWT mode never installs it)."""
@@ -318,6 +325,9 @@ BASE: dict[str, Any] = {
     # Swap path: subclass karni.accounts.models.AbstractKarniUser in your app
     # and set AUTH_USER_MODEL = "myapp.User" BEFORE the first migrate.
     "AUTH_USER_MODEL": "karni_accounts.User",
+    # Django's ModelBackend with the sign-in lock-out (karni.accounts.signin).
+    # Social auth appends allauth's backend after it.
+    "AUTHENTICATION_BACKENDS": [MODEL_BACKEND],
     "KARNI_AUTH_MODE": env("KARNI_AUTH_MODE", default="jwt"),
     "KARNI_2FA": env.bool("KARNI_2FA", default=False),
     "KARNI_SOCIAL_AUTH": env.bool("KARNI_SOCIAL_AUTH", default=False),
@@ -349,6 +359,14 @@ BASE: dict[str, Any] = {
     # Who an address without an account may become: "open", "approval" or "existing".
     # None follows KARNI_ACCOUNTS_REGISTRATION ("open" while it is on, else "existing").
     "KARNI_EMAIL_OTP_SIGNUP": env("KARNI_EMAIL_OTP_SIGNUP", default=None),
+    # Wrong passwords for one sign-in name that lock it (0 turns lock-out off),
+    # and the minutes the count lives and a lock lasts (karni.accounts.signin).
+    "KARNI_SIGNIN_LOCKOUT_ATTEMPTS": env.int("KARNI_SIGNIN_LOCKOUT_ATTEMPTS", default=5),
+    "KARNI_SIGNIN_LOCKOUT_MINUTES": env.int("KARNI_SIGNIN_LOCKOUT_MINUTES", default=15),
+    # Roles whose holders must sign in with a TOTP code (needs KARNI_2FA).
+    "KARNI_2FA_REQUIRED_ROLES": env.list("KARNI_2FA_REQUIRED_ROLES", default=[]),
+    # The admin's "Forgotten your password?" pages (karni.admin.signin).
+    "KARNI_ADMIN_PASSWORD_RESET": env.bool("KARNI_ADMIN_PASSWORD_RESET", default=True),
     # A versioned terms (EULA) acceptance gate: {"version": "2026-11",
     # "url": "/terms/", "required": True}, plus "paths" (default ["/api/"]) and "exempt".
     # Set, it mounts terms/ and terms/accept/. None (the default) gates nothing.
@@ -564,6 +582,9 @@ BASE: dict[str, Any] = {
         "django.contrib.staticfiles.finders.FileSystemFinder",
         "django.contrib.staticfiles.finders.AppDirectoriesFinder",
         "karni.admin.theme.ProjectThemeFinder",
+        # An app's static_aliases(): karni-site's scripts under the site's own folder
+        # with KARNI_WHITE_LABEL (karni.whitelabel).
+        "karni.whitelabel.AliasFinder",
     ],
     # --- CORS and CSRF ------------------------------------------------------
     "CORS_ALLOWED_ORIGINS": env.list("CORS_ALLOWED_ORIGINS", default=[]),
@@ -646,8 +667,10 @@ BASE: dict[str, Any] = {
     "KARNI_API_CACHE_LEGACY_HEADER": env.bool("KARNI_API_CACHE_LEGACY_HEADER", default=True),
     # --- Admin (karni.admin + django-unfold) --------------------------------
     "UNFOLD": {
-        "SITE_TITLE": _ADMIN_TITLE,
-        "SITE_HEADER": _ADMIN_TITLE,
+        # KARNI_ADMIN_TITLE, read on each page: "Admin" for a project without a name of
+        # its own under KARNI_WHITE_LABEL (karni.whitelabel.site_title).
+        "SITE_TITLE": "karni.whitelabel.site_title",
+        "SITE_HEADER": "karni.whitelabel.site_title",
         "SITE_URL": "/",
         # The admin wears @karni/ui's brand (see karni.admin.theme): the token
         # stylesheet and the unfold bridge load first, and the colours below
@@ -719,6 +742,9 @@ BASE: dict[str, Any] = {
     # <meta name="generator"> on Karni's public pages ({% karni_seo %}), so tools
     # that list a site's technologies see Karni. No version on purpose. "" turns it off.
     "KARNI_GENERATOR": env("KARNI_GENERATOR", default="Karni"),
+    # A site that names only itself: no generator tag, no tool name in the site's markup,
+    # static paths or admin sign-in screen (karni.whitelabel). Off by default.
+    "KARNI_WHITE_LABEL": env.bool("KARNI_WHITE_LABEL", default=False),
     # Logo for the admin header and login screen: "" (none, the default),
     # "karni" (Karni's own mark) or {"light": <static path>, "dark": ..., "icon": ...}.
     # Its icon is the favicon of every admin page (a neutral one without a logo).
@@ -729,6 +755,10 @@ BASE: dict[str, Any] = {
     # Each user sees what they may open; superusers get the rest in a last group.
     # None keeps unfold's list of every app (karni.admin.menu).
     "KARNI_ADMIN_MENU": None,
+    # The simple admin (karni add admin-simple): plain words in the menu, a
+    # dashboard of jobs and new rows, a sign-in page in the site's colours. None is off,
+    # True every default, a dict sets its parts (karni.admin.simple).
+    "KARNI_ADMIN_SIMPLE": None,
     # The project's brand tokens, the file `karni ui detect` writes for the
     # staff app; the admin loads it too (karni.admin.theme). "" for none.
     "KARNI_THEME_CSS": env("KARNI_THEME_CSS", default="frontend/src/karni-theme.css"),

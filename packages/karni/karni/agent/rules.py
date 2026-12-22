@@ -199,7 +199,8 @@ RULES: tuple[Rule, ...] = (
             "types + typed hooks from the API schema. `karni check` runs architecture and system "
             "checks. `karni context` prints the inventory. `karni make <type>` scaffolds. Runners "
             "like `karni test`, `karni shell`, `karni routes`, `karni worker`, "
-            "`karni schedule list` wrap manage.py/celery/pytest."
+            "`karni schedule list` wrap manage.py/celery/pytest. When `karni` is not on PATH, "
+            "the project's own is `.venv/bin/karni`."
         ),
         rationale="They run inside the right interpreter (project .venv or compose service).",
     ),
@@ -446,7 +447,12 @@ RULES: tuple[Rule, ...] = (
             "change are `{% editable %}` and `{% editable_image %}` blocks, navigation is "
             '`{% get_menu "<name>" as items %}` looped in the design\'s markup, and the '
             "site's name, logo and contact details are `site`: never hard-coded, and never "
-            "a model or template tag of the project's own. The site's runtime (these tags, "
+            "a model or template tag of the project's own. "
+            "A menu follows its seed template: add a link to a live site in the template's seed "
+            "(or in the admin), never in a data migration that creates the same MenuItem (the "
+            "link would show twice, SITE027). `karni seo seed` writes the missing page-title "
+            "rows from the templates. "
+            "The site's runtime (these tags, "
             "`{% ifactive %}`, `{% csp_hash %}`, the error pages, redirects) is the karni-site "
             "module, never project code. Views read content through each "
             "model's default manager (`Model.objects`, so model scopes apply and soft-deleted "
@@ -455,11 +461,14 @@ RULES: tuple[Rule, ...] = (
             '[--notify SETTING]` and `{% karni_form "<name>" %}` in the page: it saves '
             "through a `BaseViewSet` with `create=Public()`, works without JavaScript, carries "
             "the CSRF token and a honeypot, and its script, rate limit and email come from "
-            "Karni. Never write a form view, a throttle or a form script for it. The site's "
-            "page test, "
+            "Karni. Never write a form view, a throttle, a form script or a captcha for it: a "
+            "captcha is `KARNI_SITE_CAPTCHA` with its keys in the environment, and `karni mail "
+            "test <address>` shows that the form email arrives. The site's page test, "
             "`<app>/tests/test_pages.py`, passes every page's URL to `assert_pages`: give a "
             "page whose path has a capture a real URL there. The React rules (K201, K202, "
-            "K206) apply to app screens only."
+            "K206) apply to app screens only. A site goes live with `karni launch --domain "
+            "<domain> --dry-run`, then without `--dry-run`: never by editing indexing, HSTS or "
+            "`KARNI_SITE_URL` by hand."
         ),
         rationale=(
             "A marketing site must be crawlable and faithful to the client's design, which the "
@@ -776,7 +785,9 @@ RULES: tuple[Rule, ...] = (
         ),
         fix=(
             "karni make model Product price:money:EUR stock:quantity country:country "
-            "email:email:unique (field types: karni make model --help)."
+            "email:email:unique (field types: karni make model --help). A list a "
+            "non-technical team edits and sorts by hand: add --admin simple (plain names, "
+            "drag to sort, new rows last)."
         ),
     ),
     # lifecycle and limited resources (karni.fields, karni.capacity, karni.constraints)
@@ -1209,26 +1220,35 @@ PROCEDURES: tuple[Procedure, ...] = (
             "exists.",
             "`karni design analyze <design folder> --app <site app> --map "
             "content/design-map.json` lists the content that repeats (cards, detail pages, "
-            "galleries, lists of links), the models and relations it proposes as `karni make "
-            "model` commands, and the decisions the markup cannot settle, and writes a draft "
-            "content map. Read it first: rename a model or field in its command and in the map "
-            "together, and delete from both what should stay in a template.",
+            "galleries, lists of links), the models and relations it proposes, and the "
+            "decisions the markup cannot settle, and writes a draft content map. Read it "
+            "first: the map is where the models come from, so rename a model or field there "
+            "and delete from it what should stay in a template. A design delivered as one HTML "
+            "file whose pages switch on the #hash: pass the file, and the command splits it "
+            "into the project's `design/` folder, the design folder from then on.",
             "`karni import design <design folder> --app <site app> --editable --map "
             "content/design-map.json` turns the pages into the site app: `base.html` with the "
             "shared header and footer, a template, view and route per page, the files under "
             "`static/<site app>/`, `{% ifactive %}` on the menu. Every text, image, menu and "
             "contact detail the client sees becomes editable in the admin, except what the map "
             "reads into rows: the loops render that from the rows, never from blocks. The "
-            "report names each `<form>`. Then `karni migrate` and `karni test`: the page test "
-            "covers every page. Change which structures the map holds later? Import again "
-            "before you edit the templates.",
-            "Answer every decision in the map. A hand-picked list or flag: keep the value, "
-            "remove its `decide` and add the field the decision names to that model's command. "
-            "One a query derives (every project of this service, the newest three): delete the "
-            "value from the map and query it in the view.",
-            "Run the `karni make model` commands in the order printed (models others point at "
-            "come first), then `karni make migration && karni migrate`. Staff edit the rows in "
-            "the admin as it is: write no viewset, serializer or admin class for them.",
+            "report names each `<form>` and each inline event handler (`onclick`) it moved "
+            "into `static/<site app>/handlers.js` (C151). One it cannot move stops it (C152): "
+            "define what it calls in the design's script and import again. Then `karni "
+            "migrate` and `karni test`: the page test covers every page. Change which "
+            "structures the map holds later? Import again before you edit the templates. A "
+            "C153 line the import could not fix names an attribute that repeats an editable "
+            "text: derive it from the block in the template.",
+            "Answer every decision in the map. A hand-picked list or flag: keep the value and "
+            "remove its `decide`. One a query derives (every project of this service, the "
+            "newest three): delete the value and its field from the map and query it in the "
+            "view.",
+            "`karni design models --apply` writes the map's models with `karni make model` "
+            "(models others point at first, each model's key as its natural key) and makes and "
+            "runs the migration. After any change to the map, run it again: it changes only "
+            "what changed, removes a field only with `--allow-remove`, and keeps what you "
+            "changed by hand. Staff edit the rows in the admin as it is: write no viewset, "
+            "serializer or admin class for them.",
             "`karni design extract <design folder> --map content/design-map.json -o "
             "content/site.json` writes the pages' real content and copies the images it names "
             "to `content/files/`. Fix what it reports (a missing image, two pages that disagree "

@@ -960,7 +960,8 @@ def merge(
             code="C214",
         )
     app = dict(out.get("app") or {})
-    if app.get("kind") == "site" and fragment.get("apps"):
+    site_recipe = (fragment.get("app") or {}).get("kind") == "site"  # its pages are the site's
+    if app.get("kind") == "site" and fragment.get("apps") and not site_recipe:
         raise CliError(
             _fixed(
                 f"The project is kind site, which has no React app, and the recipe {part.name} is an "

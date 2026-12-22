@@ -86,6 +86,30 @@ def test_changes_are_sorted_breaking_first() -> None:
     assert render_changes(changes).startswith("3 breaking, 2 additive")
 
 
+def test_a_parameter_is_compared_by_location_and_name_not_by_place() -> None:
+    def operation(*names: str, required: str = "") -> dict[str, object]:
+        parameters = [
+            {"in": "query", "name": name, "schema": {"type": "string"}}
+            | ({"required": True} if name == required else {})
+            for name in names
+        ]
+        return {"paths": {"/api/rows/": {"get": {"parameters": parameters}}}}
+
+    old = operation("amount", "status")
+    added = schema_changes(old, operation("amount", "interval", "status"))
+    assert [(c.kind, c.path[-1]) for c in added] == [("added", "query:interval")]
+    assert render_changes(added).startswith("0 breaking, 1 additive")
+    assert 'parameters["query:interval"]' in render_changes(added)
+    removed = schema_changes(old, operation("status"))
+    assert [(c.kind, c.path[-1]) for c in removed] == [("removed", "query:amount")]
+    required = schema_changes(old, operation("amount", "code", "status", required="code"))
+    assert [(c.kind, c.breaking) for c in required] == [("changed", True)]
+    retyped = operation("amount", "status")
+    retyped["paths"]["/api/rows/"]["get"]["parameters"][0]["schema"]["type"] = "integer"  # type: ignore[index]
+    changed = schema_changes(old, retyped)
+    assert [c.path[-3:] for c in changed] == [("query:amount", "schema", "type")]
+
+
 DOCUMENT = {
     "components": {
         "schemas": {

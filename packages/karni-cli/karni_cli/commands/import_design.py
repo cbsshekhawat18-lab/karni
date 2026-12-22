@@ -38,9 +38,13 @@ from typing import Any
 
 import typer
 
+from karni_cli import output
 from karni_cli.design import compare
+from karni_cli.design import folder as design_folder
 from karni_cli.design import images as design_images
+from karni_cli.design import single as design_single
 from karni_cli.design import site as design_site
+from karni_cli.design.handlers import MOVED_CODE, STUCK_CODE
 from karni_cli.design.site import DESIGN_RECORD, SitePlan
 from karni_cli.generators import site as site_gen
 from karni_cli.generators.core import (
@@ -258,7 +262,8 @@ def _theme_from_css(ws: Workspace, plan: SitePlan, *, dry_run: bool) -> None:
         ws.note(f"{what}: not detected ({exc.message}). Run `karni ui detect --css`.")
         return
     if outcome:
-        ws.note(f"{what}: {outcome}")
+        # A theme file kept because the project edited it needs a decision: --quiet keeps the line.
+        ws.note(f"{what}: {outcome}", detail=not outcome.startswith("kept "))
 
 
 def _write_image_copies(
@@ -345,6 +350,70 @@ def _editable_lines(plan: SitePlan) -> list[str]:
     return lines
 
 
+def _detail_lines(plan: SitePlan) -> set[str]:
+    """The report lines that only describe what the import did: --quiet leaves them out.
+
+    The editable import's own notes stay (indented with a dash): two pages that
+    disagree on the hours or the address are the reader's to settle.
+    """
+    lines = {line for line in _editable_lines(plan) if not line.startswith("  - ")}
+    lines.update(
+        f"redirect: /{redirect.route} -> {redirect.to} (from {redirect.source})"
+        for redirect in plan.redirects
+    )
+    lines.update(line for line in _report_active(plan) if line)
+    return lines
+
+
+def _report_active(plan: SitePlan) -> list[str]:
+    active = plan.design.get("active", {})
+    markers = [f'class="{token}"' for token in active.get("class", [])]
+    markers += [f'{name}="{value}"' for name, value in active.get("attributes", {}).items()]
+    if not markers:
+        return []
+    return [
+        "current page: the design marks it with "
+        + ", ".join(markers)
+        + ", now {% ifactive %} on each link."
+    ]
+
+
+def _handler_lines(plan: SitePlan) -> list[str]:
+    """C151: every handler the import moved, where it was. C152: those kept as written."""
+    moves = plan.handlers
+    if moves is None or not moves.found:
+        return []
+    lines: list[str] = []
+    if moves.moved:
+        lines.append(
+            f"{MOVED_CODE} inline event handlers: {len(moves.moved)} moved into "
+            f"{plan.app}/{plan.handler_file}, each now a data-on-<event> attribute "
+            "(the policy runs no inline handler):"
+        )
+        lines.extend(f"  - {handler.shown()}" for handler in moves.moved)
+    if moves.stuck:
+        lines.append(
+            f"{STUCK_CODE} inline event handlers kept as written (--keep-handlers), under "
+            "{% csp_hash attribute %}, which needs 'unsafe-hashes':"
+        )
+        lines.extend(f"  - {handler.shown()}: {handler.problem}" for handler in moves.stuck)
+    return lines
+
+
+def _refuse_stuck_handlers(plan: SitePlan, keep: bool) -> None:
+    """C152: a handler the import cannot move stops it, unless --keep-handlers."""
+    stuck = plan.handlers.stuck if plan.handlers is not None else []
+    if not stuck or keep:
+        return
+    listing = "\n".join(f"  - {handler.shown()}: {handler.problem}" for handler in stuck)
+    raise CliError(
+        f"{len(stuck)} inline event handler(s) cannot move into the site's script file, and "
+        f"the Content-Security-Policy runs no inline handler:\n{listing}\nChange them in the "
+        "design and import again, or pass --keep-handlers to keep them as written.",
+        code="C152",
+    )
+
+
 def _report(plan: SitePlan, writer: _Writer, copied: int, diff: list[str]) -> list[str]:
     lines: list[str] = []
     pages = len(plan.views)
@@ -353,18 +422,11 @@ def _report(plan: SitePlan, writer: _Writer, copied: int, diff: list[str]) -> li
         f"{len(plan.design.get('partials', []))} partial(s), {copied} file(s) copied."
     )
     lines.extend(plan.notes)
+    lines.extend(_handler_lines(plan))
     lines.extend(_editable_lines(plan))
     for redirect in plan.redirects:
         lines.append(f"redirect: /{redirect.route} -> {redirect.to} (from {redirect.source})")
-    active = plan.design.get("active", {})
-    markers = [f'class="{token}"' for token in active.get("class", [])]
-    markers += [f'{name}="{value}"' for name, value in active.get("attributes", {}).items()]
-    if markers:
-        lines.append(
-            "current page: the design marks it with "
-            + ", ".join(markers)
-            + ", now {% ifactive %} on each link."
-        )
+    lines.extend(_report_active(plan))
     if plan.unused_assets:
         lines.append(
             f"copied but unused by any page or stylesheet ({len(plan.unused_assets)}): "
@@ -433,15 +495,68 @@ def run(
     editable: bool | None = None,
     content_map: Path | None = None,
     guidance: bool = True,
+    copy_design: bool = True,
+    keep_handlers: bool = False,
+    source_label: str | None = None,
 ) -> None:
     """Import the design folder ``directory`` into the project ``ws`` is over.
 
     The command's whole work, for any workspace: ``karni new --design`` runs it
     on the project it just made, with ``guidance=False`` (it writes the agent
     files itself, after the import).
+
+    With ``copy_design`` the folder is copied into the project's ``design/``
+    first (:mod:`karni_cli.design.folder`) and the record names ``design``.
+    Without it the record names the folder's absolute path when it is outside
+    the project.
+
+    A single-file design is split into the project's ``design/`` first
+    (:mod:`karni_cli.design.single`), and that folder is imported. The split
+    is what writes ``design/``, so the copy does not run again for it, with or
+    without ``copy_design``. With ``--diff`` or ``--dry-run`` the split goes to
+    a temporary folder, and ``source_label`` makes the record name
+    ``design`` as the real run would.
     """
+    if directory.is_file():
+        try:
+            with design_single.folder_for(directory, ws.root, write=not (diff or dry_run)) as (
+                folder,
+                split,
+            ):
+                if split is not None:
+                    typer.echo(split.summary(Path(os.path.relpath(folder, ws.root)).as_posix()))
+                    for note in split.notes:
+                        typer.echo(f"  - {note}")
+                run(
+                    ws,
+                    folder,
+                    app,
+                    diff=diff,
+                    dry_run=dry_run,
+                    editable=editable,
+                    content_map=content_map,
+                    guidance=guidance,
+                    copy_design=False,  # the split wrote design/: nothing to copy again
+                    keep_handlers=keep_handlers,
+                    source_label=design_folder.design_label(
+                        ws.root / design_folder.DESIGN_DIR, ws.root
+                    ),
+                )
+        except design_single.SplitError as exc:
+            raise CliError(str(exc), code="C150") from None
+        return
     source = _design_dir(directory)
-    label = Path(os.path.relpath(source, ws.root)).as_posix()
+    copying = copy_design and not diff
+    if copying:
+        try:
+            copied = design_folder.copy_design(source, ws.root, dry_run=True)
+        except ValueError as exc:
+            raise CliError(str(exc), code="C111") from None
+        label = design_folder.design_label(copied.folder, ws.root)
+    else:
+        label = design_folder.design_label(source, ws.root)
+    if source_label is not None:
+        label = source_label
     existing_text = ws.read(DESIGN_RECORD)
     record: dict[str, Any] | None = None
     if existing_text is not None:
@@ -471,9 +586,11 @@ def run(
             editable=editable,
             previous=record,
             content_map=spec,
+            keep_handlers=keep_handlers,
         )
     except ValueError as exc:
         raise CliError(str(exc), code="C111") from None
+    _refuse_stuck_handlers(plan, keep_handlers)
     changes = compare.diff(record, plan.design) if record else []
     if diff:
         if record is None:
@@ -491,10 +608,11 @@ def run(
             editable=editable,
             previous=record,
             content_map=spec,
+            keep_handlers=keep_handlers,
         )
         changes = compare.diff(record, plan.design) if record else []
     writer = _Writer(ws, site_app, record)
-    for app_rel, content in plan.templates.items():
+    for app_rel, content in [*plan.templates.items(), *plan.generated.items()]:
         writer.template(app_rel, content)
     _add_views(ws, site_app, plan)
     for route, name in plan.routes:
@@ -514,10 +632,15 @@ def run(
             "map": Path(os.path.relpath(map_path, ws.root)).as_posix(),
         }
     ws.write(DESIGN_RECORD, json.dumps(record_out, indent=2, ensure_ascii=False) + "\n")
+    details = _detail_lines(plan)
     for line in _report(plan, writer, len(copies), changes):
-        ws.note(line)
+        ws.note(line, detail=line in details)
     ws.note("next: karni test (the page test covers every page), then karni serve.")
     ws.commit(dry_run=dry_run)
+    if copying:
+        done = design_folder.copy_design(source, ws.root, dry_run=dry_run)
+        for line in done.lines():
+            typer.echo(("would have " if dry_run and line.startswith("copied") else "") + line)
     if dry_run:
         for source_file, target in copies:
             typer.echo(f"would copy {ws.rel(target)}")
@@ -528,8 +651,15 @@ def run(
     for source_file, target in copies:
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source_file, target)
-        typer.echo(f"copied   {ws.rel(target)}")
+        output.detail(f"copied   {ws.rel(target)}")
+    if copies and output.is_quiet():
+        folder = Path(os.path.commonpath([target.parent for _, target in copies]))
+        typer.echo(f"copied {len(copies)} file(s) of the design into {ws.rel(folder)}/")
     _write_image_copies(ws, site_app, plan, record)
+    from karni_cli import staffbrand
+
+    for line in staffbrand.apply(ws.root):  # the staff app wears the design's logo and name
+        typer.echo(line)
     if guidance:
         site_gen.record_site_guidance(ws)
 
@@ -537,7 +667,11 @@ def run(
 @import_app.command("design")
 def design(
     directory: Path = typer.Argument(
-        ..., help="The folder with the design's HTML pages, CSS, JavaScript and images."
+        ...,
+        help=(
+            "The folder with the design's HTML pages, CSS, JavaScript and images, or a "
+            "single-file design (pages switched by #hash), split into design/ first."
+        ),
     ),
     app: str | None = APP_OPTION,
     diff: bool = typer.Option(
@@ -553,6 +687,15 @@ def design(
             "(karni-site blocks, menus and site settings). Remembered for later imports."
         ),
     ),
+    keep_handlers: bool = typer.Option(
+        False,
+        "--keep-handlers",
+        help=(
+            "Keep an inline event handler the import cannot move into the site's script file "
+            "as written, under {% csp_hash attribute %} (it needs 'unsafe-hashes'), instead of "
+            "stopping (C152)."
+        ),
+    ),
     content_map: Path | None = typer.Option(
         None,
         "--map",
@@ -560,6 +703,15 @@ def design(
             "The content map from karni design analyze --map: with --editable, the content it "
             "reads into rows (cards, detail pages, galleries) gets no blocks, because the "
             "templates render it from the rows. Remembered for later imports."
+        ),
+    ),
+    copy_design: bool = typer.Option(
+        True,
+        "--copy-design/--no-copy-design",
+        help=(
+            "Copy the design into the project's design/ folder and record that (the default), "
+            "so a later import runs from the copy. --no-copy-design records the folder's "
+            "absolute path instead."
         ),
     ),
 ) -> None:
@@ -574,12 +726,21 @@ def design(
     (anchors and query strings kept), turns a meta-refresh stub into a
     permanent redirect, marks the current menu item with `{% ifactive %}`
     wherever the design marked it, wraps inline scripts in `{% csp_hash %}`
-    so they run under the Content-Security-Policy, and adds every page to
+    and moves inline event handlers (onclick="...") into
+    static/APP/handlers.js with a data-on-<event> attribute in their place
+    (C151 lists each), so they run under the Content-Security-Policy, and adds every page to
     the page test. base.html's title, description and share tags go inside
     `{% karni_seo %}`. Every image of the design gets its width and height,
     and, with Pillow installed, smaller WebP copies and a srcset. It reports
     the files it did not see used and anything it could not map. The app is
     created with `karni make site` when needed.
+
+    A single HTML file whose pages are `<section class="page" id="...">`
+    switched by the address's #hash is split first into the project's
+    design/ folder: a file per page, #page links as links to files, its
+    data: images as files under img/, its styles as css/site.css and its
+    scripts as js/site.js, each page's title and description from the
+    script's maps. The import then reads that folder.
 
     With --editable, every text becomes a block (`{% editable %}`), every
     image `{% editable_image %}`, each navigation a menu (`{% get_menu %}`)
@@ -591,6 +752,12 @@ def design(
     Writes .karni/design.json. A second run with a new version of the design
     reports the changes and keeps every file the project edited since, and
     every block keeps its key.
+
+    The design is copied into the project's design/ folder first (without
+    .git, node_modules and files over 20 MB), and the record names design,
+    so the next import runs from the copy: karni import design design.
+    Nothing is copied when the folder is design/ already. --no-copy-design
+    keeps the folder where it is and records its absolute path.
 
     With --map content/design-map.json (karni design analyze --map writes
     it), the content the map reads into rows gets no blocks: the cards,
@@ -605,4 +772,6 @@ def design(
         dry_run=dry_run,
         editable=editable,
         content_map=content_map,
+        copy_design=copy_design,
+        keep_handlers=keep_handlers,
     )

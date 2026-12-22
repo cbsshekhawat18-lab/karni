@@ -103,7 +103,8 @@ social = ["django-allauth>=65.3"]
 # Sign-in with a Google, Microsoft or Apple ID token: RS256 and
 # ES256 signatures need cryptography. PyJWT itself comes with simplejwt.
 social-token = ["PyJWT[crypto]>=2.8"]
-2fa = ["django-otp>=1.5"]
+# TOTP two-factor sign-in. segno draws the QR code on the admin's setup page.
+2fa = ["django-otp>=1.5", "segno>=1.6"]
 
 [dependency-groups]
 dev = [

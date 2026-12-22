@@ -14,7 +14,7 @@ Reference or Debugging sections.
 ## Start fast
 
 - **[Quickstart](quickstart.md)**: from an empty folder to a running app with demo data, run verbatim by CI.
-- **[Recipes](recipes/index.md)**: six ready apps built by `karni new --recipe`: an [online shop](recipes/shop.md), [booking](recipes/booking.md), a [CRM](recipes/crm.md), [online courses](recipes/lms.md), a [marketplace](recipes/marketplace.md) and a [data portal](recipes/data-portal.md).
+- **[Recipes](recipes/index.md)**: seven ready apps built by `karni new --recipe`: an [online shop](recipes/shop.md), [booking](recipes/booking.md), a [CRM](recipes/crm.md), [online courses](recipes/lms.md), a [marketplace](recipes/marketplace.md), a [data portal](recipes/data-portal.md) and a charity's [donations](recipes/donation.md).
 - **[The app spec, `karni.yaml`](app-spec.md)**: the app in one small file, with `karni spec validate`, `karni plan`, its questions and `karni build`.
 - **[The `karni` command](cli.md)**: every command and option, from `karni new` to `karni upgrade`.
 - **[Settings](settings.md)**: one `karni_settings(globals())` call, driven by the environment and validated at startup.
@@ -66,7 +66,7 @@ Reference or Debugging sections.
 ## Modules
 
 - **[The module contract](modules.md)**: one command to add a module, one to remove it, and the catalog every module describes itself in.
-- **[PDF reports](reports.md)**, **[AI extraction](ai-extraction.md)**, **[protected files](storage.md)**, **[commerce](commerce.md)**, **[games](game.md)** (with [the game API](game-api.md) a game client codes against, and [the browser side](game-client.md)) and the [other modules](#every-module): each a separate package for anything with its own service or a real memory cost.
+- **[PDF reports](reports.md)**, **[AI extraction](ai-extraction.md)** (with [prompt tasks on the browser's on-device model](browser-ai.md)), **[protected files](storage.md)**, **[commerce](commerce.md)**, **[games](game.md)** (with [the game API](game-api.md) a game client codes against, and [the browser side](game-client.md)) and the [other modules](#every-module): each a separate package for anything with its own service or a real memory cost.
 
 ## Build games
 
@@ -136,7 +136,7 @@ coming, not in the code. Each capability's evidence is in the
 - `experimental` The preferences contract (`karni.preferences`): the business's details, one settings section per part as a Pydantic model, `preferences.value(path, default)` with a typed default, locks a deployment fixes, connections and email switches, audited changes, `/api/preferences/` behind the Settings page
 - `experimental` The notifications contract (`karni.notify`): message kinds on `karni.mail` sent to an email, the inbox or both, `notify.send` to users, people or addresses, emails a business edits (`/api/email-templates/`), the inbox API with retention, each person's switches, unsubscribing from marketing kinds by a signed link
 
-Base classes: `AuditedModel`, `BaseModel`, `BigIntBaseModel`, `GuardedModel`, `IntegerKeyModel`, `OrderedTreeModel`, `SoftDeleteModel`, `TimestampedModel`, `TreeModel`, `UUIDModel`.
+Base classes: `AuditedModel`, `BaseModel`, `BigIntBaseModel`, `GuardedModel`, `IntegerKeyModel`, `OrderedModel`, `OrderedTreeModel`, `SoftDeleteModel`, `TimestampedModel`, `TreeModel`, `UUIDModel`.
 <!-- /generated:models -->
 
 ### API
@@ -197,7 +197,7 @@ Declarations: `Access`, `Authenticated`, `Budget`, `Cache`, `Can`, `Granted`, `H
 - `stable` `ResourceDetail`'s related tabs (`related`): a table per reverse relation, from the `x-karni-related` extension of the OpenAPI schema
 - `stable` Wide models: `MarkdownField` (edited with a preview, shown sanitized), `class Karni: field_groups` (form and detail sections or tabs, admin fieldsets) and `column_sets` (table presets kept per user), with `karni.E550` to `E553`
 
-99 components and 40 hooks, among them `ResourceTable`, `ResourceForm`, `ResourceDetail`, `ResourceSelect`, `ResourceImport`, `AuthProvider`, `AuthGuard`, `LoginForm`, `Page`, `Layout`, `ResourceGrid`, `ResourceBoard`, `ResourceCalendar`. The hooks are `useDelayedFlag`, `useOnlineStatus`, `useTheme`, `useKarniPrimitives`, `useUnsavedChangesGuard`, `useResourceTree`, `useResourceChildren`, `useResourceAncestors`, `useResourceAccessForest`, `useTreeMutations`, `useResourceFacets`, `useChangeHistory`, `useImportDescribe`, `useImportJob`, `useImportActions`, `useResourceList`, `useResourceItem`, `useResourceMutations`, `useResourceCounts`, `useAggregate`, `useGlobalSearch`, `useKarniClient`, `useResourceSchemaIfKnown`, `useSchema`, `useAuth`, `useDemo`, `usePermission`, `useSocialLogin`, `useOtpLogin`, `useNavigation`, `useToast`, `useDashboardTiles`, `usePageMeta`, `useAudience`, `useBusiness`, `useSiteName`, `useTimeline`, `useInboxUnread`, `usePersonFacts`, `useMenu`.
+99 components and 42 hooks, among them `ResourceTable`, `ResourceForm`, `ResourceDetail`, `ResourceSelect`, `ResourceImport`, `AuthProvider`, `AuthGuard`, `LoginForm`, `Page`, `Layout`, `ResourceGrid`, `ResourceBoard`, `ResourceCalendar`. The hooks are `useDelayedFlag`, `useOnlineStatus`, `useTheme`, `useKarniPrimitives`, `useUnsavedChangesGuard`, `useResourceTree`, `useResourceChildren`, `useResourceAncestors`, `useResourceAccessForest`, `useTreeMutations`, `useResourceFacets`, `useChangeHistory`, `useImportDescribe`, `useImportJob`, `useImportActions`, `useResourceList`, `useResourceItem`, `useResourceMutations`, `useResourceCounts`, `useAggregate`, `useGlobalSearch`, `useKarniClient`, `useParsedSchemaIfKnown`, `useResourceSchemaIfKnown`, `useSchema`, `useAuth`, `useDemo`, `usePermission`, `useSocialLogin`, `useOtpLogin`, `useRouteLabel`, `useNavigation`, `useToast`, `useDashboardTiles`, `usePageMeta`, `useAudience`, `useBusiness`, `useSiteName`, `useTimeline`, `useInboxUnread`, `usePersonFacts`, `useMenu`.
 <!-- /generated:ui -->
 
 ### Permissions
@@ -309,6 +309,7 @@ Each command links to its entry in the [reference](REFERENCE.md#commands).
 | [`karni schedule`](REFERENCE.md#karni-schedule) | List and run the Celery beat schedules: [list](REFERENCE.md#karni-schedule-list), [run](REFERENCE.md#karni-schedule-run) |
 | [`karni seed`](REFERENCE.md#karni-seed) | Fill every model with realistic demo data |
 | [`karni load`](REFERENCE.md#karni-load) | Load real content from a JSON or YAML file |
+| [`karni content`](REFERENCE.md#karni-content) | The site's text and pictures out to a document a client edits, and back as changes: [export](REFERENCE.md#karni-content-export), [import](REFERENCE.md#karni-content-import) |
 | [`karni publish`](REFERENCE.md#karni-publish) | Publish the web server's files: `manage.py karni_publish_web --server SERVER` |
 | [`karni backup`](REFERENCE.md#karni-backup) | Back up the database and the uploads |
 | [`karni restore`](REFERENCE.md#karni-restore) | Restore a backup |
@@ -320,14 +321,17 @@ Each command links to its entry in the [reference](REFERENCE.md#commands).
 | [`karni why-empty`](REFERENCE.md#karni-why-empty) | Explain an empty list: which step removes the rows, and the fix |
 | [`karni make`](REFERENCE.md#karni-make) | Generate project code: apps, models, viewsets, tasks, schedules, listeners, pages: [app](REFERENCE.md#karni-make-app), [model](REFERENCE.md#karni-make-model), [viewset](REFERENCE.md#karni-make-viewset), [serializer](REFERENCE.md#karni-make-serializer), [migration](REFERENCE.md#karni-make-migration), [test](REFERENCE.md#karni-make-test), [factory](REFERENCE.md#karni-make-factory), [seeder](REFERENCE.md#karni-make-seeder), [task](REFERENCE.md#karni-make-task), [schedule](REFERENCE.md#karni-make-schedule), [event](REFERENCE.md#karni-make-event), [listener](REFERENCE.md#karni-make-listener), [command](REFERENCE.md#karni-make-command), [service](REFERENCE.md#karni-make-service), [middleware](REFERENCE.md#karni-make-middleware), [page](REFERENCE.md#karni-make-page), [component](REFERENCE.md#karni-make-component), [site](REFERENCE.md#karni-make-site), [view](REFERENCE.md#karni-make-view), [deploy](REFERENCE.md#karni-make-deploy), [form](REFERENCE.md#karni-make-form), [module](REFERENCE.md#karni-make-module) |
 | [`karni import`](REFERENCE.md#karni-import) | Import a designer's files into the project: [design](REFERENCE.md#karni-import-design) |
-| [`karni design`](REFERENCE.md#karni-design) | Read a designer's pages: the models their content needs, and the content itself: [analyze](REFERENCE.md#karni-design-analyze), [extract](REFERENCE.md#karni-design-extract) |
+| [`karni design`](REFERENCE.md#karni-design) | Read a designer's pages: the models their content needs, and the content itself: [analyze](REFERENCE.md#karni-design-analyze), [models](REFERENCE.md#karni-design-models), [extract](REFERENCE.md#karni-design-extract) |
 | [`karni spec`](REFERENCE.md#karni-spec) | The app spec, karni.yaml: check it (validate), write it from an existing project (export), or answer a question of karni plan --questions (answer): [validate](REFERENCE.md#karni-spec-validate), [export](REFERENCE.md#karni-spec-export), [answer](REFERENCE.md#karni-spec-answer) |
 | [`karni plan`](REFERENCE.md#karni-plan) | Compare karni.yaml with the project: what karni build would change |
 | [`karni build`](REFERENCE.md#karni-build) | Make the project match karni.yaml, without touching hand-written code |
 | [`karni trace`](REFERENCE.md#karni-trace) | Follow a captured request: its tasks, retries, email, webhooks, audit |
 | [`karni replay`](REFERENCE.md#karni-replay) | Re-run a captured request against the current code, as any user |
+| [`karni launch`](REFERENCE.md#karni-launch) | Check a public site before launch, then let search engines in |
 | [`karni recipes`](REFERENCE.md#karni-recipes) | Recipes: ready-made karni.yaml files a new app starts from, matched to a one-line request (list, show), and the parts of a project (add, remove, upgrade): [list](REFERENCE.md#karni-recipes-list), [show](REFERENCE.md#karni-recipes-show), [add](REFERENCE.md#karni-recipes-add), [remove](REFERENCE.md#karni-recipes-remove), [upgrade](REFERENCE.md#karni-recipes-upgrade) |
 | [`karni starters`](REFERENCE.md#karni-starters) | Game starters: ready games karni new --kind game --genre &lt;genre&gt; writes, matched to a one-line request (list, show): [list](REFERENCE.md#karni-starters-list), [show](REFERENCE.md#karni-starters-show) |
+| [`karni seo`](REFERENCE.md#karni-seo) | Search-engine titles and descriptions of a public site (karni-site): [seed](REFERENCE.md#karni-seo-seed) |
+| [`karni mail`](REFERENCE.md#karni-mail) | Check the project's email: [test](REFERENCE.md#karni-mail-test) |
 <!-- /generated:commands -->
 
 ## Make targets

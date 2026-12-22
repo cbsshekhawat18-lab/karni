@@ -17,7 +17,11 @@ Set those in .env, above the call, or as karni_settings(globals(), NAME=...).
 Assigned below the call they change nothing, and startup fails with
 karni.E508. See docs/settings.md.
 """
+{%- if cookiecutter.kind == "site" %}
 
+import os
+{%- else %}
+{% endif %}
 from pathlib import Path
 
 from karni.conf import karni_settings
@@ -25,6 +29,14 @@ from karni.conf import karni_settings
 # The project folder. Karni reads relative paths from it (MEDIA_ROOT in
 # development, content/site.json in tests), whatever folder a command runs in.
 BASE_DIR = Path(__file__).resolve().parent.parent
+{%- if cookiecutter.kind == "site" %}
+
+# One sign-in: the staff app at /app/ signs in with the admin's session (cookies on
+# the site's own origin), so signing in to one signs in to both, and signing out of
+# one signs out of both. KARNI_AUTH_MODE=jwt in .env gives the staff app tokens of
+# its own instead. Set here, before the call, because the call computes from it.
+KARNI_AUTH_MODE = os.environ.get("KARNI_AUTH_MODE", "session")
+{%- endif %}
 
 karni_settings(globals())
 
@@ -58,14 +70,24 @@ KARNI_API_CACHE_LEGACY_HEADER = env.bool("KARNI_API_CACHE_LEGACY_HEADER", defaul
 KARNI_ACCOUNTS_REGISTRATION = env.bool(  # noqa: F821
     "KARNI_ACCOUNTS_REGISTRATION", default=False
 )
-# Staff, and the editor role karni-site declares. The roles an app gives the
-# people who sign up (user, customer) are left out.
-KARNI_ROLES = {"staff": KARNI_ROLES["staff"]}  # noqa: F821
+# Staff, the editor role karni-site declares and karni.yaml's own roles. The
+# roles Karni gives the people who sign up to an app (user, customer) are left out.
+KARNI_ROLES = {
+    slug: role
+    for slug, role in KARNI_ROLES.items()  # noqa: F821
+    if slug not in ("user", "customer")
+}
 # The admin's side menu: this project's apps, the site's pages, then people.
 # Superusers also see the rest (task results, schedules, tokens) in a last
 # group. Write groups of your own (docs/admin.md, "The side menu"), or set
 # None for the list of every app.
 KARNI_ADMIN_MENU = KARNI_SITE_ADMIN_MENU  # noqa: F821
+# Owners (karni-site's role for giving and bank details) sign in with a code
+# from an authenticator app once KARNI_2FA=True is in .env, which production
+# needs: with DEBUG off and KARNI_2FA off, karni.W237 says so at every start.
+KARNI_2FA_REQUIRED_ROLES = env.list(  # noqa: F821
+    "KARNI_2FA_REQUIRED_ROLES", default=["owner"]
+)
 {%- endif %}
 {%- if cookiecutter.staff_app == "no" %}
 

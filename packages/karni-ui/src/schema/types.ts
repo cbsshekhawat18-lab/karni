@@ -255,6 +255,11 @@ export interface OperationDef {
 export interface ResourceSchema {
   /** Router prefix, e.g. "events" (from x-karni-resource). */
   resource: string;
+  /**
+   * What people call the rows: the model's `verbose_name_plural`, capitalised
+   * ("Questions (FAQ)"), from `x-karni-label`. Absent from an older backend.
+   */
+  label?: string;
   operations: {
     list?: OperationDef;
     detail?: OperationDef;

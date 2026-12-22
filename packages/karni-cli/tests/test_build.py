@@ -1293,6 +1293,29 @@ def test_a_feature_that_needs_an_extra_names_it_and_stops_early_when_it_is_missi
     build_run._require_extras(copy, ["2fa"])  # installed: nothing to say
 
 
+def test_a_module_option_that_names_an_extra_puts_it_on_the_dependency(tmp_path: Path) -> None:
+    """payments: {provider: stripe} needs karni-payments[stripe], or no payment is taken."""
+    from karni_cli.builder import run as build_run
+    from karni_cli.commands.add import add_extra_text
+    from karni_cli.spec import schema
+
+    spec = schema.Spec.model_validate(
+        {
+            "version": 1,
+            "app": {"name": "x"},
+            "modules": {"payments": {"provider": "stripe", "currency": "usd"}},
+            "features": {"preferences": True},
+        }
+    )
+    assert build_run.module_extras(tmp_path, spec) == [("karni-payments", "stripe")]
+    test = spec.model_copy(update={"modules": {"payments": {"provider": "test"}}})
+    assert build_run.module_extras(tmp_path, test) == []
+    pyproject = '[project]\ndependencies = ["karni>=0.8", "karni-payments>=0.8,<0.9"]\n'
+    assert add_extra_text(pyproject, "stripe", "karni-payments") == (
+        '[project]\ndependencies = ["karni>=0.8", "karni-payments[stripe]<0.9,>=0.8"]\n'
+    )
+
+
 def test_a_spec_that_names_a_recipe_says_its_domain_code_was_not_written(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

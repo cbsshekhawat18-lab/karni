@@ -29,6 +29,11 @@
         ],
         "type": "object"
       },
+      "BlankEnum": {
+        "enum": [
+          ""
+        ]
+      },
       "ChangeLog": {
         "description": "One change: when, by whom, what kind, and the fields that changed.\n\n``diff`` is ``{field: [old, new]}`` minus the fields ``Karni.field_roles``\nhides from the requesting user (P3), so history never shows a value the\nrow itself would not.",
         "properties": {
@@ -528,6 +533,16 @@
         ],
         "type": "object"
       },
+      "IntervalEnum": {
+        "description": "* `` - one time\n* `day` - every day\n* `week` - every week\n* `month` - every month\n* `year` - every year",
+        "enum": [
+          "day",
+          "week",
+          "month",
+          "year"
+        ],
+        "type": "string"
+      },
       "KarniPaymentsPayment": {
         "description": "Auto-generated serializer for karni_payments.Payment. See karni.api.serializers.build_serializer.",
         "properties": {
@@ -556,6 +571,17 @@
             "format": "uuid",
             "readOnly": true,
             "type": "string"
+          },
+          "interval": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IntervalEnum"
+              },
+              {
+                "$ref": "#/components/schemas/BlankEnum"
+              }
+            ],
+            "readOnly": true
           },
           "metadata": {},
           "provider": {
@@ -601,6 +627,7 @@
           "created_by",
           "currency",
           "id",
+          "interval",
           "provider",
           "provider_payment_id",
           "status",
@@ -3633,6 +3660,7 @@
         "x-karni-access": {
           "owned": "cart__customer"
         },
+        "x-karni-label": "Cart items",
         "x-karni-resource": "cart-items"
       },
       "post": {
@@ -4411,6 +4439,7 @@
         "x-karni-access": {
           "owned": "customer"
         },
+        "x-karni-label": "Carts",
         "x-karni-related": [
           {
             "field": "cart",
@@ -5197,6 +5226,7 @@
         "x-karni-access": {
           "public": true
         },
+        "x-karni-label": "Categories",
         "x-karni-related": [
           {
             "field": "category",
@@ -6089,6 +6119,7 @@
             }
           ]
         },
+        "x-karni-label": "Order items",
         "x-karni-resource": "order-items"
       },
       "post": {
@@ -6977,6 +7008,7 @@
             }
           ]
         },
+        "x-karni-label": "Orders",
         "x-karni-related": [
           {
             "field": "order",
@@ -7959,6 +7991,21 @@
             "style": "form"
           },
           {
+            "description": "* `` - one time\n* `day` - every day\n* `week` - every week\n* `month` - every month\n* `year` - every year",
+            "in": "query",
+            "name": "interval",
+            "schema": {
+              "enum": [
+                "",
+                "day",
+                "month",
+                "week",
+                "year"
+              ],
+              "type": "string"
+            }
+          },
+          {
             "description": "Which field to use when ordering the results.",
             "in": "query",
             "name": "ordering",
@@ -8106,6 +8153,7 @@
             }
           ]
         },
+        "x-karni-label": "Payments",
         "x-karni-related": [
           {
             "field": "payment",
@@ -9132,6 +9180,7 @@
         "x-karni-access": {
           "public": true
         },
+        "x-karni-label": "Products",
         "x-karni-related": [
           {
             "field": "product",
@@ -10022,6 +10071,7 @@
             "payments-admin"
           ]
         },
+        "x-karni-label": "Refunds",
         "x-karni-resource": "refunds"
       },
       "post": {

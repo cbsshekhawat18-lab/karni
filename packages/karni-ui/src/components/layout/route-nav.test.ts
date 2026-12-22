@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { isSignInRoute, routeLabel, routeNavItems } from "./route-nav";
+import type { ResourceSchema } from "../../schema/types";
+import { isSignInRoute, resourceRouteLabel, routeLabel, routeNavItems } from "./route-nav";
 
 const PATHS = ["/", "/orders", "/orders/$id", "/orders/$id/edit", "/orders/new", "/login"];
 
@@ -62,5 +63,29 @@ describe("routeLabel and isSignInRoute", () => {
     expect(isSignInRoute("/signin")).toBe(true);
     expect(isSignInRoute("/logins")).toBe(false);
     expect(isSignInRoute("/")).toBe(false);
+  });
+});
+
+describe("resourceRouteLabel", () => {
+  const resource = (name: string, label?: string): ResourceSchema => ({
+    resource: name,
+    operations: {},
+    fields: [],
+    ...(label === undefined ? {} : { label }),
+  });
+  const resources = { faqs: resource("faqs", "Questions (FAQ)"), tags: resource("tags") };
+
+  it("names a resource's route after its model's verbose_name_plural, not its URL", () => {
+    const label = resourceRouteLabel(resources);
+    expect(label("/faqs")).toBe("Questions (FAQ)");
+    expect(label("/staff/faqs/")).toBe("Questions (FAQ)");
+    const items = routeNavItems(["/", "/faqs", "/contacts"], { pathname: "/", label });
+    expect(items.map((item) => item.label)).toEqual(["Home", "Questions (FAQ)", "Contacts"]);
+  });
+
+  it("falls back to the path for a resource without a label and before the schema loads", () => {
+    expect(resourceRouteLabel(resources)("/tags")).toBe("Tags");
+    expect(resourceRouteLabel(undefined)("/faqs")).toBe("Faqs");
+    expect(resourceRouteLabel(resources, () => "Mine")("/constructor")).toBe("Mine");
   });
 });

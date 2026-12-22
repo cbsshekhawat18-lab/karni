@@ -181,7 +181,11 @@ containers refuse to start without them (`karni.W520`):
   `noreply@example.com`. The mail server must accept it as a sender.
 
 A project that sends no email at all adds `"karni.W520"` to
-`SILENCED_SYSTEM_CHECKS` in `config/settings.py` instead.
+`SILENCED_SYSTEM_CHECKS` in `config/settings.py` instead. A site whose forms
+email staff (`karni make form --notify`) fails the check without `EMAIL_URL`
+too (`karni.SITE050`). `karni mail test you@example.com`, run with the
+production environment, sends one message through these settings and prints
+where it went, or the server's reason (`E522`).
 
 Copy any other setting the project changed in `.env` (registration, roles,
 `KARNI_CSP` for a font host, `KARNI_PHONE_COUNTRY_CODE`, Sentry). Avoid `$` in values: Compose reads
@@ -608,7 +612,7 @@ has a limit in `.env.prod` (`KARNI_DJANGO_MEMORY` and the others).
 
 - **More requests:** raise `WEB_CONCURRENCY`, about two gunicorn workers per
   CPU core, and the memory limit with it. Each worker holds the application
-  once. If that is not enough, start a second `django` container
+  once ([memory per site](memory.md) has the measured numbers). If that is not enough, start a second `django` container
   (`prod up -d --scale django=2`) and Caddy sends requests to both.
 - **More background work:** raise `KARNI_WORKER_CONCURRENCY`, or run a second
   `worker` service on its own queue. Leave `beat` at one.
@@ -847,7 +851,8 @@ changed.
 ### A small server: one process
 
 A server with 1 GB of memory, shared with other sites, has no room for
-Redis and a Celery worker. One switch runs the project as one process:
+Redis and a Celery worker ([memory per site](memory.md) counts what fits).
+One switch runs the project as one process:
 
 ```sh
 KARNI_SINGLE_PROCESS=True    # in the server's .env

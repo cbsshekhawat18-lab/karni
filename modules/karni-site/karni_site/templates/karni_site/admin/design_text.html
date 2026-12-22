@@ -1,0 +1,39 @@
+{% extends "admin/base_site.html" %}
+{% load i18n static %}
+
+{% block title %}{{ title }} | {{ site_title|default:"Django site admin" }}{% endblock %}
+
+{% block extrastyle %}{{ block.super }}
+{% include "karni_admin/includes/page_styles.html" %}
+<link rel="stylesheet" href="{% static 'karni_site/compare.css' %}">
+{% endblock %}
+
+{% block content %}
+<div class="karni-page">
+  <p class="karni-note">{% translate "Block" %} <code>{{ block.key }}</code></p>
+{% if not pending %}
+  <p class="karni-note">{% translate "This block has no newer text from the design." %}</p>
+{% endif %}
+  <h2>{% translate "The page shows" %}</h2>
+  <div class="karni-compare">{{ shown }}</div>
+
+  <h2>{% translate "The design's newer text" %}</h2>
+  <div class="karni-compare">{{ newer|default:"-" }}</div>
+
+  <h2>{% translate "The difference" %}</h2>
+  <p class="karni-note">{% translate "Struck through: only on the page. Underlined: only in the design." %}</p>
+  <div class="karni-compare">{{ difference|safe }}</div>
+
+  <h2>{% translate "The design's text the edit was made on" %}</h2>
+  <div class="karni-compare karni-muted">{{ edited_from|default:"-" }}</div>
+
+  <form method="post" class="karni-toolbar">
+    {% csrf_token %}
+    {% if pending %}
+    <button type="submit" name="choice" value="take" class="karni-button">{% translate "Take the design's text" %}</button>
+    <button type="submit" name="choice" value="keep" class="karni-button karni-button-secondary">{% translate "Keep the page's text" %}</button>
+    {% endif %}
+    <a class="karni-button karni-button-secondary" href="{{ change_url }}">{% translate "Back to the block" %}</a>
+  </form>
+</div>
+{% endblock %}

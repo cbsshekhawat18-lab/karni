@@ -38,7 +38,7 @@ from karni_ai.exceptions import ExtractionRefused
 from karni_ai.models import AICall
 from karni_ai.providers.base import TOKENS, Usage
 
-__all__ = ["check_budget", "cost_of", "log_call", "month_start", "spent"]
+__all__ = ["check_budget", "cost_of", "log_call", "month_start", "spent", "usage_dict"]
 
 _MILLION = Decimal(1_000_000)
 _PLACES = Decimal("0.000001")
@@ -147,3 +147,14 @@ def log_call(
         status=AICall.Status.FAILED if error_code else AICall.Status.OK,
         error_code=error_code,
     )
+
+
+def usage_dict(call: AICall) -> dict[str, Any]:
+    """One call's provider, model, counts and cost, as the endpoints answer them."""
+    return {
+        "provider": call.provider,
+        "model": call.model,
+        "input_tokens": call.input_tokens,
+        "output_tokens": call.output_tokens,
+        "cost": str(call.cost) if call.cost is not None else None,
+    }

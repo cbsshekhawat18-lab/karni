@@ -1,0 +1,12 @@
+{% extends "website/base.html" %}{% load karni_site %}
+{% block title %}Other ways to give{% endblock %}
+{% block description %}Give by bank transfer or by cheque, and ask for your receipt by email.{% endblock %}
+{% block content %}
+  <section class="giving">
+    <h1>{% editable "give.other.title" %}Other ways to give{% endeditable %}</h1>
+    <p>{% editable "give.other.bank" %}By bank transfer: write the bank's name, the account name and the account number here in the admin (Words and pictures on pages).{% endeditable %}</p>
+    <p>{% editable "give.other.cheque" %}By cheque: write the address cheques go to here.{% endeditable %}</p>
+    <p>{% editable "give.other.receipt" %}Gave another way? Email us and we send your receipt.{% endeditable %}</p>
+    <p><a href="{% url 'giving:give' %}">{% editable "give.other.back" %}Back to the gift form{% endeditable %}</a></p>
+  </section>
+{% endblock %}

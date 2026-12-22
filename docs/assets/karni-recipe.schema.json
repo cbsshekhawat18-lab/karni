@@ -118,6 +118,14 @@
         "$ref": "#/$defs/RecipeRoute"
       },
       "type": "array"
+    },
+    "urls": {
+      "description": "The Django URL includes of the recipe's own site pages, e.g. 'path(\"give/\", include(\"giving.urls\"))': the first karni build places each at config/urls.py's # karni:urls marker.",
+      "items": {
+        "pattern": "^path\\(\\s*[\"\\'][^\"\\']*[\"\\']\\s*,\\s*include\\(",
+        "type": "string"
+      },
+      "type": "array"
     }
   },
   "required": [

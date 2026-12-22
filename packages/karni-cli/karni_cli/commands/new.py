@@ -52,11 +52,18 @@ needs none of it.
 editor files (:data:`HERE_ALLOWED`): a folder made for the project, or one
 just cloned from an empty repository.
 
-Last, the project becomes a git repository with one commit of everything
+Then the project becomes a git repository with one commit of everything
 ``karni new`` wrote (:func:`init_repository`), so the procedures' "commit
 content/" and ``karni upgrade``'s clean-tree rule work from the start.
 ``--no-git`` skips it, and a project made inside an existing repository is
 left to that repository, as before.
+
+Last, ``karni new`` makes the project's ``.venv`` and installs the project into
+it (:mod:`karni_cli.venv`), with the interpreter ``--python`` names, so
+``karni`` and ``.venv/bin/karni`` work in the project at once. The Dockerfile's
+``PYTHON_VERSION`` is that interpreter's version. ``--no-venv`` (or
+``KARNI_NEW_VENV=0``) skips the step, and a step that fails leaves no
+``.venv`` and says what to run once the network is back.
 """
 
 from __future__ import annotations
@@ -71,9 +78,12 @@ from typing import TYPE_CHECKING
 
 import typer
 
-from karni_cli import agent_data, kinds, scaffold, starters
+from karni_cli import agent_data, kinds, output, scaffold, starters
+from karni_cli import venv as venv_mod
 from karni_cli.adapters import MODULES_DIR, sync
 from karni_cli.brand import print_mark
+from karni_cli.design.folder import copy_design as copy_design_folder
+from karni_cli.design.folder import design_label
 from karni_cli.generators import deploy
 from karni_cli.generators.naming import require_snake
 from karni_cli.project import CliError
@@ -344,15 +354,56 @@ def choose_staff_app(kind: str, staff_app: bool | None, *, ask: bool) -> bool:
 
 
 def _design_folder(design: Path) -> Path:
+    from karni_cli.design import single
+
+    if design.is_file() and single.is_single_file(design):
+        return design.resolve()  # split into the project's design/ once it is there
     if not design.is_dir():
         raise CliError(
-            f"{design} is not a directory. Pass the folder that holds the design's HTML pages "
+            f"{design} is not a directory or a single-file design. Pass the folder that holds "
+            "the design's HTML pages "
             "(index.html, about.html, ...).",
             code="C111",
         )
     if not any(path.suffix.lower() in (".html", ".htm") for path in design.rglob("*")):
         raise CliError(f"{design} has no .html page.", code="C111")
     return design.resolve()
+
+
+def _copy_design(source: Path, project: Path) -> Path:
+    """The design copied into ``project/design/`` (:mod:`karni_cli.design.folder`)."""
+    try:
+        copied = copy_design_folder(source, project)
+    except ValueError as exc:
+        raise CliError(str(exc), code="C111") from None
+    typer.echo("")
+    for line in copied.lines():
+        typer.echo(line)
+    return copied.folder
+
+
+def _check_copy(source: Path, project: Path) -> None:
+    """Stop before writing anything when the design cannot be copied into the project."""
+    try:
+        copy_design_folder(source, project, dry_run=True)
+    except ValueError as exc:
+        raise CliError(str(exc), code="C111") from None
+
+
+def _split_design(project: Path, design: Path) -> Path:
+    """A single-file design split into the project's design/ folder (a folder is as it is)."""
+    from karni_cli.design import single
+
+    if not design.is_file():
+        return design
+    try:
+        found = single.split_into(design, project)
+    except single.SplitError as exc:
+        raise CliError(str(exc), code="C150") from None
+    typer.echo(found.summary("design"))
+    for note in found.notes:
+        typer.echo(f"  - {note}")
+    return found.folder
 
 
 def _relative(path: Path, start: Path) -> str:
@@ -403,10 +454,12 @@ def _site_from_design(project: Path, design: Path, site_app: str) -> None:
     from karni_cli.commands.design import analyze_design
     from karni_cli.generators.core import Workspace
 
-    label = _relative(design, project)
+    label = design_label(design, project)
     typer.echo("")
     typer.echo(f"$ karni design analyze {label} --app {site_app} --map {CONTENT_MAP.as_posix()}")
-    analysis = analyze_design(design, site_app, map_file=project / CONTENT_MAP, label=label)
+    analysis = analyze_design(
+        design, site_app, map_file=project / CONTENT_MAP, label=label, project=project
+    )
     typer.echo("")
     typer.echo(
         f"$ karni import design {label} --app {site_app} --editable --map {CONTENT_MAP.as_posix()}"
@@ -418,12 +471,33 @@ def _site_from_design(project: Path, design: Path, site_app: str) -> None:
         editable=True,
         content_map=project / CONTENT_MAP,
         guidance=False,
+        copy_design=False,  # new copied it already, or was told not to
     )
     record_site_guidance(project)
     typer.echo("")
-    typer.echo(analysis.render())
+    typer.echo(analysis.render(quiet=output.is_quiet()))
     typer.echo("")
     typer.echo(f"wrote the draft map {CONTENT_MAP.as_posix()}.")
+
+
+def _lock_and_brand(project: Path) -> str:
+    """The staff app's lock completed and its brand from the design; the line to print."""
+    from karni_cli import staffbrand
+
+    for line in staffbrand.apply(project):
+        typer.echo(line)
+    return lock_line(project / "frontend")
+
+
+def lock_line(frontend: Path) -> str:
+    """Complete ``frontend``'s lock (:func:`scaffold.lock_frontend`); the line that says so."""
+    failure = scaffold.lock_frontend(frontend)
+    if failure is None:
+        return "frontend/package-lock.json: complete, so `npm ci` installs from it."
+    return (
+        f"frontend/package-lock.json: not completed ({failure.rstrip('.')}). Run `npm install` in "
+        "frontend/ once and commit the lock it writes: `npm ci` refuses it until then."
+    )
 
 
 def _setup_lines(
@@ -434,16 +508,20 @@ def _setup_lines(
     *,
     here: bool = False,
     game_first: bool = False,
+    venv_ready: bool = False,
 ) -> list[str]:
     without_docker = (
-        '  # Without Docker: README.md, "Using a local Karni checkout" (a virtualenv with '
+        '  # Without Docker: .venv is ready, see README.md, "Using a local Karni checkout" '
+        "(`karni doctor` for the database)"
+        if venv_ready
+        else '  # Without Docker: README.md, "Using a local Karni checkout" (a virtualenv with '
         "`pip install -e . pytest pytest-django`, and `karni doctor` for the database)"
     )
     lines = [
         *([] if here else [f"  cd {slug}"]),
         "  cp .env.example .env",
         "  docker compose up -d",
-        without_docker,
+        *([] if output.is_quiet() else [without_docker]),
     ]
     if staff_app:
         lines.append(
@@ -507,18 +585,33 @@ def _new_game_lines(game: str, starter: starters.Starter | None = None) -> list[
 
 
 def _procedure_lines(project: Path, design: Path, site_app: str) -> list[str]:
-    """The site-from-design steps after the ones ``karni new`` ran, with this project's names."""
+    """The site-from-design step ``karni new`` stops at, with this project's names.
+
+    Only that step: ``karni rules --procedure site-from-design`` prints every
+    step, so the rest is printed once, there, when the agent gets to it.
+    """
     found = agent_data.load(project).procedure(PROCEDURE)
     if found is None:  # an older karni in the project: point at the command instead
         return [f"  karni rules --procedure {PROCEDURE}"]
-    design_label = _relative(design, project)
-    lines = []
-    for number, step in enumerate(found["steps"], start=1):
+    label = design_label(design, project)
+    steps = list(enumerate(found["steps"], start=1))
+    for number, step in steps:
         if number == 1 or number in DONE_STEPS:
             continue
-        text = str(step).replace("<design folder>", design_label).replace("<site app>", site_app)
-        lines.append(f"  {number}. {text}")
-    return lines
+        text = str(step).replace("<design folder>", label).replace("<site app>", site_app)
+        lines = [f"  {number}. {text}"]
+        if number < len(steps):
+            lines.append(
+                f"Steps {number + 1} to {len(steps)}: `karni rules --procedure {PROCEDURE}` "
+                f"(design folder {label}, site app {site_app})."
+            )
+        return lines
+    return []
+
+
+def _admin_account(kind: str) -> str:
+    """The first-account step: why a site needs it, unless ``karni --quiet``."""
+    return SITE_ADMIN_ACCOUNT if kind == "site" and not output.is_quiet() else ADMIN_ACCOUNT
 
 
 def choose_recipe(
@@ -540,15 +633,21 @@ def choose_recipe(
 
     if recipe == recipes.BLANK:
         return None, kind
+    found = recipes.load().require(recipe) if design is None else None
+    data = load(found.spec()).data if found is not None else {}
+    app = data.get("app") if isinstance(data, dict) else None
+    given = str(app.get("kind") or "") if isinstance(app, dict) else ""
+    # A site recipe (app.kind site, its pages Django templates) needs no React app.
+    site_recipe = given == "site" and found is not None and not found.routes
     clash = (
         "--design builds a public site from a designer's pages"
         if design is not None
         else "--kind site has no React app for the recipe's pages"
-        if kind == "site"
+        if kind == "site" and not site_recipe
         else f"--kind {kind} makes a game on karni-game, without a karni.yaml"
         if kind is not None and kinds.has_game(kind)
         else "--no-staff-app leaves out the React app the recipe's pages live in"
-        if staff_app is False
+        if staff_app is False and not site_recipe
         else None
     )
     if clash is not None:
@@ -557,13 +656,9 @@ def choose_recipe(
             "that option out (--kind app or site+app go with a recipe).",
             code="C440",
         )
-    found = recipes.load().require(recipe)
     if found is None:  # pragma: no cover - require returns None only for the blank start
         return None, kind
-    data = load(found.spec()).data
-    app = data.get("app") if isinstance(data, dict) else None
-    given = app.get("kind") if isinstance(app, dict) else None
-    return found, kind or (str(given) if given else kinds.DEFAULT)
+    return found, kind or (given or kinds.DEFAULT)
 
 
 def more_recipes(names: list[str]) -> list[Recipe]:
@@ -748,9 +843,20 @@ def new(
         None,
         "--design",
         help=(
-            "A designer's folder of static pages (index.html, css/, img/): the site is built "
-            "from it (karni design analyze, karni import design --editable), and the next steps "
-            "are the rest of the site-from-design procedure. Implies a kind with a site."
+            "A designer's folder of static pages (index.html, css/, img/), or a single-file "
+            "design (pages switched by #hash, split into the project's design/ first): the "
+            "site is built from it (karni design analyze, karni import design --editable), and "
+            "the next steps are the rest of the site-from-design procedure. Implies a kind with "
+            "a site."
+        ),
+    ),
+    copy_design: bool = typer.Option(
+        True,
+        "--copy-design/--no-copy-design",
+        help=(
+            "With --design: copy the design into the project's design/ folder and record "
+            "design, so the project keeps it (no .git, node_modules or file over 20 MB). "
+            "--no-copy-design leaves it where it is and records its absolute path."
         ),
     ),
     staff_app: bool | None = typer.Option(
@@ -802,6 +908,26 @@ def new(
         ),
         show_default=False,
     ),
+    venv: bool | None = typer.Option(
+        None,
+        "--venv/--no-venv",
+        help=(
+            "Make the project's .venv and install the project, its dev group and karni-cli "
+            "into it (uv when it is on PATH, else venv and pip), so karni and .venv/bin/karni "
+            "work in it. On unless --no-venv or KARNI_NEW_VENV=0."
+        ),
+        show_default=False,
+    ),
+    python: str | None = typer.Option(
+        None,
+        "--python",
+        help=(
+            "The interpreter of the .venv and the Dockerfile's PYTHON_VERSION: a path, or a "
+            "version such as 3.14 (python3.14 on PATH, or uv finds it). Default: the Python "
+            "running karni."
+        ),
+        show_default=False,
+    ),
 ) -> None:
     """Create a project: a public website, an app, both, or a game.
 
@@ -819,7 +945,9 @@ def new(
 
     With --design, the site is built from a designer's pages, and the next
     steps say what is left: the models, the real content and the loops
-    (karni rules --procedure site-from-design).
+    (karni rules --procedure site-from-design). The design is copied into
+    the project's design/ folder first, and the project records design, so a
+    re-import runs from the copy (--no-copy-design keeps it where it is).
 
     With --recipe, the app starts from a recipe's karni.yaml,
     and karni build makes it: the models and the API, the recipe's own
@@ -837,6 +965,8 @@ def new(
     Example: karni new "Studio" --recipe booking --recipe crm
 
     Example: mkdir crumb && cd crumb && karni new "Crumb Bakery" --kind site --here
+
+    Example: karni new "Crumb Bakery" --kind site --python 3.14
     """
     from cookiecutter.main import cookiecutter  # lazy: heavy import
 
@@ -858,6 +988,9 @@ def new(
             code="C850",
         )
     require_snake(site_app, "Site app name")
+    make_venv = venv_mod.enabled() if venv is None else venv
+    uv = shutil.which("uv")
+    interpreter = venv_mod.interpreter(python, uv=uv)
     chosen_recipes = list(recipe or [])
     picked, recipe_kind = choose_recipe(
         chosen_recipes[0] if chosen_recipes else None,
@@ -877,6 +1010,8 @@ def new(
     print_mark()
     template = resolve_template()
     project = output_dir if here else output_dir / slug
+    if source is not None and copy_design and source.is_dir():
+        _check_copy(source, project)
     ui_source = scaffold.resolve_ui_source_for(project) if with_staff_app else None
     if ui_source is not None:
         prepare_ui_source(ui_source)
@@ -892,6 +1027,7 @@ def new(
             "karni_range": _karni_range(),
             "kind": chosen,
             "staff_app": "yes" if with_staff_app else "no",
+            "python_version": venv_mod.python_version(interpreter) or venv_mod.DEFAULT_PYTHON,
         },
         output_dir=str(output_dir),
     )
@@ -901,10 +1037,17 @@ def new(
     if not with_staff_app:
         shutil.rmtree(project / "frontend")
     if source is not None:
+        if source.is_file():
+            # A single file is split into design/: the split writes the folder, so
+            # there is nothing to copy (and --no-copy-design does not apply).
+            source = _split_design(project, source)
+        elif copy_design:
+            source = _copy_design(source, project)
         _site_from_design(project, source, site_app)
     elif site:
         _make_site(project, site_app)
     game_lines = _make_game(project, name, slug, chosen, starter) if kinds.has_game(chosen) else []
+    lock_note = _lock_and_brand(project) if with_staff_app else ""
     # The production stack: the same files `karni make deploy compose` writes.
     deploy.write_new_project(project, domain=domain, staff_app=with_staff_app)
     write_agent_adapters(project)
@@ -916,10 +1059,17 @@ def new(
     )
     if git:
         typer.echo(init_repository(project))
+    venv_ready = False
+    if make_venv:
+        outcome = venv_mod.make_venv(
+            project, python=interpreter, uv=uv, checkout=venv_mod.checkout_root()
+        )
+        venv_ready = outcome.ok
+        typer.echo(outcome.message)
     for line in game_lines:
         typer.echo(line)
     if not with_staff_app:
-        typer.echo("No staff app (frontend/): staff work in the admin.")
+        output.detail("No staff app (frontend/): staff work in the admin.")
     elif ui_source is not None:
         typer.echo(f"@karni/ui: {ui_spec} (local checkout)")
         if not ui_spec.startswith("file:.."):
@@ -928,10 +1078,12 @@ def new(
                 f"range ({scaffold.UI_REGISTRY_SPEC}) before the project is shared."
             )
     else:
-        typer.echo(
+        output.detail(
             f"@karni/ui: {scaffold.UI_REGISTRY_SPEC} from npm "
             "(KARNI_UI_SRC=/path/to/Karni/packages/karni-ui uses a checkout instead)"
         )
+    if lock_note:
+        typer.echo(lock_note)
     if recipe:
         typer.echo(_recipe_line(picked, write_recipe_spec(project, name, chosen, picked)))
         for line in add_more_recipes(project, more):
@@ -943,28 +1095,37 @@ def new(
             except typer.Exit:
                 typer.echo(f"The project is in {project}: run karni build there again.")
                 raise
-        _recipe_next(picked, blocker, _setup_lines(slug, project, with_staff_app, site, here=here))
+        _recipe_next(
+            picked,
+            blocker,
+            _setup_lines(slug, project, with_staff_app, site, here=here, venv_ready=venv_ready),
+        )
         return
     typer.echo("Next steps:")
     setup = _setup_lines(
-        slug, project, with_staff_app, site, here=here, game_first=chosen == "game"
+        slug,
+        project,
+        with_staff_app,
+        site,
+        here=here,
+        game_first=chosen == "game",
+        venv_ready=venv_ready,
     )
     for line in setup:
         typer.echo(line)
     if source is not None:
         typer.echo("  karni migrate && karni test  # the page test covers every page")
-        typer.echo(SITE_ADMIN_ACCOUNT if chosen == "site" else ADMIN_ACCOUNT)
+        typer.echo(_admin_account(chosen))
         typer.echo(
-            f"Then the rest of the {PROCEDURE} procedure (`karni rules --procedure {PROCEDURE}` "
-            "prints all of it). karni new ran steps 2 and 3, the analysis and the import, so "
-            "it goes on at step 4:"
+            f"Then the {PROCEDURE} procedure. karni new ran steps 2 and 3, the analysis and the "
+            "import, so it goes on at step 4:"
         )
         for line in _procedure_lines(project, source, site_app):
             typer.echo(line)
         return
     if site:
         typer.echo("  karni migrate")
-        typer.echo(SITE_ADMIN_ACCOUNT if chosen == "site" else ADMIN_ACCOUNT)
+        typer.echo(_admin_account(chosen))
         typer.echo(
             f"  # pages: karni import design <design folder> --app {site_app} --editable for a "
             f"designer's pages (karni rules --procedure {PROCEDURE}), or karni make view <name> "

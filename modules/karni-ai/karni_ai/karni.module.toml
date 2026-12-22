@@ -12,6 +12,8 @@ use_when = [
     "import from a web page",
     "structured extraction with a language model",
     "AI data entry",
+    "summarise, rewrite or classify a short text",
+    "on-device AI in the browser with a server fallback",
 ]
 services = [
     "an Anthropic or OpenAI account (ANTHROPIC_* or OPENAI_* key and model in .env), or the test provider",
@@ -20,7 +22,7 @@ docs = "docs/ai-extraction.md"
 
 [provides]
 models = ["AICall"]
-endpoints = ["/api/ai/", "/api/ai/extract/"]
+endpoints = ["/api/ai/", "/api/ai/extract/", "/api/ai/prompt/", "/api/ai/prompt/tasks/"]
 pages = ["the usage log in the admin (AI calls), read-only"]
 ui = "@karni/ai-ui"
 
@@ -39,6 +41,8 @@ KARNI_AI_FETCH_MAX_REDIRECTS = "integer"
 KARNI_AI_FETCH_PORTS = "array"
 KARNI_AI_FETCHER = "string"
 KARNI_AI_EXTRACTOR = "string"
+KARNI_AI_PROMPT_TASKS = "object"
+KARNI_AI_PROMPTER = "string"
 KARNI_AI_PRICES = "object"
 KARNI_AI_MONTHLY_TOKENS_PER_USER = ["integer", "null"]
 KARNI_AI_MONTHLY_TOKENS = ["integer", "null"]

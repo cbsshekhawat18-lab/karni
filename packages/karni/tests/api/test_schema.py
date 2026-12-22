@@ -167,6 +167,13 @@ def test_list_operations_carry_x_karni_resource(schema: dict[str, Any]) -> None:
     assert "x-karni-resource" not in schema["paths"]["/api/events/{id}/"]["get"]
 
 
+def test_list_operations_carry_what_people_call_the_rows(schema: dict[str, Any]) -> None:
+    """x-karni-label: the model's verbose_name_plural, capitalised, never the URL's word."""
+    assert schema["paths"]["/api/events/"]["get"]["x-karni-label"] == "Events"
+    assert schema["paths"]["/api/loose-slots/"]["get"]["x-karni-label"] == "Loose slots"
+    assert "x-karni-label" not in schema["paths"]["/api/events/{id}/"]["get"]
+
+
 def test_forward_relations_carry_x_karni_relation(schema: dict[str, Any]) -> None:
     properties = _component(schema, "TestappEvent")["properties"]
     assert properties["venue"]["x-karni-relation"] == {"resource": "venues", "many": False}

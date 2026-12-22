@@ -109,8 +109,8 @@ PREFIXES = {
         "React components for the Karni reports module: ReportButton and its useReport hook."
     ),
     "modules/karni-ai/ui/package.json": (
-        "React components for the Karni AI extraction module: ExtractButton and the useExtract "
-        "hook."
+        "React components for the Karni AI module: ExtractButton and useExtract for extraction, "
+        "useAIPrompt for small tasks on the browser's on-device model with a server fallback."
     ),
     "modules/karni-storage/ui/package.json": (
         "React components for the Karni storage module: protected uploads straight to the "

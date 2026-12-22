@@ -197,6 +197,35 @@ VENV_CASES: list[tuple[list[str], list[str]]] = [
         ["load", "content/site.json", "--dry-run", "--prune"],
         ["manage.py", "karni_load", "content/site.json", "--dry-run", "--prune"],
     ),
+    (["content", "export"], ["manage.py", "karni_site_content_export", "--docx"]),
+    (
+        ["content", "export", "--md", "-o", "review.md", "--pages", "home,about", "--force"],
+        [
+            "manage.py",
+            "karni_site_content_export",
+            "--md",
+            "--output",
+            "review.md",
+            "--pages",
+            "home,about",
+            "--force",
+        ],
+    ),
+    (
+        ["content", "import", "review.docx", "--dry-run", "--as", "a@example.com"],
+        [
+            "manage.py",
+            "karni_site_content_import",
+            "review.docx",
+            "--dry-run",
+            "--as",
+            "a@example.com",
+        ],
+    ),
+    (
+        ["content", "import", "review.md", "--force", "--json"],
+        ["manage.py", "karni_site_content_import", "review.md", "--force", "--json"],
+    ),
     (
         ["publish", "nginx", "--root", "/srv/shop/shared/web"],
         ["manage.py", "karni_publish_web", "--server", "nginx", "--root", "/srv/shop/shared/web"],
@@ -502,6 +531,8 @@ def test_serve_without_docker_names_the_alternative(
         (["createsuperuser"], "manage.py createsuperuser"),
         (["seed"], "manage.py karni_seed [ARGS]"),
         (["load"], "manage.py karni_load FILE [ARGS]"),
+        (["content", "export"], "manage.py karni_site_content_export"),
+        (["content", "import"], "manage.py karni_site_content_import FILE"),
         (["manage"], "manage.py ARGS"),
     ],
 )

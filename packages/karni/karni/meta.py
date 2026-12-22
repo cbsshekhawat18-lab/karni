@@ -27,7 +27,8 @@ nested class, next to ``Meta``, ``APIMeta`` and ``AdminMeta``::
 Every option has a default, so a model with no ``Karni`` class behaves
 sensibly: owned by whoever created it, no extra scope paths, the four
 standard actions, every field visible to whoever may read the row, no
-history, keyed by its first unique text field (else the primary key).
+history, keyed by its first unique text field, else its one unique field
+(else the primary key).
 Readers go through :func:`karni_option` so a project can also set an option
 on an abstract base and inherit it.
 
@@ -140,7 +141,8 @@ OPTIONS: Final[tuple[Option, ...]] = (
     ),
     Option(
         "natural_key",
-        "first unique slug, char or email field, else the primary key",
+        "first unique slug, char or email field, else the one unique field of the model, "
+        "else the primary key",
         "The field that names a row to people: imports refer to related rows by it and "
         "exports write relations with it. One field name, a string (`karni.E291`).",
         'natural_key = "sku"',
@@ -534,15 +536,48 @@ def key_field_problem(model: type[models.Model], option: str) -> str | None:
     return None
 
 
+def one_field_keys(model: type[models.Model]) -> list[str]:
+    """The fields of ``model`` whose value alone names one row, in field order.
+
+    A field declared ``unique=True`` (a Karni field keeps that in a
+    constraint over live rows), or the one field of a ``UniqueConstraint``
+    with no condition but the live-row one (``LiveUniqueConstraint(fields=
+    ["year"])``). The primary key and relations are not names.
+    """
+    from karni.fields.base import is_unique  # Karni fields keep uniqueness in a constraint
+    from karni.fields.constraints import LiveUniqueConstraint, live_condition
+
+    constrained: set[str] = set()
+    for constraint in model._meta.constraints:
+        if not isinstance(constraint, models.UniqueConstraint) or len(constraint.fields) != 1:
+            continue
+        if isinstance(constraint, LiveUniqueConstraint):
+            whole = constraint.extra_condition is None
+        else:
+            whole = constraint.condition is None or constraint.condition == live_condition()
+        if whole:
+            constrained.add(constraint.fields[0])
+    return [
+        str(field.name)
+        for field in model._meta.concrete_fields
+        if not field.primary_key
+        and not field.is_relation
+        and (is_unique(field) or field.name in constrained)
+    ]
+
+
 def natural_key(model: type[models.Model]) -> str | None:
     """The field that names a row of ``model`` to people: ``Karni.natural_key``.
 
-    How an import refers to a related row (``venue = "Arena"``) and how an
-    export writes a relation. Declared explicitly (one field name, a string),
-    else the first unique slug/char/email field (``slug``, ``email``,
-    ``sku``), else ``None`` — imports and exports then use the primary key.
-    A declaration that is not one field of the model raises ``E291``, which
-    ``karni check`` reports at boot.
+    How an import refers to a related row (``venue = "Arena"``), how an
+    export writes a relation and what ``karni load`` matches rows on.
+    Declared explicitly (one field name, a string), else the first unique
+    slug/char/email field (``slug``, ``email``, ``sku``), else the model's
+    one unique field of another type (a ``year`` integer, see
+    :func:`one_field_keys`), else ``None``: imports and exports then use the
+    primary key. Two or more unique fields of other types are not guessed
+    between. A declaration that is not one field of the model raises
+    ``E291``, which ``karni check`` reports at boot.
     """
     declared = karni_option(model, "natural_key")
     if declared:
@@ -559,7 +594,8 @@ def natural_key(model: type[models.Model]) -> str | None:
             and field.get_internal_type() in _KEY_FIELD_TYPES
         ):
             return str(field.name)
-    return None
+    candidates = one_field_keys(model)
+    return candidates[0] if len(candidates) == 1 else None
 
 
 @dataclass(frozen=True)

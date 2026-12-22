@@ -170,6 +170,15 @@ CODES: Final[tuple[CliCode, ...]] = (
         "DATABASE_URL=sqlite:///db.sqlite3 needs no server. The message names the address and the "
         "driver's error. KARNI_DB_CHECK=false skips the check.",
     ),
+    _c(
+        "C014",
+        "--json cannot run a command that runs until stopped or asks questions",
+        "karni --json (serve, shell, mcp, worker, beat, createsuperuser, manage)",
+        "karni --json holds everything a command prints and prints one JSON object when it "
+        "ends. These commands run until they are stopped, or ask questions, so their output "
+        "cannot wait for the end.",
+        "Run the command without --json. karni --quiet runs it as it is.",
+    ),
     # C1xx karni make
     _c(
         "C101",
@@ -345,6 +354,64 @@ CODES: Final[tuple[CliCode, ...]] = (
         "would be read some other way without a word, so extract refuses it.",
         "Write one of the values the message lists, or leave the option out for its default. "
         "docs/design-content.md#the-content-map describes each.",
+    ),
+    # C150-C159 karni import design: single-file designs and the import's own findings
+    _c(
+        "C150",
+        "The single-file design cannot be split",
+        "karni import design <file>, karni new --design <file>, karni design analyze <file>",
+        "A single HTML file is a whole site when its pages are sibling elements with class "
+        '"page" and an id (<section class="page" id="about">), shown by a script that reads '
+        "location.hash. The split writes a file per page, the images and the CSS and "
+        "JavaScript into the project's design/ folder, and replaces only what an earlier split "
+        "wrote there (design/.karni-split.json lists it). The file has no such pages, it lives "
+        "inside design/, or design/ holds files of its own.",
+        "Pass the folder of a multi-page design instead, move the file out of design/, or move "
+        "the files design/ holds elsewhere. Then run the command again.",
+    ),
+    _c(
+        "C151",
+        "An inline event handler moved into the site's script file",
+        "karni import design (a report line per handler, with its file and line)",
+        "The Content-Security-Policy runs no inline script, and an event handler attribute "
+        '(onclick="setAmount(25)", onsubmit="return send(this)") is one. The import moves '
+        "its code into static/<app>/handlers.js, which base.html loads, and leaves "
+        'data-on-<event>="<the code>" on the element: a listener on the document runs it with '
+        "`this` the element and `event` the event, and `return false` cancels it, as the "
+        "browser ran the inline handler. Nothing is wrong: the report says where each was.",
+        "Nothing to do. To change a handler, edit handlers.js (the next import keeps an edited "
+        "file) or the design, and import again. A handler is best moved into the design's own "
+        "script as a listener when you next edit it.",
+    ),
+    _c(
+        "C152",
+        "An inline event handler cannot move into the site's script file",
+        "karni import design, karni new --design",
+        "A handler moves when every name it reads is declared by a script of the design or is "
+        "the browser's (document, event, this). An inline handler also sees the element's own "
+        "properties and its form's (value, form, checked, submit()), which code in a script "
+        "file does not, and an element's load or error event can fire before a script file "
+        "loads. Left inline, the policy refuses it, so the import stops instead of leaving a "
+        "handler that cannot run.",
+        "Change the handler in the design: write this.value for value, or call a function the "
+        "design's script declares (listen for load and error in the design's script), then "
+        "import again. Or pass --keep-handlers to keep it as written under {% csp_hash "
+        "attribute %}, which allows it by its hash with 'unsafe-hashes'.",
+    ),
+    _c(
+        "C153",
+        "An attribute repeats a text the admin can change",
+        "karni import design --editable (a report line per attribute, with its file and line)",
+        'A data attribute beside an editable text holds the same value: data-amount="25" on '
+        'the button that shows $25, or data-copy="111900659" on the Copy button beside the '
+        "number. The text is a block the client edits in the admin, the attribute is not, so "
+        "after an edit the page shows one value and its script uses the other. Where the "
+        "attribute sits outside the block and the block is plain text, the import writes the "
+        "attribute from the block ({% filter striptags|cut:'$'|force_escape %}{% editable %}"
+        "...{% endeditable %}{% endfilter %}), so an edit changes both, and the report says so.",
+        "Where the report says the template derives it, nothing to do. Otherwise derive the "
+        "attribute from the block in the template the same way, or have the script read the "
+        "element's text instead of the attribute.",
     ),
     _c(
         "C199",
@@ -1628,6 +1695,19 @@ CODES: Final[tuple[CliCode, ...]] = (
         "Add the page's route to frontend/src/routes.tsx (karni make page <name> --kind blank "
         "starts one), then run karni build again. The routes are in the message.",
     ),
+    _c(
+        "C852",
+        "karni new could not make the project's .venv",
+        "karni new (karni_cli.venv)",
+        "karni new ends by making the project's .venv and installing the project, its dev "
+        "group and karni-cli into it, from the package index (or from the Karni checkout "
+        "karni-cli runs from). Without a network, without the index, or without the "
+        "interpreter --python names, that step fails. The half-made .venv is removed, so no "
+        "command runs in a broken interpreter. The project itself is complete.",
+        "Run the commands the message prints in the project once the network is back (they "
+        'are the step karni new tried), or make the venv your own way (README.md, "Using a '
+        'local Karni checkout"). karni new --no-venv, or KARNI_NEW_VENV=0, skips the step.',
+    ),
     # C840-C849 scaffold, add and remove (self-test fixes)
     _c(
         "C841",
@@ -1803,6 +1883,17 @@ CODES: Final[tuple[CliCode, ...]] = (
         "karni deploy vps <server>. To replace it on purpose, remove <root>/shared/.env "
         "there first.",
     ),
+    # C920-C929 the staff app of a site (site report 5, part B)
+    _c(
+        "C920",
+        "karni add staff-app found a frontend/ folder that is not a staff app",
+        "karni add staff-app (karni_cli.commands.staff_app)",
+        "The staff app is written into frontend/. That folder already holds files but no "
+        "package.json, so they are not a staff app karni could keep, and writing over them "
+        "would lose them.",
+        "Move the folder away (or delete it), then run karni add staff-app again. A project "
+        "whose frontend/ has a package.json already has its staff app: nothing is added.",
+    ),
     # C860-C869 agent files
     _c(
         "C860",
@@ -1815,6 +1906,96 @@ CODES: Final[tuple[CliCode, ...]] = (
         "Point your tool at AGENTS.md. Keep project guidance in karni.rules.py, which feeds "
         "AGENTS.md, and delete the files the warning names once your tool reads AGENTS.md "
         "(docs/migrations/0.5.md).",
+    ),
+    # C890-C899 site launch (karni launch)
+    _c(
+        "C890",
+        "Something is missing before launch",
+        "karni launch (karni_cli.launch)",
+        "karni launch runs the site launch checklist (docs/site-launch.md) and changes the "
+        "environment file only when every check passes. Each line above the summary names one"
+        " thing missing, with its own code.",
+        "Fix each line, then run karni launch again. `karni launch --dry-run` lists them "
+        "without changing anything.",
+    ),
+    _c(
+        "C891",
+        "The environment file is missing or not production's",
+        "karni launch (karni_cli.launch)",
+        "karni launch writes the launch's settings in the environment file the server reads: "
+        ".env.prod (karni make deploy compose), else .env (karni make deploy systemd-nginx "
+        "links it to the server's file). It also needs DJANGO_ENV=prod in it, a file the "
+        "user who runs it may read and write, and --domain written as a domain.",
+        "Run it in the project on the server, as the user who owns the file, or name the "
+        "file with --env-file. Set DJANGO_ENV=prod in the file. Write --domain example.org, "
+        "without https:// or a path.",
+    ),
+    _c(
+        "C892",
+        "The hosts settings or DNS leave the domain out",
+        "karni launch (karni_cli.launch)",
+        "The site answers only the hosts ALLOWED_HOSTS names, accepts a form only from an "
+        "origin CSRF_TRUSTED_ORIGINS names, and is reached only when the domain and its www "
+        "name resolve.",
+        "Add the domain to ALLOWED_HOSTS and https://<domain> to CSRF_TRUSTED_ORIGINS in the "
+        "environment file. Add a DNS record for each name the message gives (an A or AAAA "
+        "record, or a CNAME for the www name).",
+    ),
+    _c(
+        "C893",
+        "The certificate of the domain or its www name is not valid",
+        "karni launch (karni_cli.launch)",
+        "Browsers refuse a site whose certificate does not verify or does not name the host, "
+        "and HSTS makes that refusal last for its whole max-age. karni launch asks for a "
+        "certificate for the domain and for its www name that verifies and has 14 days or "
+        "more left.",
+        "Let the web server get a certificate for both names (Caddy does it for each name in "
+        "its site address, nginx through the certificate you give it), then run karni launch "
+        "again.",
+    ),
+    _c(
+        "C894",
+        "The live robots.txt or sitemap.xml does not answer",
+        "karni launch (karni_cli.launch)",
+        "Search engines read https://<domain>/robots.txt and the sitemap first. A server that"
+        " does not answer them, or answers another status than 200, leaves the site unread.",
+        "Open both addresses in a browser. Check that the web server passes them to Django "
+        "(karni make deploy writes it so) and that the site is running.",
+    ),
+    _c(
+        "C895",
+        "A setting or a web server file overrides what karni launch writes",
+        "karni launch (karni_cli.launch)",
+        "karni launch writes KARNI_SITE_ALLOW_INDEXING, SECURE_HSTS_SECONDS and "
+        "KARNI_SITE_URL in the environment file. A line in config/settings.py that sets one "
+        "of them wins over the file, and a web server file that adds X-Robots-Tag: noindex or"
+        " its own Strict-Transport-Security header keeps sending it whatever the settings "
+        "say.",
+        "Remove the line the message names. The site sends the X-Robots-Tag header itself "
+        "while indexing is off, and the HSTS header from SECURE_HSTS_SECONDS.",
+    ),
+    _c(
+        "C896",
+        "No launch to undo",
+        "karni launch (karni_cli.launch)",
+        "karni launch --undo puts back the values the last launch changed, from "
+        ".karni/local/launch.json, or from <file>.karni-launch.json beside an environment "
+        "file outside the project. A launch that changed the environment file writes it, and "
+        "the undo removes it.",
+        "Nothing to do when no launch ran here. A launch that named --env-file needs the same "
+        "--env-file to undo it. Otherwise edit the environment file by hand: "
+        "KARNI_SITE_ALLOW_INDEXING, SECURE_HSTS_SECONDS and KARNI_SITE_URL.",
+    ),
+    _c(
+        "C897",
+        "The deploy checks or the site's own checks fail with the launch's values",
+        "karni launch (karni_cli.launch)",
+        "karni launch runs `karni check --deploy` and `manage.py karni_site_launch` with the "
+        "environment file and the values it would write. A failing deploy check would stop "
+        "the server from starting, and a site command that does not run cannot say what the "
+        "site lacks.",
+        "Run `karni check --deploy` with the production environment and fix what it lists. "
+        "When karni_site_launch is not found, upgrade karni-site to 0.8.0 or later.",
     ),
 )
 

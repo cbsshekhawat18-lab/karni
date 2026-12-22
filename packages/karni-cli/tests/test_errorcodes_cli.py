@@ -111,10 +111,11 @@ def _calls() -> list[tuple[str, int, str | None]]:
         tree = ast.parse(path.read_text(encoding="utf-8"))
         for node in ast.walk(tree):
             name = getattr(getattr(node, "func", None), "id", "")
-            # karni build's Stop("C27x", ...) is its CliError: the code comes first
-            if isinstance(node, ast.Call) and name in ("CliError", "Stop"):
+            # karni build's Stop("C27x", ...) is its CliError, and karni launch's
+            # Missing("C89x", ...) a finding: the code comes first
+            if isinstance(node, ast.Call) and name in ("CliError", "Stop", "Missing"):
                 code = next((kw.value for kw in node.keywords if kw.arg == "code"), None)
-                if name == "Stop" and node.args:
+                if name in ("Stop", "Missing") and node.args:
                     code = node.args[0]
                 literal = (
                     code.value
@@ -124,6 +125,24 @@ def _calls() -> list[tuple[str, int, str | None]]:
                 if code is not None and literal is None:
                     literal = "<dynamic>"
                 found.append((path.relative_to(PACKAGE).as_posix(), node.lineno, literal))
+    return found
+
+
+def _report_codes() -> set[str]:
+    """Codes a command reports without stopping: module constants named ``*_CODE``."""
+    found: set[str] = set()
+    for path in sorted(PACKAGE.rglob("*.py")):
+        if any(part.startswith("_") for part in path.relative_to(PACKAGE).parts[:-1]):
+            continue
+        for node in ast.parse(path.read_text(encoding="utf-8")).body:
+            if (
+                isinstance(node, ast.Assign | ast.AnnAssign)
+                and isinstance(node.value, ast.Constant)
+                and isinstance(node.value.value, str)
+            ):
+                targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+                if any(isinstance(t, ast.Name) and t.id.endswith("_CODE") for t in targets):
+                    found.add(node.value.value)
     return found
 
 
@@ -154,7 +173,7 @@ def test_every_cli_code_is_used() -> None:
 
     # karni spec validate reports its codes as issues, not CliErrors (tests/test_spec.py
     # produces each one).
-    used = {code for _, _, code in _calls()} | set(iter_codes()) | _script_codes()
+    used = {code for _, _, code in _calls()} | set(iter_codes()) | _report_codes() | _script_codes()
     unused = [code.code for code in errorcodes.CODES if code.code not in used]
     assert not unused, f"retire or use: {unused}"
 

@@ -7,9 +7,9 @@
   `{% editable_image %}`, and `site` (`{{ site.name }}`, `site.phone_href`, `site.hours`).
 - Menus: `{% get_menu "header" as items %}` looped in the design's markup (`item.url`, `item.title`,
   `item.active`, `item.children`). Outside a menu: `{% ifactive "<app>:<name>" %}`.
-- Inline scripts stay inside `{% csp_hash %}...{% endcsp_hash %}`, another origin is `{% csp_allow %}`.
-  Never add 'unsafe-inline' to KARNI_CSP for a site.
+- Inline scripts: `{% csp_hash %}`, another origin: `{% csp_allow %}`. Never 'unsafe-inline'. Pages swap in place with KARNI_SITE_INSTANT_NAV.
 - A public form: `karni make form <name> <field:type> ... [--notify SETTING]`, then
-  `{% karni_form "<name>" %}`. Never hand-write its view, throttle or script.
-- Redirects, page titles, the `editor` role: the admin. `{% karni_seo %}` in base.html. Uploads:
-  `{% image obj.photo width=400 alt=... %}`. `karni check --seo` renders every page (SITE010-SITE018).
+  `{% karni_form "<name>" %}`, a gift form `{% karni_gift %}`. Select labels: `area:choice:a=Alpha|b=Beta`, its empty option `choose="..."`, not `placeholders=` (SITE031). Never hand-write a form view, throttle, script or captcha (keys in .env only). Then `karni mail test`.
+- Redirects, page titles, roles: the admin (plain words: `karni add admin-simple`). Bank/giving details: `{% editable "<key>" role="owner" %}`.
+  `{% karni_seo %}` in base.html. Uploads: `{% image obj.photo width=400 alt=... %}`. `karni check --seo` renders every page (SITE010-SITE018).
+- A client's copy review: `karni content export --docx`, then `karni content import FILE --dry-run`.

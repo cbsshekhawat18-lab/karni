@@ -12,7 +12,10 @@ A recipe is a folder::
 ``recipe.toml`` may list ``[[routes]]``: a path of the React app and the page
 of ``files/frontend/src/`` that serves it, and whether a visitor sees it
 without signing in (``public``). The first build registers each one in
-``frontend/src/routes.tsx`` (:mod:`karni_cli.recipes.apply`).
+``frontend/src/routes.tsx`` (:mod:`karni_cli.recipes.apply`). A recipe for a
+site lists ``urls`` instead: the Django includes of its own pages
+(``'path("give/", include("giving.urls"))'``), which the first build places
+at config/urls.py's ``# karni:urls`` marker, as it places a module's.
 
 :class:`RecipeToml` is the format of ``recipe.toml`` (published as
 ``docs/assets/karni-recipe.schema.json``, regenerate it with
@@ -242,6 +245,14 @@ class RecipeToml(BaseModel):
         description="The React pages of the recipe's files and their paths: the first karni "
         "build registers each in frontend/src/routes.tsx.",
     )
+    urls: list[
+        Annotated[str, StringConstraints(pattern=r'^path\(\s*["\'][^"\']*["\']\s*,\s*include\(')]
+    ] = Field(
+        default_factory=list,
+        description="The Django URL includes of the recipe's own site pages, e.g. "
+        '\'path("give/", include("giving.urls"))\': the first karni build places each at '
+        "config/urls.py's # karni:urls marker.",
+    )
 
 
 def json_schema() -> dict[str, Any]:
@@ -282,6 +293,8 @@ class Recipe:
     conflicts: tuple[str, ...] = ()
     #: The React routes the first build registers (``[[routes]]``).
     routes: tuple[RecipeRoute, ...] = ()
+    #: The Django includes the first build places in config/urls.py (``urls``).
+    urls: tuple[str, ...] = ()
 
     def spec(self) -> str:
         """The recipe's ``karni.yaml``, as written."""
@@ -300,6 +313,7 @@ class Recipe:
             "requires": list(self.requires),
             "conflicts": list(self.conflicts),
             "routes": [route.path for route in self.routes],
+            "urls": list(self.urls),
             "spec": self.spec() if spec else None,
         }
 
@@ -468,6 +482,7 @@ def read_folder(folder: Traversable, *, name: str, source: str) -> Recipe:
         requires=tuple(found.requires),
         conflicts=tuple(found.conflicts),
         routes=tuple(found.routes),
+        urls=tuple(found.urls),
     )
 
 

@@ -12,3 +12,6 @@
   KARNI_PAYMENTS_CURRENCY, STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET,
   RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET, RAZORPAY_WEBHOOK_SECRET.
 - Webhook state changes run in Celery, so keep the worker service running.
+- Monthly (any interval): `create_checkout(..., interval="month", description=...)`. Each later
+  charge is a new succeeded Payment with `metadata["renewal_of"]`: react in a
+  `payment_status_changed` listener. `get_provider().ready()` before offering to pay.

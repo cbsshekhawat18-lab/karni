@@ -224,5 +224,5 @@ def test_karni_check_warns_and_never_fails(
     block("home.gone")
     assert checks.run_checks() == []
     printed = capsys.readouterr().out
-    assert printed.startswith("site: SITE025: 1 block(s) are in no template, so no page shows")
+    assert "site: SITE025: 1 block(s) are in no template, so no page shows" in printed
     assert "home.gone" in printed and "manage.py karni_site_orphans" in printed

@@ -33,6 +33,8 @@ __all__ = ["applying", "bypass", "connect", "guarded_diff", "is_applying"]
 _APPLYING: ContextVar[bool] = ContextVar("karni_approvals_applying", default=False)
 _BYPASS: ContextVar[str | None] = ContextVar("karni_approvals_bypass", default=None)
 _UID = "karni_approvals.pre_write"
+#: The admin page where a maker confirms their own change (``approval_confirm = "maker"``).
+CONFIRM_VIEW = "karni_approvals_pendingchange_confirm"
 
 #: Never part of a diff: the pk and what every save moves anyway.
 _SKIPPED = frozenset({"id", "pk", "created_at", "updated_at", "created_by", "updated_by"})
@@ -123,6 +125,8 @@ def _on_pre_write(
     maker = get_current_user()
     if maker is None:
         return  # unattended code: migrations, seeds, commands
+    if not policy.holds(instance, action):
+        return  # approval_when: this row's change is written at once
     diff = guarded_diff(instance, action, policy, update_fields)
     if diff is None:
         return
@@ -130,9 +134,18 @@ def _on_pre_write(
 
     pending = services.propose(instance, action, diff, maker, policy=policy)
     needed = pending.required
+    what = pending.summary or sender._meta.verbose_name
+    if policy.maker_confirms:
+        raise KarniWriteDeferred(
+            f"{what} is not changed yet: confirm the change with your password.",
+            code="APR001",
+            payload=services.payload(pending),
+            status=202,
+            admin_view=CONFIRM_VIEW,
+            admin_args=(str(pending.pk),),
+        )
     raise KarniWriteDeferred(
-        f"{pending.summary or sender._meta.verbose_name} was sent for approval "
-        f"({needed} approval{'s' if needed != 1 else ''} needed).",
+        f"{what} was sent for approval ({needed} approval{'s' if needed != 1 else ''} needed).",
         code="APR001",
         payload=services.payload(pending),
         status=202,

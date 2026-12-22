@@ -275,6 +275,8 @@ def _walk(old: Any, new: Any, path: tuple[str | int, ...]) -> Iterator[Change]:
             yield Change("added", (*path, key), new=new[key])
         for key in old.keys() & new.keys():
             yield from _walk(old[key], new[key], (*path, key))
+    elif isinstance(old, list) and isinstance(new, list) and _keyed(old) and _keyed(new):
+        yield from _walk_parameters(_keyed(old), _keyed(new), path)
     elif isinstance(old, list) and isinstance(new, list) and _scalars(old) and _scalars(new):
         for item in old:
             if item not in new:
@@ -287,6 +289,38 @@ def _walk(old: Any, new: Any, path: tuple[str | int, ...]) -> Iterator[Change]:
             yield from _walk(left, right, (*path, index))
     elif old != new:
         yield Change("changed", path, old=old, new=new)
+
+
+def _keyed(items: list[Any]) -> dict[str, dict[str, Any]]:
+    """OpenAPI parameter objects by ``<in>:<name>``, or ``{}`` for any other list.
+
+    A parameter is one by its location and name, not its place in the list: a
+    new filter inserted in alphabetical order is one added parameter, not a
+    changed list.
+    """
+    found: dict[str, dict[str, Any]] = {}
+    for item in items:
+        if not (
+            isinstance(item, dict)
+            and isinstance(item.get("in"), str)
+            and isinstance(item.get("name"), str)
+        ):
+            return {}
+        found[f"{item['in']}:{item['name']}"] = item
+    return found if len(found) == len(items) else {}
+
+
+def _walk_parameters(
+    old: dict[str, dict[str, Any]], new: dict[str, dict[str, Any]], path: tuple[str | int, ...]
+) -> Iterator[Change]:
+    for key in old.keys() - new.keys():
+        yield Change("removed", (*path, key), old=old[key])
+    for key in new.keys() - old.keys():
+        # A new required parameter breaks every client that does not send it.
+        kind = "changed" if new[key].get("required") is True else "added"
+        yield Change(kind, (*path, key), new=new[key])
+    for key in old.keys() & new.keys():
+        yield from _walk(old[key], new[key], (*path, key))
 
 
 def _scalars(items: list[Any]) -> bool:

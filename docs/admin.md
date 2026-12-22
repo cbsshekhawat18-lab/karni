@@ -232,6 +232,21 @@ Precedence: an admin registered by hand (project `admin.py`) is used instead
 of the derived one. Within any Karni admin, what its class sets (or a parent
 class or mixin of it) > `AdminMeta` > derived defaults.
 
+### A simple admin for a team
+
+!!! warning "Experimental"
+    `AdminMeta.simple` is [experimental](stability.md#experimental-names).
+
+For content a non-technical team edits, `AdminMeta.simple = True` keeps the
+list plain: no date drill-down, no import or export, and rows sorted by
+dragging the `position` column (which is then hidden). It sets
+`date_hierarchy = None`, `karni_transfer = False`, `ordering_field =
+"position"` and `hide_ordering_field = True`. Any option the same
+`AdminMeta` sets (`date_hierarchy`, an entry of `extra`) wins. The model needs
+a `position` field: inherit [`OrderedModel`](models.md#ordered-lists), which
+also puts a new row last. `karni make model Name ... --admin simple` writes
+the whole model.
+
 ### Rows the system makes: `can_add` and `can_delete`
 
 For a model whose rows code makes (a table of translations, computed totals,
@@ -408,6 +423,17 @@ KARNI_ADMIN_MENU = [
   the same groups, in the same order, with the same entries the side menu
   shows that user. A superuser's *Other* there lists each entry as
   *App › Model*.
+- `"@inbox"` stands for every model that declares
+  [`Karni.dashboard`](models.md#the-staff-dashboard) (a form's messages from `karni make form`,
+  a shop's orders), each with a badge: the number of its new rows (see
+  [the simple admin](#the-simple-admin)). A model goes to the first
+  `"@inbox"` before the first `"@project"`.
+- An item may also be a mapping that names one model in plain words:
+  `{"model": "karni_site.Block", "title": "Words & pictures on pages", "icon":
+  "edit_note", "query": "kind__exact=text", "badge": True}`. `title` replaces
+  the model's plural name in the menu, on the home page and as the heading of
+  its list, `icon` the group's icon, `query` is added to the link, and `badge`
+  shows the number of new rows.
 - A label that names no installed app or model is the warning
   [`karni.W301`](errors.md#w301), and a group of the wrong shape stops
   startup with a message that says what is missing.
@@ -431,6 +457,86 @@ builds the groups for each request). A `SIDEBAR` of your own replaces it, the
 home page then keeps its list of every app, and
 [`karni.W302`](errors.md#w302) warns while `KARNI_ADMIN_MENU` is set as well.
 An `app_list` passed in the index's `extra_context` wins over the groups.
+
+## The simple admin
+
+!!! warning "Experimental"
+    `KARNI_ADMIN_SIMPLE`, karni-site's `KARNI_SITE_ADMIN_SIMPLE`, `karni add
+    admin-simple` and `karni remove admin-simple`, the `"@inbox"` item and the
+    mapping items of the side menu are new in 0.8.0 and may change. No
+    project uses them yet.
+
+The people who run a site day to day want the admin in their own words: what
+is on the website, what came in, what to do next. `karni add admin-simple`
+writes one dict at the end of `config/settings.py`, and that dict holds every
+part:
+
+```python
+KARNI_ADMIN_SIMPLE = {
+    **KARNI_SITE_ADMIN_SIMPLE,  # a site project: karni-site's menu, jobs, help, page names
+    "sign_in": {"text": "Sign in to manage the website.", "picture": "website/img/team.jpg"},
+}
+```
+
+| Key | What it sets | Default |
+| --- | --- | --- |
+| `menu` | The side menu: a [`KARNI_ADMIN_MENU`](#the-side-menu) value, which it replaces while it is set. | `KARNI_ADMIN_MENU` |
+| `jobs` | The dashboard's big buttons: `{"title", "icon", "model", "action", "query"}` (`action` is `list` or `add`) or `{"title", "icon", "url"}`. A user sees the ones their rights open. | an "Add new" button per model of the project |
+| `inbox` | The dashboard's cards: model labels, or `{"model", "title", "icon", "filter"}`. | every model with `Karni.dashboard` |
+| `welcome` | `{"title", "text"}` above the jobs. | "Welcome to" the admin's header |
+| `help` | Short lines under the cards. | none |
+| `sign_in` | `{"title", "text", "picture", "quote"}` of the sign-in page. `picture` is a static path or a URL. | "Welcome back", unfold's `LOGIN` image |
+| `add_label` | The words of every add button, `{name}` the model's name. | `"Add new {name}"` |
+| `pages` | Page names for karni-site's blocks list: `{"get_involved": "Get involved"}`. | the key in words |
+| `app_list` | `True` keeps the list of every section under the dashboard. | `False` |
+| `date_drilldown` | `True` keeps the year and month row above lists. | `False` |
+
+`KARNI_ADMIN_SIMPLE = True` is every default. What it changes:
+
+- **The side menu** speaks plain words, and the inbox's entries show the
+  number of new rows.
+- **The home page** is a dashboard: a welcome, the jobs, a card per inbox model
+  with the number of new rows and the newest four, and the help lines. It
+  replaces the [Getting started panel](#the-home-page-and-the-guide).
+- **The sign-in page** shows the admin's name, a welcome line and the picture
+  beside unfold's own form on wide screens. It names the site only, never the
+  tools it is built with.
+- **Lists** carry the menu's plain name as their heading, with no year and
+  month row above them, and **add buttons** say "Add new news story".
+- **Colours** are the design tokens. A site project's `karni-theme.css`
+  (`KARNI_THEME_CSS`, which `karni import design` writes from the design)
+  sets them from the design's palette, so the admin wears the site's colours
+  with no colour in the dict.
+
+New rows of a model are the inbox entry's own `filter`, else the first state
+its `Karni.dashboard` counts, when it counts by a `StateField` (a form's
+`status` of `new`), else the rows of its last `new_days` days, else every row. Every count reads the model
+admin's own rows, so a user counts only what the [row scope](#row-scope) lets
+them see. A card's *Open the list* opens the list filtered the same way.
+
+karni-site's `KARNI_SITE_ADMIN_SIMPLE` starts a site with *Website* (*Words &
+pictures on pages*, *Menus*, *Page titles for Google*), *Inbox*, *Content*
+(the project's own apps) and *Settings* (*Site details*, *Logins*), the jobs
+"Change words on a page", "Replace a picture on a page", "Change the menus",
+"Change page titles for Google" and "Update name, logo or email", and four
+help lines. *Words & pictures on pages* then lists each block by what it shows
+and the page it is on, by the page's name, filters by page name and by words
+or pictures, hides the template key, and offers no delete (a page makes its
+blocks again). *Site details* opens the project's own settings model when
+`KARNI_SITE_SETTINGS_MODEL` names one.
+
+A job or inbox entry that names no installed model is the warning
+[`karni.W303`](errors.md#w303), an inbox `filter` its model cannot apply
+[`karni.W304`](errors.md#w304), a menu label [`karni.W301`](errors.md#w301),
+and a key or entry of the wrong shape stops startup with a message that says
+what is wrong.
+
+Escape hatches: leave any key out for its default, change any part in the
+dict, set `KARNI_ADMIN_SIMPLE = None` (or run `karni remove admin-simple`) to
+turn it off, or replace the templates
+`karni_admin/includes/simple_dashboard.html` and
+`karni_admin/sign_in_layout.html`. `karni explain KARNI_ADMIN_SIMPLE` prints
+the keys.
 
 ## Row scope
 
@@ -484,7 +590,9 @@ not reach, so an explicit `AdminMeta` or subclass still works.
 A model that opts in with `class Karni: audit = True` gets its field-level
 changes on the History tab of its change page, with the same visibility
 rules applied. The tab shows date, user, action and each field's old → new,
-above Django's own admin-action log. See [change history](change-history.md).
+above Django's own admin-action log. Each older version has **Restore this
+version**, which shows what would change before it restores. See
+[change history](change-history.md#restore-this-version).
 
 ## Permission matrix
 

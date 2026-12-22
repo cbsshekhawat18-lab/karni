@@ -7,11 +7,21 @@ SITE005: the redirect middleware is installed.
 SITE008: one block key is not given two different defaults.
 
 SITE020: every form a ``{% karni_form %}`` names exists (:mod:`karni_site.form_checks`).
+SITE051: the form captcha names a provider Karni knows and has both keys
+(:func:`karni_site.captcha.problems`).
+SITE054: ``KARNI_SITE_PRIVACY_URL`` names a page. Printed, never a failure: forms with no
+privacy page to link, and a template with its own privacy note after a form
+(:func:`karni_site.form_checks.privacy_notes`).
 SITE026: every grant ``KARNI_SITE_EDITOR_GRANTS`` adds can be given, and the editor role it
 adds to is the module's (:func:`karni_site.roles.check_grants`).
+SITE080: ``KARNI_SITE_INSTANT_NAV_SKIP`` is a list of paths from the site's root
+(:func:`karni_site.instantnav.check_skip`).
 
 SITE025 is a warning, printed and never a failure: blocks no template names any
-more (:mod:`karni_site.orphans`), read from the database when it answers.
+more (:mod:`karni_site.orphans`), read from the database when it answers. So is
+SITE027: a migration that creates a menu item its seed template has
+(:mod:`karni_site.menu_checks`), and SITE045: edited blocks whose design text is
+newer (:func:`newer_design_warning`).
 
 Every check is skipped when ``karni_site`` is not in ``INSTALLED_APPS``.
 """
@@ -28,7 +38,7 @@ from typing import Any
 
 from django.utils.text import smart_split
 
-__all__ = ["run_checks", "template_dirs", "url_names"]
+__all__ = ["installed_elsewhere", "run_checks", "template_dirs", "url_names"]
 
 REQUEST_CODE = "SITE001"
 NAME_CODE = "SITE002"
@@ -64,7 +74,8 @@ def url_names(patterns: list[Any] | None = None, prefix: str = "") -> Iterator[s
             yield f"{prefix}{pattern.name}"
 
 
-def _installed_elsewhere(path: Path) -> bool:
+def installed_elsewhere(path: Path) -> bool:
+    """Whether ``path`` lies in site-packages: an installed package's, not the project's."""
     roots = {sysconfig.get_paths()[key] for key in ("purelib", "platlib")}
     text = str(path.resolve())
     return any(text.startswith(str(Path(root).resolve())) for root in roots)
@@ -85,7 +96,7 @@ def template_dirs() -> list[Path]:
                 if config.name.split(".")[0] in {"django", "karni", "karni_site"}:
                     continue
                 found.append(Path(config.path) / "templates")
-    return [path for path in found if path.is_dir() and not _installed_elsewhere(path)]
+    return [path for path in found if path.is_dir() and not installed_elsewhere(path)]
 
 
 def _processor_missing(processor: str) -> bool:
@@ -193,12 +204,61 @@ def run_checks() -> list[str]:
     from karni_site.form_checks import unknown_forms  # SITE020: each {% karni_form %} name
 
     failures.extend(unknown_forms())
+    from karni_site.form_checks import ignored_placeholders  # SITE031: printed, never a failure
+
+    for line in ignored_placeholders():
+        sys.stdout.write(f"site: {line}\n")
+    from karni_site.captcha import problems as captcha_problems  # SITE051: provider and keys
+
+    failures.extend(captcha_problems())
+    from karni_site.form_checks import privacy_notes  # SITE054: the forms' privacy line
+
+    privacy_failures, privacy_warnings = privacy_notes()
+    failures.extend(privacy_failures)
     from karni_site.roles import check_grants  # SITE026: KARNI_SITE_EDITOR_GRANTS
 
     failures.extend(check_grants())
+    from karni_site.instantnav import check_skip  # SITE080: KARNI_SITE_INSTANT_NAV_SKIP
+
+    failures.extend(check_skip())
+    from karni_site.guard import problems  # SITE061-SITE064: blocks kept for a role
+
+    kept_failures, kept_warnings = problems()
+    failures.extend(kept_failures)
+    for line in kept_warnings:
+        sys.stdout.write(f"site: {line}\n")
+    from karni_site.menu_checks import warning as menu_warning  # SITE027: same warning style
     from karni_site.orphans import warning  # SITE025: printed, never a failure
 
-    found = warning()
-    if found:
-        sys.stdout.write(f"site: {found}\n")
+    for found in (warning(), menu_warning(), newer_design_warning()):
+        if found:
+            sys.stdout.write(f"site: {found}\n")
+    for line in privacy_warnings:  # SITE054: printed, never a failure
+        sys.stdout.write(f"site: {line}\n")
     return failures
+
+
+NEWER_CODE = "SITE045"
+
+
+def newer_design_warning() -> str | None:
+    """``SITE045`` when edited blocks have newer text in the design. ``None`` when none do,
+    or when the database cannot be read."""
+    from karni_site.models import Block
+
+    try:
+        keys = list(
+            Block.objects.filter(kind=Block.Kind.TEXT)
+            .exclude(newer_html="")
+            .order_by("key")
+            .values_list("key", flat=True)[:11]
+        )
+    except Exception:  # noqa: BLE001 - no database, or not migrated: a warning never fails a run
+        return None
+    if not keys:
+        return None
+    shown = ", ".join(keys[:10]) + (" ..." if len(keys) > 10 else "")
+    return (
+        f"{NEWER_CODE}: the design has newer text for edited block(s) {shown}. Compare them in "
+        "the admin's Page content (filter: the design has newer text)."
+    )

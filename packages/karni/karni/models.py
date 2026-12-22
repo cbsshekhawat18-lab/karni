@@ -19,6 +19,9 @@ inherits:
 * :class:`TreeModel` / :class:`OrderedTreeModel` — a ``parent`` hierarchy
   with cycle-safe walks. List it before the base:
   ``class Region(TreeModel, BaseModel)``.
+* :class:`OrderedModel` — a flat list with a ``position``: a new row goes last,
+  and ``AdminMeta.simple`` lets the team drag rows into order. List it before
+  the base: ``class Story(OrderedModel, BaseModel)``.
 
 Override / escape hatch: every class is abstract — subclass, redeclare a
 field or manager, or compose only the mixins you want (``class Log(
@@ -61,6 +64,7 @@ __all__ = [
     "BigIntBaseModel",
     "GuardedModel",
     "IntegerKeyModel",
+    "OrderedModel",
     "OrderedTreeModel",
     "SoftDeleteManager",
     "SoftDeleteModel",
@@ -504,6 +508,41 @@ class _AppendPosition(int):
 
 
 _APPEND = _AppendPosition(0)
+
+
+class OrderedModel(models.Model):
+    """Experimental. A flat list the team orders by hand: ``position``, new rows last.
+
+    ``position`` is a whole number from 0 (the admin hides it
+    and sorts by dragging, ``AdminMeta.simple``). A row saved without a
+    position goes after the last row (one query on create), an explicit one is
+    kept, and ``bulk_create`` stores 0. List it before the base:
+    ``class Story(OrderedModel, BaseModel)``, and set ``Meta.ordering =
+    ["position"]`` so the site shows the same order.
+
+    Override / escape hatch: redeclare ``position``, or override
+    :meth:`next_position` (for example to number within a parent).
+    """
+
+    position = models.PositiveIntegerField(
+        default=_APPEND,
+        db_index=True,
+        help_text="Order in the list. Drag the rows in the admin list to change it.",
+    )
+
+    class Meta:
+        abstract = True
+
+    def next_position(self, using: str | None = None) -> int:
+        """The position a new row gets: one after the last row, 0 for the first."""
+        db = using or router.db_for_write(type(self), instance=self)
+        last = type(self)._default_manager.db_manager(db).aggregate(last=models.Max("position"))
+        return 0 if last["last"] is None else int(last["last"]) + 1
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        if self._state.adding and type(self.position) is _AppendPosition:
+            self.position = self.next_position(kwargs.get("using"))
+        super().save(*args, **kwargs)
 
 
 def _key(model: type[models.Model], value: Any) -> Any:

@@ -22,16 +22,19 @@ class AICall(BigIntBaseModel):
     counted in tokens. The admin shows them read-only. The table grows with
     use, hence the integer key.
 
-    ``kind`` is the job: ``"extraction"`` for karni-ai's own, any other word for
-    a job of the project's own (``"translation"``). ``source`` stays one of the
+    ``kind`` is the job: ``"extraction"`` or ``"prompt"`` (a prompt task, its name
+    in ``resource``) for karni-ai's own, any other word for a job of the
+    project's own (``"translation"``). ``source`` stays one of the
     three kinds of source an extraction reads. ``unit`` is what
     ``input_tokens`` and ``output_tokens`` count: ``"tokens"``, or the unit the
     provider named (``"characters"``). Rows written before these two fields
     existed are extractions counted in tokens.
     """
 
-    #: The ``kind`` of karni-ai's own calls.
+    #: The ``kind`` of karni-ai's own calls: an extraction, or a prompt task
+    #: (``POST /api/ai/prompt/``, whose ``resource`` is the task's name).
     EXTRACTION = "extraction"
+    PROMPT = "prompt"
 
     class Source(models.TextChoices):
         TEXT = "text", "Text"

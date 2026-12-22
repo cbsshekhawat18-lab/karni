@@ -14,6 +14,11 @@ the same step a spreadsheet import takes.
 It is a module, not core: Karni never imports it, and a project without it
 pays nothing for it.
 
+The module also runs small prompt tasks (summarise, classify, rewrite, a
+line of a game character) on the browser's on-device model, Gemini Nano in
+Chrome, with this page's provider as the fallback: see
+[Browser AI (Gemini Nano)](browser-ai.md).
+
 ```bash
 pip install "karni-ai[anthropic]"   # or "karni-ai[openai]"
 karni add ai
@@ -269,8 +274,10 @@ REST_FRAMEWORK = {
     minor release, with a CHANGELOG entry. The rest of karni-ai is stable.
 
 Does karni-ai support providers for other jobs, such as a translation
-service? **Yes, as parts to build on, not as features.** karni-ai ships one
-job, extraction: its endpoint, its prompt and its `Extractor`. What that job
+service? **Yes, as parts to build on, not as features.** karni-ai ships
+extraction (its endpoint, its prompt and its `Extractor`) and
+[prompt tasks](browser-ai.md), short jobs on a short text through the same
+provider. What that job
 stands on is not specific to it: a provider behind one interface, a log of
 every call with its cost, and monthly budgets. A job of your own
 (translating a text, summarising one) uses the same parts:
@@ -314,8 +321,10 @@ def translate(text: str, target: str, user) -> str:
     return answer.data["text"]
 ```
 
-Karni ships no translation or other job, no endpoint and no prompt for one,
-and the checks `AI001` to `AI005` look at the extraction provider only.
+For a translation by a language model, a [prompt task](browser-ai.md#tasks)
+of your own (`translate_fr`) is enough. Karni ships no job that needs a
+service of another kind, and the checks `AI001` to `AI005` look at the
+`KARNI_AI_PROVIDER` provider only.
 Calls logged before these fields existed are extractions counted in tokens.
 
 ## React
@@ -337,6 +346,10 @@ import { ExtractButton } from "@karni/ai-ui";
 `useExtract(resource)` is the mutation behind it, and `ExtractPreview` the
 preview with its commit, to build another flow. A refusal is shown in the
 backend's words.
+
+`useAIPrompt(task)`, `useBrowserAI()` and `KarniAIProvider` run prompt tasks
+on the browser's on-device model or on the server: see
+[Browser AI](browser-ai.md).
 
 ## Escape hatches
 
@@ -368,4 +381,4 @@ TestProvider.calls  # every request it answered
 TestProvider.reset()
 ```
 
-Error codes `AI001` to `AI016` are in [the error list](errors.md#ai001).
+Error codes `AI001` to `AI020` are in [the error list](errors.md#ai001).

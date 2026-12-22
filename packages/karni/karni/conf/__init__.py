@@ -27,8 +27,10 @@ from urllib.parse import urlsplit
 
 from karni.conf.admin_logo import logo_paths, site_favicons, site_icon, site_logo
 from karni.conf.base import (
+    ALLAUTH_BACKEND,
     ALLAUTH_MIDDLEWARE,
     BASE,
+    MODEL_BACKEND,
     OTP_MIDDLEWARE,
     SOCIAL_APPS,
     TWOFA_APPS,
@@ -310,13 +312,9 @@ def _apply_feature_wiring(
         )
         _append_missing(middleware, [ALLAUTH_MIDDLEWARE])
         merged.setdefault("SITE_ID", 1)
-        merged.setdefault(
-            "AUTHENTICATION_BACKENDS",
-            [
-                "django.contrib.auth.backends.ModelBackend",
-                "allauth.account.auth_backends.AuthenticationBackend",
-            ],
-        )
+        backends = list(merged.get("AUTHENTICATION_BACKENDS") or [MODEL_BACKEND])
+        _append_missing(backends, [ALLAUTH_BACKEND])
+        merged["AUTHENTICATION_BACKENDS"] = backends
         merged.setdefault("ACCOUNT_USER_MODEL_USERNAME_FIELD", None)
         merged.setdefault("ACCOUNT_LOGIN_METHODS", {"email"})
         merged.setdefault("ACCOUNT_SIGNUP_FIELDS", ["email*"])

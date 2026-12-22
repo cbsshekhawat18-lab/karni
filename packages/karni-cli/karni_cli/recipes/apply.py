@@ -23,6 +23,9 @@ A class that build writes for an entity the recipe's file does not have (an
 entity added to karni.yaml before the first build) is kept: it goes after the
 recipe's code, so every entity still has its class.
 
+Each of the recipe's ``urls`` (the includes of a site recipe's own pages) is
+placed at config/urls.py's ``# karni:urls`` marker (:func:`include_url`).
+
 Then each ``[[routes]]`` entry of the recipe is registered in
 ``frontend/src/routes.tsx`` at the ``// karni:page-imports`` and
 ``// karni:routes`` markers, as ``karni make page`` registers a page: the
@@ -51,7 +54,16 @@ from karni_cli.generators.pysource import Import, ensure_imports, parse
 from karni_cli.project import CliError
 from karni_cli.recipes import FILES_DIR, Recipe, RecipeRoute
 
-__all__ = ["RECORD_KEY", "contents", "refused", "route_lines", "scaffold_digests", "stage"]
+__all__ = [
+    "RECORD_KEY",
+    "URLS",
+    "contents",
+    "include_url",
+    "refused",
+    "route_lines",
+    "scaffold_digests",
+    "stage",
+]
 
 #: The key of ``.karni/build.json`` that names the recipes the next build writes.
 RECORD_KEY: Final = "recipes"
@@ -201,4 +213,35 @@ def stage(ws: Workspace, recipe: Recipe, *, scaffold: Mapping[str, str] | None =
             ws.write(rel, text)
             staged.append(rel)
     _register_routes(ws, recipe)
+    for entry in recipe.urls:
+        include_url(ws, entry)
     return staged
+
+
+#: The project's root URLconf, where a recipe's or a module's include goes.
+URLS: Final = "config/urls.py"
+
+
+def include_url(ws: Workspace, entry: str) -> bool:
+    """Place ``entry`` (``path("give/", include("giving.urls"))``) at config/urls.py's marker.
+
+    Nothing happens when the file includes that module already, or has no
+    ``# karni:urls`` marker (the include is then the project's to place).
+    Returns whether the file changed.
+    """
+    import re
+
+    from karni_cli.urls_edit import add_route, has_marker, routes
+
+    text = ws.read(URLS)
+    if text is None or not has_marker(text):
+        return False
+    included = re.search(r"""include\(\s*["']([^"']+)["']""", entry)
+    if included and any(found == included.group(1) for _r, _n, found in routes(text)):
+        return False
+    text = ensure_imports(ws, URLS, text, [Import("django.urls", "include")])
+    added = add_route(text, f"{entry},", filename=URLS, manual="")
+    if added is None:
+        return False
+    ws.write(URLS, added)
+    return True

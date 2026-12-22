@@ -35,7 +35,14 @@ import uuid
 from django.contrib.auth.base_user import AbstractBaseUser
 from django.db import models
 
-from karni.models import AuditedModel, BaseModel, SoftDeleteModel, TimestampedModel, UUIDModel
+from karni.models import (
+    AuditedModel,
+    BaseModel,
+    OrderedModel,
+    SoftDeleteModel,
+    TimestampedModel,
+    UUIDModel,
+)
 
 
 class Category(BaseModel):
@@ -411,3 +418,16 @@ class SurveyScore(BaseModel):
 
     def __str__(self) -> str:
         return self.label
+
+
+class Ranked(OrderedModel, BaseModel):
+    """A list the team sorts by dragging: ``AdminMeta.simple``."""
+
+    name = models.CharField(max_length=50)
+    starts_on = models.DateField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["position"]
+
+    class AdminMeta:
+        simple = True

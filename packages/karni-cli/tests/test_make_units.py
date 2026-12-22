@@ -7,7 +7,13 @@ from pathlib import Path
 import pytest
 
 from karni_cli.generators.core import FIRST_PARTY, STDLIB, THIRD_PARTY, Workspace
-from karni_cli.generators.fields import FieldSpec, RelationTarget, parse_field, render_model_body
+from karni_cli.generators.fields import (
+    FieldSpec,
+    RelationTarget,
+    choice_options,
+    parse_field,
+    render_model_body,
+)
 from karni_cli.generators.naming import default_route, kebab, pascal, pluralize, snake
 from karni_cli.generators.pysource import (
     Import,
@@ -94,6 +100,16 @@ def test_field_types_render(ws: Workspace) -> None:
     assert "class Status(models.TextChoices):" in body
     assert 'IN_REVIEW = "in-review"' in body
     assert "default=Status.DRAFT" in body
+
+
+def test_a_choice_value_may_carry_its_label(ws: Workspace) -> None:
+    """``choice:value=Label|...``: the label a form shows, a comma allowed inside it."""
+    body = _body(ws, "kind:choice:event_support=Event Support|other|press=Press, media")
+    assert 'EVENT_SUPPORT = "event_support", "Event Support"' in body
+    assert 'OTHER = "other"\n' in body + "\n"
+    assert 'PRESS = "press", "Press, media"' in body
+    assert "default=Kind.EVENT_SUPPORT" in body
+    assert [v for v, _ in choice_options(parse_field("kind:choice:a|b,c"))] == ["a", "b", "c"]
 
 
 def test_typed_field_types_render(ws: Workspace) -> None:

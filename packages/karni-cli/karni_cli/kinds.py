@@ -308,7 +308,7 @@ class ProjectKind:
         """The paragraph AGENTS.md and the other adapters open with: the kind and its stack."""
         recorded = self._recorded_text()
         stack = (
-            "The stack is set, so never ask which technology to use: Python 3.12, Django 5.2, "
+            "The stack is set, so never ask which technology to use: Python 3.12+, Django 5.2, "
             "PostgreSQL, Redis and Celery"
         )
         site = (
@@ -354,10 +354,12 @@ class ProjectKind:
         elif self.kind == "site":
             staff = (
                 "Staff also have the React staff app in `frontend/` (@karni/ui), for the "
-                "requests a form collects."
+                "requests a form collects. With `KARNI_AUTH_MODE=session` (a new site's default) "
+                "it signs in with the admin's session: one sign-in for both, so write no "
+                "second one."
                 if self.staff_app
                 else "There is no React staff app: staff work in the admin, the requests a form "
-                "collects included."
+                "collects included (`karni add staff-app` adds one)."
             )
             text = (
                 f"A public website ({recorded}). {stack}, and {site}. The client edits every "

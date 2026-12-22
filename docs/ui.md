@@ -296,6 +296,7 @@ Styled Radix parts and basics. Each one always merges `className` and forwards r
 - `useOnlineStatus`: See the package README.
 - `useOtpLogin`: `{ step, send(email), verify(code), resend, back, status, error, cooldown, length }`: sign in with a code sent by email (`POST <authBasePath>/otp/send/`, then `otp/verify/`).
 - `usePageMeta`: See the package README.
+- `useParsedSchemaIfKnown`: See the package README.
 - `usePermission`: `{ hasRole(...names), isAuthenticated }` for gating UI on roles.
 - `usePersonFacts`: The person facts the installed parts contribute (`GET /people/facts/`): `[{ name, label, kind, source }]`.
 - `useResourceAccessForest`: The requester's access forest of a tree resource (`GET /<resource>/access/?permission=`): `{ results, all, truncated }`, the granted nodes with their ancestors and every other root, each with `granted`. `TreeView`'s `access` shows it.
@@ -308,6 +309,7 @@ Styled Radix parts and basics. Each one always merges `className` and forwards r
 - `useResourceMutations`: `create`, `update` and `remove` for a resource. On success they invalidate the resource's queries.
 - `useResourceSchemaIfKnown`: One resource's parsed schema when it is known, else `undefined`: never throws, and reads nothing outside a `KarniProvider`.
 - `useResourceTree`: The nested nodes of a tree resource (`GET /<resource>/tree/?root=&depth=`): `{ results, truncated }`, each node with `has_children` and `children` (`null` until loaded).
+- `useRouteLabel`: See the package README.
 - `useSchema`: The parsed OpenAPI schema of one resource (fields, operations, access).
 - `useSiteName`: The business's name from Settings, Details, else the page title the app started with.
 - `useSocialLogin`: `{ signIn(idToken, { nonce, name }), status, error, reset }`: sign in with a Google, Microsoft or Apple ID token the app got from the provider's SDK (`POST <authBasePath>/social/<provider>/`).

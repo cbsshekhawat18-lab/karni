@@ -16,6 +16,7 @@ change_list_template on the admin class to use another page.
 {% block object-tools-items %}{% include "karni_admin/includes/add_button.html" %}{% endblock %}
 
 {% block content %}
+{% if karni_plain_title %}<h1 class="karni-plain-title">{{ karni_plain_title }}</h1>{% endif %}
 {% include "karni_admin/includes/model_help.html" %}
 {{ block.super }}
 {% endblock %}

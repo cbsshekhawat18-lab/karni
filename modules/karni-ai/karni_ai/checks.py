@@ -9,6 +9,7 @@ from the environment only. While the module is in ``INSTALLED_APPS``,
 * AI003: the provider's SDK (an extra) is not installed.
 * AI004: the provider's API key is not set (``ANTHROPIC_API_KEY``, ``OPENAI_API_KEY``).
 * AI005: the provider's model name is not set (``ANTHROPIC_MODEL``, ``OPENAI_MODEL``).
+* AI019: an entry of ``KARNI_AI_PROMPT_TASKS`` is not a valid prompt task.
 
 The ``test`` provider needs none of them, so CI and local work run without a key.
 """
@@ -22,14 +23,24 @@ def run_checks() -> list[str]:
     from django.apps import apps
     from karni.exceptions import KarniImproperlyConfigured
 
-    from karni_ai.providers.base import get_provider
-
     if not apps.is_installed("karni_ai"):
         return []  # installed in the environment, not in this project
+    # Imported only now: the prompts load karni_ai's models, which need the app.
+    from karni_ai.prompts import prompt_tasks
+    from karni_ai.providers.base import get_provider
+
+    failures: list[str] = []
     try:
         provider = get_provider()
     except KarniImproperlyConfigured as exc:
-        return [f"{exc.code}: {exc.message}"]
-    return [
-        f"{code}: the {provider.name} provider: {message}." for code, message in provider.problems()
-    ]
+        failures.append(f"{exc.code}: {exc.message}")
+    else:
+        failures += [
+            f"{code}: the {provider.name} provider: {message}."
+            for code, message in provider.problems()
+        ]
+    try:
+        prompt_tasks()
+    except KarniImproperlyConfigured as exc:
+        failures.append(f"{exc.code}: {exc.message}")
+    return failures

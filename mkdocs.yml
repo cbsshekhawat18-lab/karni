@@ -73,6 +73,8 @@ nav:
       - Building without one: guide/without-ai.md
       - Adding an entity end to end: adding-an-entity.md
       - Deploying to a server: deploy.md
+      - Memory per site: memory.md
+      - Launching a public site: site-launch.md
       - The shop demo on Render: demo.md
   - FAQ: faq.md
   - Compare:
@@ -119,6 +121,7 @@ nav:
       - "Saved charts (karni-charts)": charts.md
       - Reports (PDF): reports.md
       - "AI extraction (karni-ai)": ai-extraction.md
+      - "Browser AI (karni-ai)": browser-ai.md
       - Protected files (S3): storage.md
       - "Commerce (karni-commerce)": commerce.md
       - Apps and games: apps-and-games.md
@@ -143,6 +146,7 @@ nav:
           - Online courses: recipes/lms.md
           - Marketplace: recipes/marketplace.md
           - Data portal: recipes/data-portal.md
+          - Donations: recipes/donation.md
   - Benchmarks:
       - Token benchmark: benchmarks/tokens.md
   - Debugging:

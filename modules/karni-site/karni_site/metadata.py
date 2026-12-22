@@ -397,6 +397,10 @@ def generator() -> str:
     """
     from django.conf import settings
 
+    from karni_site.whitelabel import enabled
+
+    if enabled():
+        return ""  # KARNI_WHITE_LABEL: no generator tag, whatever KARNI_GENERATOR says
     value = getattr(settings, "KARNI_GENERATOR", "Karni")
     return str(value).strip() if value else ""
 
@@ -537,4 +541,9 @@ def render_head(context: Any, request: Any, markup: str) -> str:
     jsonld = _jsonld(context, request)
     if jsonld:
         generated.append(jsonld)
+    from karni_site.instantnav import script_tag
+
+    nav = script_tag()
+    if nav:
+        generated.append(nav)
     return _assemble(head, generated)

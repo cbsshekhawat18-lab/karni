@@ -228,8 +228,10 @@ derive from unless you set them too.
 Dark mode is the `dark` class on `<html>`. `ThemeProvider` manages it: it
 follows the system until the user chooses, keeps the choice per browser, and
 `ThemeToggle` is a button that cycles Light, Dark and System. The first paint
-needs the theme before React starts: in a Vite app, `karniTheme()` puts
-`KARNI_THEME_SCRIPT` first in `index.html`'s `<head>` (a project from
+needs the theme before React starts: in a Vite app, `karniTheme()` loads
+`KARNI_THEME_SCRIPT` first in `index.html`'s `<head>`, as a file of the app
+(`assets/karni-theme-<hash>.js`), never an inline script, so a policy of
+`script-src 'self'` allows it wherever the app is served (a project from
 `karni new` has all three wired already):
 
 ```ts
@@ -244,8 +246,12 @@ export default defineConfig({ plugins: [react(), karniTheme()] });
 </ThemeProvider>
 ```
 
-Without Vite, put `KARNI_THEME_SCRIPT` in an inline `<script>` in `<head>`
-yourself.
+Without Vite, load `KARNI_THEME_SCRIPT` first in `<head>` yourself.
+
+A light-only app ([the staff app of a site](https://cbsshekhawat18-lab.github.io/karni/public-site/#the-staff-app-of-a-site-experimental)): `<ThemeProvider only="light">` ignores any
+stored or system choice and `ThemeToggle` renders nothing, so the layout
+needs no change. `karniTheme({ only: "light" })` then adds no script. A
+site's staff app from `karni new` is light only, like the admin.
 
 The Django side of a Karni project reads the same tokens: the admin and the
 welcome page load a copy of this stylesheet, so the same overrides, added to

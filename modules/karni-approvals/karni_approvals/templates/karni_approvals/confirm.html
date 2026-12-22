@@ -1,0 +1,41 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block title %}{{ title }} | {{ site_title|default:"Django site admin" }}{% endblock %}
+
+{% block content %}
+<div class="max-w-2xl">
+  {% if pending.is_pending %}
+    <p class="mb-4">
+      {% blocktranslate trimmed with what=pending.summary %}
+        Your change to <strong>{{ what }}</strong> is not written yet. It is a change only some people may make, so type your password to confirm it is you.
+      {% endblocktranslate %}
+    </p>
+    <dl class="mb-6 flex flex-col gap-4">
+      {% for name, before, after in rows %}
+        <div class="border border-base-200 rounded-default p-4">
+          <dt class="font-semibold mb-2">{{ name|capfirst }}</dt>
+          <dd class="text-base-500">{% translate "Before" %}: {{ before|default:"-" }}</dd>
+          <dd class="font-semibold">{% translate "After" %}: {{ after|default:"-" }}</dd>
+        </div>
+      {% endfor %}
+    </dl>
+    <form method="post" class="flex flex-col gap-4">
+      {% csrf_token %}
+      <label for="karni-approvals-password" class="font-semibold">{% translate "Your password" %}</label>
+      <input id="karni-approvals-password" name="password" type="password" autocomplete="current-password" required
+             class="border border-base-200 rounded-default px-3 py-2 max-w-md" style="min-height:44px;font-size:16px"
+             {% if error %}aria-invalid="true" aria-describedby="karni-approvals-error"{% endif %}>
+      {% if error %}<p id="karni-approvals-error" class="text-red-600" role="alert">{{ error }}</p>{% endif %}
+      <p class="text-base-500">{% translate "Once it is written, everyone who holds this role gets an email about it." %}</p>
+      <div class="flex flex-wrap gap-4 items-center">
+        <button type="submit" name="confirm" class="bg-primary-600 text-white rounded-default font-semibold px-4" style="min-height:44px">{% translate "Confirm the change" %}</button>
+        <button type="submit" name="withdraw" formnovalidate class="border border-base-200 rounded-default px-4" style="min-height:44px">{% translate "Withdraw it" %}</button>
+      </div>
+    </form>
+  {% else %}
+    <p class="mb-4">{% blocktranslate with status=pending.get_status_display %}This change is no longer waiting: {{ status }}.{% endblocktranslate %}</p>
+    <a href="{{ back_url }}">{% translate "Back" %}</a>
+  {% endif %}
+</div>
+{% endblock %}

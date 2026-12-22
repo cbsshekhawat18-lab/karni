@@ -15,6 +15,12 @@ concurrency:
 permissions:
   contents: read
 
+# Jobs that run `karni new` install the project themselves, so `karni new` does
+# not make the project's .venv here. The quickstart job runs the page without
+# any KARNI_ variable (.github/ci/quickstart.py), so it does make one.
+env:
+  KARNI_NEW_VENV: "0"
+
 jobs:
   # ---------------------------------------------------------------------------
   # Python: packages/karni, packages/karni-cli, modules/karni-payments, modules/karni-approvals, modules/karni-impersonation, modules/karni-site, modules/karni-charts, modules/karni-reports, modules/karni-ai, modules/karni-storage, modules/karni-commerce, modules/karni-game.
@@ -364,16 +370,23 @@ jobs:
       matrix:
         include:
           - node: 24
+            python: "3.12"
             name: Quickstart (docs/quickstart.md, verbatim)
           - node: 22
+            python: "3.12"
             name: Quickstart on Node 22 (docs/quickstart.md, verbatim)
           - node: 20
+            python: "3.12"
             name: Quickstart on Node 20 (docs/quickstart.md, verbatim)
+          # karni new makes the project's .venv with the Python it runs on.
+          - node: 24
+            python: "3.14"
+            name: Quickstart on Python 3.14 (docs/quickstart.md, verbatim)
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.12"
+          python-version: ${{ matrix.python }}
       - uses: actions/setup-node@v7
         with:
           node-version: ${{ matrix.node }}
@@ -412,7 +425,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        recipe: [shop, booking, crm, lms, marketplace, data-portal]
+        recipe: [shop, booking, crm, lms, marketplace, data-portal, donation]
     env:
       PYTHON: python
       PIP_DISABLE_PIP_VERSION_CHECK: "1"

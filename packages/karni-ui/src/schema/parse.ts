@@ -943,6 +943,8 @@ export function parseOpenApi(input: unknown): ParsedSchema {
     }
 
     const parsedResource: ResourceSchema = { resource, operations, fields };
+    const label = listOp["x-karni-label"];
+    if (typeof label === "string" && label.trim() !== "") parsedResource.label = label.trim();
     const dashboard = parseDashboard(listOp["x-karni-dashboard"]);
     if (dashboard !== undefined) parsedResource.dashboard = dashboard;
     const tree = parseTreeExtension(responseSchema?.["x-karni-tree"]);

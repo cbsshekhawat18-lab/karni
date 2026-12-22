@@ -48,6 +48,7 @@ docs = [
     "docs/recipes/lms.md",
     "docs/recipes/marketplace.md",
     "docs/recipes/data-portal.md",
+    "docs/recipes/donation.md",
 ]
 marks = ["packages/karni-cli/karni_cli/recipes/apply.py"]
 
@@ -107,6 +108,20 @@ marks = [
     "modules/karni-site/karni_site/sitemaps.py::pages",
     "modules/karni-site/karni_site/sitemaps.py::declared_pages",
 ]
+
+[[feature]]
+name = "Ordered lists"
+docs = ["docs/models.md#ordered-lists", "docs/admin.md#a-simple-admin-for-a-team"]
+marks = [
+    "packages/karni/karni/models.py::OrderedModel",
+    "packages/karni/karni/admin/derive.py::simple_options",
+    "packages/karni-cli/karni_cli/generators/plain.py",
+]
+
+[[feature]]
+name = "Content review in a document"
+docs = ["docs/public-site.md#review-the-copy-in-a-document-experimental"]
+marks = ["modules/karni-site/karni_site/review/__init__.py"]
 
 [[feature]]
 name = "People"
@@ -178,6 +193,19 @@ docs = ["modules/karni-payments/README.md#signals-experimental"]
 marks = ["modules/karni-payments/karni_payments/events.py"]
 
 [[feature]]
+name = "Gift forms"
+docs = ["docs/public-site.md#gift-forms", "modules/karni-site/README.md#-karni_gift--a-gift-planner-that-opens-the-payment-experimental"]
+marks = ["modules/karni-site/karni_site/gifts.py"]
+
+[[feature]]
+name = "karni-payments' repeating payments and readiness"
+docs = ["modules/karni-payments/README.md#repeating-payments-readiness-and-the-way-back-experimental"]
+marks = [
+    "modules/karni-payments/karni_payments/providers/base.py::installed",
+    "modules/karni-payments/karni_payments/providers/base.py::RecurringNotSupportedError",
+]
+
+[[feature]]
 name = "Volume seeding"
 docs = ["docs/seeding.md#volume-seeding", "docs/large-projects.md#volume-seeding"]
 marks = ["packages/karni/karni/bulk_seeding.py"]
@@ -235,6 +263,11 @@ marks = [
 ]
 
 [[feature]]
+name = "karni design models"
+docs = ["docs/design-content.md#models-from-the-map"]
+marks = ["packages/karni-cli/karni_cli/design/models.py"]
+
+[[feature]]
 name = "The security headers and the staff app on nginx"
 docs = [
     "docs/deploy.md#the-security-headers-and-the-staff-app-experimental",
@@ -259,6 +292,37 @@ marks = [
 ]
 
 [[feature]]
+name = "The staff app of a site"
+docs = ["docs/public-site.md#the-staff-app-of-a-site-experimental"]
+# ThemeProvider's `only`, karniTheme's options and x-karni-label are parameters and a
+# schema key of stable names: no entry point of their own to mark.
+marks = [
+    "packages/karni-cli/karni_cli/commands/staff_app.py",
+    "packages/karni-cli/karni_cli/staffbrand.py",
+    "packages/karni-ui/src/components/layout/route-nav.ts::resourceRouteLabel",
+    "packages/karni-ui/src/components/layout/use-route-label.ts::useRouteLabel",
+    "packages/karni-ui/src/schema/useSchema.ts::useParsedSchemaIfKnown",
+]
+
+[[feature]]
+name = "One sign-in for a site"
+docs = ["docs/public-site.md#one-sign-in-experimental"]
+# The session default is a value of a stable setting, and recheckOnFocus a parameter of
+# AuthProvider: no entry point of their own to mark.
+marks = []
+
+[[feature]]
+name = "Instant navigation between a site's pages"
+docs = ["docs/public-site.md#instant-navigation-experimental"]
+marks = ["modules/karni-site/karni_site/instantnav.py"]
+
+[[feature]]
+name = "White label"
+docs = ["docs/public-site.md#white-label-experimental"]
+# KARNI_SITE_DATA_PREFIX and KARNI_SITE_STATIC_DIR are settings of karni_site.whitelabel.
+marks = ["packages/karni/karni/whitelabel.py"]
+
+[[feature]]
 name = "karni-ai for jobs other than extraction"
 docs = [
     "docs/ai-extraction.md#jobs-other-than-extraction",
@@ -266,6 +330,101 @@ docs = [
 ]
 # Parameters and fields of stable karni-ai names: no entry point of their own to mark.
 marks = []
+
+[[feature]]
+name = "Design analysis confidence"
+docs = ["docs/design-content.md#confidence"]
+marks = [
+    "packages/karni-cli/karni_cli/design/confidence.py",
+    "packages/karni-cli/karni_cli/design/choices.py",
+]
+
+[[feature]]
+name = "The design folder"
+docs = ["docs/public-site.md#the-design-folder"]
+marks = ["packages/karni-cli/karni_cli/design/folder.py"]
+
+[[feature]]
+name = "Short output: karni --quiet and --json"
+docs = ["docs/agents.md#short-output-quiet-and-json"]
+marks = ["packages/karni-cli/karni_cli/output.py"]
+
+[[feature]]
+name = "The simple admin"
+docs = ["docs/admin.md#the-simple-admin"]
+marks = [
+    "packages/karni/karni/admin/simple.py",
+    "packages/karni-cli/karni_cli/commands/admin_simple.py",
+]
+
+[[feature]]
+name = "Owner, editor and viewer"
+docs = [
+    "docs/public-site.md#owner-editor-and-viewer",
+    "modules/karni-approvals/README.md#some-rows-and-a-team-of-one",
+]
+marks = [
+    "modules/karni-site/karni_site/guard.py",
+    "modules/karni-approvals/karni_approvals/services.py::confirm",
+]
+
+[[feature]]
+name = "Sign-in safety"
+docs = ["docs/accounts.md#sign-in-safety"]
+marks = [
+    "packages/karni/karni/accounts/signin.py",
+    "packages/karni/karni/admin/signin.py",
+]
+
+[[feature]]
+name = "Restore this version"
+docs = [
+    "docs/change-history.md#restore-this-version",
+    "docs/public-site.md#versions-and-preview",
+]
+marks = [
+    "packages/karni/karni/audit/versions.py",
+    "modules/karni-site/karni_site/preview.py",
+]
+
+[[feature]]
+name = "Validating settings in the checks only"
+docs = ["docs/memory.md#validating-settings-in-the-checks-only-experimental"]
+marks = ["packages/karni/karni/checks.py::check_settings_validation"]
+
+[[feature]]
+name = "The project's .venv from karni new"
+docs = ["docs/quickstart.md#the-projects-venv-experimental"]
+marks = ["packages/karni-cli/karni_cli/venv.py"]
+
+[[feature]]
+name = "Forms that deliver"
+docs = ["docs/public-site.md#forms-that-deliver-experimental"]
+marks = [
+    "modules/karni-site/karni_site/captcha.py",
+    "packages/karni/karni/mailcheck.py",
+]
+
+[[feature]]
+name = "Site launch"
+docs = ["docs/site-launch.md#launching-a-public-site-experimental"]
+marks = [
+    "packages/karni-cli/karni_cli/launch.py",
+    "modules/karni-site/karni_site/launch.py",
+]
+
+[[feature]]
+name = "karni-ai prompt tasks and the browser's on-device model"
+docs = [
+    "docs/browser-ai.md",
+    "modules/karni-ai/README.md#prompt-tasks-and-the-browsers-on-device-model",
+    "modules/karni-ai/ui/README.md#useaiprompt-and-usebrowserai",
+]
+marks = [
+    "modules/karni-ai/karni_ai/prompts.py",
+    "modules/karni-ai/ui/src/browser.ts",
+    "modules/karni-ai/ui/src/prompt.ts",
+]
 
 [[allow]]
 path = "*"

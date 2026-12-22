@@ -149,7 +149,7 @@ Every feature, grouped by what you need. The [features page](docs/features.md) l
 **Start fast**
 
 - [`karni new`](docs/quickstart.md): a Django + React project, its settings in one call, Docker Compose and a Makefile
-- [Recipes](docs/recipes/index.md): six ready apps, from a shop to a data portal
+- [Recipes](docs/recipes/index.md): seven ready apps, from a shop to a charity's donations
 - [`karni.yaml`](docs/app-spec.md): the app in one small file, with `karni plan` and `karni build`
 - [Generators](docs/cli.md): `karni make app`, `make model`, `make page`
 - [Demo data](docs/seeding.md) with `karni seed`, and [real content](docs/content-loading.md) with `karni load`

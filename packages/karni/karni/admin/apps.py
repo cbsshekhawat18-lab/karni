@@ -26,8 +26,9 @@ class KarniAdminConfig(AppConfig):
 
     It also gives the admin site (``KARNI_ADMIN_SITE``) Karni's login
     template, which shows the header's logo (``KARNI_ADMIN_LOGO``) on the
-    login screen, unless the site already sets ``login_template``, and the
-    *API cache* screen (:mod:`karni.admin.cache`).
+    login screen, unless the site already sets ``login_template``, the
+    *API cache* screen (:mod:`karni.admin.cache`) and the sign-in safety pages
+    (:mod:`karni.admin.signin`).
 
     Project and third-party ``admin.py`` registrations happen first whichever
     of ``django.contrib.admin`` and ``karni.admin`` is listed first
@@ -61,6 +62,12 @@ class KarniAdminConfig(AppConfig):
         from karni.admin.menu import install as install_menu
 
         install_menu(admin_site())  # the home page in KARNI_ADMIN_MENU's groups
+        from karni.admin.signin import install as install_signin
+
+        install_signin(admin_site())  # lock-out, 2FA and password reset (karni.admin.signin)
+        from karni.admin.simple import install as install_simple
+
+        install_simple(admin_site())  # KARNI_ADMIN_SIMPLE's dashboard and sign-in page
         if not getattr(settings, "KARNI_ADMIN_AUTODISCOVER", True):
             return
 

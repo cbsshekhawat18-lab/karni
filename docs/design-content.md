@@ -12,11 +12,19 @@ is made up:
 
 ```bash
 karni design analyze ../design --map content/design-map.json   # the models it needs
-# run the karni make model commands it prints, answer its decisions in the map
-karni make migration && karni migrate
+# answer its decisions in the map
+karni design models --apply                                    # the models and the migration
 karni design extract ../design --map content/design-map.json -o content/site.json
 karni load content/site.json
 ```
+
+Before `karni design models`, the agent retyped every `karni make model`
+command analyze printed, ran each command again with `--force` to add the
+fields of the decisions it kept, then ran `karni make migration` and `karni
+migrate`. For the school design in Karni's tests (three models, the
+decisions on one of them) that was 6 commands between analyze and extract,
+9 in all. It is now 1 command, 4 in all, and the models cannot drift from
+the map: a change to the map is `karni design models --apply` again.
 
 `karni rules --procedure site-from-design` gives an agent these steps in
 order: the analysis, the import (`karni import design --editable --map
@@ -39,11 +47,22 @@ import reads, and works from the markup alone:
    pictures of a gallery. A list inside an item (a project's gallery) is
    found inside each item. A class that only one item has (a slider's
    `is-active`) does not split a list, and utility classes (`col-md-4`,
-   `mt-3`) never matter.
+   `mt-3`) never matter. Sections of a page (`<section>`, a `div.section`, the
+   children of `<main>`) are a list only when their whole element trees are
+   alike: sections that share a head (an eyebrow and a heading) and hold
+   different things are the page's layout.
 3. **Detail pages.** Pages that a list links to item by item (each card to its
-   own page), or the pages of one folder, that share a structure are one
-   model's detail pages. The values that differ between them are fields. What
-   they share is the template.
+   own page), or the pages of one folder, are one model's detail pages when
+   they hold the same values and their element trees are alike (70% or more
+   of the paths of tags and classes, text left out). The values that differ
+   between them are fields. What they share is the template. Inner pages
+   that only share a layout (a page hero, section heads) and hold different
+   sections are a page each on one base template, never a model with a
+   yes/no field per section. The report names them on one line:
+
+   ```text
+   Shared layout, no model (a page each, on one base template): support.html, get-involved.html, contact.html: 5 vs 3 vs 3 sections, element trees 34% alike.
+   ```
 4. **The same items in several places.** A card that links to a detail page,
    a link whose `#anchor` is a list item's `id`, the same `data-` key or the
    same title: those lists hold the same rows, so they are one model and their
@@ -81,12 +100,29 @@ import reads, and works from the markup alone:
    is on detail pages too. Two lists in one section with as many items each
    (a slider's pictures and its captions) are read as the same rows, item by
    item, and the report says so. Two lists in sections of their own
-   (`<section>`, `<article>`, `<aside>`) are two things.
+   (`<section>`, `<article>`, `<aside>`, a `div.section`) are two things.
+8. **Three items, or a known pattern.** A list of one or two items is page
+   copy ("2 item(s): a model needs 3 or more"), unless a page per row or one
+   of these patterns shows it is a model:
+   - **Questions and answers**: each item a `<details>` with a `<summary>`,
+     a `Faq` model with `question` and `answer`.
+   - **News or story cards**: each item an `<article>` with a heading, a
+     picture and text.
+   - **A form's `<select>`**: its options are a list staff manage, a model
+     with `name`, `slug` and `position`, read from the design's own options
+     (the first option with an empty value is the prompt, not a row). The
+     form's field points at it (`karni make form`).
 
 Every model and field name comes from the design: a class (with BEM
 elements and the item's prefix taken off, so `course-card__summary` is
 `summary`), a heading, a label before a list, an `aria-label`, a page or a
-folder name. Rename anything in the map.
+folder name. A model is named by, in order: its detail pages' folder or
+list page, the list's `aria-label`, its items' class, the list's own class,
+`Faq` or `Photo` (a strip of pictures with captions), the short heading just
+before the list (three words at most), then its page (`AboutItem`, a weak
+proposal). A layout class (`clear`, `row3`, `wrap`, `grid`, `sec`) never
+names a model. A `<select>`'s list is named by its `name` or `id`, a short
+label, or its page (`ContactOption`). Rename anything in the map.
 
 ### Fields and types
 
@@ -104,7 +140,8 @@ folder name. Rename anything in the map.
 | A number with the same words around it ("12 weeks", "4,000 patients", or "1 visit" and "3 visits") | `int`, the words left in the template (with Django's `pluralize` filter for a plural) |
 | `01`, `02`, `03` before the items | the rows' `position`, not a field |
 | `01 — Design` | `position`, and `Design` as the field |
-| A badge only some items have ("New", "Vegan") | `bool` |
+| A badge only some items have ("New", "Vegan"): a short label in a `<span>`, `<small>`, `<strong>`, `<em>` or `<mark>` | `bool` |
+| A paragraph, a heading, a button or a block only some items have | an optional field, never a `bool`: whether a part of a page is there is layout |
 | An arrow or an icon every item has | the template's, left out of the value |
 
 Every model of rows gets a `slug` (from the detail page's file name, the
@@ -130,20 +167,54 @@ Some things look the same in markup and are not the same in a model:
 Each decision is printed with its evidence and both choices, and marked
 `decide` in the map. Extract refuses to run while one is open (`C122`).
 
+### Confidence
+
+!!! warning "Experimental"
+    The confidence score, `--min-confidence`, the map's `"confidence"` and
+    the `<select>` lists are [experimental](stability.md#experimental-names):
+    new in 0.8, and they may change in a minor release.
+
+Each proposal gets a confidence from 0 to 1, with its reasons on one line
+under its name. The score multiplies three measures and adds small bonuses:
+
+- **Structure**: how alike the rows' element trees are (the detail pages'
+  trees for a model with a page per row, the items' trees in each list).
+- **Rows**: two rows are a weak pattern, four or more a strong one.
+- **Content**: the fields whose values differ between rows.
+- **Bonuses**: a page per row, the same rows on several pages, a picture,
+  other models pointing at it, a known pattern. A model only its page names
+  scores lower.
+
+A form's `<select>` list scores 0.90. `--min-confidence` (default 0.5)
+leaves the models below it out of the commands and the map, with their
+child models and the fields that point at them, and names them on one line:
+
+```text
+Below confidence 0.5, not proposed: Give 0.34 (--min-confidence 0 shows them).
+```
+
+`--min-confidence 0` keeps every proposal. The map records each model's
+score (`"confidence": 0.85`). Extract does not read it.
+
+Escape hatch: `analyze(..., score=my_score)` replaces the score
+(`karni_cli.design.confidence.score`), and `min_confidence=` sets the cut.
+
 ### The output
 
 ```text
 $ karni design analyze ../design
 Design ../design: 7 page(s), 3 model(s) proposed from the markup.
 
-Teacher: 3 row(s), on teachers.html
+Teacher: 3 row(s), on teachers.html, confidence 0.90
+  why: items' element trees 100% alike; 3 row(s); 4 field(s) vary; an image
   title     str:80       Mia Chen
   slug      slug:title   mia-chen
   photo     image        img/mia.jpg
   subject   str:80       Ceramics
   ...
 
-Course: 4 row(s), on courses.html, courses/drawing.html, ... and 2 more
+Course: 4 row(s), on courses.html, courses/drawing.html, ... and 2 more, confidence 1.00
+  why: 4 detail pages with the same 5 section(s), element trees 100% alike; 4 row(s); 13 field(s) vary; an image
   detail pages: 4 (courses/pottery.html, ...)
   title        str:80               Wheel pottery
   tagline      str:80               Shape clay ==by hand==
@@ -172,11 +243,12 @@ Commands (models others point at come first):
   karni make model CourseImage course:fk:Course image:image ... --app website --order position --key position
 ```
 
-The commands run as printed. `--order position` keeps the rows in the
-design's order, and `--key position` lets `karni load` match a child row by
-its parent and position. A field a decision names joins its model's command
-once you keep it (a list of the same model, once the model exists, with
-`--force`). `--app` defaults to the app `karni import design` used.
+The commands say what [`karni design models`](#models-from-the-map) writes
+from the map, which is how the models are made: you need not run them.
+`--order position` keeps the rows in the design's order, and `--key
+position` lets `karni load` match a child row by its parent and position.
+A field a decision names is left out until you keep it. `--app` defaults to
+the app `karni import design` used.
 
 ### Highlighted words: one convention
 
@@ -196,8 +268,11 @@ icon in a badge, `<span class="dot">`) names its own:
 `{{ slide.badge|highlight:"span.dot" }}`.
 
 `--json` prints the same as stable JSON: the pages, the models with every
-field (type, optional, example, the relation's target, the decision), the
-decisions, the page copy, the commands and the draft map.
+field (type, optional, example, the relation's target, the decision) and
+their confidence, the decisions, the page copy, the commands,
+`min_confidence`, the models below it (`low_confidence`), the pages that
+share a layout (`shared_layout`) and the draft map. A `<select>` list is a
+model of kind `choices` with its page, its selector and its options.
 
 ## The content map
 
@@ -268,6 +343,7 @@ they do not list.
 | Key | Write | What it does |
 | --- | --- | --- |
 | `name` | `"name": "Course"` | The model's class name. Rename it here and in every relation's "to" that names it. |
+| `confidence` | `"confidence": 0.85` | How sure karni design analyze is of the model, 0 to 1 (its reasons are in the report). Extract does not read it: delete it or leave it. |
 | `fields` | `"fields": {"title": "str:80", "slug": "slug:title", "teacher": "fk:Teacher?"}` | The model's fields, in karni make model's field types. A value reads into the field of its name, parsed by the field's type: a number from "12 weeks", an amount from "€4.50", a date from "14 March 2026" or a datetime attribute, a path for an image. |
 | `key` | `"key": "slug"` | The field each row is matched on, so a second load updates the rows instead of adding new ones. |
 | `order` | `"order": "position"` | The field the rows are ordered by. |
@@ -323,6 +399,63 @@ they do not list.
 | `link` | `"link": "path"` | A link to a page of the design, written as that page's URL path. Any other value is refused with C124. |
 | `decide` | `"decide": "Is the price per visit or per course?"` | A question the analysis left open. Extract refuses to run until every decide is answered: remove it to keep the value, or delete the value (and the field). |
 <!-- /generated:map-keys -->
+
+## Models from the map
+
+!!! warning "Experimental"
+    `karni design models` is [experimental](stability.md#experimental-names):
+    its options, its output and `.karni/design-models.json` may change in a
+    minor release, with a CHANGELOG entry.
+
+```text
+$ karni design models
+website.Course: featured left out, its decision is open in the map.
+website.Teacher: create (title, slug, photo, subject, text, position)
+website.Course: create (title, slug, topics, intro, image, ...)
+website.CourseImage: create (course, image, image_alt, caption, position)
+next: karni design models --apply (nothing written).
+$ karni design models --apply
+...
+$ karni design models --apply
+Nothing to change: the models match the map.
+```
+
+Without `--apply` it prints one line per model and field change and writes
+nothing. `--apply` writes the models through `karni make model`, models
+others point at first, then runs `karni make migration` and `karni migrate`
+(`--no-migrate` skips both). Each model gets:
+
+- its `fields`, each in `karni make model`'s types;
+- `Meta.ordering` on the map's `order`, else on `position` when it has one;
+- a top-level model's `key` as `class Karni: natural_key = "<key>"`, so
+  `karni load` matches its rows and the relations that point at it by that
+  field (a `year` as well as a `slug`);
+- a child model's `key` as `class Karni: import_key = "position"`, with
+  `LiveUniqueConstraint(fields=["<parent>", "position"])` in its `Meta`
+  ([children](content-loading.md#children)).
+
+Run it again after any change to the map. It compares each statement of a
+model's class (a field, `Meta`, `class Karni`, `__str__`) with what the map
+generates:
+
+- A statement the map adds is added, and one the map changes is rewritten.
+- A field the map no longer has stays, and the line says so: `--allow-remove`
+  removes it, with its column and data, in the migration that follows.
+- A statement changed by hand since it was generated is reported and kept.
+  `.karni/design-models.json` holds a sha256 of each statement as it was
+  last generated, the way `karni build` records the code it owns. Commit it
+  with the models. A model made before, by hand or with `karni make model`,
+  has no record: what matches the map is adopted, and what differs is
+  reported and kept.
+- Methods, `AdminMeta`, a docstring and fields the map never had are not
+  touched.
+- A field whose value still has an open `decide` is left out, and joins its
+  model on the run after you answer it.
+
+A type the map changes is an `AlterField` in the migration, and the
+database converts the column's values the way Django's migration does. To
+make a class your own, delete its entry from `.karni/design-models.json`:
+the command then reports its differences instead of writing them.
 
 ## Extract
 

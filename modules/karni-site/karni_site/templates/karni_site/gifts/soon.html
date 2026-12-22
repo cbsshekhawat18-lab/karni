@@ -1,0 +1,5 @@
+{# What {% karni_gift %} renders while no payment can be taken (no payment key yet): the "coming soon" text and a link to the other ways to give (other_ways="..."). No button that leads nowhere. Override it in a project's templates/karni_site/gifts/soon.html. #}
+<div id="{{ form.id }}"{% if form.classes.form %} class="{{ form.classes.form }}"{% endif %} data-karni-gift-soon>
+  <p{% if gift.gift_classes.soon %} class="{{ gift.gift_classes.soon }}"{% endif %}>{{ gift.texts.soon }}</p>
+  {% if gift.other_ways %}<p><a{% if form.classes.button %} class="{{ form.classes.button }}"{% endif %} href="{{ gift.other_ways }}">{{ gift.texts.other_ways_label }}</a></p>{% endif %}
+</div>

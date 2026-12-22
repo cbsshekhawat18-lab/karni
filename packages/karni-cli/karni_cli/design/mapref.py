@@ -88,6 +88,12 @@ KEYS: Final[tuple[MapKey, ...]] = (
     ),
     MapKey(
         "model",
+        "confidence",
+        '"confidence": 0.85',
+        "How sure karni design analyze is of the model, 0 to 1 (its reasons are in the report). Extract does not read it: delete it or leave it.",
+    ),
+    MapKey(
+        "model",
         "fields",
         '"fields": {"title": "str:80", "slug": "slug:title", "teacher": "fk:Teacher?"}',
         'The model\'s fields, in karni make model\'s field types. A value reads into the field of its name, parsed by the field\'s type: a number from "12 weeks", an amount from "€4.50", a date from "14 March 2026" or a datetime attribute, a path for an image.',

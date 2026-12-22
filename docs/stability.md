@@ -216,7 +216,8 @@ Experimental now:
   the `karni-game` command. The next milestones extend the game side, and no
   real project uses it yet.
 - [The built-in recipes](recipes/index.md): `shop`, `booking`, `crm`, `lms`,
-  `marketplace` and `data-portal` (their specs, files and names), `karni new
+  `marketplace`, `data-portal` and `donation` (their specs, files and names), the
+  `urls` key of `recipe.toml`, `karni new
   --recipe`, the `recipe` key of `.karni/build.json` (`Record.recipe`), the
   stub rule (`karni_cli.recipes.apply`, `karni_cli.builder.render.is_stub_file`,
   `karni_cli.recipes.karni_owned`) and the `recipes` pytest marker of
@@ -235,6 +236,14 @@ Experimental now:
   `part-role-prefix`, `part-route` (K315), `karni.testing.parts` and the `//`
   form of the `karni: allow(...)` marker). Only Karni's own family builds use
   it, and it moves with the recipes.
+- [Gift forms](public-site.md#gift-forms): `{% karni_gift %}`, `karni_site.gifts`
+  (`GiftForm`, `GiftView`), `karni_site/gift.js`, the `/forms/<name>/gift/` view and
+  `KARNI_SITE_GIFT_CLASS`. New in 0.8.0, used by the donation recipe only.
+- [karni-payments' repeating payments and readiness](https://github.com/cbsshekhawat18-lab/karni/blob/main/modules/karni-payments/README.md#repeating-payments-readiness-and-the-way-back-experimental):
+  `create_checkout`'s `interval` and `description`, `Payment.interval` and
+  `subscription_id`, renewals (`metadata["renewal_of"]`), `PaymentProvider.recurring`,
+  `PaymentProvider.ready()`, `providers.base.installed` and
+  `RecurringNotSupportedError`. New in 0.8.0.
 - [The /new-app flow](agents.md#agents-the-new-app-flow): the `new-app`
   procedure and rule K311, [recipes](app-spec.md#recipes) (`karni recipes
   list` and `show`, `--match` and its ranking, the blank start, the
@@ -259,6 +268,12 @@ Experimental now:
   `karni_site.sitemaps.pages` and `declared_pages`, and the page test's
   `*declared_pages()` that `karni make site` writes. No project or example
   uses it yet.
+- [Content review in a document](public-site.md#review-the-copy-in-a-document-experimental):
+  `karni content export` and `import`, `manage.py karni_site_content_export`
+  and `karni_site_content_import`, the layout of the review file (its boxes,
+  key lines and record), `karni_site.review`, `Block.newer_html` and the
+  admin's *Compare with the design*. New in 0.8.0: no project has reviewed
+  its copy through it yet.
 - [People](people.md): the `karni.people` app and its models, the functions
   of `karni.people`, its events, the `KARNI_PEOPLE*` settings, the people
   endpoints and `fk:people.Person` in `karni.yaml`. It arrived with the family foundation in 0.6.0 and only Karni's own modules
@@ -361,6 +376,14 @@ Experimental now:
   (`karni.management.commands.makemigrations` and `migrate`) and
   `karni.migration_autodetector` (`KarniAutodetector`, `attached_to_field`).
   New in 0.8.0, they replace Django's commands.
+- [`karni design models`](design-content.md#models-from-the-map): the command,
+  its options and output, `karni_cli.design.models` and the record
+  `.karni/design-models.json`. New in 0.8.0, no project has made its models
+  with it yet.
+- [Ordered lists](models.md#ordered-lists): `karni.models.OrderedModel`,
+  `AdminMeta.simple` and `karni make model --admin simple`. Three real sites
+  wrote the same position, drag-to-sort and no-import settings by hand, and no
+  project uses these names yet.
 - [The security headers and the staff app on nginx](deploy.md#the-security-headers-and-the-staff-app-experimental):
   `karni publish`, the `--server` option of `manage.py karni_publish_web`,
   `karni.deploy.web.nginx_headers` and `NGINX_HEADERS_FILE`, and in the
@@ -388,6 +411,89 @@ Experimental now:
   `AICall.kind` and `AICall.unit`, the `unit` of a `KARNI_AI_PRICES` entry,
   `spent(unit=)` and `log_call(kind=)`. No project uses a provider for another
   job yet.
+- [Design analysis confidence](design-content.md#confidence): the
+  confidence score of `karni design analyze` (`karni_cli.design.confidence`,
+  `analyze(score=..., min_confidence=...)`), `--min-confidence`, the map's
+  model key `"confidence"`, the JSON's `min_confidence`, `low_confidence` and
+  `shared_layout`, and the models it proposes for a form's `<select>`
+  (`karni_cli.design.choices`). New in 0.8, no project has used them yet.
+- [The design folder](public-site.md#the-design-folder): the copy of the
+  design into the project's `design/` folder by `karni import design` and
+  `karni new --design`, `--copy-design/--no-copy-design` and
+  `karni_cli.design.folder` (`copy_design`, `design_label`, `MAX_FILE_BYTES`).
+  New in 0.8, no project has used them yet.
+- [Short output](agents.md#short-output-quiet-and-json): the global
+  `karni --quiet` and `karni --json`, the envelope `--json` prints (its keys and
+  `note`), the lines each command marks as detail and `karni_cli.output`. New
+  in 0.8.0, and no agent run uses them yet.
+- [The simple admin](admin.md#the-simple-admin): `KARNI_ADMIN_SIMPLE` and its
+  keys, `karni.admin.simple`, karni-site's `KARNI_SITE_ADMIN_SIMPLE`,
+  `karni_site.admin.PageNameFilter`, `KindNameFilter` and `page_name`, `karni
+  add admin-simple` and `karni remove admin-simple`, the side menu's `"@inbox"`
+  item and its mapping items, and the templates
+  `karni_admin/includes/simple_dashboard.html` and
+  `karni_admin/sign_in_layout.html`. New in 0.8.0, no project uses it yet.
+- [Owner, editor and viewer](public-site.md#owner-editor-and-viewer): the
+  owner and viewer roles of karni-site, `role=` on `{% editable %}` and
+  `{% editable_image %}`, `Block.role`, `karni_site.guard`,
+  `KARNI_SITE_OWNER_ROLE`, `KARNI_SITE_VIEWER_ROLE` and
+  `KARNI_SITE_OWNER_CONFIRM`, and in karni-approvals `approval_when`,
+  `approver_roles` as a method, `approval_confirm`, `PendingChange.roles`,
+  `services.confirm`, `withdraw` and `may_confirm`, the confirmation page and
+  `KARNI_APPROVALS_NOTIFY_APPLIED`, and `KarniWriteDeferred`'s `admin_view`.
+- [Sign-in safety](accounts.md#sign-in-safety): `karni.accounts.signin`
+  (lock-out, `LockoutModelBackend`, `unlock`), `karni.admin.signin` (the
+  admin's two-factor and password reset pages), `KARNI_SIGNIN_LOCKOUT_ATTEMPTS`,
+  `KARNI_SIGNIN_LOCKOUT_MINUTES`, `KARNI_2FA_REQUIRED_ROLES`,
+  `KARNI_ADMIN_PASSWORD_RESET`, and `request_password_reset`'s `link=`.
+- [Restore this version](change-history.md#restore-this-version):
+  `karni.audit.versions`, the History tab's restore page,
+  `restorable_fields` and `restore_version_template` on Karni's admin classes,
+  and karni-site's block preview (`karni_site.preview`, `blocks.previewing`,
+  `blocks.seen_at`).
+  No real site uses them yet.
+- [Validating settings in the checks only](memory.md#validating-settings-in-the-checks-only-experimental):
+  the `"checks"` value of `KARNI_VALIDATE` and the system check
+  `karni.checks.check_settings_validation`. New in 0.8.0, and no project
+  uses it yet.
+- [The project's .venv from `karni new`](quickstart.md#the-projects-venv-experimental):
+  `--venv/--no-venv`, `--python`, `KARNI_NEW_VENV`, the Dockerfile's
+  `PYTHON_VERSION` and `karni_cli.venv`. New in 0.8.0, and no project has
+  used it yet.
+- [Forms that deliver](public-site.md#forms-that-deliver-experimental): the
+  form captcha (`KARNI_SITE_CAPTCHA` and its keys, `karni_site.captcha`,
+  `SiteForm.confirm()`), the privacy line (`KARNI_SITE_FORM_PRIVACY`,
+  `KARNI_SITE_PRIVACY_URL`, the tag's `privacy=`), `karni mail test` and
+  `karni.mailcheck`, and the deploy check `karni.SITE050`. New in 0.8.0, no
+  site uses them yet.
+- [Site launch](site-launch.md#launching-a-public-site-experimental):
+  `karni launch` (`--dry-run`, `--undo`, `karni_cli.launch`), `manage.py
+  karni_site_launch`, `karni_site.launch`, `KARNI_SITE_LAUNCH_PLACEHOLDERS` and
+  `KARNI_SITE_LAUNCH_SETTINGS`. New in 0.8.0, no site has launched with it yet.
+- [The staff app of a site](public-site.md#the-staff-app-of-a-site-experimental):
+  `karni add staff-app` (`karni_cli.commands.staff_app`), the brand from the
+  design (`karni_cli.staffbrand`), `ThemeProvider`'s `only` and
+  `karniTheme()`'s options, `useRouteLabel`, `resourceRouteLabel`,
+  `useParsedSchemaIfKnown` and the schema's `x-karni-label`. No project uses
+  them yet.
+- [One sign-in for a site](public-site.md#one-sign-in-experimental): the
+  session default of a new site and `AuthProvider`'s `recheckOnFocus`. No
+  project uses them yet.
+- [Instant navigation between a site's pages](public-site.md#instant-navigation-experimental):
+  `KARNI_SITE_INSTANT_NAV`, `KARNI_SITE_INSTANT_NAV_SKIP`, `karni_site/nav.js`
+  with its `page:leave` and `page:load` events, `data-no-swap` and
+  `data-nav-once` (`karni_site.instantnav`). No project uses it yet.
+- [White label](public-site.md#white-label-experimental): `KARNI_WHITE_LABEL`,
+  `KARNI_SITE_DATA_PREFIX`, `KARNI_SITE_STATIC_DIR`, `karni.whitelabel` and
+  `karni_site.whitelabel`. No project uses them yet.
+- [karni-ai prompt tasks and the browser's on-device model](browser-ai.md):
+  `POST /api/ai/prompt/` and `GET /api/ai/prompt/tasks/` and their answers,
+  `karni_ai.prompts` (`PromptTask`, `Prompter`, `prompt_tasks`, the built-in
+  tasks and their instructions), `KARNI_AI_PROMPT_TASKS`, `KARNI_AI_PROMPTER`,
+  the `ai.prompt` throttle scope, `AICall.PROMPT`, and in `@karni/ai-ui`
+  `useAIPrompt`, `useBrowserAI`, `KarniAIProvider` and the Prompt API types.
+  New in 0.8.0, and Chrome's Prompt API (the browser's on-device model) is
+  itself new and still changing.
 
 Stable since 0.8.0. These were experimental and are now used for real, so the
 promise above covers them:

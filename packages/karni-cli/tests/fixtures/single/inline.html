@@ -1,0 +1,9 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Orchard Club</title>
+<style>.page{display:none}.page.is-shown{display:block}.hero{background:url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAIAAAA7ljmRAAAAE0lEQVR4nGPUqDjBAANMcBY6BwA0BAFu23IvJgAAAABJRU5ErkJggg==") center/cover}</style></head>
+<body><nav><a href="#start">Start</a><a href="#visit">Visit us</a></nav>
+<div id="pages"><div class="page" id="start"><h1>Welcome</h1><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAIAAAA7ljmRAAAAE0lEQVR4nGM8EaDBAANMcBY6BwAvfAFGB1gaKwAAAABJRU5ErkJggg==" alt="Apple trees in bloom"><p class="hero">Trees</p></div>
+<div class="page" id="visit"><h1>Visit</h1><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAIAAAA7ljmRAAAAE0lEQVR4nGM8EaDBAANMcBY6BwAvfAFGB1gaKwAAAABJRU5ErkJggg==" alt="The same trees"></div></div>
+<script>function show(){var id=location.hash.slice(1)||'start';document.querySelectorAll('.page').forEach(function(p){p.classList.toggle('is-shown',p.id===id);});}
+window.onhashchange=show;show();</script>
+</body></html>

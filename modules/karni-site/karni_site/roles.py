@@ -1,4 +1,17 @@
-"""The content editor role this module declares (the ``karni.roles`` entry point).
+"""The roles a site starts with (the ``karni.roles`` entry point): owner, editor, viewer.
+
+* **owner** (``KARNI_SITE_OWNER_ROLE``): every model and action, the
+  approvals module's approve and reject included. The only role that changes a
+  block a template marks ``{% editable "key" role="owner" %}`` (giving and bank
+  details), and that change waits for a confirmation (:mod:`karni_site.guard`).
+* **editor** (``KARNI_SITE_EDITOR_ROLE``): the content, described below.
+* **viewer** (``KARNI_SITE_VIEWER_ROLE``): reads the inbox and exports it. The
+  inbox is every model a public form creates (its routed viewset lets anyone
+  create, as ``karni make form`` writes it): ``view`` on each, which is also
+  what the admin's *Export selected* asks. Nothing else, and no change.
+
+Each is declared only when its setting names a slug, and a role of the same
+slug in ``KARNI_ROLES`` replaces it.
 
 An editor changes what visitors read and nothing else: the site's details,
 the page content, the menus and each page's title and description. They
@@ -35,7 +48,16 @@ from difflib import get_close_matches
 from fnmatch import fnmatchcase
 from typing import Any
 
-__all__ = ["check_grants", "declared", "editor_grants", "extra_grants", "grant_problems"]
+__all__ = [
+    "check_grants",
+    "declared",
+    "editor_grants",
+    "extra_grants",
+    "grant_problems",
+    "inbox_models",
+    "owner_grants",
+    "viewer_grants",
+]
 
 logger = logging.getLogger("karni_site")
 SETTING = "KARNI_SITE_EDITOR_GRANTS"
@@ -64,6 +86,40 @@ def editor_grants() -> dict[str, str]:
         "karni_site.menuitem:*": "all",
         "karni_site.pageseo:*": "all",
     }
+
+
+#: The actions only a grant that names them gives (``Karni.explicit_actions``): the owner's.
+OWNER_ACTIONS = (
+    "karni_approvals.pendingchange:approve",
+    "karni_approvals.pendingchange:reject",
+)
+
+
+def owner_grants() -> dict[str, str]:
+    """Everything: every model and action, and the approvals module's decisions when installed."""
+    from karni.accounts.roles import permission_keys
+
+    keys = permission_keys()
+    return {"*": "all", **{action: "all" for action in OWNER_ACTIONS if action in keys}}
+
+
+def inbox_models() -> list[type[Any]]:
+    """Every model a public form creates: its routed viewset lets anyone create."""
+    from django.apps import apps
+    from karni.api.routers import viewset_for_model
+    from karni.api.throttling import is_public_create
+
+    found = []
+    for model in apps.get_models():
+        viewset = viewset_for_model(model)
+        if viewset is not None and is_public_create(viewset):
+            found.append(model)
+    return found
+
+
+def viewer_grants() -> dict[str, str]:
+    """``view`` on every inbox model: read and export, change nothing."""
+    return {f"{model._meta.label_lower}:view": "all" for model in inbox_models()}
 
 
 def extra_grants() -> dict[str, str]:
@@ -116,18 +172,19 @@ def grant_problems(grants: Mapping[str, str] | None = None) -> dict[str, str]:
 def declared() -> dict[str, Any]:
     """``{slug: spec}`` for ``KARNI_ROLES``' merge, or ``{}`` when the app is not installed.
 
-    The grants are :func:`editor_grants` with ``KARNI_SITE_EDITOR_GRANTS`` merged over
+    The owner's grants are :func:`owner_grants`, the viewer's :func:`viewer_grants`. The
+    editor's are :func:`editor_grants` with ``KARNI_SITE_EDITOR_GRANTS`` merged over
     them, less the entries the role cannot give (:func:`grant_problems`), which are logged.
     """
     from django.apps import apps
 
     from karni_site import conf
 
-    slug = conf.get("KARNI_SITE_EDITOR_ROLE")
-    if not slug or not apps.ready or not apps.is_installed("karni_site"):
+    if not apps.ready or not apps.is_installed("karni_site"):
         return {}
-    grants = editor_grants()
-    extra = extra_grants()
+    slug = conf.get("KARNI_SITE_EDITOR_ROLE")
+    grants = editor_grants() if slug else {}
+    extra = extra_grants() if slug else {}
     if extra:
         problems = grant_problems(extra)
         for pattern, why in problems.items():
@@ -140,8 +197,19 @@ def declared() -> dict[str, Any]:
                 CODE,
             )
         grants |= {pattern: scope for pattern, scope in extra.items() if pattern not in problems}
-    return {
-        str(slug): {
+    declared: dict[str, Any] = {}
+    owner = conf.get("KARNI_SITE_OWNER_ROLE")
+    if owner:
+        declared[str(owner)] = {
+            "name": "Owner",
+            "description": (
+                "Everything, and the only role that changes the blocks a template keeps for it "
+                "(giving and bank details), each change confirmed."
+            ),
+            "grants": owner_grants(),
+        }
+    if slug:
+        declared[str(slug)] = {
             "name": "Editor",
             "description": (
                 "Changes the public site's text, images, menus, page titles and contact "
@@ -149,7 +217,15 @@ def declared() -> dict[str, Any]:
             ),
             "grants": grants,
         }
-    }
+    viewer = conf.get("KARNI_SITE_VIEWER_ROLE")
+    if viewer:
+        declared[str(viewer)] = {
+            "name": "Viewer",
+            "description": "Reads the messages the site's forms bring in and exports them. "
+            "Changes nothing.",
+            "grants": viewer_grants(),
+        }
+    return declared
 
 
 def check_grants() -> list[str]:

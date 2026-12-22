@@ -7,9 +7,11 @@
   ``src``, ``href``, ``srcset``, ``poster``, ``content``, ``data-*`` and in
   ``url(...)`` inside ``style`` attributes and ``<style>`` blocks) becomes
   ``{% static 'app/<path>' %}``.
-* An inline script becomes ``<script>{% csp_hash %}...{% endcsp_hash %}</script>``
-  and an event handler attribute ``onclick="{% csp_hash attribute %}...{% endcsp_hash %}"``,
-  so the design runs under Karni's Content-Security-Policy. The origins a
+* An inline script becomes ``<script>{% csp_hash %}...{% endcsp_hash %}</script>``,
+  and an event handler attribute moves to a script file (``data-on-click``, see
+  :mod:`karni_cli.design.handlers`) or, without a ``handler`` hook, becomes
+  ``onclick="{% csp_hash attribute %}...{% endcsp_hash %}"``, so the design runs
+  under Karni's Content-Security-Policy. The origins a
   template loads from (a font service, a CDN script) are collected for a
   ``{% csp_allow %}`` at the top of the template.
 * ``{{``, ``{%`` and ``{#`` in the design's own text are escaped so Django
@@ -297,6 +299,11 @@ def is_inline_script(node: Node, source: str) -> bool:
     return kind in SCRIPT_TYPES
 
 
+#: ``(element, attribute, its value as the template writes it)`` -> the attribute that
+#: replaces it, or ``None`` to keep it under ``{% csp_hash attribute %}``.
+HandlerHook = Callable[[Node, Attribute, str], "str | None"]
+
+
 @dataclass
 class Problem:
     """Something the rewriter could not map, with where it is."""
@@ -365,8 +372,11 @@ class Rewriter:
         *,
         url_tag: Callable[[str, str], str] | None = None,
         static_tag: Callable[[str, str], str] | None = None,
+        handler: HandlerHook | None = None,
     ) -> None:
         self.mapped = mapped
+        #: Moves an event handler attribute (karni_cli.design.handlers), when given.
+        self.handler = handler
         self.page_dir = page_dir
         self.url_tag = url_tag or self._url_tag
         self.static_tag = static_tag or self._static_tag
@@ -494,6 +504,13 @@ class Rewriter:
             if attr.value_start is None or attr.value is None:
                 continue
             raw = escape_template_syntax(text[attr.value_start : attr.value_end])
+            if attr.name.startswith("on") and self.handler is not None:
+                moved = self.handler(node, attr, raw)
+                if moved is not None:
+                    pieces.append(escape_template_syntax(text[position : attr.name_start]))
+                    pieces.append(moved)
+                    position = (attr.value_end or position) + len(attr.quote)
+                    continue
             new = self._attribute(node.tag, attrs, attr, raw, node.start + attr.value_start)
             if new is None:
                 continue

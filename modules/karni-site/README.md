@@ -266,6 +266,19 @@ own given a variable), and templates that do not come from a folder (a
 loader of your own, another template engine). Name such keys in
 `KARNI_SITE_CODE_BLOCKS`, shell wildcards allowed (`["promo.*"]`).
 
+### The copy reviewed in a document
+
+`karni content export --docx` (or `--md`) writes every block a page shows
+to a document a client edits, each block in a locked box whose hidden tag
+is its key, and `karni content import FILE --dry-run` reads it back as a
+change per block (`manage.py karni_site_content_export` and
+`karni_site_content_import`, `karni_site.review`). Without `--dry-run` the
+changes are applied, one history entry per block. A block someone edited
+keeps their text when the template's text changes: *Page content* marks it
+(*the design has newer text*) and *Compare with the design* shows both
+texts and takes one. The [public site guide](https://cbsshekhawat18-lab.github.io/karni/public-site/#review-the-copy-in-a-document-experimental)
+has the details.
+
 ### `{% get_menu %}`: menus in the design's own markup
 
 ```django
@@ -514,7 +527,7 @@ slide of a hero slider.
 The copies are made when a save uploads an image (an `ImageField`, or one
 of this module's image fields), by a Celery task, through the field's own
 storage, local or S3: a WebP copy at each of `KARNI_SITE_IMAGE_WIDTHS`
-below the image's width (`[320, 480, 640, 800, 960, 1280, 1600, 1920]`)
+below the image's width (`[64, 128, 320, 480, 640, 800, 960, 1280, 1600, 1920]`)
 and one at its own width unless it is a WebP already, at
 `KARNI_SITE_IMAGE_QUALITY` (80), named `<name>.<width>w.webp` next to the
 original, and a manifest, `<name>.renditions.json`. An original wider or
@@ -701,11 +714,14 @@ under the enforced Content-Security-Policy as it is.
 | `rows="name,email\|phone,company"` | fields that share a row element |
 | `labels`, `placeholders`, `widgets` | `"field: text \| field: text"`. Widgets: input, textarea, select, radios, checkboxes |
 | `attrs="message: rows=4 \| guests: min=1 max=8"` | attributes of a field's control, as the design sets them: `rows`, `cols`, `min`, `max`, `step`, `pattern`, `size`, `inputmode`, `autocomplete` (single quotes around a value with spaces). The form's own `name`, `type`, `value`, `required` and `class` cannot be replaced (`SITE021`) |
-| `button`, `success`, `invalid`, `throttled`, `refused`, `failed`, `choose` | the texts |
+| `button`, `success`, `invalid`, `throttled`, `refused`, `failed`, `choose`, `unconfirmed` | the texts (`unconfirmed`: the captcha's answer was missing or refused) |
+| `privacy="... {privacy policy}."` | the privacy line under the button, the words in braces linked to the privacy page. `privacy="off"` leaves it out of this form |
 | `next="/thanks/"` | where a sent form goes (default: back to this page) |
 | `id` | the form's id (default `karni-form-<name>`) |
 | `classes="bootstrap"` | a preset of class names (`KARNI_SITE_FORM_PRESETS`) |
-| `<part>_class` | the class of one part: `form`, `row`, `column`, `field`, `label`, `input`, `select`, `check`, `check_input`, `check_label`, `invalid`, `error`, `help`, `message`, `success`, `failure`, `button`, `required` |
+| `<part>_class` | the class of one part: `form`, `row`, `column`, `field`, `label`, `input`, `select`, `check`, `check_input`, `check_label`, `invalid`, `error`, `help`, `message`, `success`, `failure`, `button`, `actions` (an element around the button, none by default), `required`, `privacy`, `captcha` |
+| `row_classes="message: field full \| day: field full"` | the whole class of one field's element, as the design gives it: `field_class` and `column_class` are not added to it |
+| `before`, `before_button`, `after` | markup the design has inside its form besides the fields, such as a consent note: above the fields, above the button, below the button. A string written in the template is HTML as it is (attributes in single quotes), a variable is escaped |
 | `template` | another template for the whole form |
 | `editable="contact.enquiry"` | each field's label and placeholder, the button and the sent message are editable blocks under that key (`contact.enquiry.email.label`, `contact.enquiry.button`), the texts above as their defaults |
 
@@ -722,6 +738,29 @@ design's controls to the form's fields by name, then by label and type, says
 which control fills which field, and adds `editable=` after an editable
 import. `karni make form <name> --tag` prints the tag again and writes
 nothing.
+
+The tag also keeps what the design's grid depends on, so the design's own CSS
+lays the form out unchanged: the whole class of a field's element where it
+differs from the others (`row_classes="message: field full"`), the element
+around the button and its class (`actions_class`), and the notes inside the
+form that are not fields (`before`, `before_button`, `after`). Notes are
+read as the design has them, with their position, so a link in a consent note
+stays a link and a note above the button stays above it. One between two
+fields is not kept.
+
+### `{% karni_gift %}`: a gift planner that opens the payment (experimental)
+
+A public form with an `amount` (and a `frequency`, a program, a `payment`
+foreign key) in a design's gift planner markup: frequency buttons, preset
+amounts beside the visitor's own, the other fields as `{% karni_form %}`
+renders them, a summary kept up to date by `karni_site/gift.js`. The form
+posts to `/forms/<name>/gift/`, which saves the row through the viewset and
+sends the visitor to karni-payments' checkout, monthly for a monthly gift.
+Until the payment provider is ready (keys and SDK), it renders the
+coming-soon text and a link to `other_ways=`, never a button. Options:
+every `{% karni_form %}` option, `amounts`, `amount`, `frequencies`,
+`symbol`, `other_ways`, a `<part>_class` per part and the texts. Errors:
+`SITE070`. See [gift forms](https://cbsshekhawat18-lab.github.io/karni/public-site/#gift-forms).
 
 ### `notify_recipients`: the email a new submission sends
 
@@ -781,6 +820,18 @@ request. If the page raises while it renders (a database that is down, a tag
 that fails), the next template in the list is tried. The last is this
 module's plain `karni_site/500.html` (or `404.html`), which needs nothing.
 
+### `manage.py karni_site_launch`: what the site lacks before launch
+
+`karni launch --domain example.org` opens the site to search engines once
+nothing is missing ([docs/site-launch.md](../../docs/site-launch.md)). Its
+checks that need the project run here, with indexing allowed and
+`KARNI_SITE_URL` at the domain: the form email (`SITE055`), robots.txt and the
+sitemap as the launched site serves them (`SITE056`), placeholder text the
+pages still show (`SITE057`, `KARNI_SITE_LAUNCH_PLACEHOLDERS`), and the site's
+name and email and the settings `KARNI_SITE_LAUNCH_SETTINGS` names
+(`SITE058`). It changes nothing, and `--json` prints the findings for
+`karni launch`.
+
 ## Settings
 
 Every setting arrives through the module's settings fragment
@@ -788,8 +839,10 @@ Every setting arrives through the module's settings fragment
 The ones that differ between deployments of a project are read from the
 environment too, the way Karni's own are: `KARNI_SITE_URL`,
 `KARNI_SITE_ALLOW_INDEXING`, `KARNI_SITE_QUEUE_RENDITIONS`,
-`KARNI_SITE_SEED_ON_RENDER`, `KARNI_SITE_ROBOTS_TAG` and
-`KARNI_SITE_NOTIFY_FROM`, set in `.env` or `.env.prod` (the production
+`KARNI_SITE_SEED_ON_RENDER`, `KARNI_SITE_ROBOTS_TAG`,
+`KARNI_SITE_NOTIFY_FROM`, `KARNI_SITE_FORM_PRIVACY`, `KARNI_SITE_PRIVACY_URL`
+and the captcha's `KARNI_SITE_CAPTCHA`, `KARNI_SITE_CAPTCHA_SITE_KEY` and
+`KARNI_SITE_CAPTCHA_SECRET`, set in `.env` or `.env.prod` (the production
 examples `karni make deploy` writes list them). Leave a variable unset for
 its default: an empty one is a value. settings.py wins over the
 environment.
@@ -797,6 +850,7 @@ environment.
 | Setting | Default | Meaning |
 | --- | --- | --- |
 | `KARNI_SITE_ADMIN_MENU` | *Content* (`"@project"`), *Site* (`"karni_site"`), *People* (users, roles) | The admin's side menu a site project starts with: its settings say `KARNI_ADMIN_MENU = KARNI_SITE_ADMIN_MENU`. Technical apps (task results, schedules, tokens) show to superusers only. See Karni's [side menu](https://cbsshekhawat18-lab.github.io/karni/admin/#the-side-menu). |
+| `KARNI_SITE_ADMIN_SIMPLE` | *Website* (Words & pictures on pages, Menus, Page titles for Google), *Inbox* (`"@inbox"`), *Content* (`"@project"`), *Settings*, five jobs, four help lines, page names | The simple admin a site project gets from `karni add admin-simple`: its settings say `KARNI_ADMIN_SIMPLE = {**KARNI_SITE_ADMIN_SIMPLE}`. See Karni's [simple admin](https://cbsshekhawat18-lab.github.io/karni/admin/#the-simple-admin). |
 | `KARNI_SITE_IS_ACTIVE` | `"karni_site.navigation.is_active"` | The `(request, pattern) -> bool` function `{% ifactive %}` and menu items ask for each pattern. |
 | `KARNI_SITE_NOT_FOUND_TEMPLATES` | `["404.html", "karni_site/404.html"]` | The templates `page_not_found` tries, in order. |
 | `KARNI_SITE_SERVER_ERROR_TEMPLATES` | `["500.html", "karni_site/500.html"]` | The templates `server_error` tries, in order. |
@@ -819,15 +873,25 @@ environment.
 | `KARNI_SITE_EDITOR_GRANTS` | `{}` | Grants merged over the editor role's own: `{"website.article:*": "all"}`, written as in `KARNI_ROLES`. `karni check` names one the role cannot give (`SITE026`). |
 | `KARNI_SITE_FORMS` | `{}` | Form name to a viewset's dotted path or a model label, for a name that is not a model's. |
 | `KARNI_SITE_FORM_CLASS` | `"karni_site.forms.SiteForm"` | The class that describes, renders and submits a form. |
+| `KARNI_SITE_GIFT_CLASS` | `"karni_site.gifts.GiftForm"` | The class behind `{% karni_gift %}`: whether a payment can be taken, the interval, the product's name and the checkout. |
 | `KARNI_SITE_FORM_TEMPLATE` | `"karni_site/forms/form.html"` | The form's template. Each field renders `karni_site/forms/field.html`, or `karni_site/forms/<form>/<field>.html` or `karni_site/forms/<form>/field.html` when one exists. |
 | `KARNI_SITE_FORM_CLASSES` | `{}` | Class names merged over the plain defaults (`karni-form`, `karni-field`, ...). |
 | `KARNI_SITE_FORM_PRESETS` | `{}` | Named class sets for `classes="..."`, merged over the shipped `bootstrap`. |
-| `KARNI_SITE_FORM_MESSAGES` | `{}` | The texts, merged over the defaults: success, invalid, throttled, refused, failed, choose, button. |
+| `KARNI_SITE_FORM_MESSAGES` | `{}` | The texts, merged over the defaults: success, invalid, throttled, refused, failed, choose, button, unconfirmed, privacy. |
 | `KARNI_SITE_FORM_REQUIRED_MARK` | `"*"` | The text after a required field's label. |
 | `KARNI_SITE_FORM_SCRIPT` | `True` | Whether the tag loads `karni_site/forms.js`. `False` keeps the form working without it. |
+| `KARNI_SITE_INSTANT_NAV` | `False` | Whether `{% karni_seo %}` adds `karni_site/nav.js`, which swaps the site's pages in place ([instant navigation](../../docs/public-site.md#instant-navigation-experimental)). |
+| `KARNI_SITE_INSTANT_NAV_SKIP` | `[]` | More paths from the root whose links load as usual with it: `["/downloads/"]`. |
+| `KARNI_SITE_DATA_PREFIX` | `None` | The prefix of the forms' and pages' data attributes, `data-<prefix>-*`. `None`: `karni`, or `form` under `KARNI_WHITE_LABEL` ([white label](../../docs/public-site.md#white-label-experimental)). |
+| `KARNI_SITE_STATIC_DIR` | `"site"` | The static folder the module's scripts are served from under `KARNI_WHITE_LABEL`. |
 | `KARNI_SITE_FORM_SENT_PARAM` | `"sent"` | The query parameter a page gets after a form was sent. |
 | `KARNI_SITE_FORM_PAGE_TEMPLATE` | `"karni_site/forms/page.html"` | The page that shows a refused form when its own page cannot be rendered again. |
 | `KARNI_SITE_NOTIFY_FROM` | `""` | The sender of `notify_recipients` emails. Empty: `DEFAULT_FROM_EMAIL`. |
+| `KARNI_SITE_FORM_PRIVACY` | `True` | Whether every form ends with the privacy line. A tag's `privacy="off"` leaves it out of one form. |
+| `KARNI_SITE_PRIVACY_URL` | `None` | The privacy page the line links to, a path or a URL name. `None`: the URL named `privacy`, `privacy_policy` or `privacy-policy`. No page: no line (`SITE054`). |
+| `KARNI_SITE_CAPTCHA` | `""` | `"turnstile"`, `"hcaptcha"` or a dotted path to a `karni_site.captcha.Provider`: a captcha on every form, checked before anything is saved (`SITE051` to `SITE053`). |
+| `KARNI_SITE_CAPTCHA_SITE_KEY`, `KARNI_SITE_CAPTCHA_SECRET` | `""` | The captcha's keys, from the environment only. The providers' test keys fail `karni check --deploy` (`SITE052`). |
+| `KARNI_SITE_CAPTCHA_TIMEOUT` | `10` | Seconds the form view waits for the captcha's provider. |
 | `KARNI_SITE_URL` | `None` | The site's address, `"https://www.example.com"`, for canonical links, share tags, the sitemap and robots.txt. `None`: the address each request came to. |
 | `KARNI_SITE_ALLOW_INDEXING` | `None` | Whether search engines may index the site. `None`: only where `DJANGO_ENV` is `prod`. |
 | `KARNI_SITE_ROBOTS_DISALLOW` | `[]` | Paths robots.txt asks crawlers to stay out of while indexing is allowed. |
@@ -841,7 +905,7 @@ environment.
 | `KARNI_SITE_SEO_OBJECT` | `"karni_site.metadata.page_object"` | The `(context, request) -> object` function that finds the row a page is about. |
 | `KARNI_SITE_TITLE_FORMAT` | `"{title} \| {site}"` | How a title from the page's row is written. |
 | `KARNI_SITE_DESCRIPTION_LENGTH` | `160` | The longest description taken from a row, in characters. |
-| `KARNI_SITE_IMAGE_WIDTHS` | `[320, 480, 640, 800, 960, 1280, 1600, 1920]` | The widths of an upload's WebP copies (and its own width). `[]` makes none. |
+| `KARNI_SITE_IMAGE_WIDTHS` | `[64, 128, 320, 480, 640, 800, 960, 1280, 1600, 1920]` | The widths of an upload's WebP copies (and its own width). `[]` makes none. |
 | `KARNI_SITE_IMAGE_QUALITY` | `80` | Their WebP quality. |
 | `KARNI_SITE_IMAGE_MAX_SIZE` | `2560` | An upload wider or taller is scaled down to fit. `None` keeps it. |
 | `KARNI_SITE_QUEUE_RENDITIONS` | `True` | Whether an upload, and a page that shows an image without copies, queue them. With `KARNI_SINGLE_PROCESS` the queue runs in the process, so the copies are made without a worker. |
@@ -852,10 +916,12 @@ environment.
 | `KARNI_SITE_SEO_PIXEL_RATIO` | `2` | An image wider than this many times its `width` is oversized. |
 | `KARNI_SITE_SEO_IGNORE` | `[]` | Regular expressions of paths `karni check --seo` never requests. |
 | `KARNI_SITE_SEO_QUIET` | `["django_structlog", "django.request", "django.server", "karni.queries"]` | The loggers `karni check --seo` holds back while it requests the pages. Their errors are counted and the first is shown. `[]` keeps every line. |
+| `KARNI_SITE_LAUNCH_PLACEHOLDERS` | sample text, TODO, a run of X, `[your ...]`, `{{ ... }}`, an address at example.com, details given on request | Text no launched page may show: a name for each regular expression. Start from `karni_site.launch.PLACEHOLDERS` to add or remove one. |
+| `KARNI_SITE_LAUNCH_SETTINGS` | `[]` | Settings that must hold a value before launch: `["PAYMENT_ACCOUNT_ID"]`. |
 
 ## Checks
 
-`karni check` runs six checks while `karni_site` is installed:
+`karni check` runs these checks while `karni_site` is installed:
 
 - `SITE001`: the template engine passes the request to templates
   (`django.template.context_processors.request`). The tags need it.
@@ -870,11 +936,24 @@ environment.
 - `SITE020`: every form a `{% karni_form %}` names exists.
 - `SITE026`: every grant `KARNI_SITE_EDITOR_GRANTS` adds can be given, and
   the editor role it adds to is the module's.
+- `SITE080`: `KARNI_SITE_INSTANT_NAV_SKIP` is a list of paths from the
+  site's root.
 
 It also prints `SITE025`, a warning that never fails the run, for the
 blocks no template names any more
-([above](#blocks-no-template-shows-any-more)). It reads them from the
+([above](#blocks-no-template-shows-any-more)), and `SITE045` for the edited
+blocks whose design text is newer. It reads them from the
 database when the database answers, and prints nothing otherwise.
+
+It prints `SITE027`, also a warning, for a migration or `seeds.py` that creates a
+`MenuItem` with the title of a link a menu's seed template has: the menu follows its seed,
+so the link would show twice. Add a link to a live site in the seed template or in the
+admin, never in a data migration.
+
+`manage.py karni_site_seo_seed` (`karni seo seed`) writes a *Page titles and descriptions*
+row for every page that has none, from the title and description its template gives. It
+never changes a row that exists, a second run writes nothing, and `--dry-run` writes
+nothing at all.
 
 `karni check --seo` runs `SITE010` to `SITE018` (see above). A tag written
 wrongly fails when the template compiles, with `SITE003` (`SITE021` for
@@ -885,7 +964,7 @@ with `SITE006`, a menu item that points nowhere with `SITE007`, and a
 `SITE009`. A form whose view is not routed raises `SITE022`, and a
 notification naming a setting the project lacks `SITE023`. A page that
 fails while `manage.py karni_site_seed` renders it stops that command with
-`SITE024`.
+`SITE024`. The content review's commands print `SITE040` to `SITE046`.
 
 ## Escape hatches
 
