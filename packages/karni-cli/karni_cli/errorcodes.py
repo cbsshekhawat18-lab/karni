@@ -1759,6 +1759,17 @@ CODES: Final[tuple[CliCode, ...]] = (
         "copy in <root>/shared/installed/ as <name>.by-hand.<time>. `deploy/deploy.sh --check` "
         "lists every file's state and changes nothing.",
     ),
+    # C920-C929 the staff app of a site (site report 5, part B)
+    _c(
+        "C920",
+        "karni add staff-app found a frontend/ folder that is not a staff app",
+        "karni add staff-app (karni_cli.commands.staff_app)",
+        "The staff app is written into frontend/. That folder already holds files but no "
+        "package.json, so they are not a staff app karni could keep, and writing over them "
+        "would lose them.",
+        "Move the folder away (or delete it), then run karni add staff-app again. A project "
+        "whose frontend/ has a package.json already has its staff app: nothing is added.",
+    ),
     # C860-C869 agent files
     _c(
         "C860",

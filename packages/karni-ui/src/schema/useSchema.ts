@@ -77,6 +77,14 @@ export function useSchema(resource: string): UseSchemaResult {
  * that reads better with the schema (labels, money, states) and works without it.
  */
 export function useResourceSchemaIfKnown(resource: string): ResourceSchema | undefined {
+  return useParsedSchemaIfKnown()?.resources[resource];
+}
+
+/**
+ * Experimental. The whole parsed registry when it has loaded, else `undefined`: never
+ * throws, and outside a <KarniProvider> it reads nothing.
+ */
+export function useParsedSchemaIfKnown(): ParsedSchema | undefined {
   const client = useOptionalKarniClient();
   const query = useQuery<ParsedSchema>({
     queryKey: SCHEMA_QUERY_KEY,
@@ -87,5 +95,5 @@ export function useResourceSchemaIfKnown(resource: string): ResourceSchema | und
       return parseOpenApi(await client.request<unknown>(client.schemaUrl));
     },
   });
-  return query.data?.resources[resource];
+  return query.data;
 }

@@ -284,6 +284,26 @@ marks = [
 ]
 
 [[feature]]
+name = "The staff app of a site"
+docs = ["docs/public-site.md#the-staff-app-of-a-site-experimental"]
+# ThemeProvider's `only`, karniTheme's options and x-karni-label are parameters and a
+# schema key of stable names: no entry point of their own to mark.
+marks = [
+    "packages/karni-cli/karni_cli/commands/staff_app.py",
+    "packages/karni-cli/karni_cli/staffbrand.py",
+    "packages/karni-ui/src/components/layout/route-nav.ts::resourceRouteLabel",
+    "packages/karni-ui/src/components/layout/use-route-label.ts::useRouteLabel",
+    "packages/karni-ui/src/schema/useSchema.ts::useParsedSchemaIfKnown",
+]
+
+[[feature]]
+name = "One sign-in for a site"
+docs = ["docs/public-site.md#one-sign-in-experimental"]
+# The session default is a value of a stable setting, and recheckOnFocus a parameter of
+# AuthProvider: no entry point of their own to mark.
+marks = []
+
+[[feature]]
 name = "karni-ai for jobs other than extraction"
 docs = [
     "docs/ai-extraction.md#jobs-other-than-extraction",

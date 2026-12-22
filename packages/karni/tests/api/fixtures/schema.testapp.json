@@ -3532,6 +3532,7 @@
         "x-karni-access": {
           "authenticated": true
         },
+        "x-karni-label": "Categories",
         "x-karni-related": [
           {
             "field": "parent",
@@ -4758,6 +4759,7 @@
         "x-karni-access": {
           "public": true
         },
+        "x-karni-label": "Events",
         "x-karni-resource": "events"
       },
       "post": {
@@ -5564,6 +5566,7 @@
         "x-karni-access": {
           "authenticated": true
         },
+        "x-karni-label": "Loose slots",
         "x-karni-resource": "loose-slots"
       },
       "post": {
@@ -6341,6 +6344,7 @@
         "x-karni-access": {
           "public": true
         },
+        "x-karni-label": "Products",
         "x-karni-resource": "products"
       },
       "post": {
@@ -7166,6 +7170,7 @@
         "x-karni-access": {
           "public": true
         },
+        "x-karni-label": "Regions",
         "x-karni-related": [
           {
             "field": "parent",
@@ -8338,6 +8343,7 @@
         "x-karni-access": {
           "authenticated": true
         },
+        "x-karni-label": "Slots",
         "x-karni-resource": "slots"
       },
       "post": {
@@ -9149,6 +9155,7 @@
         "x-karni-access": {
           "authenticated": true
         },
+        "x-karni-label": "Users",
         "x-karni-related": [
           {
             "field": "organizer",
@@ -9968,6 +9975,7 @@
         "x-karni-access": {
           "public": true
         },
+        "x-karni-label": "Venues",
         "x-karni-related": [
           {
             "field": "venue",

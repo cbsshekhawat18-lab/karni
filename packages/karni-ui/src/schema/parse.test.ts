@@ -688,3 +688,18 @@ describe("x-karni-actions (row actions declared in karni.yaml)", () => {
     expect(rowActionOpen(schema, "refund", { status: "paid" })).toBeUndefined();
   });
 });
+
+describe("parseOpenApi — x-karni-label", () => {
+  it("takes what people call the rows from the list operation, and nothing when it is absent", () => {
+    const parsed = parseOpenApi({
+      paths: {
+        "/api/faqs/": {
+          get: { "x-karni-resource": "faqs", "x-karni-label": "Questions (FAQ)", responses: {} },
+        },
+        "/api/tags/": { get: { "x-karni-resource": "tags", responses: {} } },
+      },
+    });
+    expect(parsed.resources["faqs"]?.label).toBe("Questions (FAQ)");
+    expect(parsed.resources["tags"]?.label).toBeUndefined();
+  });
+});

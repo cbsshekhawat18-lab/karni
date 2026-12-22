@@ -649,6 +649,37 @@ apply codemods and list the manual steps. This file is the human summary.
   `KARNI_SITE_URL` in the environment file, and `--undo` puts the previous values back.
   `--dry-run` lists what is missing and changes nothing (`C890` to `C897`, `SITE055` to
   `SITE058`). It never restarts or deploys anything.
+- **Added: `karni add staff-app` (experimental).** A site made with `--no-staff-app`
+  gets its staff app in place: `frontend/` from the project template, the compose
+  service, the design's theme moved to `frontend/src/karni-theme.css` (where the
+  staff app and the admin both read it), and the production stack at `/app/` when
+  its files are as `karni new` wrote them. It runs again safely. A `frontend/` folder
+  that is not a staff app stops it (C920). Until now this meant making a throwaway
+  project and copying its `frontend/`.
+- **Fixed: `npm ci` refused a new project's `frontend/package-lock.json`.** The lock
+  leaves out `@karni/ui`, whose version is the project's. `karni new` (and `karni
+  add staff-app`) now run `npm install --package-lock-only`, which writes it in and
+  installs nothing, and say in one line when npm or the network is missing.
+- **Changed: a site's staff app wears the design's brand and is light only
+  (experimental).** The logo, the name and the favicon of `{% site_defaults %}` replace
+  the placeholder square, the project's name and `favicon.svg`, and `karni import
+  design` writes them again after each import. `<ThemeProvider only="light">` and
+  `karniTheme({ only: "light" })` make a light-only app with no theme switch.
+- **Changed: `karniTheme()` loads the theme script as a file** (`assets/karni-theme-<hash>.js`),
+  not an inline script, so a staff app served outside Caddy under `script-src 'self'`
+  paints in the user's theme. Django's policy keeps the old script's hash for apps
+  built before.
+- **Added: menu entries named after the models (experimental).** The schema's list
+  operations carry `x-karni-label` (the model's `verbose_name_plural`), and the
+  scaffold's layout names each resource's page with `useRouteLabel()`: `/faqs` reads
+  "Questions (FAQ)", not "Faqs".
+- **Changed: one sign-in for a site (experimental).** A new site defaults to
+  `KARNI_AUTH_MODE=session` (in `.env.example`, `.env.prod.example` and as the
+  settings' default), so signing in to the admin signs in to the staff app at `/app/`
+  and back, and signing out of one signs out of both. `<AuthProvider>` asks `/me/`
+  again when the window regains focus (`recheckOnFocus={false}` turns it off). An app
+  keeps `jwt`, and an existing site keeps its mode: set `KARNI_AUTH_MODE=session` to
+  opt in. `karni add staff-app` says which mode the project uses.
 
 ## 0.7.0 (2026-11-26)
 

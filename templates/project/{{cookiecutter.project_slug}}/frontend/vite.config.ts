@@ -19,8 +19,14 @@ export default defineConfig(({ mode }) => {
         "/readyz": { target, changeOrigin: true },
     };
     return {
-        // karniTheme() applies the user's light/dark choice before the first paint.
+{%- if cookiecutter.kind == "site" %}
+        // Light only (App.tsx's ThemeProvider), so karniTheme adds no script.
+        plugins: [react(), tailwindcss(), karniTheme({ only: "light" })],
+{%- else %}
+        // karniTheme() applies the user's light/dark choice before the first paint,
+        // from a file of the app (script-src 'self' allows it), never an inline script.
         plugins: [react(), tailwindcss(), karniTheme()],
+{%- endif %}
         server: { host: true, port: 5173, proxy },
         // `vite preview` serves the production build the same way (e2e suites, smoke checks).
         preview: { host: true, port: 4173, proxy },

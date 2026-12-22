@@ -656,6 +656,10 @@ def run(
         folder = Path(os.path.commonpath([target.parent for _, target in copies]))
         typer.echo(f"copied {len(copies)} file(s) of the design into {ws.rel(folder)}/")
     _write_image_copies(ws, site_app, plan, record)
+    from karni_cli import staffbrand
+
+    for line in staffbrand.apply(ws.root):  # the staff app wears the design's logo and name
+        typer.echo(line)
     if guidance:
         site_gen.record_site_guidance(ws)
 

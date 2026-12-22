@@ -466,6 +466,9 @@ def test_new_builds_a_missing_ui_dist(runner, tmp_path: Path, monkeypatch) -> No
 
     def fake_npm(argv: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
         calls.append(argv)
+        if argv == scaffold.LOCK_COMMAND:  # the new staff app's lock, in its frontend/
+            assert cwd.name == "frontend"
+            return subprocess.CompletedProcess(argv, 0, stdout="", stderr="")
         assert cwd == ui.resolve()
         if argv[1:] == ["run", "build"]:
             for rel in UI_DIST_FILES:
@@ -478,7 +481,11 @@ def test_new_builds_a_missing_ui_dist(runner, tmp_path: Path, monkeypatch) -> No
     monkeypatch.setenv("KARNI_UI_SRC", str(ui))
     result = runner.invoke(app, ["new", "Built UI", "-o", str(tmp_path / "out")])
     assert result.exit_code == 0, result.output
-    assert calls == [["npm", "install", "--no-audit", "--no-package-lock"], ["npm", "run", "build"]]
+    assert calls == [
+        ["npm", "install", "--no-audit", "--no-package-lock"],
+        ["npm", "run", "build"],
+        scaffold.LOCK_COMMAND,
+    ]
     assert "Building @karni/ui" in result.output and "warning" not in result.output
     assert "node_modules/ and dist/" in result.output
 

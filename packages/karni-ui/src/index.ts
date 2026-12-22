@@ -359,7 +359,7 @@ export type {
 export { KarniProvider, useKarniClient } from "./schema/provider";
 export type { KarniProviderProps } from "./schema/provider";
 
-export { useResourceSchemaIfKnown, useSchema } from "./schema/useSchema";
+export { useParsedSchemaIfKnown, useResourceSchemaIfKnown, useSchema } from "./schema/useSchema";
 export type { UseSchemaResult } from "./schema/useSchema";
 
 export { zodFor } from "./schema/zod";
@@ -495,7 +495,13 @@ export type {
   LayoutSkipLinkProps,
   LayoutRouteFocusOptions,
 } from "./components/layout/layout";
-export { isSignInRoute, routeLabel, routeNavItems } from "./components/layout/route-nav";
+export {
+  isSignInRoute,
+  resourceRouteLabel,
+  routeLabel,
+  routeNavItems,
+} from "./components/layout/route-nav";
+export { useRouteLabel } from "./components/layout/use-route-label";
 export type { RouteNavOptions } from "./components/layout/route-nav";
 export { activeRoute, navigationEntries } from "./components/layout/navigation";
 export type { NavigationEntriesOptions } from "./components/layout/navigation";

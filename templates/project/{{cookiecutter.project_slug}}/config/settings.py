@@ -17,7 +17,11 @@ Set those in .env, above the call, or as karni_settings(globals(), NAME=...).
 Assigned below the call they change nothing, and startup fails with
 karni.E508. See docs/settings.md.
 """
+{%- if cookiecutter.kind == "site" %}
 
+import os
+{%- else %}
+{% endif %}
 from pathlib import Path
 
 from karni.conf import karni_settings
@@ -25,6 +29,14 @@ from karni.conf import karni_settings
 # The project folder. Karni reads relative paths from it (MEDIA_ROOT in
 # development, content/site.json in tests), whatever folder a command runs in.
 BASE_DIR = Path(__file__).resolve().parent.parent
+{%- if cookiecutter.kind == "site" %}
+
+# One sign-in: the staff app at /app/ signs in with the admin's session (cookies on
+# the site's own origin), so signing in to one signs in to both, and signing out of
+# one signs out of both. KARNI_AUTH_MODE=jwt in .env gives the staff app tokens of
+# its own instead. Set here, before the call, because the call computes from it.
+KARNI_AUTH_MODE = os.environ.get("KARNI_AUTH_MODE", "session")
+{%- endif %}
 
 karni_settings(globals())
 

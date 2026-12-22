@@ -462,6 +462,15 @@ Experimental now:
   `karni launch` (`--dry-run`, `--undo`, `karni_cli.launch`), `manage.py
   karni_site_launch`, `karni_site.launch`, `KARNI_SITE_LAUNCH_PLACEHOLDERS` and
   `KARNI_SITE_LAUNCH_SETTINGS`. New in 0.8.0, no site has launched with it yet.
+- [The staff app of a site](public-site.md#the-staff-app-of-a-site-experimental):
+  `karni add staff-app` (`karni_cli.commands.staff_app`), the brand from the
+  design (`karni_cli.staffbrand`), `ThemeProvider`'s `only` and
+  `karniTheme()`'s options, `useRouteLabel`, `resourceRouteLabel`,
+  `useParsedSchemaIfKnown` and the schema's `x-karni-label`. No project uses
+  them yet.
+- [One sign-in for a site](public-site.md#one-sign-in-experimental): the
+  session default of a new site and `AuthProvider`'s `recheckOnFocus`. No
+  project uses them yet.
 
 Stable since 0.8.0. These were experimental and are now used for real, so the
 promise above covers them:
