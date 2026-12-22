@@ -563,6 +563,8 @@ jobs:
       # docs/seo/description.txt, verbatim on the README, docs homepage,
       # llms.txt, Open Graph, every package's metadata and the GitHub About.
       - name: Karni's description is identical everywhere
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: python scripts/check_description.py --github
       # scripts/tool-names.toml: no AI tool or company names in a tracked file,
       # outside the exceptions it lists with their reasons.
