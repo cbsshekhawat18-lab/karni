@@ -813,6 +813,46 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 
 **Fix.** Set KARNI_EMAIL_OTP = True (or KARNI_EMAIL_OTP=True in the environment) to offer sign-in with a code, or sign in with login/.
 
+<a id="e237"></a>
+
+#### E237: The account is locked after too many wrong passwords
+
+*API 400 response* · from `karni.accounts.signin.LockoutModelBackend; karni.accounts.api.views.LoginView`
+
+**Why Karni objects.** KARNI_SIGNIN_LOCKOUT_ATTEMPTS wrong passwords for one sign-in name inside KARNI_SIGNIN_LOCKOUT_MINUTES lock it for that many minutes. While it is locked even the right password is refused (403 with retry_after, and the admin's sign-in page says so). A name without an account locks the same way, so the answer tells nobody whether an account exists.
+
+**Fix.** Wait the minutes the answer names, or reset the password by email (the admin's 'Forgotten your password?' or POST password/reset/): a new password opens the lock. In code, karni.accounts.signin.unlock(email) opens it.
+
+<a id="w237"></a>
+
+#### W237: Roles need two-factor sign-in, but two-factor sign-in is off
+
+*system check (warning)* · from `karni.checks.check_signin_safety`
+
+**Why Karni objects.** With DEBUG off, KARNI_2FA_REQUIRED_ROLES names roles, but KARNI_2FA is False, so there is no code to ask for and the holders of these roles sign in with a password only. A site project names the owner role.
+
+**Fix.** Install karni[2fa] and set KARNI_2FA=True (a site project turns it on in production), or empty KARNI_2FA_REQUIRED_ROLES.
+
+<a id="e238"></a>
+
+#### E238: The role needs two-factor sign-in, and it is not set up
+
+*API 400 response* · from <code>karni.accounts.signin.setup_refusal (login/, social/&lt;provider&gt;/, otp/verify/)</code>
+
+**Why Karni objects.** The user holds a role in KARNI_2FA_REQUIRED_ROLES and has no confirmed TOTP device, so the API gives no session or token (403). The admin instead sends the user to its two-factor setup page.
+
+**Fix.** Sign in to the admin once and set up the authenticator app there, then sign in again. Or take the role off KARNI_2FA_REQUIRED_ROLES.
+
+<a id="w238"></a>
+
+#### W238: Sign-in lock-out is on, but no backend enforces it
+
+*system check (warning)* · from `karni.checks.check_signin_safety`
+
+**Why Karni objects.** The project sets AUTHENTICATION_BACKENDS itself and none of them is karni.accounts.signin.LockoutModelBackend, so wrong passwords are counted and no sign-in name is ever locked.
+
+**Fix.** Put 'karni.accounts.signin.LockoutModelBackend' first in AUTHENTICATION_BACKENDS in place of Django's ModelBackend (subclass it to combine it with a backend of your own), or set KARNI_SIGNIN_LOCKOUT_ATTEMPTS = 0 to turn lock-out off.
+
 <a id="e245"></a>
 
 #### E245: The signed-in user has not accepted the current terms
@@ -1125,6 +1165,16 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 
 **Fix.** Set KARNI_ADMIN_LOGO = 'karni' for Karni's mark, or {'light': '&lt;static path>', 'dark': ..., 'icon': ...} with at least 'light'. Leave it unset for a text header.
 
+<a id="w303"></a>
+
+#### W303: KARNI_ADMIN_SIMPLE names a model that is not installed
+
+*system check (warning)* · from `karni.checks.check_admin_menu`
+
+**Why Karni objects.** Each job and inbox entry of the simple admin's dashboard names a model ('app_label.ModelName'). A label that matches no installed model shows no button and no card, so a typo would silently drop it from the dashboard.
+
+**Fix.** Fix the label in KARNI_ADMIN_SIMPLE['jobs'] or ['inbox'] to an installed model, e.g. 'website.Contact'. Remove the entry if the model is gone. A job that is not a model's list takes a 'url' instead.
+
 <a id="e304"></a>
 
 #### E304: karni_makemigrations --renames is not a rename list
@@ -1134,6 +1184,16 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 **Why Karni objects.** karni build passes the renames of the plan as JSON: {"models": [[app, old, new]], "fields": [[app, model, old, new]]}. Anything else cannot be written as a migration.
 
 **Fix.** Pass a JSON object with models and fields lists, or run karni build, which writes it.
+
+<a id="w304"></a>
+
+#### W304: A KARNI_ADMIN_SIMPLE inbox filter does not fit its model
+
+*system check (warning)* · from `karni.checks.check_admin_menu`
+
+**Why Karni objects.** An inbox entry's filter holds lookups of its model, as in Model.objects.filter(). A field the model does not have, or a value the field cannot hold, selects nothing, so the dashboard leaves the card out.
+
+**Fix.** Correct the field name or the value, e.g. {'model': 'website.Contact', 'filter': {'status': 'new'}}, or remove the filter for the model's own new rows.
 
 <a id="e305"></a>
 
@@ -1883,9 +1943,9 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 
 #### E504: Karni settings failed validation
 
-*exception* · from `karni.conf.validation.validate_settings (at startup)`
+*exception* · from `karni.conf.validation.validate_settings (at startup, or as a system check with KARNI_VALIDATE = "checks")`
 
-**Why Karni objects.** Settings are validated once at boot so a bad value fails the deploy, not the first request that reads it.
+**Why Karni objects.** Settings are validated once at boot so a bad value fails the deploy, not the first request that reads it. With KARNI_VALIDATE = "checks" the system checks validate them (manage.py check, migrate, runserver and the deploy gate) and each process skips the step at startup.
 
 **Fix.** Fix every setting the message lists. KARNI_VALIDATE = False skips validation (not recommended).
 
@@ -2108,6 +2168,16 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 **Why Karni objects.** Karni's packages are released together, and a module's range on karni is its own minor. An install that left karni on 0.7 and a module on 0.6 (a bare name in pyproject.toml takes whatever is newest that day) runs code written for another release. The message names each package that is off karni's line. A checkout installed in editable mode, and a version with a .dev or +local part, are not compared.
 
 **Fix.** Install each package named at the range the message gives, and pin karni and the modules with that range in pyproject.toml so an install cannot drift (karni new writes it, karni upgrade writes it for a project that lists them bare). To move to a newer line, run karni upgrade. Add 'karni.W521' to SILENCED_SYSTEM_CHECKS where the mix is deliberate.
+
+<a id="e522"></a>
+
+#### E522: The test email was not delivered
+
+*exception* · from `karni.mailcheck.send_test; karni.mailcheck.probe (karni mail test)`
+
+**Why Karni objects.** karni mail test sends one message through the project's mail settings, the way password resets and form notifications go out. It fails when the mail server refuses the connection, the sign-in or the sender, does not answer, or when EMAIL_BACKEND is one that delivers nothing (console, locmem, dummy, file).
+
+**Fix.** Read the reason after E522. Set EMAIL_URL to the provider's SMTP address (smtp+tls://user:password@smtp.example.com:587, smtps:// for port 465) and DEFAULT_FROM_EMAIL to an address the provider lets the account send from, then run karni mail test you@example.com again with the same environment as the server (DJANGO_ENV=prod and .env.prod).
 
 <a id="e525"></a>
 
@@ -3515,13 +3585,53 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 
 <a id="ai016"></a>
 
-### AI016: KARNI_AI_EXTRACTOR or KARNI_AI_FETCHER cannot be loaded
+### AI016: KARNI_AI_EXTRACTOR, KARNI_AI_FETCHER or KARNI_AI_PROMPTER cannot be loaded
 
-*exception* · from `karni_ai.extraction.get_extractor, karni_ai.sources`
+*exception* · from `karni_ai.extraction.get_extractor, karni_ai.sources, karni_ai.prompts.get_prompter`
 
-**Why Karni objects.** Both settings are escape hatches: dotted paths to a subclass of the class they replace.
+**Why Karni objects.** These settings are escape hatches: dotted paths to a subclass of the class they replace.
 
-**Fix.** Point KARNI_AI_EXTRACTOR at a karni_ai.extraction.Extractor subclass and KARNI_AI_FETCHER at a karni_ai.services.fetch.Fetcher subclass, or remove the setting.
+**Fix.** Point KARNI_AI_EXTRACTOR at a karni_ai.extraction.Extractor subclass, KARNI_AI_FETCHER at a karni_ai.services.fetch.Fetcher subclass and KARNI_AI_PROMPTER at a karni_ai.prompts.Prompter subclass, or remove the setting.
+
+<a id="ai017"></a>
+
+### AI017: No prompt task has this name
+
+*API 400 response* · from `karni_ai.prompts.Prompter.task (answered with HTTP 400)`
+
+**Why Karni objects.** POST /api/ai/prompt/ runs only the tasks registered on the server, so a browser never sends a system prompt of its own. The message lists the known tasks.
+
+**Fix.** Use a registered name (summarise, rewrite, classify), or register the task in KARNI_AI_PROMPT_TASKS with its instructions.
+
+<a id="ai018"></a>
+
+### AI018: The prompt's input or schema is refused
+
+*API 400 response* · from `karni_ai.prompts.Prompter (answered with HTTP 400), @karni/ai-ui useAIPrompt`
+
+**Why Karni objects.** The input is empty or longer than the task's max_input_chars (it is refused, never cut), or the schema is not a JSON Schema, is too long, is sent for a task that has its own, or is missing for a task that requires one (classify).
+
+**Fix.** Send a shorter input, or raise the task's max_input_chars in KARNI_AI_PROMPT_TASKS. Send a schema only to a task without its own, and always to classify (its allowed answers).
+
+<a id="ai019"></a>
+
+### AI019: A KARNI_AI_PROMPT_TASKS entry is not a valid task
+
+*system check (error)* · from `karni_ai.checks (and prompts.prompt_tasks)`
+
+**Why Karni objects.** Each entry is a task the browser may name: a lower-case name, non-empty instructions, an optional JSON Schema, and whole-number limits.
+
+**Fix.** Write {'&lt;name>': {'instructions': '...', 'schema': None, 'max_input_chars': 4000, 'max_output_tokens': 1000}}, or None to remove a built-in task.
+
+<a id="ai020"></a>
+
+### AI020: No model may answer the prompt in this browser
+
+*exception* · from `@karni/ai-ui useAIPrompt`
+
+**Why Karni objects.** The browser's on-device model is not available here (another browser, a phone, too little memory or disk, not downloaded yet) and the server fallback is turned off (allowServerFallback={false}).
+
+**Fix.** Leave allowServerFallback on, or check useBrowserAI().availability first and offer another way when it is not 'available'.
 
 ## APR (`APR`)
 
@@ -3594,6 +3704,16 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 **Why Karni objects.** requires_approval, approvals_required, approver_roles, approval_timeout and approval_on_timeout are read at boot. A typo would silently hold or release changes.
 
 **Fix.** Set requires_approval to True or a list of field names, approvals_required to a positive int, approver_roles / approval_escalation_roles to lists of KARNI_ROLES slugs, approval_timeout to a timedelta or hours, and approval_on_timeout to 'expire' or 'escalate'.
+
+<a id="apr008"></a>
+
+### APR008: The password typed to confirm a change is not the maker's
+
+*API 400 response* · from `karni_approvals.services.confirm`
+
+**Why Karni objects.** A model with approval_confirm = 'maker' lets the person who made a change confirm it alone, by typing their password again. The password tells them from someone else using their open session. A wrong one confirms nothing and the change waits.
+
+**Fix.** Type your own sign-in password on the confirmation page. Forgotten: reset it, then confirm. Or withdraw the change, or have another holder of the approver role approve it in the queue.
 
 ## CHART (`CHART`)
 
@@ -4225,6 +4345,16 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 
 **Fix.** Usually nothing: the retry succeeds. If it keeps failing, the payment was created outside Karni (or in another environment sharing the webhook): check the provider ids in the message.
 
+<a id="pay010"></a>
+
+### PAY010: The payment provider cannot charge a payment again every interval
+
+*exception* · from `karni_payments.services.create_checkout (interval=...)`
+
+**Why Karni objects.** A checkout with an interval (a monthly gift, a subscription) needs a provider that opens subscriptions. This one opens one-time checkouts only, so nothing was created.
+
+**Fix.** Use a provider whose recurring is True (stripe, or test locally), open a one-time checkout (interval=''), or set recurring = True on your own PaymentProvider subclass once its create_checkout reads payment.interval.
+
 ## REPORT (`REPORT`)
 
 <a id="report001"></a>
@@ -4599,6 +4729,256 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 
 **Fix.** Write each grant as 'app_label.model:action' (the model's label as the admin's addresses show it, /admin/website/article/ is 'website.article', an action the model has, '*' for either part) with a scope ('all', 'own', 'related:&lt;key>', 'custom:&lt;name>', 'tree:&lt;path>'). When KARNI_ROLES has the editor role, put the grants there, or take the role out of KARNI_ROLES.
 
+<a id="site027"></a>
+
+### SITE027: A migration or seed creates a menu item its seed template has
+
+*system check (warning)* · from `karni_site.menu_checks (karni check)`
+
+**Why Karni objects.** A menu follows its seed template: a link added to the template appears in the menu by itself, and the seed makes the item. A data migration or seeds.py that creates the same MenuItem as well makes the link show twice. karni check reads the seed templates of {% get_menu %} and the project's migrations and seeds.py for a MenuItem they create with the title of a link the seed has. It is a warning: it never fails the run, and it cannot see a title built at run time.
+
+**Fix.** Add the link to the seed template (the menu takes it on the next render), or add it in the admin's Menus. Remove the item the migration creates, and delete the duplicate row on the live site in the admin.
+
+<a id="site031"></a>
+
+### SITE031: {% karni_form %} gives a placeholder to a field that has none
+
+*system check (warning)* · from `karni_site.form_checks.ignored_placeholders`
+
+**Why Karni objects.** A placeholder shows inside an input or a textarea. A select, a group of radio buttons or a checkbox has none, so placeholders="area: Choose an area" on one is never shown. A design's select has its own first option instead (the empty &lt;option value="">Choose an area&lt;/option>). karni check prints the warning and never fails because of it.
+
+**Fix.** Write choose="Choose an area" for the empty first option of every select in the form (karni make form prints it from the design), and remove the placeholder of that field.
+
+<a id="site040"></a>
+
+### SITE040: A review file cannot be written or read
+
+*exception* · from `karni_site.management.commands.karni_site_content_import`
+
+**Why Karni objects.** karni content export writes the site's blocks to a .docx or Markdown file, and karni content import reads it back. The import reads a .docx (a zip of XML parts) or a .md file that the export wrote. A file of another kind, a damaged archive, a part larger than 25 MB or a file without blocks cannot be read. The export stops when the file is there already (it may be a reviewed copy) or when the site has no blocks yet: a page stores its blocks on its first render.
+
+**Fix.** Import the file the export wrote, after the review, saved as .docx (not .doc or .pdf). Pass -o or --force to the export to write another file or replace it, and run `python manage.py karni_site_seed` first on a site whose pages were never rendered.
+
+<a id="site041"></a>
+
+### SITE041: The review file and the site have different blocks
+
+*system check (warning)* · from `karni_site.review.content`
+
+**Why Karni objects.** Each block in the file names its key. A key the site does not have (a block whose tag left the template, or a key typed by hand) is not read. A block the export gave that the file no longer has (its box was deleted) is left as it is on the site. A block whose kind changed (a picture in the file where the site has text) is not read either.
+
+**Fix.** Nothing changes for these blocks. When a reviewer meant a change there, make it in the admin's Page content, or export again and send the new file for review.
+
+<a id="site042"></a>
+
+### SITE042: A block changed in the review file and on the site since the export
+
+*system check (warning)* · from `karni_site.review.content`
+
+**Why Karni objects.** The export records a digest of each block's text. A block whose text in the file differs from that record was changed by the reviewer. When the site's text also differs from it, someone edited the block after the export, and taking the file's text would undo that edit. The import leaves the block alone and shows both.
+
+**Fix.** Compare the two texts the import printed and make the change in the admin, or run the import again with --force to take the file's text for every such block.
+
+<a id="site043"></a>
+
+### SITE043: The review file has notes for a person
+
+*system check (warning)* · from `karni_site.review.content`
+
+**Why Karni objects.** A reviewer writes more than new text: a note in a picture's box ("use the photo of the team"), a changed picture name, a comment, a picture pasted into a text box, text outside every box. The import cannot turn these into a change, so it prints each with its block and applies nothing for it. A picture pasted into a picture's box is taken as its new image; one that is not an allowed image type is a note.
+
+**Fix.** Read each note and make the change in the admin: upload the picture, change the text. The import printed the block key of each.
+
+<a id="site044"></a>
+
+### SITE044: The review file lost the record of the export
+
+*system check (warning)* · from `karni_site.review.content`
+
+**Why Karni objects.** The export keeps a record of the text it gave each block (a hidden part of the .docx, the block lines of the Markdown). Some editors drop it when they convert a file. Without it a text that differs from the site counts as the reviewer's change, even where the site changed after the export, so the import could undo an edit made since.
+
+**Fix.** Read the dry run's changes before applying them. To keep the record, ask the reviewer to edit and save the file in a word processor that keeps .docx parts, or export again and import soon after.
+
+<a id="site045"></a>
+
+### SITE045: The design has newer text than a staff edit
+
+*system check (warning)* · from `karni_site.blocks (admin, karni check)`
+
+**Why Karni objects.** A block someone edited keeps their text when the template's text changes, so a designer's new copy never overwrites a client's edit. The new text is stored beside the edit (Block.newer_html), and the admin's Page content marks the block: the design has newer text. karni check counts these blocks.
+
+**Fix.** Open the block in the admin and press Compare with the design: it shows both texts and the words that differ. Take the design's text, or keep the page's text, which clears the mark. The list's action takes the design's text for many blocks at once.
+
+<a id="site046"></a>
+
+### SITE046: A reviewed block loses markup the review file cannot carry
+
+*system check (warning)* · from `karni_site.review.content`
+
+**Why Karni objects.** A review file carries bold, italic, links, line breaks and the highlight marker. A block whose HTML has other markup (a span with a class, a superscript) is exported as its text. When the reviewer changes that block, its new HTML is made from the file and that markup is gone. The import marks such a block.
+
+**Fix.** After the import, open the block in the admin and put the markup back, or move that markup out of the {% editable %} tag into the template, around the tag.
+
+<a id="site050"></a>
+
+### SITE050: A form emails staff, but production has no mail server
+
+*system check (warning)* · from `karni_site.deploy_checks.check_form_email (deploy)`
+
+**Why Karni objects.** A project that calls karni_site.notify.notify_recipients (karni make form --notify) tells staff about each submission by email. Without EMAIL_URL, Django sends to an SMTP server at localhost:25, which a web server rarely runs: the queued email fails in the worker or the web process, nobody is told, and the submission waits unseen in the admin. karni check --deploy fails on it, so the site is not launched so.
+
+**Fix.** Set EMAIL_URL (smtp+tls://user:password@smtp.example.com:587) and DEFAULT_FROM_EMAIL in .env.prod, then send a test with karni mail test you@example.com. A server that really relays through its own SMTP server sets EMAIL_URL=smtp://localhost:25. A project that sends no email on purpose adds 'karni.SITE050' to SILENCED_SYSTEM_CHECKS.
+
+<a id="site051"></a>
+
+### SITE051: The form captcha is set up wrongly
+
+*system check (error)* · from `karni_site.captcha.provider; karni_site.captcha.problems`
+
+**Why Karni objects.** KARNI_SITE_CAPTCHA turns a captcha on for every {% karni_form %}: 'turnstile' (Cloudflare Turnstile), 'hcaptcha', or a dotted path to a karni_site.captcha.Provider. The widget needs the public site key and the form view needs the secret key to check each answer. A name Karni does not know or a missing key would stop every form from being sent, so karni check fails first.
+
+**Fix.** Write a provider Karni knows, or empty KARNI_SITE_CAPTCHA to turn the captcha off. Set KARNI_SITE_CAPTCHA_SITE_KEY and KARNI_SITE_CAPTCHA_SECRET in the environment (.env for development, .env.prod for production), from the provider's dashboard. Never write a key in settings.py or another file of the repository.
+
+<a id="site052"></a>
+
+### SITE052: The form captcha uses the provider's test keys in production
+
+*system check (warning)* · from `karni_site.deploy_checks.check_captcha_keys (deploy)`
+
+**Why Karni objects.** Cloudflare and hCaptcha publish keys for tests that accept every visitor (or none). They are right in development and in tests. In production they let every script through, so the captcha protects nothing.
+
+**Fix.** Create a site in the provider's dashboard for the site's domain and set its own KARNI_SITE_CAPTCHA_SITE_KEY and KARNI_SITE_CAPTCHA_SECRET in .env.prod.
+
+<a id="site053"></a>
+
+### SITE053: The form captcha's provider did not answer
+
+*exception* · from `karni_site.captcha.verify (logged)`
+
+**Why Karni objects.** The form view asks the provider whether the visitor's answer is good before anything is saved. When the provider cannot be reached in KARNI_SITE_CAPTCHA_TIMEOUT seconds, or answers something that is not JSON, the form is not sent (the visitor sees the 'failed' text and may try again) and the log gets this line. Nothing is saved without a checked answer.
+
+**Fix.** Check that the server reaches the provider over https (a firewall that blocks outgoing traffic, a DNS failure) and the provider's status page. Raise KARNI_SITE_CAPTCHA_TIMEOUT for a slow network.
+
+<a id="site054"></a>
+
+### SITE054: The forms' privacy line has no page to link, or a form has two
+
+*system check (error)* · from `karni_site.forms.privacy_url; karni_site.checks`
+
+**Why Karni objects.** Every {% karni_form %} ends with a privacy line that links to the site's privacy page (KARNI_SITE_FORM_PRIVACY). The page is KARNI_SITE_PRIVACY_URL, else the URL named privacy, privacy_policy or privacy-policy. A setting that names no page stops the form from rendering. A site without such a page shows no line, and karni check says so. A template that already writes its own privacy note next to the tag would show it twice.
+
+**Fix.** Set KARNI_SITE_PRIVACY_URL to the privacy page's path or URL name, or add the page (karni make view privacy). For a form that keeps the design's own note, write privacy="off" on its tag, or remove the note. KARNI_SITE_FORM_PRIVACY = False turns the line off for every form.
+
+<a id="site055"></a>
+
+### SITE055: Before launch: nobody would receive the form email
+
+*system check (error)* · from `karni_site.launch.form_email (karni launch)`
+
+**Why Karni objects.** A form that emails staff (notify_recipients()) needs a setting that lists the recipients, a mail server that takes the connection, and a sender at the site's domain. An empty recipients setting sends nothing, a server that does not answer loses each message, and a sender at another domain is marked as spam or refused.
+
+**Fix.** Set the recipients setting and EMAIL_URL in the environment file, and DEFAULT_FROM_EMAIL to an address at the domain. <code>karni mail test &lt;address&gt;</code> sends one email and says where it went.
+
+<a id="site056"></a>
+
+### SITE056: Before launch: robots.txt or the sitemap is not what search engines need
+
+*system check (error)* · from `karni_site.launch.robots_and_sitemap (karni launch)`
+
+**Why Karni objects.** With indexing allowed and KARNI_SITE_URL at the domain, robots.txt lets crawlers in and names the sitemap, and the sitemap lists every page at https://&lt;domain>/. A robots.txt or sitemap of the project's own, a URL setting at another host, or a view that fails, gives search engines the wrong pages or none.
+
+**Fix.** Open /robots.txt and /sitemap.xml with `karni serve` and fix the view, the template or the setting the message names. KARNI_SITE_ROBOTS_DISALLOW keeps single paths out without closing the site.
+
+<a id="site057"></a>
+
+### SITE057: Before launch: a page still shows placeholder text
+
+*system check (error)* · from `karni_site.launch.placeholders (karni launch)`
+
+**Why Karni objects.** A design often holds blanks to fill in: sample text, a note such as TBD, [your name], an address at example.com, or a line that asks visitors to email for the payment details. karni launch reads the words of every page the site serves and matches them against KARNI_SITE_LAUNCH_PLACEHOLDERS.
+
+**Fix.** Replace the text in the admin (Page content) or in the template the page names. An entry that matches real text on this site is the project's to remove: set KARNI_SITE_LAUNCH_PLACEHOLDERS to a copy of karni_site.launch.PLACEHOLDERS without it.
+
+<a id="site058"></a>
+
+### SITE058: Before launch: the site's details or a setting it needs are empty
+
+*system check (error)* · from `karni_site.launch.site_details (karni launch)`
+
+**Why Karni objects.** Templates show the site's name and email from Site settings, and a project may show details of its own from settings: payment details, a phone number. An empty value shows nothing where the page promises it.
+
+**Fix.** Fill the site's name and email in the admin (Site settings). Set each setting the message names in the environment file. KARNI_SITE_LAUNCH_SETTINGS lists the settings the launch requires.
+
+<a id="site060"></a>
+
+### SITE060: Only the role a template keeps a block for changes it
+
+*API 400 response* · from `karni_site.guard.refuse`
+
+**Why Karni objects.** {% editable "giving.bank" role="owner" %} keeps the block for the holders of that role (and superusers): giving and bank details must not change because someone else typed into them. The admin shows the block read-only to everyone else, and a save or delete by a signed-in person without the role is refused before any SQL, from the admin, an API of the project's own or code.
+
+**Fix.** Ask a holder of the role to make the change, or give the person the role in the admin's People. Code that must write the block runs as nobody (karni.middleware.current_user(None)). To let every editor change it, take role= off the tag.
+
+<a id="site061"></a>
+
+### SITE061: Blocks are kept for a role, but karni-approvals is not installed
+
+*system check (warning)* · from `karni_site.guard.problems (karni check)`
+
+**Why Karni objects.** A change to a block a template keeps for a role waits for a confirmation through karni-approvals, and every holder of the role is emailed. Without the module the role still decides who changes the block, but a holder's change is written at once and nobody hears about it. It is a warning: it never fails the run.
+
+**Fix.** Run `karni add approvals`, then `karni migrate`, and keep the Celery worker running.
+
+<a id="site062"></a>
+
+### SITE062: A block is kept for a role nobody declared
+
+*system check (error)* · from `karni_site.guard.problems (karni check)`
+
+**Why Karni objects.** role= on {% editable %} or {% editable_image %} names a role slug that neither KARNI_ROLES nor an installed module declares (a typo, a renamed role), so nobody but a superuser could change the block.
+
+**Fix.** Name a declared role (karni-site declares owner, editor and viewer, see KARNI_SITE_OWNER_ROLE), or declare the role in KARNI_ROLES.
+
+<a id="site063"></a>
+
+### SITE063: KARNI_SITE_OWNER_CONFIRM is not 'maker' or 'checker'
+
+*system check (error)* · from `karni_site.guard.problems (karni check)`
+
+**Why Karni objects.** It says who confirms a change to a block kept for a role. 'maker': the person who made it types their password again (a site with one owner), or another holder approves it. 'checker': another holder of the role must approve it.
+
+**Fix.** Set KARNI_SITE_OWNER_CONFIRM to 'maker' or 'checker', or remove it for 'maker'.
+
+<a id="site064"></a>
+
+### SITE064: The owner role cannot see fields of a form's inbox
+
+*system check (warning)* · from `karni_site.guard.problems (karni check)`
+
+**Why Karni objects.** The owner role is everything, but a form model's Karni.field_roles hides its status and notes from every role it does not name, and forms made before 0.8 name only 'staff'. An owner would see the messages without their status or notes. It is a warning: it never fails the run.
+
+**Fix.** Add 'owner' (and 'viewer', for the role that reads the inbox) to each entry: field_roles = {'status': ('staff', 'owner', 'viewer'), 'notes': ('staff', 'owner', 'viewer')}. karni make form writes that on a site.
+
+<a id="site070"></a>
+
+### SITE070: {% karni_gift %} names a form that cannot take a gift
+
+*exception* · from `karni_site.gifts (the tag, GiftForm.interval, GiftForm.other_ways)`
+
+**Why Karni objects.** A gift form charges the amount a visitor chooses, so its model needs an amount field a visitor fills. A frequency choice must name how often the payment repeats (once, monthly, yearly), and other_ways must lead to a page, or the coming-soon state would point nowhere. The page fails while it is written, not when a visitor pays.
+
+**Fix.** Give the model an amount (amount: money in karni.yaml, or a MoneyField), use choice values such as once and monthly for the frequency, and write other_ways as a URL name (website:other_ways) or a path. Other field names: subclass karni_site.gifts.GiftForm (amount_field, frequency_field) and name it in KARNI_SITE_GIFT_CLASS.
+
+<a id="site080"></a>
+
+### SITE080: KARNI_SITE_INSTANT_NAV_SKIP holds something that is not a path from the root
+
+*system check (error)* · from `karni_site.instantnav.check_skip`
+
+**Why Karni objects.** With KARNI_SITE_INSTANT_NAV on, karni_site/nav.js swaps the site's pages in place, except the links whose path starts with one of the paths it is given: the API, the staff app, static and media files, then KARNI_SITE_INSTANT_NAV_SKIP. A path there that does not start with '/' (or a string in place of the list) matches no link, so the links it was meant for are still swapped.
+
+**Fix.** Make KARNI_SITE_INSTANT_NAV_SKIP a list of paths from the site's root, each starting with '/': ['/downloads/']. A single link can carry data-no-swap instead.
+
 ## STORE (`STORE`)
 
 <a id="store001"></a>
@@ -4903,6 +5283,16 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 
 **Fix.** Start the database (`karni serve -d` runs the compose stack with PostgreSQL), or point DATABASE_URL in .env at one that runs (cp .env.example .env first). DATABASE_URL=sqlite:///db.sqlite3 needs no server. The message names the address and the driver's error. KARNI_DB_CHECK=false skips the check.
 
+<a id="c014"></a>
+
+### C014: --json cannot run a command that runs until stopped or asks questions
+
+*karni command* · from `karni --json (serve, shell, mcp, worker, beat, createsuperuser, manage)`
+
+**Why Karni objects.** karni --json holds everything a command prints and prints one JSON object when it ends. These commands run until they are stopped, or ask questions, so their output cannot wait for the end.
+
+**Fix.** Run the command without --json. karni --quiet runs it as it is.
+
 <a id="c101"></a>
 
 ### C101: The file karni make would write already exists
@@ -5092,6 +5482,46 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 **Why Karni objects.** Some options of the map take one of a few values: a relation's "by" (absent for a link to the row's page, "key" for the row's key, "title" for its title), a key's "from" (page, link, attr, field, position) and "link" ("path"). A value outside them would be read some other way without a word, so extract refuses it.
 
 **Fix.** Write one of the values the message lists, or leave the option out for its default. docs/design-content.md#the-content-map describes each.
+
+<a id="c150"></a>
+
+### C150: The single-file design cannot be split
+
+*karni command* · from <code>karni import design &lt;file&gt;, karni new --design &lt;file&gt;, karni design analyze &lt;file&gt;</code>
+
+**Why Karni objects.** A single HTML file is a whole site when its pages are sibling elements with class "page" and an id (&lt;section class="page" id="about">), shown by a script that reads location.hash. The split writes a file per page, the images and the CSS and JavaScript into the project's design/ folder, and replaces only what an earlier split wrote there (design/.karni-split.json lists it). The file has no such pages, it lives inside design/, or design/ holds files of its own.
+
+**Fix.** Pass the folder of a multi-page design instead, move the file out of design/, or move the files design/ holds elsewhere. Then run the command again.
+
+<a id="c151"></a>
+
+### C151: An inline event handler moved into the site's script file
+
+*karni command* · from `karni import design (a report line per handler, with its file and line)`
+
+**Why Karni objects.** The Content-Security-Policy runs no inline script, and an event handler attribute (onclick="setAmount(25)", onsubmit="return send(this)") is one. The import moves its code into static/&lt;app>/handlers.js, which base.html loads, and leaves data-on-&lt;event>="&lt;the code>" on the element: a listener on the document runs it with `this` the element and `event` the event, and `return false` cancels it, as the browser ran the inline handler. Nothing is wrong: the report says where each was.
+
+**Fix.** Nothing to do. To change a handler, edit handlers.js (the next import keeps an edited file) or the design, and import again. A handler is best moved into the design's own script as a listener when you next edit it.
+
+<a id="c152"></a>
+
+### C152: An inline event handler cannot move into the site's script file
+
+*karni command* · from `karni import design, karni new --design`
+
+**Why Karni objects.** A handler moves when every name it reads is declared by a script of the design or is the browser's (document, event, this). An inline handler also sees the element's own properties and its form's (value, form, checked, submit()), which code in a script file does not, and an element's load or error event can fire before a script file loads. Left inline, the policy refuses it, so the import stops instead of leaving a handler that cannot run.
+
+**Fix.** Change the handler in the design: write this.value for value, or call a function the design's script declares (listen for load and error in the design's script), then import again. Or pass --keep-handlers to keep it as written under {% csp_hash attribute %}, which allows it by its hash with 'unsafe-hashes'.
+
+<a id="c153"></a>
+
+### C153: An attribute repeats a text the admin can change
+
+*karni command* · from `karni import design --editable (a report line per attribute, with its file and line)`
+
+**Why Karni objects.** A data attribute beside an editable text holds the same value: data-amount="25" on the button that shows $25, or data-copy="111900659" on the Copy button beside the number. The text is a block the client edits in the admin, the attribute is not, so after an edit the page shows one value and its script uses the other. Where the attribute sits outside the block and the block is plain text, the import writes the attribute from the block ({% filter striptags|cut:'$'|force_escape %}{% editable %}...{% endeditable %}{% endfilter %}), so an edit changes both, and the report says so.
+
+**Fix.** Where the report says the template derives it, nothing to do. Otherwise derive the attribute from the block in the template the same way, or have the script read the element's text instead of the attribute.
 
 <a id="c199"></a>
 
@@ -6573,6 +7003,16 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 
 **Fix.** Add the page's route to frontend/src/routes.tsx (karni make page &lt;name> --kind blank starts one), then run karni build again. The routes are in the message.
 
+<a id="c852"></a>
+
+### C852: karni new could not make the project's .venv
+
+*karni command* · from `karni new (karni_cli.venv)`
+
+**Why Karni objects.** karni new ends by making the project's .venv and installing the project, its dev group and karni-cli into it, from the package index (or from the Karni checkout karni-cli runs from). Without a network, without the index, or without the interpreter --python names, that step fails. The half-made .venv is removed, so no command runs in a broken interpreter. The project itself is complete.
+
+**Fix.** Run the commands the message prints in the project once the network is back (they are the step karni new tried), or make the venv your own way (README.md, "Using a local Karni checkout"). karni new --no-venv, or KARNI_NEW_VENV=0, skips the step.
+
 <a id="c841"></a>
 
 ### C841: A feature's extra is in pyproject.toml but not installed
@@ -6713,6 +7153,16 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 
 **Fix.** Move to a server without the site. To update the site on that server instead, run karni deploy vps &lt;server>. To replace it on purpose, remove &lt;root>/shared/.env there first.
 
+<a id="c920"></a>
+
+### C920: karni add staff-app found a frontend/ folder that is not a staff app
+
+*karni command* · from `karni add staff-app (karni_cli.commands.staff_app)`
+
+**Why Karni objects.** The staff app is written into frontend/. That folder already holds files but no package.json, so they are not a staff app karni could keep, and writing over them would lose them.
+
+**Fix.** Move the folder away (or delete it), then run karni add staff-app again. A project whose frontend/ has a package.json already has its staff app: nothing is added.
+
 <a id="c860"></a>
 
 ### C860: Tool-specific agent files are deprecated
@@ -6722,6 +7172,86 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 **Why Karni objects.** AGENTS.md is the one agent file Karni writes, and coding agents read it. Since 0.5.0 karni new no longer writes one tool's instruction file or command folder. A project that already has them keeps getting them updated by karni rules sync until 1.0, which stops updating them and removes them.
 
 **Fix.** Point your tool at AGENTS.md. Keep project guidance in karni.rules.py, which feeds AGENTS.md, and delete the files the warning names once your tool reads AGENTS.md (docs/migrations/0.5.md).
+
+<a id="c890"></a>
+
+### C890: Something is missing before launch
+
+*karni command* · from `karni launch (karni_cli.launch)`
+
+**Why Karni objects.** karni launch runs the site launch checklist (docs/site-launch.md) and changes the environment file only when every check passes. Each line above the summary names one thing missing, with its own code.
+
+**Fix.** Fix each line, then run karni launch again. `karni launch --dry-run` lists them without changing anything.
+
+<a id="c891"></a>
+
+### C891: The environment file is missing or not production's
+
+*karni command* · from `karni launch (karni_cli.launch)`
+
+**Why Karni objects.** karni launch writes the launch's settings in the environment file the server reads: .env.prod (karni make deploy compose), else .env (karni make deploy systemd-nginx links it to the server's file). It also needs DJANGO_ENV=prod in it, a file the user who runs it may read and write, and --domain written as a domain.
+
+**Fix.** Run it in the project on the server, as the user who owns the file, or name the file with --env-file. Set DJANGO_ENV=prod in the file. Write --domain example.org, without https:// or a path.
+
+<a id="c892"></a>
+
+### C892: The hosts settings or DNS leave the domain out
+
+*karni command* · from `karni launch (karni_cli.launch)`
+
+**Why Karni objects.** The site answers only the hosts ALLOWED_HOSTS names, accepts a form only from an origin CSRF_TRUSTED_ORIGINS names, and is reached only when the domain and its www name resolve.
+
+**Fix.** Add the domain to ALLOWED_HOSTS and https://&lt;domain> to CSRF_TRUSTED_ORIGINS in the environment file. Add a DNS record for each name the message gives (an A or AAAA record, or a CNAME for the www name).
+
+<a id="c893"></a>
+
+### C893: The certificate of the domain or its www name is not valid
+
+*karni command* · from `karni launch (karni_cli.launch)`
+
+**Why Karni objects.** Browsers refuse a site whose certificate does not verify or does not name the host, and HSTS makes that refusal last for its whole max-age. karni launch asks for a certificate for the domain and for its www name that verifies and has 14 days or more left.
+
+**Fix.** Let the web server get a certificate for both names (Caddy does it for each name in its site address, nginx through the certificate you give it), then run karni launch again.
+
+<a id="c894"></a>
+
+### C894: The live robots.txt or sitemap.xml does not answer
+
+*karni command* · from `karni launch (karni_cli.launch)`
+
+**Why Karni objects.** Search engines read https://&lt;domain>/robots.txt and the sitemap first. A server that does not answer them, or answers another status than 200, leaves the site unread.
+
+**Fix.** Open both addresses in a browser. Check that the web server passes them to Django (karni make deploy writes it so) and that the site is running.
+
+<a id="c895"></a>
+
+### C895: A setting or a web server file overrides what karni launch writes
+
+*karni command* · from `karni launch (karni_cli.launch)`
+
+**Why Karni objects.** karni launch writes KARNI_SITE_ALLOW_INDEXING, SECURE_HSTS_SECONDS and KARNI_SITE_URL in the environment file. A line in config/settings.py that sets one of them wins over the file, and a web server file that adds X-Robots-Tag: noindex or its own Strict-Transport-Security header keeps sending it whatever the settings say.
+
+**Fix.** Remove the line the message names. The site sends the X-Robots-Tag header itself while indexing is off, and the HSTS header from SECURE_HSTS_SECONDS.
+
+<a id="c896"></a>
+
+### C896: No launch to undo
+
+*karni command* · from `karni launch (karni_cli.launch)`
+
+**Why Karni objects.** karni launch --undo puts back the values the last launch changed, from .karni/local/launch.json, or from &lt;file>.karni-launch.json beside an environment file outside the project. A launch that changed the environment file writes it, and the undo removes it.
+
+**Fix.** Nothing to do when no launch ran here. A launch that named --env-file needs the same --env-file to undo it. Otherwise edit the environment file by hand: KARNI_SITE_ALLOW_INDEXING, SECURE_HSTS_SECONDS and KARNI_SITE_URL.
+
+<a id="c897"></a>
+
+### C897: The deploy checks or the site's own checks fail with the launch's values
+
+*karni command* · from `karni launch (karni_cli.launch)`
+
+**Why Karni objects.** karni launch runs `karni check --deploy` and `manage.py karni_site_launch` with the environment file and the values it would write. A failing deploy check would stop the server from starting, and a site command that does not run cannot say what the site lacks.
+
+**Fix.** Run `karni check --deploy` with the production environment and fix what it lists. When karni_site_launch is not found, upgrade karni-site to 0.8.0 or later.
 
 ## Agent rules (`K`)
 
@@ -6805,7 +7335,7 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 
 *agent rule, should* · enforced by `review`
 
-**Rule.** Use the project commands (`karni --help` lists them all). `make up` starts the stack. `make migrate` runs makemigrations + migrate. `karni types` regenerates TS types + typed hooks from the API schema. `karni check` runs architecture and system checks. `karni context` prints the inventory. <code>karni make &lt;type&gt;</code> scaffolds. Runners like `karni test`, `karni shell`, `karni routes`, `karni worker`, `karni schedule list` wrap manage.py/celery/pytest.
+**Rule.** Use the project commands (`karni --help` lists them all). `make up` starts the stack. `make migrate` runs makemigrations + migrate. `karni types` regenerates TS types + typed hooks from the API schema. `karni check` runs architecture and system checks. `karni context` prints the inventory. <code>karni make &lt;type&gt;</code> scaffolds. Runners like `karni test`, `karni shell`, `karni routes`, `karni worker`, `karni schedule list` wrap manage.py/celery/pytest. When `karni` is not on PATH, the project's own is `.venv/bin/karni`.
 
 **Why Karni objects.** They run inside the right interpreter (project .venv or compose service).
 
@@ -7049,7 +7579,7 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 
 **Why Karni objects.** Float money, free-text codes and case-sensitive unique emails pass every test and fail in production. A database constraint is the one layer raw SQL, bulk updates and other services cannot skip.
 
-**Fix.** karni make model Product price:money:EUR stock:quantity country:country email:email:unique (field types: karni make model --help).
+**Fix.** karni make model Product price:money:EUR stock:quantity country:country email:email:unique (field types: karni make model --help). A list a non-technical team edits and sorts by hand: add --admin simple (plain names, drag to sort, new rows last).
 
 <a id="k115"></a>
 
@@ -7249,7 +7779,7 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 
 *agent rule, must* · enforced by `review`
 
-**Rule.** A public, server-rendered website (SEO-indexed pages in the client's own HTML and CSS) is a site app, not React pages. <code>karni make site &lt;app&gt;</code> creates it: function views in <code>&lt;app&gt;/views.py</code>, <code>&lt;app&gt;/urls.py</code> with `app_name`, included at `path("", ...)` in config/urls.py (which replaces the welcome page), templates in <code>&lt;app&gt;/templates/&lt;app&gt;/</code> and the site's CSS and JS in <code>&lt;app&gt;/static/&lt;app&gt;/</code>. A designer's static pages go in with <code>karni import design &lt;dir&gt; --app &lt;app&gt; --editable</code>, which keeps the markup as written, never by copying them by hand. <code>karni make view &lt;name&gt; --app &lt;app&gt;</code> adds a page. Text and images a client may change are `{% editable %}` and `{% editable_image %}` blocks, navigation is <code>{% get_menu "&lt;name&gt;" as items %}</code> looped in the design's markup, and the site's name, logo and contact details are `site`: never hard-coded, and never a model or template tag of the project's own. The site's runtime (these tags, `{% ifactive %}`, `{% csp_hash %}`, the error pages, redirects) is the karni-site module, never project code. Views read content through each model's default manager (`Model.objects`, so model scopes apply and soft-deleted rows stay hidden) and filter drafts themselves. A public form (a contact form, a booking request, a sign-up) is <code>karni make form &lt;name&gt; &lt;field:type&gt; ... [--notify SETTING]</code> and <code>{% karni_form "&lt;name&gt;" %}</code> in the page: it saves through a `BaseViewSet` with `create=Public()`, works without JavaScript, carries the CSRF token and a honeypot, and its script, rate limit and email come from Karni. Never write a form view, a throttle or a form script for it. The site's page test, <code>&lt;app&gt;/tests/test_pages.py</code>, passes every page's URL to `assert_pages`: give a page whose path has a capture a real URL there. The React rules (K201, K202, K206) apply to app screens only.
+**Rule.** A public, server-rendered website (SEO-indexed pages in the client's own HTML and CSS) is a site app, not React pages. <code>karni make site &lt;app&gt;</code> creates it: function views in <code>&lt;app&gt;/views.py</code>, <code>&lt;app&gt;/urls.py</code> with `app_name`, included at `path("", ...)` in config/urls.py (which replaces the welcome page), templates in <code>&lt;app&gt;/templates/&lt;app&gt;/</code> and the site's CSS and JS in <code>&lt;app&gt;/static/&lt;app&gt;/</code>. A designer's static pages go in with <code>karni import design &lt;dir&gt; --app &lt;app&gt; --editable</code>, which keeps the markup as written, never by copying them by hand. <code>karni make view &lt;name&gt; --app &lt;app&gt;</code> adds a page. Text and images a client may change are `{% editable %}` and `{% editable_image %}` blocks, navigation is <code>{% get_menu "&lt;name&gt;" as items %}</code> looped in the design's markup, and the site's name, logo and contact details are `site`: never hard-coded, and never a model or template tag of the project's own. A menu follows its seed template: add a link to a live site in the template's seed (or in the admin), never in a data migration that creates the same MenuItem (the link would show twice, SITE027). `karni seo seed` writes the missing page-title rows from the templates. The site's runtime (these tags, `{% ifactive %}`, `{% csp_hash %}`, the error pages, redirects) is the karni-site module, never project code. Views read content through each model's default manager (`Model.objects`, so model scopes apply and soft-deleted rows stay hidden) and filter drafts themselves. A public form (a contact form, a booking request, a sign-up) is <code>karni make form &lt;name&gt; &lt;field:type&gt; ... [--notify SETTING]</code> and <code>{% karni_form "&lt;name&gt;" %}</code> in the page: it saves through a `BaseViewSet` with `create=Public()`, works without JavaScript, carries the CSRF token and a honeypot, and its script, rate limit and email come from Karni. Never write a form view, a throttle, a form script or a captcha for it: a captcha is `KARNI_SITE_CAPTCHA` with its keys in the environment, and <code>karni mail test &lt;address&gt;</code> shows that the form email arrives. The site's page test, <code>&lt;app&gt;/tests/test_pages.py</code>, passes every page's URL to `assert_pages`: give a page whose path has a capture a real URL there. The React rules (K201, K202, K206) apply to app screens only. A site goes live with <code>karni launch --domain &lt;domain&gt; --dry-run</code>, then without `--dry-run`: never by editing indexing, HSTS or `KARNI_SITE_URL` by hand.
 
 **Why Karni objects.** A marketing site must be crawlable and faithful to the client's design, which the app-screen rules forbid for good reason. One Django app with plain views keeps the API, the admin and the access layer as the only write path.
 
