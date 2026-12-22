@@ -72,6 +72,7 @@ from karni_cli.design import compare, hours, rewrite
 from karni_cli.design.parse import Node, Token, attributes, collapse
 
 __all__ = [
+    "REPEATED_CODE",
     "Editable",
     "Overlay",
     "detect_highlight",
@@ -94,8 +95,6 @@ SKIP: Final = frozenset(
         "video",
         "audio",
         "canvas",
-        "select",
-        "option",
         "textarea",
         "title",
         "head",
@@ -299,6 +298,8 @@ class _Item:
     key: str = ""
     #: The source the item holds: two detail pages share a key for the same text.
     text: str = ""
+    #: What else takes the key once it is chosen: an attribute derived from the block.
+    then: list[Callable[[str], None]] = field(default_factory=list)
 
 
 @dataclass
@@ -375,6 +376,8 @@ class Editable:
         #: inline SVG logo kept as ``img/logo.svg``.
         self.generated: dict[str, bytes] = {}
         self.menu_names: set[str] = set()
+        #: (page, element start, attribute) already reported as repeating a block's text.
+        self.repeated: set[tuple[str, int, str]] = set()
         self.keys: dict[str, str] = {}
         #: Page path → starts of the elements a loop over site.hours replaced (never walked).
         self.hours_parts: dict[str, set[int]] = {}
@@ -1000,7 +1003,12 @@ class Editable:
             nonlocal index
             if run:
                 self._text_run(
-                    page, list(run), prefix, section, f"{region}|{_path(root, node)}#{index}"
+                    page,
+                    list(run),
+                    prefix,
+                    section,
+                    f"{region}|{_path(root, node)}#{index}",
+                    root,
                 )
                 index += 1
                 run.clear()
@@ -1022,7 +1030,15 @@ class Editable:
                 self._walk(page, child, prefix, section, region, root, in_layout, group)
         flush()
 
-    def _text_run(self, page: Any, nodes: list[Node], prefix: str, section: str, path: str) -> None:
+    def _text_run(
+        self,
+        page: Any,
+        nodes: list[Node],
+        prefix: str,
+        section: str,
+        path: str,
+        root: Node | None = None,
+    ) -> None:
         text = page.text
         raw = text[nodes[0].start : nodes[-1].end]
         plain = collapse(unescape(re.sub(r"<[^>]*>", " ", raw)))
@@ -1055,10 +1071,54 @@ class Editable:
             for offset in literal:  # the design's own "==", kept as text (karni_site: \\==)
                 overlay.text_replace[offset] = (offset + len(MARKER), "\\" + MARKER)
 
-        self.items.append(
-            _Item(page, path, prefix, section, short_name(plain, "text"), apply, text=raw)
-        )
+        item = _Item(page, path, prefix, section, short_name(plain, "text"), apply, text=raw)
+        self.items.append(item)
         self.report.blocks += 1
+        self._repeated(page, nodes, plain, text[start:end], root, item)
+
+    def _repeated(
+        self, page: Any, nodes: list[Node], plain: str, raw: str, root: Node | None, item: _Item
+    ) -> None:
+        """Report (C153) a data attribute beside the block that repeats its text.
+
+        ``data-amount="25"`` on the button that shows ``$25``, or ``data-copy`` on the
+        Copy button beside the number: after an edit in the admin the page would show
+        one value and use the other. When the attribute is outside the block and the
+        block is plain text, the template derives it from the block (its text, less
+        the characters the attribute leaves out).
+        """
+        holder = nodes[0].parent
+        if holder is None or holder.kind != "element":
+            return
+        scope = holder
+        if holder is not root and holder.parent is not None and holder.parent.kind == "element":
+            scope = holder.parent  # the block's element and its siblings
+        plain_text = all(node.kind == "text" for node in nodes) and not _TEMPLATE.search(raw)
+        for element in scope.iter_elements():
+            for attr in attributes(element.tag_text(page.text)):
+                name, value = attr.name, collapse(unescape(attr.value or ""))
+                if not name.startswith("data-") or name.startswith(("data-on-", "data-karni")):
+                    continue
+                cuts = _derived(plain, value)
+                spot = (page.path, element.start, name)
+                if cuts is None or spot in self.repeated:
+                    continue
+                self.repeated.add(spot)
+                inside = any(_descends(element, node) for node in nodes)
+                where = f"{page.path}:{page.line(element.start)}"
+                shown = f'{REPEATED_CODE} {where}: <{element.tag} {name}="{value}"> repeats '
+                if plain_text and not inside and set(cuts) <= _CUTTABLE:
+                    item.then.append(_derive(page, element, name, raw, cuts))
+                    self.report.notes.append(
+                        shown + f"the text block {plain!r}: the template derives it from the "
+                        "block, so an edit in the admin changes both"
+                    )
+                else:
+                    self.report.notes.append(
+                        shown + f"the text block {plain!r}, which the admin can change: "
+                        "derive the attribute from the block in the template, or read the "
+                        "text in the script"
+                    )
 
     def _image(
         self,
@@ -1497,6 +1557,8 @@ class Editable:
             item.key = chosen[index]
             self.keys[item.path] = item.key
             item.apply(item.key)
+            for then in item.then:
+                then(item.key)
 
 
 # rendering a menu
@@ -1826,6 +1888,43 @@ def _detail_families(pages: Mapping[str, str]) -> dict[str, str]:
         for page, model in pages.items()
         if len(folders[model]) == 1 and "" not in folders[model]
     }
+
+
+#: The report's code for an attribute that repeats an editable text.
+REPEATED_CODE: Final = "C153"
+#: Characters a derived attribute may leave out of the block's text: a currency, a
+#: separator, a sign. Never one a template filter's argument cannot hold.
+_CUTTABLE: Final = frozenset("$€£¥₹ ,.+-()/#")
+
+
+def _derived(shown: str, value: str) -> str | None:
+    """The characters ``value`` leaves out of ``shown``, or ``None`` when it is not its text.
+
+    ``("$25", "25")`` is ``"$"``, ``("111 900 659", "111900659")`` is ``" "``, and an
+    attribute equal to the text leaves out nothing.
+    """
+    if not value or not any(c.isalnum() for c in value):
+        return None
+    if shown == value:
+        return ""
+    cuts = "".join(sorted({c for c in shown if c not in value}))
+    if not cuts or any(c.isalnum() for c in cuts):
+        return None
+    return cuts if "".join(c for c in shown if c not in cuts) == value else None
+
+
+def _derive(page: Any, element: Node, name: str, raw: str, cuts: str) -> Callable[[str], None]:
+    """Write the attribute ``name`` of ``element`` from the block whose key it is given."""
+
+    def apply(key: str) -> None:
+        filters = "".join(f"|cut:'{c}'" for c in cuts)
+        value = (
+            "{% filter striptags" + filters + "|force_escape %}"
+            '{% editable "' + key + '" %}' + raw + "{% endeditable %}{% endfilter %}"
+        )
+        page.overlay.tag_transform(element.start, lambda text: _set_attribute(text, name, value))
+
+    return apply
 
 
 def _inside(node: Node, tag: str) -> bool:
