@@ -233,6 +233,7 @@ Every feature, grouped by what you need. The [features page](docs/features.md) l
 - [karni-game](docs/game.md): guest players who keep their progress when they sign in, cloud saves, leaderboards, a soft-currency wallet, daily content and achievements, all decided on the server
 - [@karni/game](docs/game-client.md): a canvas loop, input, audio, saves on the device, an offline queue, a [simulation contract](docs/game-sim.md) with replay, [scenes](docs/game-scenes.md), a [UI kit](docs/game-ui.md), [drawing](docs/game-draw.md), [collision](docs/game-collide.md), [assets](docs/game-assets.md) and [sound](docs/game-sound.md), adapters for Poki, CrazyGames, GameDistribution and Y8, and adapters for Phaser, PixiJS and React Three Fiber
 - [The game API](docs/game-api.md): the HTTP contract, for a client or a realtime server of your own
+- Next: platformer and puzzle starters with a level format, `game.yaml` with `karni build`, live operations, distribution and multiplayer, [planned for 0.9.0](docs/roadmap/games-and-languages.md)
 
 </td>
 <td valign="top">

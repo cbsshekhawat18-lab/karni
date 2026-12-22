@@ -545,6 +545,10 @@ project made without a game kind names neither karni-game nor `@karni/game`.
 - It does not trust the device's clock, and has no offline time of its own:
   the client queues what it could not send, with its intents.
 
+More starters and a level format, `game.yaml` with `karni build` for games,
+live operations, distribution and multiplayer matches are
+[planned for 0.9.0](roadmap/games-and-languages.md).
+
 ## Codes
 
 | Code | When |

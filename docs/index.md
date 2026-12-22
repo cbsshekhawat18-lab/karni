@@ -206,7 +206,9 @@ The [benchmark report](benchmarks/tokens.md) has every figure with its range, th
     [karni-game](game.md) keeps guest players, saves, leaderboards, a wallet
     and achievements on the server, and [@karni/game](game-client.md) is the
     browser side, with adapters for game portals and engines
-    ([the game API](game-api.md)).
+    ([the game API](game-api.md)). More starters, levels, `game.yaml`, live
+    operations and multiplayer are
+    [planned for 0.9.0](roadmap/games-and-languages.md).
 
 -   **Production**
 

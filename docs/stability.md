@@ -213,8 +213,9 @@ Experimental now:
   [assets](game-assets.md), [sfx](game-sound.md)), the
   [game starters](game-starters.md) (`--genre`, `karni starters`), the
   [game kinds](apps-and-games.md) `game` and `app+game` of `karni new` and
-  the `karni-game` command. The next milestones extend the game side, and no
-  real project uses it yet.
+  the `karni-game` command. The next milestones extend the game side
+  ([planned for 0.9.0](roadmap/games-and-languages.md)), and no real project
+  uses it yet.
 - [The built-in recipes](recipes/index.md): `shop`, `booking`, `crm`, `lms`,
   `marketplace`, `data-portal` and `donation` (their specs, files and names), the
   `urls` key of `recipe.toml`, `karni new
