@@ -2732,6 +2732,21 @@ CODES: Final[tuple[ErrorCode, ...]] = (
         "failed: the same page fails `karni test` with the restored rows, so fix it there; "
         "`--keep` keeps the scratch database to look at it.",
     ),
+    _e(
+        "E522",
+        "The test email was not delivered",
+        "exception",
+        "karni.mailcheck.send_test; karni.mailcheck.probe (karni mail test)",
+        "karni mail test sends one message through the project's mail settings, the way "
+        "password resets and form notifications go out. It fails when the mail server refuses "
+        "the connection, the sign-in or the sender, does not answer, or when EMAIL_BACKEND is "
+        "one that delivers nothing (console, locmem, dummy, file).",
+        "Read the reason after E522. Set EMAIL_URL to the provider's SMTP address "
+        "(smtp+tls://user:password@smtp.example.com:587, smtps:// for port 465) and "
+        "DEFAULT_FROM_EMAIL to an address the provider lets the account send from, then run "
+        "karni mail test you@example.com again with the same environment as the server "
+        "(DJANGO_ENV=prod and .env.prod).",
+    ),
     # W521 one version line (karni.versions)
     _e(
         "W521",

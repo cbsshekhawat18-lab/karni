@@ -48,6 +48,12 @@ KARNI_SITE_FORM_SCRIPT = "boolean"
 KARNI_SITE_FORM_SENT_PARAM = "string"
 KARNI_SITE_FORM_PAGE_TEMPLATE = "string"
 KARNI_SITE_NOTIFY_FROM = "string"
+KARNI_SITE_FORM_PRIVACY = "boolean"
+KARNI_SITE_PRIVACY_URL = ["string", "null"]
+KARNI_SITE_CAPTCHA = "string"
+KARNI_SITE_CAPTCHA_SITE_KEY = "string"
+KARNI_SITE_CAPTCHA_SECRET = "string"
+KARNI_SITE_CAPTCHA_TIMEOUT = "integer"
 KARNI_SITE_URL = ["string", "null"]
 KARNI_SITE_ALLOW_INDEXING = ["boolean", "null"]
 KARNI_SITE_DESCRIPTION_LENGTH = "integer"
@@ -74,6 +80,8 @@ KARNI_SITE_SITEMAP_EXCLUDE = "array"
 KARNI_SITE_SITEMAPS = "string"
 KARNI_SITE_TECHNICAL_ROUTES = "array"
 KARNI_SITE_TITLE_FORMAT = "string"
+KARNI_SITE_LAUNCH_PLACEHOLDERS = "object"
+KARNI_SITE_LAUNCH_SETTINGS = "array"
 
 [[asks]]
 question = "Does an editor role edit only the site's content (empty: no such role)?"

@@ -65,3 +65,16 @@ answered 500 on every admin change form. Register the language's LANG_INFO \
 entry or take the code out of LANGUAGES."""
 mechanical = false
 migration = "migrations/0.8.md#new-checks-that-can-stop-a-project"
+
+[[change]]
+id = "site-forms-deliver"
+kind = "behaviour"
+symbol = "{% karni_form %}, karni.SITE050"
+summary = """\
+Every {% karni_form %} ends with a privacy line linked to the site's privacy \
+page when the site has one. A template that writes its own note under the tag \
+shows two: write privacy="off" on the tag or remove the note (karni check \
+names each, SITE054). karni check --deploy fails (karni.SITE050) when the \
+forms email staff and EMAIL_URL is not set."""
+mechanical = false
+migration = "migrations/0.8.md#forms-show-a-privacy-line-and-need-a-mail-server"

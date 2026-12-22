@@ -111,10 +111,11 @@ def _calls() -> list[tuple[str, int, str | None]]:
         tree = ast.parse(path.read_text(encoding="utf-8"))
         for node in ast.walk(tree):
             name = getattr(getattr(node, "func", None), "id", "")
-            # karni build's Stop("C27x", ...) is its CliError: the code comes first
-            if isinstance(node, ast.Call) and name in ("CliError", "Stop"):
+            # karni build's Stop("C27x", ...) is its CliError, and karni launch's
+            # Missing("C89x", ...) a finding: the code comes first
+            if isinstance(node, ast.Call) and name in ("CliError", "Stop", "Missing"):
                 code = next((kw.value for kw in node.keywords if kw.arg == "code"), None)
-                if name == "Stop" and node.args:
+                if name in ("Stop", "Missing") and node.args:
                     code = node.args[0]
                 literal = (
                     code.value

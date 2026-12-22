@@ -408,6 +408,24 @@ def test_the_tag_keeps_a_controls_own_attributes() -> None:
     assert form.as_record()["fields"][0]["attrs"] == {"rows": "6", "cols": "30"}
 
 
+def test_the_tag_keeps_the_designs_sent_message() -> None:
+    attribute, status, silent = forms_in(
+        '<form data-success="Thanks, we reply within a day."><input name="email" type="email">'
+        '<button>Send</button><p class="note" role="status" hidden>Sent!</p></form>'
+        '<form><input name="email" type="email"><button>Join</button>'
+        '<div class="status" role="status" hidden>Thank you! See you on the day.</div></form>'
+        '<form><input name="email" type="email"><button>Go</button>'
+        '<div class="status" role="status"></div></form>'
+    )
+    fields = {"email": "email"}
+    assert 'success="Thanks, we reply within a day."' in suggest_tag("signup", attribute, fields)
+    tag = suggest_tag("signup", status, fields)
+    assert _one_tag(tag) and 'success="Thank you! See you on the day."' in tag
+    assert status.as_record()["success"] == "Thank you! See you on the day."
+    assert "success=" not in suggest_tag("signup", silent, fields)
+    assert "success" not in silent.as_record()
+
+
 def _one_tag(text: str) -> bool:
     """Whether Django reads ``text`` as exactly one block tag (no tag inside an argument)."""
     from django.template.base import Lexer, TokenType

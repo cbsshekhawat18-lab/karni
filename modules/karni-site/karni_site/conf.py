@@ -245,6 +245,25 @@ DEFAULTS |= {
     "KARNI_SITE_FORM_PAGE_TEMPLATE": "karni_site/forms/page.html",
     # The sender of karni_site.notify emails. Empty: Django's DEFAULT_FROM_EMAIL.
     "KARNI_SITE_NOTIFY_FROM": env("KARNI_SITE_NOTIFY_FROM", default=""),
+    # Whether every {% karni_form %} ends with the privacy line ("By sending this form, you
+    # agree to our privacy policy."), linked to KARNI_SITE_PRIVACY_URL. False: no form has it.
+    # A tag's privacy="off" leaves it out of that form, privacy="..." changes its text.
+    "KARNI_SITE_FORM_PRIVACY": env.bool("KARNI_SITE_FORM_PRIVACY", default=True),
+    # The privacy page the line links to: a path ("/privacy/") or a URL name
+    # ("website:privacy"). None: the first URL named privacy, privacy_policy or
+    # privacy-policy in any namespace. With no page found, no form shows the line.
+    "KARNI_SITE_PRIVACY_URL": env("KARNI_SITE_PRIVACY_URL", default=None),
+    # A captcha on every {% karni_form %}: "turnstile" (Cloudflare Turnstile), "hcaptcha", a
+    # dotted path to a karni_site.captcha.Provider, or "" (none). Its keys come from the
+    # environment only, never from the repository.
+    "KARNI_SITE_CAPTCHA": env("KARNI_SITE_CAPTCHA", default=""),
+    # The captcha's public site key, from the provider's dashboard.
+    "KARNI_SITE_CAPTCHA_SITE_KEY": env("KARNI_SITE_CAPTCHA_SITE_KEY", default=""),
+    # The captcha's secret key, which the form view sends to the provider to check an answer.
+    "KARNI_SITE_CAPTCHA_SECRET": env("KARNI_SITE_CAPTCHA_SECRET", default=""),
+    # Seconds the form view waits for the provider's answer. A provider that does not answer
+    # in time fails the submission ("failed"), and the visitor may send it again.
+    "KARNI_SITE_CAPTCHA_TIMEOUT": 10,
 }
 
 
@@ -327,4 +346,32 @@ DEFAULTS |= {
         "django.server",
         "karni.queries",
     ],
+}
+
+
+# Launch: manage.py karni_site_launch, which `karni launch --domain` runs before it opens the
+# site to search engines.
+DEFAULTS |= {
+    # Text no launched page may show: a name for each regular expression, matched against the
+    # words of every page the site serves: its text, the alt, title and aria-label texts and
+    # the mailto addresses, never a field's placeholder hint. Write (?i) at the start of one
+    # that ignores case.
+    # A project's own dict replaces this one: start from karni_site.launch.PLACEHOLDERS to keep
+    # these and add or remove entries.
+    "KARNI_SITE_LAUNCH_PLACEHOLDERS": {
+        "sample text": r"(?i)\blorem ipsum\b",
+        "a note to finish it": r"\b(?:TODO|TBD|FIXME)\b",
+        "a run of X": r"\bXXX+\b",
+        "a bracketed blank": r"(?i)\[(?:your|insert|add|enter)\b[^\]]{0,40}\]",
+        "an unfilled template variable": r"\{\{[^}]{0,60}\}\}",
+        "an example address": r"(?i)\b[\w.+-]+@example\.(?:com|org|net)\b",
+        "details given on request": (
+            r"(?i)\b(?:email|e-mail|write to|contact|call|ask)\b(?:[^.?!]|[.](?=\w)){0,80}?"
+            r"\bfor (?:our|the|its) [\w -]{0,40}?details\b"
+        ),
+    },
+    # Settings that must hold a value before launch, the project's own included: the payment
+    # details a donate page shows, a phone number, a form's recipients. ["PAYMENT_ACCOUNT_ID"].
+    # The recipients setting of every notify_recipients() call is checked without being listed.
+    "KARNI_SITE_LAUNCH_SETTINGS": [],
 }

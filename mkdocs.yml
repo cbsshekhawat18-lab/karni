@@ -74,6 +74,7 @@ nav:
       - Adding an entity end to end: adding-an-entity.md
       - Deploying to a server: deploy.md
       - Memory per site: memory.md
+      - Launching a public site: site-launch.md
       - The shop demo on Render: demo.md
   - FAQ: faq.md
   - Compare:

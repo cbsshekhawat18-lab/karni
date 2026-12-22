@@ -539,6 +539,9 @@ class GiftForm(SiteForm):
         """Save the gift through the viewset, then open its checkout (:meth:`checkout`)."""
         if not self.online():
             return Outcome(403, "refused")
+        refused = self.check_captcha(request)  # before any row exists, as a plain form does
+        if refused is not None:
+            return refused
         early = self.precheck(request)
         if early is not None:
             return early

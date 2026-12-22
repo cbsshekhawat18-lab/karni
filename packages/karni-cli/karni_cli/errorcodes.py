@@ -1772,6 +1772,96 @@ CODES: Final[tuple[CliCode, ...]] = (
         "AGENTS.md, and delete the files the warning names once your tool reads AGENTS.md "
         "(docs/migrations/0.5.md).",
     ),
+    # C890-C899 site launch (karni launch)
+    _c(
+        "C890",
+        "Something is missing before launch",
+        "karni launch (karni_cli.launch)",
+        "karni launch runs the site launch checklist (docs/site-launch.md) and changes the "
+        "environment file only when every check passes. Each line above the summary names one"
+        " thing missing, with its own code.",
+        "Fix each line, then run karni launch again. `karni launch --dry-run` lists them "
+        "without changing anything.",
+    ),
+    _c(
+        "C891",
+        "The environment file is missing or not production's",
+        "karni launch (karni_cli.launch)",
+        "karni launch writes the launch's settings in the environment file the server reads: "
+        ".env.prod (karni make deploy compose), else .env (karni make deploy systemd-nginx "
+        "links it to the server's file). It also needs DJANGO_ENV=prod in it, a file the "
+        "user who runs it may read and write, and --domain written as a domain.",
+        "Run it in the project on the server, as the user who owns the file, or name the "
+        "file with --env-file. Set DJANGO_ENV=prod in the file. Write --domain example.org, "
+        "without https:// or a path.",
+    ),
+    _c(
+        "C892",
+        "The hosts settings or DNS leave the domain out",
+        "karni launch (karni_cli.launch)",
+        "The site answers only the hosts ALLOWED_HOSTS names, accepts a form only from an "
+        "origin CSRF_TRUSTED_ORIGINS names, and is reached only when the domain and its www "
+        "name resolve.",
+        "Add the domain to ALLOWED_HOSTS and https://<domain> to CSRF_TRUSTED_ORIGINS in the "
+        "environment file. Add a DNS record for each name the message gives (an A or AAAA "
+        "record, or a CNAME for the www name).",
+    ),
+    _c(
+        "C893",
+        "The certificate of the domain or its www name is not valid",
+        "karni launch (karni_cli.launch)",
+        "Browsers refuse a site whose certificate does not verify or does not name the host, "
+        "and HSTS makes that refusal last for its whole max-age. karni launch asks for a "
+        "certificate for the domain and for its www name that verifies and has 14 days or "
+        "more left.",
+        "Let the web server get a certificate for both names (Caddy does it for each name in "
+        "its site address, nginx through the certificate you give it), then run karni launch "
+        "again.",
+    ),
+    _c(
+        "C894",
+        "The live robots.txt or sitemap.xml does not answer",
+        "karni launch (karni_cli.launch)",
+        "Search engines read https://<domain>/robots.txt and the sitemap first. A server that"
+        " does not answer them, or answers another status than 200, leaves the site unread.",
+        "Open both addresses in a browser. Check that the web server passes them to Django "
+        "(karni make deploy writes it so) and that the site is running.",
+    ),
+    _c(
+        "C895",
+        "A setting or a web server file overrides what karni launch writes",
+        "karni launch (karni_cli.launch)",
+        "karni launch writes KARNI_SITE_ALLOW_INDEXING, SECURE_HSTS_SECONDS and "
+        "KARNI_SITE_URL in the environment file. A line in config/settings.py that sets one "
+        "of them wins over the file, and a web server file that adds X-Robots-Tag: noindex or"
+        " its own Strict-Transport-Security header keeps sending it whatever the settings "
+        "say.",
+        "Remove the line the message names. The site sends the X-Robots-Tag header itself "
+        "while indexing is off, and the HSTS header from SECURE_HSTS_SECONDS.",
+    ),
+    _c(
+        "C896",
+        "No launch to undo",
+        "karni launch (karni_cli.launch)",
+        "karni launch --undo puts back the values the last launch changed, from "
+        ".karni/local/launch.json, or from <file>.karni-launch.json beside an environment "
+        "file outside the project. A launch that changed the environment file writes it, and "
+        "the undo removes it.",
+        "Nothing to do when no launch ran here. A launch that named --env-file needs the same "
+        "--env-file to undo it. Otherwise edit the environment file by hand: "
+        "KARNI_SITE_ALLOW_INDEXING, SECURE_HSTS_SECONDS and KARNI_SITE_URL.",
+    ),
+    _c(
+        "C897",
+        "The deploy checks or the site's own checks fail with the launch's values",
+        "karni launch (karni_cli.launch)",
+        "karni launch runs `karni check --deploy` and `manage.py karni_site_launch` with the "
+        "environment file and the values it would write. A failing deploy check would stop "
+        "the server from starting, and a site command that does not run cannot say what the "
+        "site lacks.",
+        "Run `karni check --deploy` with the production environment and fix what it lists. "
+        "When karni_site_launch is not found, upgrade karni-site to 0.8.0 or later.",
+    ),
 )
 
 

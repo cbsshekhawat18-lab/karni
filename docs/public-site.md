@@ -1178,6 +1178,78 @@ admin page with a full address (`{{ admin_url }}`): on `KARNI_SITE_URL` when
 it is set, else on the host the visitor's request came to, which the queued
 task carries.
 
+### Forms that deliver (experimental)
+
+The captcha, the privacy line, `karni mail test` and the form email deploy
+check are new in 0.8.0, and their settings and texts may still change in a
+minor release ([stability](stability.md#experimental-names)).
+
+**The email reaches someone.** `karni check --deploy` fails with
+`karni.SITE050` when the project calls `notify_recipients` (every form made
+with `--notify`) and production has no mail server: `EMAIL_URL` unset, so
+Django sends to SMTP at `localhost:25`, which a web server rarely runs, and
+every notification is lost. A backend that delivers nothing (the console) is
+`karni.W520`. Then send a real message through the same settings:
+
+```bash
+DJANGO_ENV=prod karni mail test you@example.com
+# sent to you@example.com through smtp.example.com:587 (TLS), from Example <noreply@example.com>.
+karni mail test --probe          # only connect to the server, send nothing
+```
+
+A refused connection, sign-in or sender is one `E522` line with the server's
+reason, and the command exits 1.
+
+**A privacy line under each form.** Every form ends with *By sending this
+form, you agree to our privacy policy.*, the last words linked to the site's
+privacy page: `KARNI_SITE_PRIVACY_URL` (a path or a URL name), else the first
+URL named `privacy`, `privacy_policy` or `privacy-policy`. A site without
+such a page shows no line, and `karni check` says so (`SITE054`, printed).
+The words in braces are the link:
+
+```django
+{% karni_form "newsletter" privacy="We only use your address for the newsletter. {Read how}." %}
+{% karni_form "contact" privacy="off" %}  {# the design has its own note #}
+```
+
+`KARNI_SITE_FORM_MESSAGES = {"privacy": "..."}` changes it for every form,
+`KARNI_SITE_FORM_PRIVACY = False` removes it, and `privacy_class=` (or the
+`privacy` key of `KARNI_SITE_FORM_CLASSES`) styles it. With `editable=` it is
+the block `<key>.privacy`, link included. `karni check` names a template that
+writes its own privacy note right after a tag, which would show two.
+
+**The sent message.** `success="..."` sets each form's own message (and
+`editable=` makes it a block). When the design's form says what happens once
+it is sent, in a `data-success` attribute or in the text of its status
+element (`role="status"`), `karni make form` puts it in the printed tag as
+`success=`.
+
+**A captcha.** Off by default. Set the provider and its two keys in the
+environment, never in the repository:
+
+```bash
+# .env.prod
+KARNI_SITE_CAPTCHA=turnstile          # or hcaptcha
+KARNI_SITE_CAPTCHA_SITE_KEY=...       # from the provider's dashboard
+KARNI_SITE_CAPTCHA_SECRET=...
+```
+
+Every `{% karni_form %}` then shows the provider's widget above its button,
+and its script loads once per page. Only a page with a form gets the
+provider's sources in its Content-Security-Policy (`script-src` and
+`frame-src` for Turnstile, `script-src`, `style-src`, `connect-src` and
+`frame-src` for hCaptcha). Every other page keeps the policy as it was. The
+form view asks the provider about each answer before the viewset saves
+anything: a missing or refused answer shows the `unconfirmed` text (400), and
+a provider that does not answer in `KARNI_SITE_CAPTCHA_TIMEOUT` seconds shows
+`failed`, saves nothing and logs `SITE053`. `karni check` fails on a
+provider it does not know or a missing key (`SITE051`), and `karni check
+--deploy` on the providers' published test keys (`SITE052`), which let every
+script through. The captcha guards the page's form. The model's API route
+keeps the honeypot and the rate limit, as before. Another service is a
+`karni_site.captcha.Provider` named by its dotted path in
+`KARNI_SITE_CAPTCHA`, and `SiteForm.confirm()` decides per form.
+
 ### The API stays the same
 
 The form is an ordinary resource: `/api/contacts/` takes the same create, as

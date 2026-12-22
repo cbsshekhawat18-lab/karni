@@ -135,7 +135,9 @@ def test_preview_shows_the_unsaved_text_on_the_page_and_saves_nothing(
     assert shown["X-Robots-Tag"] == "noindex" and "no-store" in shown["Cache-Control"]
     title.refresh_from_db()
     assert title.html == before
-    assert "Words not saved yet" not in Client().get(reverse("website:bank_details")).content.decode()
+    assert (
+        "Words not saved yet" not in Client().get(reverse("website:bank_details")).content.decode()
+    )
 
 
 def test_preview_cleans_the_text_as_a_save_would(page: dict[str, Block], editor: Any) -> None:

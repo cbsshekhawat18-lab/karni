@@ -621,6 +621,35 @@ apply codemods and list the manual steps. This file is the human summary.
   policy refuses it. `--keep-handlers` keeps such a handler as it was. See
   [inline event handlers](docs/public-site.md#inline-event-handlers).
 
+- **New (experimental): forms that deliver.** `karni check --deploy` fails with
+  `karni.SITE050` when the project's forms email staff (`notify_recipients`, every
+  `karni make form --notify`) and production has no mail server: `EMAIL_URL` unset, so
+  every notification went to SMTP at localhost and was lost without a word.
+  `karni mail test <address>` (`manage.py karni_mail_test`) sends one message through
+  `EMAIL_URL` and prints where it went or the server's reason (`E522`), and `--probe`
+  only connects. `KARNI_SITE_CAPTCHA` (`turnstile` or `hcaptcha`, keys from the
+  environment) puts a captcha on every `{% karni_form %}`: only a page with a form gets
+  the provider's sources in its Content-Security-Policy, and the form view checks each
+  answer before anything is saved (`SITE051` to `SITE053`, the providers' test keys fail
+  the deploy check). Every form ends with a privacy line linked to the site's privacy
+  page, which `privacy="off"` on a tag or `KARNI_SITE_FORM_PRIVACY = False` removes
+  (`SITE054`). `karni make form` takes the design's sent message (`data-success`, or the
+  text of its status element) into the printed tag's `success=`.
+- **Changed: a form shows a privacy line when the site has a privacy page.** A site that
+  wrote its own note under a `{% karni_form %}` shows two until it removes its note or
+  writes `privacy="off"` on the tag: `karni check` names each such template (`SITE054`).
+- **New (experimental): `karni launch --domain example.org`.** It runs the site launch
+  checklist ([docs/site-launch.md](docs/site-launch.md)) as checks: the environment file,
+  `ALLOWED_HOSTS` and `CSRF_TRUSTED_ORIGINS`, DNS and the certificate of the domain and
+  its www name, the live robots.txt and sitemap, settings or web server lines that would
+  override the launch, `karni check --deploy`, and `manage.py karni_site_launch` (form
+  email, robots.txt and the sitemap as launched, placeholder text the pages still show,
+  empty site details and the settings `KARNI_SITE_LAUNCH_SETTINGS` names). With nothing
+  missing it writes `KARNI_SITE_ALLOW_INDEXING=True`, `SECURE_HSTS_SECONDS=31536000` and
+  `KARNI_SITE_URL` in the environment file, and `--undo` puts the previous values back.
+  `--dry-run` lists what is missing and changes nothing (`C890` to `C897`, `SITE055` to
+  `SITE058`). It never restarts or deploys anything.
+
 ## 0.7.0 (2026-11-26)
 
 - **Changed (experimental): `karni new --kind game` makes a game first.** Karni makes web

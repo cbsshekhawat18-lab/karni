@@ -452,6 +452,16 @@ Experimental now:
   `--venv/--no-venv`, `--python`, `KARNI_NEW_VENV`, the Dockerfile's
   `PYTHON_VERSION` and `karni_cli.venv`. New in 0.8.0, and no project has
   used it yet.
+- [Forms that deliver](public-site.md#forms-that-deliver-experimental): the
+  form captcha (`KARNI_SITE_CAPTCHA` and its keys, `karni_site.captcha`,
+  `SiteForm.confirm()`), the privacy line (`KARNI_SITE_FORM_PRIVACY`,
+  `KARNI_SITE_PRIVACY_URL`, the tag's `privacy=`), `karni mail test` and
+  `karni.mailcheck`, and the deploy check `karni.SITE050`. New in 0.8.0, no
+  site uses them yet.
+- [Site launch](site-launch.md#launching-a-public-site-experimental):
+  `karni launch` (`--dry-run`, `--undo`, `karni_cli.launch`), `manage.py
+  karni_site_launch`, `karni_site.launch`, `KARNI_SITE_LAUNCH_PLACEHOLDERS` and
+  `KARNI_SITE_LAUNCH_SETTINGS`. New in 0.8.0, no site has launched with it yet.
 
 Stable since 0.8.0. These were experimental and are now used for real, so the
 promise above covers them:

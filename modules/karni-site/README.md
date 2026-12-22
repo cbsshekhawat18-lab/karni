@@ -714,11 +714,12 @@ under the enforced Content-Security-Policy as it is.
 | `rows="name,email\|phone,company"` | fields that share a row element |
 | `labels`, `placeholders`, `widgets` | `"field: text \| field: text"`. Widgets: input, textarea, select, radios, checkboxes |
 | `attrs="message: rows=4 \| guests: min=1 max=8"` | attributes of a field's control, as the design sets them: `rows`, `cols`, `min`, `max`, `step`, `pattern`, `size`, `inputmode`, `autocomplete` (single quotes around a value with spaces). The form's own `name`, `type`, `value`, `required` and `class` cannot be replaced (`SITE021`) |
-| `button`, `success`, `invalid`, `throttled`, `refused`, `failed`, `choose` | the texts |
+| `button`, `success`, `invalid`, `throttled`, `refused`, `failed`, `choose`, `unconfirmed` | the texts (`unconfirmed`: the captcha's answer was missing or refused) |
+| `privacy="... {privacy policy}."` | the privacy line under the button, the words in braces linked to the privacy page. `privacy="off"` leaves it out of this form |
 | `next="/thanks/"` | where a sent form goes (default: back to this page) |
 | `id` | the form's id (default `karni-form-<name>`) |
 | `classes="bootstrap"` | a preset of class names (`KARNI_SITE_FORM_PRESETS`) |
-| `<part>_class` | the class of one part: `form`, `row`, `column`, `field`, `label`, `input`, `select`, `check`, `check_input`, `check_label`, `invalid`, `error`, `help`, `message`, `success`, `failure`, `button`, `actions` (an element around the button, none by default), `required` |
+| `<part>_class` | the class of one part: `form`, `row`, `column`, `field`, `label`, `input`, `select`, `check`, `check_input`, `check_label`, `invalid`, `error`, `help`, `message`, `success`, `failure`, `button`, `actions` (an element around the button, none by default), `required`, `privacy`, `captcha` |
 | `row_classes="message: field full \| day: field full"` | the whole class of one field's element, as the design gives it: `field_class` and `column_class` are not added to it |
 | `before`, `before_button`, `after` | markup the design has inside its form besides the fields, such as a consent note: above the fields, above the button, below the button. A string written in the template is HTML as it is (attributes in single quotes), a variable is escaped |
 | `template` | another template for the whole form |
@@ -819,6 +820,18 @@ request. If the page raises while it renders (a database that is down, a tag
 that fails), the next template in the list is tried. The last is this
 module's plain `karni_site/500.html` (or `404.html`), which needs nothing.
 
+### `manage.py karni_site_launch`: what the site lacks before launch
+
+`karni launch --domain example.org` opens the site to search engines once
+nothing is missing ([docs/site-launch.md](../../docs/site-launch.md)). Its
+checks that need the project run here, with indexing allowed and
+`KARNI_SITE_URL` at the domain: the form email (`SITE055`), robots.txt and the
+sitemap as the launched site serves them (`SITE056`), placeholder text the
+pages still show (`SITE057`, `KARNI_SITE_LAUNCH_PLACEHOLDERS`), and the site's
+name and email and the settings `KARNI_SITE_LAUNCH_SETTINGS` names
+(`SITE058`). It changes nothing, and `--json` prints the findings for
+`karni launch`.
+
 ## Settings
 
 Every setting arrives through the module's settings fragment
@@ -826,8 +839,10 @@ Every setting arrives through the module's settings fragment
 The ones that differ between deployments of a project are read from the
 environment too, the way Karni's own are: `KARNI_SITE_URL`,
 `KARNI_SITE_ALLOW_INDEXING`, `KARNI_SITE_QUEUE_RENDITIONS`,
-`KARNI_SITE_SEED_ON_RENDER`, `KARNI_SITE_ROBOTS_TAG` and
-`KARNI_SITE_NOTIFY_FROM`, set in `.env` or `.env.prod` (the production
+`KARNI_SITE_SEED_ON_RENDER`, `KARNI_SITE_ROBOTS_TAG`,
+`KARNI_SITE_NOTIFY_FROM`, `KARNI_SITE_FORM_PRIVACY`, `KARNI_SITE_PRIVACY_URL`
+and the captcha's `KARNI_SITE_CAPTCHA`, `KARNI_SITE_CAPTCHA_SITE_KEY` and
+`KARNI_SITE_CAPTCHA_SECRET`, set in `.env` or `.env.prod` (the production
 examples `karni make deploy` writes list them). Leave a variable unset for
 its default: an empty one is a value. settings.py wins over the
 environment.
@@ -862,12 +877,17 @@ environment.
 | `KARNI_SITE_FORM_TEMPLATE` | `"karni_site/forms/form.html"` | The form's template. Each field renders `karni_site/forms/field.html`, or `karni_site/forms/<form>/<field>.html` or `karni_site/forms/<form>/field.html` when one exists. |
 | `KARNI_SITE_FORM_CLASSES` | `{}` | Class names merged over the plain defaults (`karni-form`, `karni-field`, ...). |
 | `KARNI_SITE_FORM_PRESETS` | `{}` | Named class sets for `classes="..."`, merged over the shipped `bootstrap`. |
-| `KARNI_SITE_FORM_MESSAGES` | `{}` | The texts, merged over the defaults: success, invalid, throttled, refused, failed, choose, button. |
+| `KARNI_SITE_FORM_MESSAGES` | `{}` | The texts, merged over the defaults: success, invalid, throttled, refused, failed, choose, button, unconfirmed, privacy. |
 | `KARNI_SITE_FORM_REQUIRED_MARK` | `"*"` | The text after a required field's label. |
 | `KARNI_SITE_FORM_SCRIPT` | `True` | Whether the tag loads `karni_site/forms.js`. `False` keeps the form working without it. |
 | `KARNI_SITE_FORM_SENT_PARAM` | `"sent"` | The query parameter a page gets after a form was sent. |
 | `KARNI_SITE_FORM_PAGE_TEMPLATE` | `"karni_site/forms/page.html"` | The page that shows a refused form when its own page cannot be rendered again. |
 | `KARNI_SITE_NOTIFY_FROM` | `""` | The sender of `notify_recipients` emails. Empty: `DEFAULT_FROM_EMAIL`. |
+| `KARNI_SITE_FORM_PRIVACY` | `True` | Whether every form ends with the privacy line. A tag's `privacy="off"` leaves it out of one form. |
+| `KARNI_SITE_PRIVACY_URL` | `None` | The privacy page the line links to, a path or a URL name. `None`: the URL named `privacy`, `privacy_policy` or `privacy-policy`. No page: no line (`SITE054`). |
+| `KARNI_SITE_CAPTCHA` | `""` | `"turnstile"`, `"hcaptcha"` or a dotted path to a `karni_site.captcha.Provider`: a captcha on every form, checked before anything is saved (`SITE051` to `SITE053`). |
+| `KARNI_SITE_CAPTCHA_SITE_KEY`, `KARNI_SITE_CAPTCHA_SECRET` | `""` | The captcha's keys, from the environment only. The providers' test keys fail `karni check --deploy` (`SITE052`). |
+| `KARNI_SITE_CAPTCHA_TIMEOUT` | `10` | Seconds the form view waits for the captcha's provider. |
 | `KARNI_SITE_URL` | `None` | The site's address, `"https://www.example.com"`, for canonical links, share tags, the sitemap and robots.txt. `None`: the address each request came to. |
 | `KARNI_SITE_ALLOW_INDEXING` | `None` | Whether search engines may index the site. `None`: only where `DJANGO_ENV` is `prod`. |
 | `KARNI_SITE_ROBOTS_DISALLOW` | `[]` | Paths robots.txt asks crawlers to stay out of while indexing is allowed. |
@@ -892,6 +912,8 @@ environment.
 | `KARNI_SITE_SEO_PIXEL_RATIO` | `2` | An image wider than this many times its `width` is oversized. |
 | `KARNI_SITE_SEO_IGNORE` | `[]` | Regular expressions of paths `karni check --seo` never requests. |
 | `KARNI_SITE_SEO_QUIET` | `["django_structlog", "django.request", "django.server", "karni.queries"]` | The loggers `karni check --seo` holds back while it requests the pages. Their errors are counted and the first is shown. `[]` keeps every line. |
+| `KARNI_SITE_LAUNCH_PLACEHOLDERS` | sample text, TODO, a run of X, `[your ...]`, `{{ ... }}`, an address at example.com, details given on request | Text no launched page may show: a name for each regular expression. Start from `karni_site.launch.PLACEHOLDERS` to add or remove one. |
+| `KARNI_SITE_LAUNCH_SETTINGS` | `[]` | Settings that must hold a value before launch: `["PAYMENT_ACCOUNT_ID"]`. |
 
 ## Checks
 

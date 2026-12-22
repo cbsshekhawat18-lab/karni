@@ -34,12 +34,12 @@ _CREATES = re.compile(
 def _app_files(names: tuple[str, ...]) -> list[Path]:
     from django.apps import apps
 
-    from karni_site.checks import _installed_elsewhere
+    from karni_site.checks import installed_elsewhere
 
     found: list[Path] = []
     for config in apps.get_app_configs():
         root = Path(config.path)
-        if _installed_elsewhere(root):
+        if installed_elsewhere(root):
             continue
         for name in names:
             found.extend(sorted(root.glob(name)))
