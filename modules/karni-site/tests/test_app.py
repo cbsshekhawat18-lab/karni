@@ -72,6 +72,7 @@ def test_settings_fragment_is_import_light_and_read_through_get() -> None:
         # public forms
         "KARNI_SITE_FORMS",
         "KARNI_SITE_FORM_CLASS",
+        "KARNI_SITE_GIFT_CLASS",
         "KARNI_SITE_FORM_TEMPLATE",
         "KARNI_SITE_FORM_CLASSES",
         "KARNI_SITE_FORM_PRESETS",
@@ -109,6 +110,7 @@ def test_entry_points_register_codes_and_checks() -> None:
         {f"SITE00{n}" for n in range(1, 10)}
         | {f"SITE01{n}" for n in range(10)}
         | {f"SITE02{n}" for n in range(7)}
+        | {"SITE070"}  # {% karni_gift %}
     )
 
 

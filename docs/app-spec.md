@@ -1335,6 +1335,7 @@ rule](recipes/index.md#the-stub-rule)).
 | `requires` | no | core contracts and modules it needs, each with an optional version range: `["people>=1", "events>=1", "storage"]` ([what each installs](family.md#recipetoml-requires-conflicts-and-version)) |
 | `conflicts` | no | recipes and modules it cannot share a project with |
 | `routes` | no | the recipe's React pages, a `[[routes]]` table each (below) |
+| `urls` | no | a site recipe's own Django pages: each a `path(..., include(...))` line, e.g. `'path("give/", include("giving.urls"))'`, which the first build places at config/urls.py's `# karni:urls` marker |
 
 Each `[[routes]]` entry registers one page of the recipe's own files in
 `frontend/src/routes.tsx` on the first build, at the `// karni:page-imports`

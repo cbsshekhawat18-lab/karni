@@ -8,7 +8,7 @@
 </head>
 <body>
   <main>
-    {% karni_form form_name %}
+    {% if gift %}{% karni_gift form_name %}{% else %}{% karni_form form_name %}{% endif %}
   </main>
 </body>
 </html>

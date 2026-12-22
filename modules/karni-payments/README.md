@@ -79,6 +79,34 @@ then `make migrate`. Register `https://<host>/payments/webhook/stripe/` (or
   header. Payment Links have a single `callback_url`, so `cancel_url` is
   unused there.
 
+## Repeating payments, readiness and the way back (experimental)
+
+`services.create_checkout(user, amount=..., currency=..., success_url=...,
+cancel_url=..., interval="month", description="Donation: Warm meals")`:
+
+- `interval` (`day`, `week`, `month`, `year`, blank for one payment, stored on
+  `Payment.interval`) opens a subscription. Stripe gets a Checkout Session in
+  `subscription` mode with a recurring price. Each later charge (Stripe's
+  `invoice.paid` with `billing_reason: subscription_cycle`) becomes a new
+  `succeeded` Payment beside the first: the same user, currency, interval and
+  metadata, `metadata["renewal_of"]` naming the first payment, and
+  `payment_status_changed` sent as for any payment that went through. A
+  charge recorded already changes nothing. A provider without repeating
+  payments (Razorpay here) refuses an interval with `PAY010` before any row
+  exists.
+- `description` is the product's name on the provider's page (default
+  `Payment <id>`).
+- `success_url` and `cancel_url` may go back to the site's own address:
+  `KARNI_SITE_URL` and the origin of the request that opens the checkout are
+  allowed next to `KARNI_PAYMENTS_ALLOWED_REDIRECT_HOSTS`.
+
+`get_provider().ready()` says whether a payment can be taken now, without
+calling the provider: Stripe needs both keys and the `stripe` SDK
+(`karni-payments[stripe]`, which `karni build` adds for `provider: stripe` in
+karni.yaml), Razorpay its three keys and its SDK, and the test provider its
+checkout page. A page that offers to pay reads it (karni-site's
+`{% karni_gift %}` shows its coming-soon state while it is false).
+
 ## Signals (experimental)
 
 `karni_payments.events` sends Django signals any app can receive in its

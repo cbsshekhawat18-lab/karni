@@ -254,6 +254,41 @@ apply codemods and list the manual steps. This file is the human summary.
 - **Fixed: the browser tests of `@karni/game` keep their screenshots in the package's
   own cache folder** (`node_modules/.cache/shots`, or `KARNI_SHOTS`), not in a folder
   under the home directory.
+- **New (experimental): the `donation` recipe.** `karni new "<Name>" --recipe donation`
+  builds a charity's site: a gift page where a donor gives once or every month, to a
+  program or where the need is greatest, with preset amounts or their own and the
+  choice to stay anonymous. Stripe takes the payment, its signed webhook marks the gift
+  paid, and the donor gets a receipt (text and HTML) with the organization's EIN, a
+  typed setting (Settings, Giving). Each later monthly charge is a gift of its own with
+  its own receipt. Staff read the gifts in the admin inbox and the staff app. Until the
+  payment keys are set, the page says online giving is coming soon and links to the
+  other ways to give. See [the donation recipe](docs/recipes/donation.md).
+- **New (experimental): `{% karni_gift %}`, a gift planner in a design's own markup.**
+  Frequency buttons, preset amounts beside the visitor's own, the fields of a public
+  form and a live summary, each part with its class argument as `{% karni_form %}` has.
+  The form saves the row through the viewset, then sends the visitor to the payment.
+  Without a ready payment provider it renders the coming-soon state and a link to the
+  other ways to give, never a button. Errors: `SITE070`. See
+  [gift forms](docs/public-site.md#gift-forms).
+- **New (experimental): repeating payments in karni-payments.** `create_checkout(...,
+  interval="month", description=...)` opens a Stripe subscription. Each later charge is
+  a new succeeded Payment that names the first (`metadata["renewal_of"]`), announced
+  with `payment_status_changed`. Razorpay refuses an interval with `PAY010`. A
+  provider's `ready()` says whether a payment can be taken now (the keys and the SDK).
+  A checkout may return to `KARNI_SITE_URL` and the request's own origin.
+- **New (experimental): a site recipe.** `recipe.toml` takes `urls`, the Django
+  includes of the recipe's own pages, which the first build places at config/urls.py's
+  `# karni:urls` marker. A recipe of kind `site` goes with `--kind site` and
+  `--no-staff-app`.
+- **Fixed: `karni build` writes the extra a module option needs.** `payments: {provider:
+  stripe}` in karni.yaml now gives the dependency `karni-payments[stripe]`, so the
+  Stripe SDK is installed. Before, a project with the keys set failed at checkout with
+  `PAY003`.
+- **Fixed: a site project keeps karni.yaml's own roles.** A new project of kind `site`
+  replaced `KARNI_ROLES` with `staff` alone, so a role the spec declared was dropped
+  and `karni plan` never matched. It now leaves out only the sign-up roles Karni ships
+  (`user`, `customer`). Existing projects keep their line: change it by hand to keep a
+  role of your own.
 
 ## 0.7.0 (2026-11-26)
 

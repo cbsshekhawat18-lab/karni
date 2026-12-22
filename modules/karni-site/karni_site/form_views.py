@@ -16,6 +16,11 @@ honeypot, validation and change history are the API's. Then:
   sends): ``{"ok", "status", "message", "errors", "redirect"}`` with the
   viewset's status code.
 
+A gift form (``{% karni_gift %}``, :mod:`karni_site.gifts`) posts to
+``karni_site:gift`` at ``forms/<name>/gift/``: the same answers, except that
+a sent gift goes on to the payment provider's checkout page
+(``Outcome.redirect``), by a ``303`` or the JSON ``redirect``.
+
 The page is the form's ``karni-next`` field (a path on this site, which the
 tag fills with the page's own path), else the ``Referer``, else ``/``.
 Django's CSRF check applies to every POST, signed in or not.
@@ -51,7 +56,7 @@ from karni_site.forms import NEXT_FIELD, FormState, Outcome, SiteForm, UnknownFo
 from karni_site.forms import messages as form_messages
 from karni_site.forms import states as form_states
 
-__all__ = ["render_again", "submit", "success_url", "wants_json"]
+__all__ = ["answer", "gift", "render_again", "submit", "success_url", "wants_json"]
 
 logger = logging.getLogger("karni_site")
 
@@ -83,7 +88,14 @@ def _is_submit_url(path: str) -> bool:
         match = resolve(path)
     except Resolver404:
         return False
-    return match.func is submit or getattr(match.func, "__wrapped__", None) is submit
+    return _is_form_view(match.func)
+
+
+def _is_form_view(func: Any) -> bool:
+    """Whether ``func`` is one of the views a form posts to (``submit``, ``gift``)."""
+    return any(
+        func is view or getattr(func, "__wrapped__", None) is view for view in (submit, gift)
+    )
 
 
 def page_of(request: HttpRequest) -> str:
@@ -133,7 +145,7 @@ def render_again(request: HttpRequest, path: str) -> HttpResponse | None:
         match = resolve(parts.path)
     except Resolver404:
         return None
-    if match.func is submit or getattr(match.func, "__wrapped__", None) is submit:
+    if _is_form_view(match.func):
         return None
     saved = {
         name: request.__dict__.get(name, _MISSING)
@@ -171,7 +183,8 @@ def _failure_page(request: HttpRequest, form: SiteForm, outcome: Outcome) -> Htt
     page = render_again(request, page_of(request))
     if page is None:
         template = loader.get_template(str(conf.get("KARNI_SITE_FORM_PAGE_TEMPLATE")))
-        page = HttpResponse(template.render({"form_name": form.name}, request))
+        context = {"form_name": form.name, "gift": getattr(form, "is_gift", False)}
+        page = HttpResponse(template.render(context, request))
     page.status_code = _status(outcome)
     if outcome.retry_after:
         page["Retry-After"] = outcome.retry_after
@@ -185,6 +198,23 @@ def submit(request: HttpRequest, name: str) -> HttpResponse:
         form = resolve_form(name)
     except UnknownForm as exc:
         raise Http404(str(exc)) from exc
+    return answer(request, form)
+
+
+@require_POST
+def gift(request: HttpRequest, name: str) -> HttpResponse:
+    """Save the gift form ``name``, then send the visitor to the provider's checkout page."""
+    from karni_site.gifts import resolve_gift
+
+    try:
+        form = resolve_gift(name)
+    except UnknownForm as exc:
+        raise Http404(str(exc)) from exc
+    return answer(request, form)
+
+
+def answer(request: HttpRequest, form: SiteForm) -> HttpResponse:
+    """Submit ``form`` and answer: a redirect, the page again, or JSON."""
     outcome = form.submit(request)
     if wants_json(request):
         texts = form_messages()
@@ -195,12 +225,12 @@ def submit(request: HttpRequest, name: str) -> HttpResponse:
             "errors": outcome.errors,
         }
         if outcome.ok:
-            body["redirect"] = success_url(request, form)
+            body["redirect"] = outcome.redirect or success_url(request, form)
         response = JsonResponse(body, status=outcome.status if outcome.status >= 200 else 500)
         if outcome.retry_after:
             response["Retry-After"] = outcome.retry_after
         return response
     if outcome.ok:
-        return HttpResponseRedirect(success_url(request, form), status=303)
+        return HttpResponseRedirect(outcome.redirect or success_url(request, form), status=303)
     form_states(request)[form.name] = FormState(request.POST, outcome)
     return _failure_page(request, form, outcome)

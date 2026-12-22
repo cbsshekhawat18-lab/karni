@@ -4205,6 +4205,16 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 
 **Fix.** Usually nothing: the retry succeeds. If it keeps failing, the payment was created outside Karni (or in another environment sharing the webhook): check the provider ids in the message.
 
+<a id="pay010"></a>
+
+### PAY010: The payment provider cannot charge a payment again every interval
+
+*exception* · from `karni_payments.services.create_checkout (interval=...)`
+
+**Why Karni objects.** A checkout with an interval (a monthly gift, a subscription) needs a provider that opens subscriptions. This one opens one-time checkouts only, so nothing was created.
+
+**Fix.** Use a provider whose recurring is True (stripe, or test locally), open a one-time checkout (interval=''), or set recurring = True on your own PaymentProvider subclass once its create_checkout reads payment.interval.
+
 ## REPORT (`REPORT`)
 
 <a id="report001"></a>
@@ -4578,6 +4588,16 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 **Why Karni objects.** KARNI_SITE_EDITOR_GRANTS adds grants to the editor role karni-site declares. An entry whose model or action the project does not have (a typo, a model renamed or removed), or whose scope the model cannot carry ('own' without an owner field), is left out of the role so that the roles still sync after migrate, and the editor does not get it. The setting also adds nothing when KARNI_SITE_EDITOR_ROLE is None, or when KARNI_ROLES names the editor role, which replaces the module's whole role.
 
 **Fix.** Write each grant as 'app_label.model:action' (the model's label as the admin's addresses show it, /admin/website/article/ is 'website.article', an action the model has, '*' for either part) with a scope ('all', 'own', 'related:&lt;key>', 'custom:&lt;name>', 'tree:&lt;path>'). When KARNI_ROLES has the editor role, put the grants there, or take the role out of KARNI_ROLES.
+
+<a id="site070"></a>
+
+### SITE070: {% karni_gift %} names a form that cannot take a gift
+
+*exception* · from `karni_site.gifts (the tag, GiftForm.interval, GiftForm.other_ways)`
+
+**Why Karni objects.** A gift form charges the amount a visitor chooses, so its model needs an amount field a visitor fills. A frequency choice must name how often the payment repeats (once, monthly, yearly), and other_ways must lead to a page, or the coming-soon state would point nowhere. The page fails while it is written, not when a visitor pays.
+
+**Fix.** Give the model an amount (amount: money in karni.yaml, or a MoneyField), use choice values such as once and monthly for the frequency, and write other_ways as a URL name (website:other_ways) or a path. Other field names: subclass karni_site.gifts.GiftForm (amount_field, frequency_field) and name it in KARNI_SITE_GIFT_CLASS.
 
 ## STORE (`STORE`)
 

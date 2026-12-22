@@ -1,0 +1,27 @@
+name = "donation"
+title = "Donations"
+version = "1.0.0"
+# payments: Stripe Checkout (one-time and monthly), signed webhooks. preferences: Settings,
+# Giving (the organization's EIN and the receipt's wording, typed and checked).
+requires = ["payments", "preferences>=1"]
+purpose = "Gifts on a site: one-time or monthly, to a program, paid online, with receipts."
+use_when = [
+    "donations",
+    "donate",
+    "charity",
+    "nonprofit",
+    "fundraising",
+    "gift form",
+    "monthly giving",
+    "accept donations",
+]
+usually_changed = [
+    "the programs a gift can support (Programs in the admin)",
+    "the preset amounts and the design's gift planner classes ({% karni_gift %} in give.html)",
+    "the payment provider, its keys and the currency",
+    "the organization's EIN and the receipt's wording (Settings, Giving)",
+    "the donation states staff move a gift through",
+]
+# The gift page: giving/urls.py, included at config/urls.py's # karni:urls marker by the
+# first build. Put {% karni_gift %} in a page of your own design the same way.
+urls = ['path("give/", include("giving.urls"))']

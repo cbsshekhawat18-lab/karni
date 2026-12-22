@@ -10,6 +10,6 @@
 - Inline scripts stay inside `{% csp_hash %}...{% endcsp_hash %}`, another origin is `{% csp_allow %}`.
   Never add 'unsafe-inline' to KARNI_CSP for a site.
 - A public form: `karni make form <name> <field:type> ... [--notify SETTING]`, then
-  `{% karni_form "<name>" %}`. Never hand-write its view, throttle or script.
+  `{% karni_form "<name>" %}`, a gift form `{% karni_gift %}`. Never hand-write its view or script.
 - Redirects, page titles, the `editor` role: the admin. `{% karni_seo %}` in base.html. Uploads:
   `{% image obj.photo width=400 alt=... %}`. `karni check --seo` renders every page (SITE010-SITE018).

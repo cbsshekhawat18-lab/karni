@@ -449,6 +449,7 @@ same source as this table.
 | `{% get_menu %}` | `{% get_menu "header" seed="website/menus/header.html" as items %}` | A menu's items for a {% for %} loop in the design's markup: item.title, item.url, item.new_tab, item.current (this page), item.active (this page or one under it) and item.children. With seed, a menu the database does not have yet is created from the links in that template, and it follows that template afterwards: the items nobody changed in the admin take the seed's new links, and those someone changed, added or deleted stay theirs. An item with children from a model lists that model's rows, so a new row appears in the menu by itself, and with no title or address of its own it lists them in its place. karni import design --editable --map seeds a list of a model's detail pages that way. |
 | `{% ifactive %}` | `{% ifactive "website:about" %} class="active"{% else %}...{% endifactive %}` | Renders its content when one of its patterns names the current page, else the {% else %} part. A pattern is a URL name, wildcards allowed ("website:service_*"), or a path ("/about/", "/blog/*"). Put it where the design marks the current page: a class, a token inside a class, or a whole attribute. It needs the request in the context. karni check reports a name no URL has (SITE002). |
 | `{% karni_form %}` | `{% karni_form "contact" button="Send" classes="bootstrap" %}` | A public form that works with and without JavaScript: the fields a visitor fills (the writable fields of the form viewset's create serializer) with labels, limits and errors, the CSRF token and the honeypot. It posts through the viewset's own create, so the access declaration, rate limit and validation are the API's. Options such as fields, rows, labels, widgets, classes, button and editable fit it to the design. Also {% load karni_forms %}. |
+| `{% karni_gift %}` | `{% karni_gift "donation" amounts="25,50,100,250" amount="100" other_ways="website:other_ways" %}` | A gift form, a public form whose model holds an amount and a frequency: the frequency as buttons, the preset amounts as buttons beside the visitor's own amount, the other fields as {% karni_form %} renders them and a summary of the gift. Sent, the gift is saved through the viewset, then a checkout of karni-payments opens for its amount (every month for a monthly gift) and the visitor goes to the provider's page. Until a payment can be taken (no payment key or provider SDK yet) it renders the coming-soon text and a link to other_ways instead. Every {% karni_form %} option applies, with a class for each part of the planner (frequency_class, amounts_class, chosen_class, summary_class...). |
 | `{% csp_hash %}` | `<script>{% csp_hash %}...{% endcsp_hash %}</script>` | Renders its content unchanged and adds its SHA-256 hash to the script-src of this response's Content-Security-Policy, so the design's inline script runs under Karni's policy. {% csp_hash attribute %} is for an event handler attribute (onclick="..."). |
 | `{% csp_allow %}` | `{% csp_allow "style-src https://fonts.googleapis.com" "font-src https://fonts.gstatic.com" %}` | Adds sources to this response's Content-Security-Policy, one directive per argument, next to the markup that loads from that origin. It renders nothing. KARNI_CSP adds them site-wide instead. |
 | `|highlight` | `{{ value|highlight }}` | The words a field keeps between the highlight markers (==marked words==), in KARNI_SITE_HIGHLIGHT's tag and class, everything else escaped. \|highlight:"em" names another markup for one value, \|highlight:"" drops the marks, and a backslash before a marker (\==) keeps it as typed. |
@@ -870,6 +871,72 @@ JSON or multipart, for a mobile app or another site. A `201` means the row
 was created, a `400` carries `{"field": ["message"]}`, a `429` means the
 visitor sent too many. The staff app's pages and the admin read and answer
 the submissions.
+
+## Gift forms
+
+!!! warning "Experimental"
+    `{% karni_gift %}`, `karni_site.gifts` and `KARNI_SITE_GIFT_CLASS` are
+    [experimental](stability.md#experimental-names).
+
+A gift planner is a public form with an amount: how often (once or every
+month), a program to support, preset amounts and the visitor's own, their
+name and email, a wish to stay anonymous, and a summary of the gift. The model
+is an ordinary public form's (`karni make form`, or the
+[donation recipe](recipes/donation.md)) with an `amount` field, a `frequency`
+choice and a `payment` foreign key to karni-payments' Payment. The tag puts
+it in a design's own markup:
+
+```django
+{% karni_gift "donation" id="giftform" fields="frequency,program,amount,first_name,last_name,email,anonymous" rows="first_name,last_name" frequencies="once: One-time | monthly: Monthly" amounts="25,50,100,250,500" amount="100" other_ways="website:other_ways" frequency_class="frequency" chosen_class="chosen" amounts_class="gift-options" summary_class="gift-summary" summary_amount_class="summary-amount" row_class="row2" button_class="btn full" editable="give.gift" %}
+```
+
+A Django tag stays on one line, so the design's page keeps it long.
+
+- **The frequency** renders as buttons over a hidden input
+  (`data-karni-frequency`), labelled and ordered by `frequencies=` (only the
+  field's own choices, `SITE070` otherwise). `once` (or `single`, `one_time`)
+  is a single payment, `daily`, `weekly`, `monthly` and `yearly` (or `day`,
+  `week`, `month`, `year`, `annual`) repeat.
+- **The preset amounts** (`amounts=`, the chosen one `amount=`) are buttons
+  beside the visitor's own amount, a number input with the field's limits.
+- **The other fields** render as `{% karni_form %}` renders them, rows,
+  labels and classes included. `choose=` is the empty choice of the program.
+- **The summary** (program, frequency, amount) is kept up to date by
+  `karni_site/gift.js`, a static file with no inline code.
+- **Every option of `{% karni_form %}` applies**, and each part has its class
+  argument: `frequency_class`, `frequency_button_class`, `amounts_class`,
+  `amount_button_class`, `chosen_class`, `group_label_class`,
+  `summary_class`, `summary_label_class`, `summary_amount_class`,
+  `soon_class`. The texts (`button`, `success`, `frequency_label`,
+  `amounts_label`, `summary`, `supporting`, `frequency_summary`, `soon`,
+  `other_ways_label`) are arguments too, and blocks with `editable=`, the
+  preset amounts among them.
+
+The form posts to karni-site's view (`/forms/<name>/gift/`), which saves the
+row through the viewset's own `create` (access, rate limit, honeypot,
+validation and history, as for every public form), then opens the payment
+with karni-payments' `create_checkout`: the row's amount, every month for a
+monthly gift, `Donation: <program>` as the product's name, and the row named
+in the payment's metadata. The visitor goes to the provider's page (a `303`,
+or the address in the JSON answer for `forms.js`) and comes back to the page
+with `?sent=<name>`, where the tag thanks them. Coming back is not a payment:
+the provider's signed webhook moves the payment, and a listener on
+`payment_status_changed` moves the row ([the donation recipe](recipes/donation.md)
+has one).
+
+**Until a payment can be taken** (karni-payments not installed, or its
+provider not ready: no keys, or no SDK), the tag renders the coming-soon
+state in its place: the `soon` text and a link to `other_ways=` (a URL name
+or a path). It renders no button, and the view refuses a gift with 403. The
+test provider is ready while its checkout page is served (`DEBUG`).
+
+`KARNI_SITE_GIFT_CLASS` swaps the class behind the tag
+(`karni_site.gifts.GiftForm`: `online()`, `interval()`, `description()`,
+`checkout()`, and the field names `amount_field`, `frequency_field`,
+`program_field`, `payment_field`), and `karni_site/gifts/form.html`,
+`frequency.html`, `amount.html`, `summary.html` and `soon.html` in the
+project replace the markup. A form without an amount field, a frequency or a
+link the tag cannot use stops the page with `SITE070`.
 
 ## Check it
 

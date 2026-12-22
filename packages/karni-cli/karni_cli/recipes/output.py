@@ -57,6 +57,10 @@ class _RecipeOut(_Out):
     routes: list[str] = Field(
         description="The React routes the first karni build registers for its own pages."
     )
+    urls: list[str] = Field(
+        description="The Django URL includes of its own site pages, which the first karni "
+        "build places in config/urls.py."
+    )
     version: str | None = Field(description="Its recipe.toml version. null when it has none.")
     requires: list[str] = Field(
         description="The core contracts and modules it needs, with version ranges."

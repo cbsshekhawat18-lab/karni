@@ -723,6 +723,20 @@ which control fills which field, and adds `editable=` after an editable
 import. `karni make form <name> --tag` prints the tag again and writes
 nothing.
 
+### `{% karni_gift %}`: a gift planner that opens the payment (experimental)
+
+A public form with an `amount` (and a `frequency`, a program, a `payment`
+foreign key) in a design's gift planner markup: frequency buttons, preset
+amounts beside the visitor's own, the other fields as `{% karni_form %}`
+renders them, a summary kept up to date by `karni_site/gift.js`. The form
+posts to `/forms/<name>/gift/`, which saves the row through the viewset and
+sends the visitor to karni-payments' checkout, monthly for a monthly gift.
+Until the payment provider is ready (keys and SDK), it renders the
+coming-soon text and a link to `other_ways=`, never a button. Options:
+every `{% karni_form %}` option, `amounts`, `amount`, `frequencies`,
+`symbol`, `other_ways`, a `<part>_class` per part and the texts. Errors:
+`SITE070`. See [gift forms](https://cbsshekhawat18-lab.github.io/karni/public-site/#gift-forms).
+
 ### `notify_recipients`: the email a new submission sends
 
 ```python
@@ -819,6 +833,7 @@ environment.
 | `KARNI_SITE_EDITOR_GRANTS` | `{}` | Grants merged over the editor role's own: `{"website.article:*": "all"}`, written as in `KARNI_ROLES`. `karni check` names one the role cannot give (`SITE026`). |
 | `KARNI_SITE_FORMS` | `{}` | Form name to a viewset's dotted path or a model label, for a name that is not a model's. |
 | `KARNI_SITE_FORM_CLASS` | `"karni_site.forms.SiteForm"` | The class that describes, renders and submits a form. |
+| `KARNI_SITE_GIFT_CLASS` | `"karni_site.gifts.GiftForm"` | The class behind `{% karni_gift %}`: whether a payment can be taken, the interval, the product's name and the checkout. |
 | `KARNI_SITE_FORM_TEMPLATE` | `"karni_site/forms/form.html"` | The form's template. Each field renders `karni_site/forms/field.html`, or `karni_site/forms/<form>/<field>.html` or `karni_site/forms/<form>/field.html` when one exists. |
 | `KARNI_SITE_FORM_CLASSES` | `{}` | Class names merged over the plain defaults (`karni-form`, `karni-field`, ...). |
 | `KARNI_SITE_FORM_PRESETS` | `{}` | Named class sets for `classes="..."`, merged over the shipped `bootstrap`. |

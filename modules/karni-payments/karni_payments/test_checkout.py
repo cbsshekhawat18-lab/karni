@@ -13,7 +13,8 @@ request's host::
 A choice is applied the way a provider's webhook is: a signed test event is
 stored as a :class:`~karni_payments.models.WebhookEvent` and processed by
 the same state machine (``KARNI_PAYMENTS_EVENT_HANDLER``), at once, in the
-request, so no worker has to run. Then the page sends the person to the
+request, so no worker has to run. Paying a payment with an ``interval`` opens
+the subscription ``test_sub_<id>``. Then the page sends the person to the
 checkout's ``success_url`` (paid) or ``cancel_url`` (declined). The page
 answers 404 for any other provider, or while the setting is off.
 
@@ -107,6 +108,9 @@ def settle(payment: Payment, outcome: str) -> WebhookEvent:
         "status": status,
         "checkout_session_id": payment.checkout_session_id,
     }
+    if payment.interval and outcome == "pay":
+        # A repeating payment opens a subscription, as a provider's session does.
+        payload["subscription_id"] = f"test_sub_{uuid.UUID(str(payment.pk)).hex[:12]}"
     parsed = TestProvider().map_event(str(payload["id"]), event_type, payload)
     with transaction.atomic():
         event = WebhookEvent.objects.create(

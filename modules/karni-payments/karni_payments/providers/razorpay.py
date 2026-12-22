@@ -43,6 +43,7 @@ from karni_payments.providers.base import (
     ParsedEventStatus,
     PaymentProvider,
     WebhookVerificationError,
+    installed,
     to_minor_units,
 )
 
@@ -78,6 +79,14 @@ class RazorpayProvider(PaymentProvider):
         "refund.processed": ParsedEventStatus.REFUND_SUCCEEDED,
         "refund.failed": ParsedEventStatus.REFUND_FAILED,
     }
+
+    def ready(self) -> bool:
+        """Whether the key id, the key secret and the webhook secret are all set and the
+        razorpay SDK is installed (``karni-payments[razorpay]``)."""
+        return installed("razorpay") and all(
+            conf.get(name)
+            for name in ("RAZORPAY_KEY_ID", "RAZORPAY_KEY_SECRET", "RAZORPAY_WEBHOOK_SECRET")
+        )
 
     def _client(self) -> Any:
         key_id = str(conf.get("RAZORPAY_KEY_ID"))

@@ -1,4 +1,5 @@
-"""The error codes of karni-site's public forms (SITE020 to SITE023), part of ``CODES``."""
+"""The error codes of karni-site's public forms (SITE020 to SITE023, and SITE070 for gift forms),
+part of ``CODES``."""
 
 from __future__ import annotations
 
@@ -77,6 +78,25 @@ FORM_CODES: Final[tuple[ErrorCode, ...]] = (
             'Pass setting= or to=. For a setting, add NAME = env.list("NAME", default=[]) to '
             "config/settings.py and NAME=team@example.com to .env (karni make form --notify "
             "NAME writes both)."
+        ),
+    ),
+    ErrorCode(
+        code="SITE070",
+        title="{% karni_gift %} names a form that cannot take a gift",
+        kind="exception",
+        source=f"{_SOURCE}.gifts (the tag, GiftForm.interval, GiftForm.other_ways)",
+        why=(
+            "A gift form charges the amount a visitor chooses, so its model needs an amount field "
+            "a visitor fills. A frequency choice must name how often the payment repeats (once, "
+            "monthly, yearly), and other_ways must lead to a page, or the coming-soon state "
+            "would point nowhere. The page fails while it is written, not when a visitor pays."
+        ),
+        fix=(
+            "Give the model an amount (amount: money in karni.yaml, or a MoneyField), use choice "
+            "values such as once and monthly for the frequency, and write other_ways as a URL "
+            "name (website:other_ways) or a path. Other field names: subclass "
+            "karni_site.gifts.GiftForm (amount_field, frequency_field) and name it in "
+            "KARNI_SITE_GIFT_CLASS."
         ),
     ),
 )

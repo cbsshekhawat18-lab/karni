@@ -1,0 +1,20 @@
+Dear {{ donor.first_name }},
+
+{% if gift.renewal %}Your monthly gift went through today. Thank you for giving
+every month.{% else %}Thank you for your gift.{% endif %} This email is your receipt.
+
+Receipt: {{ gift.number }}
+Amount: {{ gift.amount }}
+Date: {{ gift.date }}
+Supporting: {{ gift.program }}
+Frequency: {{ gift.frequency }}
+{% if organization.name %}
+{{ organization.name }}{% if organization.tax_number %}
+{{ organization.tax_label }}: {{ organization.tax_number }}{% endif %}
+{% endif %}{% if receipt_note %}
+{{ receipt_note }}
+{% endif %}{% if gift.monthly and not gift.renewal %}
+Your gift repeats every month. Reply to this email to change or stop it.
+{% endif %}{% if organization.email %}
+Questions: {{ organization.email }}
+{% endif %}

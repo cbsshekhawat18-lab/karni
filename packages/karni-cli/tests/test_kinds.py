@@ -111,7 +111,7 @@ def test_a_site(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     assert (
         'env.bool(  # noqa: F821\n    "KARNI_ACCOUNTS_REGISTRATION", default=False\n)' in settings
     )
-    assert 'KARNI_ROLES = {"staff": KARNI_ROLES["staff"]}  # noqa: F821' in settings
+    assert 'if slug not in ("user", "customer")' in settings
     # The admin's side menu: the project's apps, karni-site's pages, then people.
     assert "\nKARNI_ADMIN_MENU = KARNI_SITE_ADMIN_MENU  # noqa: F821\n" in settings
     assert 'path("", include("website.urls"))' in (project / "config" / "urls.py").read_text()
