@@ -208,6 +208,17 @@ def test_selection_between_versions() -> None:
         "admin-subclass-adminmeta",
         "languages-lang-info-check",
         "site-forms-deliver",
+        "signin-lockout-default",
+        "admin-two-factor-code",
+        "module-migrations-0-8",
+        "schema-snapshot-labels",
+        "admin-meta-inlines-extra",
+        "site-form-field-roles",
+        "site-image-widths",
+        "deploy-systemd-nginx-headers",
+        "design-import-handlers",
+        "agents-and-staff-app-0-8",
+        "new-project-defaults-0-8",
     }
     assert in_0_8_0 <= set(_ids("0.7.0", "0.8.0"))
     assert not in_0_8_0 & set(_ids("0.6.0", "0.7.0"))
@@ -323,7 +334,7 @@ def test_apply_and_report(runner, git_project: Path) -> None:
     result = runner.invoke(app, ["upgrade"])
     assert result.exit_code == 0, result.output
     out = result.output
-    assert "karni 0.1.0 -> 0.8.0: 112 change(s), 8 mechanical, 104 manual" in out
+    assert "karni 0.1.0 -> 0.8.0: 123 change(s), 8 mechanical, 115 manual" in out
 
     views = (git_project / "library" / "views.py").read_text()
     assert (

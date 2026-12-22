@@ -78,3 +78,135 @@ names each, SITE054). karni check --deploy fails (karni.SITE050) when the \
 forms email staff and EMAIL_URL is not set."""
 mechanical = false
 migration = "migrations/0.8.md#forms-show-a-privacy-line-and-need-a-mail-server"
+
+[[change]]
+id = "signin-lockout-default"
+kind = "behaviour"
+symbol = "AUTHENTICATION_BACKENDS: karni.accounts.signin.LockoutModelBackend"
+summary = """\
+karni_settings() sets AUTHENTICATION_BACKENDS to LockoutModelBackend unless \
+the project sets it: five wrong passwords for one name in 15 minutes lock it \
+for 15 minutes (E237). A project with its own list keeps it and karni.W238 \
+says the lock is not enforced: put the backend first in it, or set \
+KARNI_SIGNIN_LOCKOUT_ATTEMPTS = 0."""
+mechanical = false
+migration = "migrations/0.8.md#sign-in-lock-out-is-on"
+
+[[change]]
+id = "admin-two-factor-code"
+kind = "behaviour"
+symbol = "karni.admin sign-in: KARNI_2FA"
+summary = """\
+With KARNI_2FA on, the admin asks a user with a confirmed device for the TOTP \
+code after the password (0.7.0 asked only in the API). The admin gains \
+password reset pages (KARNI_ADMIN_PASSWORD_RESET), and the reset link's page \
+sends Referrer-Policy: same-origin."""
+mechanical = false
+migration = "migrations/0.8.md#the-admin-asks-for-the-two-factor-code"
+
+[[change]]
+id = "module-migrations-0-8"
+kind = "behaviour"
+symbol = "karni_site 0003 and 0004, karni_approvals 0003, karni_payments 0002, karni_ai 0002"
+summary = """\
+karni-site, karni-approvals, karni-payments and karni-ai each add a migration \
+that adds columns and changes no row: run migrate after installing 0.8.0. \
+karni-site now depends on karni[2fa] (segno), and its roles sync adds the \
+owner and viewer roles."""
+mechanical = false
+migration = "migrations/0.8.md#new-migrations"
+
+[[change]]
+id = "schema-snapshot-labels"
+kind = "behaviour"
+symbol = "OpenAPI schema: x-karni-label, /api/payments/ interval"
+summary = """\
+The schema's list operations carry x-karni-label and /api/payments/ gains an \
+interval field and filter. A project's schema snapshot test fails with E608, \
+every change an addition: accept it once with KARNI_UPDATE_SNAPSHOTS=1 \
+karni test and commit the file."""
+mechanical = false
+migration = "migrations/0.8.md#the-schema-snapshot-gains-labels"
+
+[[change]]
+id = "admin-meta-inlines-extra"
+kind = "api-change"
+symbol = "karni.admin.build_model_admin, AdminMeta.extra['inlines']"
+summary = """\
+inlines in AdminMeta.extra replaces the inline_on inlines instead of adding \
+to them, and the class build_model_admin() returns no longer holds the \
+AdminMeta values as class attributes: read them from the admin instance."""
+mechanical = false
+migration = "migrations/0.8.md#an-admin-registered-by-hand-takes-adminmeta"
+
+[[change]]
+id = "site-form-field-roles"
+kind = "behaviour"
+symbol = "karni.SITE064: a form's field_roles"
+summary = """\
+A form made with karni make form before 0.8.0 shows its status and notes to \
+staff only, and karni check warns (SITE064) that the new owner role cannot \
+see them: add "owner" and "viewer" to the form's field_roles."""
+mechanical = false
+migration = "migrations/0.8.md#forms-show-a-privacy-line-and-need-a-mail-server"
+
+[[change]]
+id = "site-image-widths"
+kind = "behaviour"
+symbol = "KARNI_SITE_IMAGE_WIDTHS"
+summary = """\
+The default adds 64 and 128 pixels, so an image uploaded after the upgrade \
+gets two more copies. Set the old list [320, 480, 640, 800, 960, 1280, 1600, \
+1920] to keep 0.7.0's sizes."""
+mechanical = false
+migration = "migrations/0.8.md#uploaded-images-get-two-smaller-copies"
+
+[[change]]
+id = "deploy-systemd-nginx-headers"
+kind = "project-files"
+symbol = "deploy/ from karni make deploy systemd-nginx"
+replacement = "karni make deploy systemd-nginx --force"
+summary = """\
+The systemd-nginx files gain karni-headers.conf (the security headers for \
+the files nginx serves), the staff app at /app/, the www redirect and a \
+nightly backup.timer, and deploy.sh stops at a file changed on the server by \
+hand (C900). Run karni make deploy systemd-nginx --force, then \
+deploy/deploy.sh --check on the server."""
+mechanical = false
+migration = "migrations/0.8.md#a-plain-server-made-with-systemd-nginx"
+
+[[change]]
+id = "design-import-handlers"
+kind = "behaviour"
+symbol = "karni import design, karni design analyze"
+summary = """\
+Experimental: a design import moves inline event handlers into \
+static/<app>/handlers.js and stops with C152 at one it cannot move \
+(--keep-handlers keeps it), and analyze names models from their content and \
+leaves out models below --min-confidence. A map already written is kept."""
+mechanical = false
+migration = "migrations/0.8.md#a-design-import-writes-differently-experimental"
+
+[[change]]
+id = "agents-and-staff-app-0-8"
+kind = "project-files"
+symbol = "AGENTS.md, frontend/ (karniTheme)"
+replacement = "karni rules sync"
+summary = """\
+AGENTS.md looks in .venv/bin/karni first and advises karni --quiet: run \
+karni rules sync. karniTheme() loads its theme script as a file: build the \
+staff app again."""
+mechanical = false
+migration = "migrations/0.8.md#agent-files-and-the-staff-app"
+
+[[change]]
+id = "new-project-defaults-0-8"
+kind = "project-files"
+symbol = "karni new: KARNI_AUTH_MODE, .venv, Dockerfile PYTHON_VERSION, KARNI_2FA_REQUIRED_ROLES"
+summary = """\
+A site made with 0.8.0 signs in once (KARNI_AUTH_MODE=session) and requires \
+2FA for owners, and karni new makes the project's .venv (--no-venv or \
+KARNI_NEW_VENV=0 skips it) and a Dockerfile with ARG PYTHON_VERSION. An \
+existing project keeps what it has, and opts in by hand."""
+mechanical = false
+migration = "migrations/0.8.md#what-only-a-new-project-gets"
