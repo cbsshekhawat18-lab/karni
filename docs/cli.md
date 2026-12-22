@@ -1338,6 +1338,8 @@ Find the content that repeats in a design and propose models for it.
 
 Reads every page, sets aside what every page shares (the header, the footer), and finds the structures that repeat within and across pages: cards, list items, a gallery inside each project, a page per doctor. For each it infers the fields from the markup (a heading with its highlighted words kept as ==words==, text, an image with its alt text, a link to another page, a list of tags, a date, a price, a number) and the relations between them (a card that links to a detail page is that page's model, a list of links to other items is a relation). Names come from the design's classes, headings and pages. It prints ready-to-run `karni make model` commands, models others point at first, the decisions the markup cannot settle (a hand-picked list, or one a query derives), and the KARNI_SITE_HIGHLIGHT that renders the highlighted words with `{{ value|highlight }}`.
 
+Pages a list or a folder groups that share only a layout (a page hero, section heads) and hold different sections are named on one line: a page each on one base template, no model. A model needs rows whose element trees are alike. Each model gets a confidence from 0 to 1 with its reasons on one line (how alike its rows are, how many rows, how many fields vary). --min-confidence (default 0.5) leaves the lower ones out of the commands and the map and names them on one line.
+
 --map writes a draft content map: which structure is which model and which element is which field. Edit it, answer its decisions, then run `karni design extract`.
 
 Example:
@@ -1357,6 +1359,7 @@ karni design analyze [OPTIONS] DIRECTORY
 | `--json` |  | Print the analysis as JSON. |
 | `--map` PATH |  | Write a draft content map to this file, for karni design extract. |
 | `--force` |  | Replace a map file that is there. |
+| `--min-confidence` FLOAT RANGE | `0.5` | Leave out the models scored below this (0 to 1), named on one line instead. |
 
 #### `karni design extract`
 

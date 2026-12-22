@@ -243,6 +243,14 @@ docs = [
 # Parameters and fields of stable karni-ai names: no entry point of their own to mark.
 marks = []
 
+[[feature]]
+name = "Design analysis confidence"
+docs = ["docs/design-content.md#confidence"]
+marks = [
+    "packages/karni-cli/karni_cli/design/confidence.py",
+    "packages/karni-cli/karni_cli/design/choices.py",
+]
+
 [[allow]]
 path = "*"
 line = '''["']experimental["']'''

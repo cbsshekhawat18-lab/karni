@@ -366,6 +366,12 @@ Experimental now:
   `AICall.kind` and `AICall.unit`, the `unit` of a `KARNI_AI_PRICES` entry,
   `spent(unit=)` and `log_call(kind=)`. No project uses a provider for another
   job yet.
+- [Design analysis confidence](design-content.md#confidence): the
+  confidence score of `karni design analyze` (`karni_cli.design.confidence`,
+  `analyze(score=..., min_confidence=...)`), `--min-confidence`, the map's
+  model key `"confidence"`, the JSON's `min_confidence`, `low_confidence` and
+  `shared_layout`, and the models it proposes for a form's `<select>`
+  (`karni_cli.design.choices`). New in 0.8, no project has used them yet.
 
 Stable since 0.8.0. These were experimental and are now used for real, so the
 promise above covers them:

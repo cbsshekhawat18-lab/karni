@@ -16,6 +16,7 @@ from dataclasses import dataclass, field
 from html import unescape
 from typing import Any, Final
 
+from karni_cli.design.confidence import Confidence
 from karni_cli.design.parse import Node, collapse
 from karni_cli.design.scan import Slot
 from karni_cli.design.sources import (
@@ -233,6 +234,13 @@ class Model:
     zipped: list[Source] = field(default_factory=list)
     by_position: bool = False
     noun: str = ""  # a child model's name after its parent's (``Image`` in ``ProjectImage``)
+    #: A known pattern its items follow: ``faq`` (``<details><summary>``), ``cards`` (an
+    #: ``<article>`` with a heading, a picture and text), or ``""``.
+    pattern: str = ""
+    #: What named it (``class``, ``heading``, ``pages``...), ``page`` when only its page did.
+    named_by: str = ""
+    #: How sure the analysis is of this model (:mod:`karni_cli.design.confidence`).
+    confidence: Confidence | None = None
 
     def field_named(self, name: str) -> Field | None:
         return next((f for f in self.fields if f.name == name), None)
@@ -355,6 +363,7 @@ class Namer:
 
     stop_words: frozenset[str] = frozenset(
         {"our", "the", "a", "an", "of", "and", "all", "your", "my", "we", "us", "for", "to"}
+        | {"what", "how", "why", "who", "where", "when", "is", "are", "in", "on", "at", "with"}
     )
 
     def class_words(
@@ -397,17 +406,27 @@ class Namer:
 
     def label_words(self, text: str, limit: int = 3) -> list[str]:
         """A short label's words (``"Key services"``), or nothing when it is a sentence."""
+        if any(mark in text for mark in "@/:"):
+            return []  # an address, a link or a time is no label
         found = [w for w in words(unescape(text)) if not w.isdigit() and w not in self.stop_words]
         return found if 0 < len(found) <= limit else []
 
     def model_name(self, model: Model) -> str:
-        candidates: list[list[str]] = []
+        """The model's name from its markup, the first of: the detail pages' folder or
+        list page, the list's ``aria-label``, its items' class, the list's own class,
+        ``Faq`` for questions and answers, ``Photo`` for a strip of pictures, the short
+        heading just before the main list, and last its page's name (``model.named_by`` is
+        then ``"page"``: a weak proposal).
+
+        A layout class (``clear``, ``row3``, ``wrap``) never names a model.
+        """
+        candidates: list[tuple[list[str], str]] = []
         if model.family is not None:
             if model.family.folder:
-                candidates.append(words(posixpath.basename(model.family.folder)))
+                candidates.append((words(posixpath.basename(model.family.folder)), "pages"))
             listed = model.family.listed_on
             if listed is not None and listed.name != "home":
-                candidates.append(words(listed.name))
+                candidates.append((words(listed.name), "pages"))
         ordered = sorted(
             (s for s in model.sources if s.kind != "detail" and s not in model.zipped),
             key=lambda s: (s is not model.listing, s.kind == "nested", -len(s.entries), s.id),
@@ -415,24 +434,28 @@ class Namer:
         for source in ordered:
             if source.container is not None:
                 label = source.container.attr(source.page.text, "aria-label") or ""
-                found = self.label_words(label)
-                if found:
-                    candidates.append(found)
+                candidates.append((self.label_words(label), "label"))
         for source in ordered:
-            found = self.class_words(source.step.split(".")[1:])
-            if found:
-                candidates.append(found)
+            candidates.append((self.class_words(source.step.split(".")[1:]), "class"))
         for source in ordered:
             if source.container is not None:
                 found = self.class_words(source.container.classes(source.page.text))
-                if found:
-                    candidates.append(found)
+                candidates.append((found, "class"))
+        if model.pattern == "faq":
+            candidates.append((["faq"], "content"))
+        if ordered and all(_pictures(source) for source in ordered):
+            candidates.append((["photo"], "content"))
+        if ordered and ordered[0].container is not None:  # the main list's own heading
+            before = _label_before(ordered[0].container, ordered[0].page.text)
+            candidates.append((self.label_words(before), "heading"))
         for source in ordered:
             if source.kind == "list" and source.page.name != "home":
-                candidates.append([*words(source.page.name), "item"])
-        for found in candidates:
+                candidates.append(([*words(source.page.name), "item"], "page"))
+        for found, how in candidates:
             if found:
+                model.named_by = how
                 return pascal(" ".join([*found[:-1], singular(found[-1])]))
+        model.named_by = "page"
         return "Item"
 
     def list_name(self, source: Source, target: str = "") -> str:
@@ -516,6 +539,47 @@ def _step_classes(step: str) -> list[str]:
 def _is_first_block(source: Source, block: str) -> bool:
     page = source.page
     return bool(page.blocks) and page.blocks[0][0] == block
+
+
+def pattern_of(source: Source) -> str:
+    """The known pattern a list's items follow: ``faq``, ``cards`` or ``""``.
+
+    ``faq``: each item a ``<details>`` with a ``<summary>`` (a question and its
+    answer). ``cards``: each item an ``<article>`` with a heading, a picture
+    and text (news or stories). Both are models even with one or two items.
+    """
+    entries = source.entries
+    if not entries:
+        return ""
+    if all(
+        entry.node.tag == "details"
+        and any(slot.path[:1] == ("summary",) for slot in entry.slots if slot.kind == "text")
+        for entry in entries
+    ):
+        return "faq"
+    if all(
+        entry.node.tag == "article"
+        and {"image", "text"} <= {slot.kind for slot in entry.slots}
+        and any(
+            step.startswith("h") and step[1:2] in ("", ".", ":")
+            for slot in entry.slots
+            for step in slot.path[-1:]
+        )
+        for entry in entries
+    ):
+        return "cards"
+    return ""
+
+
+def _pictures(source: Source) -> bool:
+    """A strip of pictures: every item an image with at most a caption, and no class."""
+    if len(source.step.split(".")) > 1:
+        return False
+    for entry in source.entries:
+        kinds = [slot.kind for slot in entry.slots if slot.kind not in ("alt", "id", "data")]
+        if kinds.count("image") != 1 or len(kinds) > 2 or entry.collections:
+            return False
+    return bool(source.entries)
 
 
 def _label_before(container: Node, source: str) -> str:

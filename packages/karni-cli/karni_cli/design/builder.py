@@ -33,9 +33,10 @@ from karni_cli.design.proposal import (
     _step_classes,
     _str_size,
     infer_type,
+    pattern_of,
 )
 from karni_cli.design.rewrite import Mapped
-from karni_cli.design.scan import SKIP, Scan, Slot, scan, step_of
+from karni_cli.design.scan import SKIP, Scan, Slot, is_part, scan, step_of
 from karni_cli.design.select import Target, write_selector
 from karni_cli.design.sources import (
     Entity,
@@ -113,11 +114,26 @@ def _figures(source: Source) -> bool:
     return True
 
 
-def _section(node: Node | None) -> Node | None:
-    """The nearest section-like element holding ``node`` (itself included)."""
+#: Elements a badge is written with (``<span class="badge">Vegan</span>``).
+_BADGE_TAGS: Final = frozenset({"span", "small", "strong", "b", "em", "i", "mark", "abbr", "sup"})
+
+
+def _badge(node: Node, text: str) -> bool:
+    """A short label some items wear (*New*, *Vegan*): the only text a yes/no field reads.
+
+    A paragraph, a heading, a button or a block that some items have is
+    content those items hold (an optional field), or the layout of a part of
+    the page, never a yes/no field.
+    """
+    return node.tag in _BADGE_TAGS and 0 < len(words(text)) <= 3
+
+
+def _section(node: Node | None, text: str = "") -> Node | None:
+    """The nearest section-like element holding ``node`` (itself included): a ``<section>``
+    or another sectioning tag, or a ``div.section`` when ``text`` (the page) is given."""
     current = node
     while current is not None and current.kind == "element":
-        if current.tag in _SECTIONS:
+        if current.tag in _SECTIONS or (text and is_part(current, text)):
             return current
         current = current.parent
     return None
@@ -213,6 +229,8 @@ class _Builder:
         self.build_index()
         for model in list(self.models):
             self.fields_of(model)
+            if model.pattern == "faq":
+                self.faq_fields(model)
         self.relations()
         self.keys()
         self.bind()
@@ -223,6 +241,10 @@ class _Builder:
 
     def add_model(self, model: Model) -> Model:
         model.listing = model.listing or self._listing(model)
+        lists = [s for s in model.sources if s.kind != "detail"]
+        found = {pattern_of(s) for s in lists}
+        if model.kind != "child" and len(found) == 1:
+            model.pattern = found.pop()
         if model.name:
             model.name = self._model_name(model.name)
         self.models.append(model)
@@ -259,8 +281,10 @@ class _Builder:
             parent = self.model_of.get(id(listing.parent)) if listing and listing.parent else None
             if parent is not None and parent.name:
                 model.name = self._model_name(f"{parent.name}Item")
-            else:
-                model.name = self._model_name("Item")
+                model.named_by = "parent"
+            else:  # nothing names it: its page does, and the proposal is a weak one
+                page = pascal(listing.page.name) if listing is not None else ""
+                model.name = self._model_name(f"{page}Item")
         for model in self.models:
             if model.kind == "child" and not model.name:
                 self._name_child(model)
@@ -340,7 +364,8 @@ class _Builder:
                     PageCopy(source.page.path, source.step, len(source.entries), FIGURES, source)
                 )
             return
-        strong = _strong(group)
+        faq = bool(fixed) and not detail and all(pattern_of(s) == "faq" for s in fixed)
+        strong = _strong(group) or faq
         if not strong:
             for source in fixed:
                 self.page_copy.append(
@@ -413,7 +438,8 @@ class _Builder:
                         continue
                     if copy is not None and copy.reason == FIGURES:
                         continue
-                    if _section(source.container) is not _section(other.container):
+                    text = source.page.text
+                    if _section(source.container, text) is not _section(other.container, text):
                         continue
                     if owner is not None:
                         self.models.remove(owner)
@@ -447,6 +473,11 @@ class _Builder:
             return
         tag = source.step.split(".", 1)[0]
         noun = "image" if tag in ("img", "figure", "picture") else ""
+        if tag == "tr" and all(
+            sum(1 for slot in entry.slots if slot.path and slot.path[0].startswith("th")) == 1
+            for entry in source.entries
+        ):
+            noun = "fact"  # a table of label and value rows
         if not noun:
             noun = (
                 singular(words(self.namer.list_name(source))[-1])
@@ -672,6 +703,21 @@ class _Builder:
         if model.kind == "items":
             self._choose_title(model)
 
+    def faq_fields(self, model: Model) -> None:
+        """A question and its answer: the ``<summary>`` and the text after it."""
+        answers: list[Field] = []
+        for f in model.fields:
+            keys = [r.key for r in f.rules if r.key is not None]
+            if keys and all(key[0][:1] == ("summary",) for key in keys):
+                holder = model.field_named("question")
+                if holder is not None and holder is not f:
+                    holder.name = self._unique(model, "heading")
+                f.name = "question"
+            elif f.kind == "value" and f.slot_kind == "text":
+                answers.append(f)
+        if len(answers) == 1 and model.field_named("answer") is None:
+            answers[0].name = "answer"
+
     def consider_lone(self, model: Model, source: Source, partner: Source) -> None:
         """A lone item's values go to the fields its look-alike list's items fill."""
         like: dict[tuple[str, str, str], Field] = {}
@@ -798,6 +844,7 @@ class _Builder:
             and not is_title
             and len(present) < len(entries)
             and len(set(values)) == 1
+            and all(_badge(slot.node, values[0]) for _, slot in present)
         )
         by_entity: dict[int, Any] = {}
         for entry, slot in present:
