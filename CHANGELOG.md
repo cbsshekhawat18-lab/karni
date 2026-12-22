@@ -426,6 +426,18 @@ apply codemods and list the manual steps. This file is the human summary.
   `seeds.py` that creates a `MenuItem` with the title of a seed link, and `karni rules` and
   [the public site page](docs/public-site.md#adding-a-link-to-a-live-site) say to add the
   link to the seed or in the admin.
+- **Added: the simple admin, `karni add admin-simple` (experimental).** One settings
+  dict, `KARNI_ADMIN_SIMPLE`, makes the admin plain for the people who run a site: a side
+  menu in plain words with a badge of new rows, a dashboard of jobs and new rows (from
+  `Karni.dashboard`, so a form's messages count) in place of the Getting started panel, a
+  sign-in page with the site's name, words and picture, list headings in the menu's words,
+  no date drill-down, and "Add new" buttons. Its colours are the design tokens, which a
+  site's `karni-theme.css` sets from the design. A site starts from karni-site's
+  `KARNI_SITE_ADMIN_SIMPLE`, where *Words & pictures on pages* lists blocks by page name.
+  The side menu takes `"@inbox"` and mapping items (`{"model", "title", "icon", "query",
+  "badge"}`). A job or inbox entry that names no installed model is `karni.W303`,
+  and an inbox filter its model cannot apply `karni.W304`.
+  `karni remove admin-simple` takes the dict out. See docs/admin.md, "The simple admin".
 
 ## 0.7.0 (2026-11-26)
 

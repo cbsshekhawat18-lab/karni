@@ -808,6 +808,7 @@ environment.
 | Setting | Default | Meaning |
 | --- | --- | --- |
 | `KARNI_SITE_ADMIN_MENU` | *Content* (`"@project"`), *Site* (`"karni_site"`), *People* (users, roles) | The admin's side menu a site project starts with: its settings say `KARNI_ADMIN_MENU = KARNI_SITE_ADMIN_MENU`. Technical apps (task results, schedules, tokens) show to superusers only. See Karni's [side menu](https://cbsshekhawat18-lab.github.io/karni/admin/#the-side-menu). |
+| `KARNI_SITE_ADMIN_SIMPLE` | *Website* (Words & pictures on pages, Menus, Page titles for Google), *Inbox* (`"@inbox"`), *Content* (`"@project"`), *Settings*, five jobs, four help lines, page names | The simple admin a site project gets from `karni add admin-simple`: its settings say `KARNI_ADMIN_SIMPLE = {**KARNI_SITE_ADMIN_SIMPLE}`. See Karni's [simple admin](https://cbsshekhawat18-lab.github.io/karni/admin/#the-simple-admin). |
 | `KARNI_SITE_IS_ACTIVE` | `"karni_site.navigation.is_active"` | The `(request, pattern) -> bool` function `{% ifactive %}` and menu items ask for each pattern. |
 | `KARNI_SITE_NOT_FOUND_TEMPLATES` | `["404.html", "karni_site/404.html"]` | The templates `page_not_found` tries, in order. |
 | `KARNI_SITE_SERVER_ERROR_TEMPLATES` | `["500.html", "karni_site/500.html"]` | The templates `server_error` tries, in order. |

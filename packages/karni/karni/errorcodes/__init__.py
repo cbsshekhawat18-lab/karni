@@ -1465,6 +1465,30 @@ CODES: Final[tuple[ErrorCode, ...]] = (
         "Keep one of the two: delete KARNI_ADMIN_MENU, or drop the project's "
         "UNFOLD['SIDEBAR'] (or set its 'navigation' to 'karni.admin.menu.sidebar_navigation').",
     ),
+    # W303-W304 the simple admin (KARNI_ADMIN_SIMPLE)
+    _e(
+        "W303",
+        "KARNI_ADMIN_SIMPLE names a model that is not installed",
+        "warning",
+        "karni.checks.check_admin_menu",
+        "Each job and inbox entry of the simple admin's dashboard names a model "
+        "('app_label.ModelName'). A label that matches no installed model shows no button and "
+        "no card, so a typo would silently drop it from the dashboard.",
+        "Fix the label in KARNI_ADMIN_SIMPLE['jobs'] or ['inbox'] to an installed model, e.g. "
+        "'website.Contact'. Remove the entry if the model is gone. A job that is not a model's "
+        "list takes a 'url' instead.",
+    ),
+    _e(
+        "W304",
+        "A KARNI_ADMIN_SIMPLE inbox filter does not fit its model",
+        "warning",
+        "karni.checks.check_admin_menu",
+        "An inbox entry's filter holds lookups of its model, as in Model.objects.filter(). A "
+        "field the model does not have, or a value the field cannot hold, selects nothing, so "
+        "the dashboard leaves the card out.",
+        "Correct the field name or the value, e.g. {'model': 'website.Contact', 'filter': "
+        "{'status': 'new'}}, or remove the filter for the model's own new rows.",
+    ),
     # E31x the module catalog
     _e(
         "E310",

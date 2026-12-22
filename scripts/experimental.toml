@@ -270,6 +270,12 @@ marks = ["packages/karni-cli/karni_cli/design/folder.py"]
 name = "Short output: karni --quiet and --json"
 docs = ["docs/agents.md#short-output-quiet-and-json"]
 marks = ["packages/karni-cli/karni_cli/output.py"]
+name = "The simple admin"
+docs = ["docs/admin.md#the-simple-admin"]
+marks = [
+    "packages/karni/karni/admin/simple.py",
+    "packages/karni-cli/karni_cli/commands/admin_simple.py",
+]
 
 [[allow]]
 path = "*"

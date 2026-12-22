@@ -61,6 +61,9 @@ class KarniAdminConfig(AppConfig):
         from karni.admin.menu import install as install_menu
 
         install_menu(admin_site())  # the home page in KARNI_ADMIN_MENU's groups
+        from karni.admin.simple import install as install_simple
+
+        install_simple(admin_site())  # KARNI_ADMIN_SIMPLE's dashboard and sign-in page
         if not getattr(settings, "KARNI_ADMIN_AUTODISCOVER", True):
             return
 

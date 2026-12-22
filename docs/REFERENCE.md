@@ -237,7 +237,7 @@ karni add MODULE
 
 | Argument / option | Default | Description |
 | --- | --- | --- |
-| `MODULE` (required) |  | Module short name, e.g. "payments" (karni modules list). An unknown name is C840. |
+| `MODULE` (required) |  | Module short name, e.g. "payments" (karni modules list), or "admin-simple" for the simple admin's settings. An unknown name is C840. |
 
 #### `karni remove`
 
@@ -249,7 +249,7 @@ karni remove [OPTIONS] MODULE
 
 | Argument / option | Default | Description |
 | --- | --- | --- |
-| `MODULE` (required) |  | Module short name, e.g. "payments" |
+| `MODULE` (required) |  | Module short name, e.g. "payments", or "admin-simple" for its settings |
 | `--dry-run` |  | Print every change and each table's rows. Write nothing. |
 | `--keep-tables` |  | Take the module out although its tables exist: they stay in the database. |
 
@@ -2065,6 +2065,7 @@ class Lead(BaseModel):
 | `KARNI_GENERATOR` | `KARNI_GENERATOR` | `"Karni"` | The `<meta name="generator">` value Karni's public pages carry (`{% karni_seo %}`), so tools that list a site's technologies see Karni. It names no version on purpose. `""` turns it off and keeps a design's own tag. |
 | `KARNI_ADMIN_LOGO` | `KARNI_ADMIN_LOGO` | `env("KARNI_ADMIN_LOGO", default="") or None` | Logo for the admin header and login: `karni` for Karni's mark, or `{"light": <static path>, "dark": ..., "icon": ...}`. Its icon is the admin's favicon. Leaving it unset keeps the text header and a neutral favicon. See [admin](admin.md#theming). |
 | `KARNI_ADMIN_MENU` |  | `None` | The admin's side menu in groups: `[{"title": ..., "icon": ..., "items": [...]}]`, each item an app label, a model label (`app_label.ModelName`) or `"@project"` (the project's own apps). Each user sees the entries they may open, and superusers the rest in a last group. `None` keeps unfold's list of every app. A site project starts with karni-site's `KARNI_SITE_ADMIN_MENU`. See [admin](admin.md#the-side-menu). |
+| `KARNI_ADMIN_SIMPLE` |  | `None` | The simple admin (`karni add admin-simple`): one dict with the side menu in plain words (`menu`, a `KARNI_ADMIN_MENU` value that replaces it), the dashboard's `jobs`, `inbox`, `welcome` and `help`, the sign-in page (`sign_in`), the add buttons' words (`add_label`) and page names (`pages`). `True` keeps every default, `None` turns it off. Colours come from `KARNI_THEME_CSS`. See [admin](admin.md#the-simple-admin). |
 | `KARNI_THEME_CSS` | `KARNI_THEME_CSS` | `"frontend/src/karni-theme.css"` | The project's `karni-theme.css` (relative to the project root, or absolute), the file `karni ui detect` writes for the staff app. The admin loads it too, so one file holds the brand. `""` turns it off. See [theming](theming.md#one-theme-for-the-staff-app-and-the-admin). |
 | `KARNI_ADMIN_PATH` | `KARNI_ADMIN_PATH` | `"admin/"` | URL path the scaffold mounts the Django admin at (trailing slash). Set it to something unguessable in production. |
 | `KARNI_ADMIN_EXCLUDE` | `KARNI_ADMIN_EXCLUDE` | `[ "sessions", "contenttypes", "admin", "auth.Permission", "django_celery_results.ChordCounter"]` | App labels or `app_label.ModelName` entries the admin leaves out. |
@@ -2287,6 +2288,7 @@ class Lead(BaseModel):
 | Setting | Env | Default | What it controls |
 |---|---|---|---|
 | `KARNI_SITE_ADMIN_MENU` |  | `[{"title": "Content", "icon": "article", "items": ["@project"]}, {"title": "Site", "icon": "web", "items": ["karni_site"]}, {"title": "People", "icon": "group", "items": ["karni_accounts.User", "karni_accounts.Role"]}]` | The admin's side menu a site project starts with (its settings say KARNI_ADMIN_MENU = KARNI_SITE_ADMIN_MENU): the project's own apps, then this module's pages, then the people. The rest (task results, schedules, tokens) shows to superusers only, in a last group. See Karni's docs/admin.md. |
+| `KARNI_SITE_ADMIN_SIMPLE` |  | `{"menu": [{"title": "Website", "icon": "web", "items": [{"model": "karni_site.Block", "title": "Words & pictures on pages", "icon": "edit_note"}, {"model": "karni_site.Menu", "title": "Menus", "icon": "menu"}, {"model": "karni_site.PageSeo", "title": "Page titles for Google", "icon": "travel_explore"}]}, {"title": "Inbox", "icon": "inbox", "items": ["@inbox"]}, {"title": "Content", "icon": "article", "items": ["@project"]}, {"title": "Settings", "icon": "settings", "items": [{"model": "karni_site.SiteSettings", "title": "Site details (name, logo, email)", "icon": "storefront"}, {"model": "karni_accounts.User", "title": "Logins", "icon": "manage_accounts"}]}], "jobs": [{"title": "Change words on a page", "icon": "edit_note", "model": "karni_site.Block", "query": "kind__exact=text"}, {"title": "Replace a picture on a page", "icon": "image", "model": "karni_site.Block", "query": "kind__exact=image"}, {"title": "Change the menus", "icon": "menu", "model": "karni_site.Menu"}, {"title": "Change page titles for Google", "icon": "travel_explore", "model": "karni_site.PageSeo"}, {"title": "Update name, logo or email", "icon": "storefront", "model": "karni_site.SiteSettings"}], "help": ["Change words or a picture: open Words & pictures on pages, choose the page, " "click the text, change it and press Save.", "Lists: use Add new to add one, click a row to change it.", "Messages from the website show a number in the menu. Open one and set its status " "when it is done.", "Made a mistake? In Words & pictures on pages, tick the row and choose Reset to " "the template's text or image."], "sign_in": {"text": "Sign in to manage the website."}, "pages": {"shared": "Every page (header & footer)"}}` | The simple admin a site project starts with (karni add admin-simple writes KARNI_ADMIN_SIMPLE = {**KARNI_SITE_ADMIN_SIMPLE, ...}). The website's words, pictures, menus and page titles first, then the inbox (every model with Karni.dashboard: a form's messages), the content, the settings. Karni's own technical tables stay reachable for superusers under Other. See Karni's docs/admin.md. |
 | `KARNI_SITE_IS_ACTIVE` |  | `"karni_site.navigation.is_active"` | The function {% ifactive %} asks whether a pattern names the current page: (request, pattern) -&gt; bool. A dotted path, so a project can swap the rule. |
 | `KARNI_SITE_SERVER_ERROR_TEMPLATES` |  | `["500.html", "karni_site/500.html"]` | The templates karni_site.views.server_error tries in order. The first that renders is the page. The last is this module's plain page, which needs nothing. |
 | `KARNI_SITE_NOT_FOUND_TEMPLATES` |  | `["404.html", "karni_site/404.html"]` | The same for karni_site.views.page_not_found. |
@@ -2782,7 +2784,9 @@ Every code Karni, its modules, the CLI, the agent rules and the ESLint plugin ca
 | [`E302`](errors.md#e302) | exception | AdminMeta.inline_on is invalid |
 | [`W302`](errors.md#w302) | warning | KARNI_ADMIN_MENU is set, but UNFOLD['SIDEBAR'] replaces it |
 | [`E303`](errors.md#e303) | exception | KARNI_ADMIN_LOGO is not a logo declaration |
+| [`W303`](errors.md#w303) | warning | KARNI_ADMIN_SIMPLE names a model that is not installed |
 | [`E304`](errors.md#e304) | exception | karni_makemigrations --renames is not a rename list |
+| [`W304`](errors.md#w304) | warning | A KARNI_ADMIN_SIMPLE inbox filter does not fit its model |
 | [`E305`](errors.md#e305) | exception | An app has more than one latest migration, so the renames have no place |
 | [`E306`](errors.md#e306) | exception | AdminMeta.mixins names something that is not a usable class |
 | [`E310`](errors.md#e310) | test | A module's manifest does not match the module |

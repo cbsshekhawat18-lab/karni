@@ -318,7 +318,9 @@ def _tables_message(name: str, app: str, tables: list[str]) -> str:
 
 
 def remove(
-    module: str = typer.Argument(..., help='Module short name, e.g. "payments"'),
+    module: str = typer.Argument(
+        ..., help='Module short name, e.g. "payments", or "admin-simple" for its settings'
+    ),
     dry_run: bool = typer.Option(
         False, "--dry-run", help="Print every change and each table's rows. Write nothing."
     ),
@@ -338,6 +340,11 @@ def remove(
     stops and prints the `karni migrate <app> zero` command that drops them
     (run it deliberately, then karni remove again), unless --keep-tables.
     """
+    from karni_cli.commands import admin_simple
+
+    if module in admin_simple.NAMES:  # the simple admin's settings block
+        admin_simple.remove(dry_run=dry_run)
+        return
     project = require_project()
     manifest, loaded = find_manifest(project, module)
     name = manifest.name if manifest else module

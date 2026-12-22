@@ -1125,6 +1125,16 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 
 **Fix.** Set KARNI_ADMIN_LOGO = 'karni' for Karni's mark, or {'light': '&lt;static path>', 'dark': ..., 'icon': ...} with at least 'light'. Leave it unset for a text header.
 
+<a id="w303"></a>
+
+#### W303: KARNI_ADMIN_SIMPLE names a model that is not installed
+
+*system check (warning)* · from `karni.checks.check_admin_menu`
+
+**Why Karni objects.** Each job and inbox entry of the simple admin's dashboard names a model ('app_label.ModelName'). A label that matches no installed model shows no button and no card, so a typo would silently drop it from the dashboard.
+
+**Fix.** Fix the label in KARNI_ADMIN_SIMPLE['jobs'] or ['inbox'] to an installed model, e.g. 'website.Contact'. Remove the entry if the model is gone. A job that is not a model's list takes a 'url' instead.
+
 <a id="e304"></a>
 
 #### E304: karni_makemigrations --renames is not a rename list
@@ -1134,6 +1144,16 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 **Why Karni objects.** karni build passes the renames of the plan as JSON: {"models": [[app, old, new]], "fields": [[app, model, old, new]]}. Anything else cannot be written as a migration.
 
 **Fix.** Pass a JSON object with models and fields lists, or run karni build, which writes it.
+
+<a id="w304"></a>
+
+#### W304: A KARNI_ADMIN_SIMPLE inbox filter does not fit its model
+
+*system check (warning)* · from `karni.checks.check_admin_menu`
+
+**Why Karni objects.** An inbox entry's filter holds lookups of its model, as in Model.objects.filter(). A field the model does not have, or a value the field cannot hold, selects nothing, so the dashboard leaves the card out.
+
+**Fix.** Correct the field name or the value, e.g. {'model': 'website.Contact', 'filter': {'status': 'new'}}, or remove the filter for the model's own new rows.
 
 <a id="e305"></a>
 
