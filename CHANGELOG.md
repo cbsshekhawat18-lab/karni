@@ -11,6 +11,59 @@ apply codemods and list the manual steps. This file is the human summary.
 
 ## 0.8.0 (unreleased)
 
+### Highlights
+
+- **A public site from a design.** `karni import design` reads a designer's single HTML
+  file, moves inline event handlers into the site's script file, and `karni design models
+  --apply` writes the models from the content map in one step. A client reviews the copy
+  in a `.docx` file from `karni content export`, and `karni content import` reads it back.
+  [Import a design](docs/public-site.md#import-a-design),
+  [models from the map](docs/design-content.md#models-from-the-map).
+- **A simple admin and one sign-in.** `karni add admin-simple` gives the people who run a
+  site a plain admin, `KARNI_ADMIN_MENU` groups the side menu, and a new site signs in
+  once for the admin and the staff app (`KARNI_AUTH_MODE=session`).
+  [The simple admin](docs/admin.md#the-simple-admin),
+  [one sign-in](docs/public-site.md#one-sign-in-experimental).
+- **Owners, editors and viewers, and safer sign-in.** A block can be kept for the owner,
+  five wrong passwords lock a sign-in name for 15 minutes, roles can be made to use 2FA,
+  and any audited row can go back to an older version.
+  [Owner, editor and viewer](docs/public-site.md#owner-editor-and-viewer),
+  [sign-in safety](docs/accounts.md#sign-in-safety).
+- **Forms that deliver, and donations.** `karni check --deploy` fails when forms email
+  staff and no mail server is set, `karni mail test` sends a test message, forms take a
+  captcha and a privacy line. The `donation` recipe and `{% karni_gift %}` take one-time
+  and monthly gifts through karni-payments.
+  [Forms that deliver](docs/public-site.md#forms-that-deliver-experimental),
+  [the donation recipe](docs/recipes/donation.md).
+- **Deploy, backups and launch on a plain server.** `karni publish nginx` writes the same
+  security headers for nginx, `karni backup` and `karni restore --check` run nightly
+  backups without Docker and prove they restore, and `karni launch --domain` runs the
+  launch checklist as checks. [Deploy without Docker](docs/deploy.md#without-docker-systemd-and-nginx),
+  [launching a public site](docs/site-launch.md).
+- **Memory and setup.** What one site costs in memory, measured, with
+  `KARNI_VALIDATE = "checks"` to keep Pydantic out of web workers. `karni new` makes the
+  project's `.venv`, and a project holds karni and its modules on one version line
+  (`karni.W521`). [Memory per site](docs/memory.md),
+  [the project's .venv](docs/quickstart.md#the-projects-venv-experimental).
+- **White label and instant navigation.** `KARNI_WHITE_LABEL` makes a site name only
+  itself, and `KARNI_SITE_INSTANT_NAV` swaps pages in place without a full load.
+  [White label](docs/public-site.md#white-label-experimental),
+  [instant navigation](docs/public-site.md#instant-navigation-experimental).
+- **Browser AI.** `useAIPrompt()` in `@karni/ai-ui` runs small tasks on the browser's
+  on-device model, with the project's server as the fallback. [Browser AI](docs/browser-ai.md).
+- **Shorter output for agents.** `karni --quiet` and `karni --json` work for every
+  command. [Short output](docs/agents.md#short-output-quiet-and-json).
+- **Sites in several languages.** Menus, sitemap.xml and the SEO checks follow each
+  language, and `karni.E971` names a language code that would break the admin.
+  [Languages](docs/admin.md#languages).
+- **Games and translated content come next.** 0.8.0 adds no game features. The next game
+  milestones and translated content are planned for 0.9.0:
+  [the plan](docs/roadmap/games-and-languages.md).
+- **Upgrading from 0.7.0:** [migrating to 0.8](docs/migrations/0.8.md) lists what an
+  existing project sees and what to do. `karni upgrade --dry-run` shows it for your project.
+
+### All changes
+
 - **Fixed (experimental): changing a `SearchField`'s sources no longer breaks `migrate`.**
   `makemigrations` (and so `karni make migration`) wrote an `AlterField` for a generated
   field whose definition changed, and Django refuses to run one ("Modifying GeneratedFields
@@ -231,7 +284,8 @@ apply codemods and list the manual steps. This file is the human summary.
   The manifests of karni-ai, karni-charts, karni-reports and karni-storage and the
   built-in feature manifests say `stable`. The full list with each name is in
   [stability](docs/stability.md#experimental-names), under "Stable since 0.8.0".
-- **Stays experimental, each with its reason in the list:** the game side, the
+- **Stays experimental, each with its reason in the list** (and every feature new in 0.8.0
+  whose entry says experimental): the game side, the
   built-in recipes, the family and its screens, the /new-app flow, clarifying
   questions, external tables and a second database, pages behind a capture without a
   model, the 0.6.0 family foundation (family events, timeline, notifications,
@@ -413,7 +467,8 @@ apply codemods and list the manual steps. This file is the human summary.
   "picture") with a help line for `*_alt` and `published`, and sets `AdminMeta.simple =
   True`, which turns off the date drill-down and import/export and lets the team drag rows
   into order. Three real sites wrote the same settings and the same place-last code by
-  hand. `karni design models` does not exist on this base, so the option is not there yet.
+  hand. `karni design models` does not take the option yet: run `karni make model
+  --admin simple` for such a list, or set `AdminMeta.simple = True` on a model it wrote.
   See [admin](docs/admin.md#a-simple-admin-for-a-team).
 - **New: `karni seo seed`, and a warning for a menu link added twice.** `karni seo seed`
   (`manage.py karni_site_seo_seed`) writes a "Page titles and descriptions" row for every
@@ -432,8 +487,10 @@ apply codemods and list the manual steps. This file is the human summary.
   `Karni.dashboard`, so a form's messages count) in place of the Getting started panel, a
   sign-in page with the site's name, words and picture, list headings in the menu's words,
   no date drill-down, and "Add new" buttons. Its colours are the design tokens, which a
-  site's `karni-theme.css` sets from the design. A site starts from karni-site's
-  `KARNI_SITE_ADMIN_SIMPLE`, where *Words & pictures on pages* lists blocks by page name.
+  site's `karni-theme.css` sets from the design. On a site project, `karni add
+  admin-simple` starts the dict from karni-site's `KARNI_SITE_ADMIN_SIMPLE`, where *Words &
+  pictures on pages* lists blocks by page name. A new site project still starts with
+  `KARNI_ADMIN_MENU = KARNI_SITE_ADMIN_MENU` and adds the simple admin with this command.
   The side menu takes `"@inbox"` and mapping items (`{"model", "title", "icon", "query",
   "badge"}`). A job or inbox entry that names no installed model is `karni.W303`,
   and an inbox filter its model cannot apply `karni.W304`.
@@ -462,8 +519,9 @@ apply codemods and list the manual steps. This file is the human summary.
   one** (site report 5, item 3). karni-site declares `owner` (everything) and `viewer`
   (reads the inbox and exports it) beside `editor` (`KARNI_SITE_OWNER_ROLE`,
   `KARNI_SITE_VIEWER_ROLE`). `{% editable "give.bank" role="owner" %}` (and
-  `{% editable_image %}`) keeps a block for that role: everyone else sees it read-only
-  and a save by them is refused (`SITE060`). An owner's change waits for a
+  `{% editable_image %}`) keeps a block for that role (`Block.role`, migration
+  `karni_site.0004`): everyone else sees it read-only and a save by them is refused
+  (`SITE060`). An owner's change waits for a
   confirmation through karni-approvals: the admin opens a page where the owner types
   their password again, or another owner approves it, and every owner is emailed
   (`KARNI_SITE_OWNER_CONFIRM`). `karni check` adds `SITE061` to `SITE064`, and
