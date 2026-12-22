@@ -1,5 +1,5 @@
 /**
- * Shapes of the karni_ai API (`POST /api/ai/extract/`).
+ * Shapes of the karni_ai API (`POST /api/ai/extract/`, `POST /api/ai/prompt/`).
  *
  * The extraction answers the import preview of the rows a language model read
  * from a source. Nothing is saved until the import's own commit
@@ -56,4 +56,43 @@ export interface ExtractResult {
 export interface ExtractRefusal {
   code: string;
   detail: string;
+}
+
+/** A JSON Schema: a prompt's `responseConstraint`, a task's fixed schema. */
+export type JsonSchema = { [key: string]: unknown };
+
+/**
+ * One prompt task, as `GET /api/ai/prompt/tasks/` lists it. `instructions` is
+ * the whole system prompt both paths give the model. `schema` is the task's own
+ * answer schema (null: plain text, or the caller's `responseConstraint`).
+ */
+export interface AIPromptTask {
+  name: string;
+  instructions: string;
+  schema: JsonSchema | null;
+  requires_schema: boolean;
+  max_input_chars: number;
+}
+
+/** Which model answered: the browser's on-device model, or the server's provider. */
+export type AIPromptProvider = "browser" | "server";
+
+/**
+ * A prompt task's answer. `text` is the model's text (JSON text for a
+ * structured answer). `data` is the answer validated by the caller's Zod
+ * schema: the decoded JSON for a structured answer, else the text.
+ */
+export interface AIPromptAnswer<T> {
+  text: string;
+  data: T;
+  provider: AIPromptProvider;
+}
+
+/** The answer of `POST /api/ai/prompt/` (200). */
+export interface AIPromptServerAnswer {
+  task: string;
+  text: string;
+  data: unknown;
+  provider: "server";
+  usage: ExtractUsage;
 }

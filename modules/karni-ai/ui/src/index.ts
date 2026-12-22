@@ -14,7 +14,34 @@ export type {
 
 export { EXTRACT_PATH, extractRefusal, useExtract } from "./hooks";
 
+export { KarniAIProvider, useKarniAISettings } from "./KarniAIProvider";
+export type { KarniAIProviderProps, KarniAISettings } from "./KarniAIProvider";
+
+export { browserLanguageModel, resetBrowserAI, useBrowserAI } from "./browser";
+export type { BrowserAI, BrowserAIAvailability } from "./browser";
+
+export {
+  AIPromptError,
+  PROMPT_PATH,
+  PROMPT_TASKS_KEY,
+  PROMPT_TASKS_PATH,
+  promptRefusal,
+  useAIPrompt,
+} from "./prompt";
+export type { AIPromptOptions, AIPromptRequest } from "./prompt";
+
 export type {
+  LanguageModelAvailability,
+  LanguageModelSession,
+  LanguageModelStatic,
+} from "./language-model";
+
+export type {
+  AIPromptAnswer,
+  AIPromptProvider,
+  AIPromptServerAnswer,
+  AIPromptTask,
+  JsonSchema,
   ExtractInput,
   ExtractProblem,
   ExtractRefusal,
