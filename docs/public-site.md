@@ -160,7 +160,9 @@ never a hand-written loading command.
 ## Import a design
 
 A designer delivers a folder of static pages: `index.html`, `about.html`,
-`services/web.html`, with `css/`, `js/` and image folders next to them.
+`services/web.html`, with `css/`, `js/` and image folders next to them
+(or a single file of pages switched by `#hash`: see
+[A single-file design](#a-single-file-design)).
 `karni import design` turns that folder into the site app, with the design
 kept as written:
 
@@ -259,10 +261,11 @@ What it does, page by page:
   folder of pages that all carry a marker gets a path pattern
   (`"/services/*"`). The markers found are listed in the report.
 - **Keeps the design safe under the policy.** An inline script is wrapped
-  in `{% csp_hash %}`, an event handler attribute in `{% csp_hash
-  attribute %}`, and the origins a template loads from (a font service, a
-  CDN, a form that posts elsewhere) are declared with `{% csp_allow %}`.
-  See [the design under the Content-Security-Policy](#the-design-under-the-content-security-policy).
+  in `{% csp_hash %}`, an event handler attribute moves into the site's
+  script file (see [inline event handlers](#inline-event-handlers)), and
+  the origins a template loads from (a font service, a CDN, a form that
+  posts elsewhere) are declared with `{% csp_allow %}`. See
+  [the design under the Content-Security-Policy](#the-design-under-the-content-security-policy).
 - **Escapes what Django would read as a tag.** `{{`, `{%` and `{#` in the
   design's own text become `{% templatetag %}` tags, so the page renders the
   characters.
@@ -306,6 +309,53 @@ copied when the folder given is `design/` already.
 path, which stays right wherever the project moves. `karni design analyze
 --map` writes the same: a path relative to the map for a folder inside the
 project, an absolute one for a folder outside it.
+### A single-file design
+
+Some designs arrive as one HTML file: each page is a `<section
+class="page" id="about">` that a script shows when the address ends in
+`#about`, and the photos are inside the file as `data:` URIs, in the
+markup or in a script's map (`var IMGS = {team: "data:..."}` with `<img
+data-img="team">`). Pass the file where a folder goes:
+
+```bash
+karni new "Riverside Pantry" --kind site --design ~/Downloads/riverside.html
+karni import design ~/Downloads/riverside-v2.html      # in a project: a new version
+```
+
+The command first splits the file into the project's `design/` folder, the
+folder a multi-page design would be, then imports that folder as above:
+
+- `index.html` for the page the file shows first, `<id>.html` for each
+  other page (`/about/` on the site). Each holds only its own page
+  section, shown with the class the design shows a page with, and the
+  menu's link to it marked current, as the design's script did.
+- A link to a page (`href="#about"`) links to its file, and a link to an
+  element of another page (`#team`) becomes `about.html#team`.
+- Each page's `<title>` and `<meta name="description">` come from the maps
+  the script sets them from (`document.title = "Name | " + titles[id]`, a
+  `descriptions` map). Without a map, the title is the site's name and the
+  menu's text for the page, and the description the page's first
+  paragraph. The report says which.
+- The images become files under `img/`, one per distinct image, named
+  from the script's key or the image's `alt` text.
+- The `<style>` blocks become `css/site.css`. The inline scripts become
+  `js/site.js`, without the part that switched pages on the `#hash`. A
+  top-level statement that reaches for an element of one page
+  (`document.querySelector("[role=tablist]").addEventListener(...)`) runs
+  only where the element is, so the other pages load without an error.
+
+`design/.karni-split.json` lists the files the split wrote. The next split
+replaces those and nothing else. The split refuses a `design/` folder that
+holds files of its own (C150). `--dry-run` and `--diff` split into a
+temporary folder and write nothing. `karni design analyze <file>` splits
+the same way. Commit `design/`: it is the design the import and the map
+read from then on.
+
+The split is what puts a single file in `design/`, so the import does not
+[copy the design](#the-design-folder) again, and `--copy-design` and
+`--no-copy-design` do not change it. A `design/` that a folder design was
+copied into holds files the split did not write: the split refuses it
+(C150) rather than mix the two.
 
 ### Re-importing a new version
 
@@ -698,6 +748,8 @@ there for a page you write:
 <button onclick="{% csp_hash attribute %}history.back(){% endcsp_hash %}">Back</button>
 ```
 
+The import uses the first and the last. It moves event handlers into a
+script file instead of the second ([inline event handlers](#inline-event-handlers)).
 `{% csp_hash %}` renders its content unchanged and allows exactly that
 script by its hash, for that response. An edited script is hashed again on
 the next render, so an edit cannot break the page in production only.
@@ -706,6 +758,42 @@ markup that loads from it. In a page template, put `{% csp_allow %}` inside
 a block (the import puts it at the start of `{% block content %}`): a
 child template renders only its blocks. Never add `'unsafe-inline'` to
 `script-src` for a site: the browser would ignore the hashes.
+
+### Inline event handlers
+
+An event handler attribute (`onclick="setAmount(25)"`, `onsubmit="return
+send(this)"`) is an inline script, and the policy runs none. The import
+moves each one into `static/<app>/handlers.js`, which `base.html` loads,
+and leaves a data attribute in its place:
+
+```html
+<button onclick="setAmount(25)">$25</button>             <!-- the design -->
+<button data-on-click="setAmount(25)">$25</button>       <!-- the template -->
+```
+
+The file holds each handler's code once, as the body of a function, and
+one listener per event type on the document runs the code of the element
+the event reached, with `this` the element and `event` the event. `return
+false` cancels the event, as it did inline. A `<body onload>` runs on the
+window's `load`. The report lists every handler it moved with its file and
+line (C151). Edit `handlers.js` freely: the next import keeps an edited
+file.
+
+A handler moves when every name it reads is declared by a script of the
+design (a function, a variable, `window.name = ...`) or is the browser's
+(`document`, `event`, `this`, `setTimeout`). The import stops (C152) on a
+handler it cannot move, and lists each with the reason:
+
+- it reads a name no script declares: an inline handler also sees the
+  element's own properties (`value`, `checked`, `form`, `submit()`), and a
+  script file does not. Write `this.value`, or call a function the
+  design's script declares.
+- it handles `load` or `error` of an image, a script or a frame, which can
+  fire before the file loads. Listen for it in the design's script.
+
+Change the design and import again, or pass `--keep-handlers` to keep such
+a handler as written under `{% csp_hash attribute %}`, which allows it by
+its hash with `'unsafe-hashes'`.
 
 ## The page test
 

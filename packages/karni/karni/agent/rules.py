@@ -1218,17 +1218,22 @@ PROCEDURES: tuple[Procedure, ...] = (
             "galleries, lists of links), the models and relations it proposes, and the "
             "decisions the markup cannot settle, and writes a draft content map. Read it "
             "first: the map is where the models come from, so rename a model or field there "
-            "and delete from it what should stay in a template.",
+            "and delete from it what should stay in a template. A design delivered as one HTML "
+            "file whose pages switch on the #hash: pass the file, and the command splits it "
+            "into the project's `design/` folder, the design folder from then on.",
             "`karni import design <design folder> --app <site app> --editable --map "
             "content/design-map.json` turns the pages into the site app: `base.html` with the "
             "shared header and footer, a template, view and route per page, the files under "
             "`static/<site app>/`, `{% ifactive %}` on the menu. Every text, image, menu and "
             "contact detail the client sees becomes editable in the admin, except what the map "
             "reads into rows: the loops render that from the rows, never from blocks. The "
-            "report names each `<form>`. Then `karni migrate` and `karni test`: the page test "
-            "covers every page. Change which structures the map holds later? Import again "
-            "before you edit the templates. A C153 line the import could not fix names an "
-            "attribute that repeats an editable text: derive it from the block in the template.",
+            "report names each `<form>` and each inline event handler (`onclick`) it moved "
+            "into `static/<site app>/handlers.js` (C151). One it cannot move stops it (C152): "
+            "define what it calls in the design's script and import again. Then `karni "
+            "migrate` and `karni test`: the page test covers every page. Change which "
+            "structures the map holds later? Import again before you edit the templates. A "
+            "C153 line the import could not fix names an attribute that repeats an editable "
+            "text: derive it from the block in the template.",
             "Answer every decision in the map. A hand-picked list or flag: keep the value and "
             "remove its `decide`. One a query derives (every project of this service, the "
             "newest three): delete the value and its field from the map and query it in the "

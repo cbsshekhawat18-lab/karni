@@ -357,6 +357,48 @@ CODES: Final[tuple[CliCode, ...]] = (
     ),
     # C150-C159 karni import design: single-file designs and the import's own findings
     _c(
+        "C150",
+        "The single-file design cannot be split",
+        "karni import design <file>, karni new --design <file>, karni design analyze <file>",
+        "A single HTML file is a whole site when its pages are sibling elements with class "
+        '"page" and an id (<section class="page" id="about">), shown by a script that reads '
+        "location.hash. The split writes a file per page, the images and the CSS and "
+        "JavaScript into the project's design/ folder, and replaces only what an earlier split "
+        "wrote there (design/.karni-split.json lists it). The file has no such pages, it lives "
+        "inside design/, or design/ holds files of its own.",
+        "Pass the folder of a multi-page design instead, move the file out of design/, or move "
+        "the files design/ holds elsewhere. Then run the command again.",
+    ),
+    _c(
+        "C151",
+        "An inline event handler moved into the site's script file",
+        "karni import design (a report line per handler, with its file and line)",
+        "The Content-Security-Policy runs no inline script, and an event handler attribute "
+        '(onclick="setAmount(25)", onsubmit="return send(this)") is one. The import moves '
+        "its code into static/<app>/handlers.js, which base.html loads, and leaves "
+        'data-on-<event>="<the code>" on the element: a listener on the document runs it with '
+        "`this` the element and `event` the event, and `return false` cancels it, as the "
+        "browser ran the inline handler. Nothing is wrong: the report says where each was.",
+        "Nothing to do. To change a handler, edit handlers.js (the next import keeps an edited "
+        "file) or the design, and import again. A handler is best moved into the design's own "
+        "script as a listener when you next edit it.",
+    ),
+    _c(
+        "C152",
+        "An inline event handler cannot move into the site's script file",
+        "karni import design, karni new --design",
+        "A handler moves when every name it reads is declared by a script of the design or is "
+        "the browser's (document, event, this). An inline handler also sees the element's own "
+        "properties and its form's (value, form, checked, submit()), which code in a script "
+        "file does not, and an element's load or error event can fire before a script file "
+        "loads. Left inline, the policy refuses it, so the import stops instead of leaving a "
+        "handler that cannot run.",
+        "Change the handler in the design: write this.value for value, or call a function the "
+        "design's script declares (listen for load and error in the design's script), then "
+        "import again. Or pass --keep-handlers to keep it as written under {% csp_hash "
+        "attribute %}, which allows it by its hash with 'unsafe-hashes'.",
+    ),
+    _c(
         "C153",
         "An attribute repeats a text the admin can change",
         "karni import design --editable (a report line per attribute, with its file and line)",

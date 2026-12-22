@@ -354,9 +354,14 @@ def choose_staff_app(kind: str, staff_app: bool | None, *, ask: bool) -> bool:
 
 
 def _design_folder(design: Path) -> Path:
+    from karni_cli.design import single
+
+    if design.is_file() and single.is_single_file(design):
+        return design.resolve()  # split into the project's design/ once it is there
     if not design.is_dir():
         raise CliError(
-            f"{design} is not a directory. Pass the folder that holds the design's HTML pages "
+            f"{design} is not a directory or a single-file design. Pass the folder that holds "
+            "the design's HTML pages "
             "(index.html, about.html, ...).",
             code="C111",
         )
@@ -383,6 +388,22 @@ def _check_copy(source: Path, project: Path) -> None:
         copy_design_folder(source, project, dry_run=True)
     except ValueError as exc:
         raise CliError(str(exc), code="C111") from None
+
+
+def _split_design(project: Path, design: Path) -> Path:
+    """A single-file design split into the project's design/ folder (a folder is as it is)."""
+    from karni_cli.design import single
+
+    if not design.is_file():
+        return design
+    try:
+        found = single.split_into(design, project)
+    except single.SplitError as exc:
+        raise CliError(str(exc), code="C150") from None
+    typer.echo(found.summary("design"))
+    for note in found.notes:
+        typer.echo(f"  - {note}")
+    return found.folder
 
 
 def _relative(path: Path, start: Path) -> str:
@@ -802,9 +823,11 @@ def new(
         None,
         "--design",
         help=(
-            "A designer's folder of static pages (index.html, css/, img/): the site is built "
-            "from it (karni design analyze, karni import design --editable), and the next steps "
-            "are the rest of the site-from-design procedure. Implies a kind with a site."
+            "A designer's folder of static pages (index.html, css/, img/), or a single-file "
+            "design (pages switched by #hash, split into the project's design/ first): the "
+            "site is built from it (karni design analyze, karni import design --editable), and "
+            "the next steps are the rest of the site-from-design procedure. Implies a kind with "
+            "a site."
         ),
     ),
     copy_design: bool = typer.Option(
@@ -967,7 +990,7 @@ def new(
     print_mark()
     template = resolve_template()
     project = output_dir if here else output_dir / slug
-    if source is not None and copy_design:
+    if source is not None and copy_design and source.is_dir():
         _check_copy(source, project)
     ui_source = scaffold.resolve_ui_source_for(project) if with_staff_app else None
     if ui_source is not None:
@@ -994,7 +1017,11 @@ def new(
     if not with_staff_app:
         shutil.rmtree(project / "frontend")
     if source is not None:
-        if copy_design:
+        if source.is_file():
+            # A single file is split into design/: the split writes the folder, so
+            # there is nothing to copy (and --no-copy-design does not apply).
+            source = _split_design(project, source)
+        elif copy_design:
             source = _copy_design(source, project)
         _site_from_design(project, source, site_app)
     elif site:
