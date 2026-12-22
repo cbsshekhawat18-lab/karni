@@ -306,10 +306,17 @@ class _Menu:
     page: Any
     node: Node
     name: str
-    kind: str  # "list" or "flat"
+    kind: str  # "list", "flat" or "run" (links among other children of a <nav>)
     items: list[Node]
     nested: dict[int, Node]  # li start -> its nested list
     group: Any = None  # the shared group it is rendered from, if any
+
+    @property
+    def span(self) -> tuple[int, int]:
+        """What the menu replaces: its element, or for a run its first to last link."""
+        if self.kind == "run":
+            return self.items[0].start, self.items[-1].end
+        return self.node.start, self.node.end
 
 
 @dataclass
@@ -354,6 +361,8 @@ class Editable:
         self.highlight = highlight
         record = dict((previous or {}).get("editable") or {})
         self.previous: dict[str, str] = dict(record.get("keys") or {})
+        #: The menus the last import made: a menu that had a name keeps it.
+        self.previous_menus: set[str] = set(record.get("menus") or {})
         self.items: list[_Item] = []
         self.menus: list[_Menu] = []
         self.defaults: dict[str, str] = {}
@@ -461,10 +470,10 @@ class Editable:
                         group, {k: renderer.by_key[k].text for k in group.instances}
                     )
                     root = group.instances[group.reference].node
-                    markup = _slice_rendered(renderer, menu.page, root, menu.node, variations)
+                    markup = _slice_rendered(renderer, menu.page, root, menu.span, variations)
                 else:
                     menu.page.overlay = None
-                    markup = renderer.span(menu.page, menu.node.start, menu.node.end)
+                    markup = renderer.span(menu.page, *menu.span)
             finally:
                 menu.page.overlay = original
             markup = _mark_rows(markup, menu, self._row_lists(menu))
@@ -490,7 +499,11 @@ class Editable:
         page = menu.page
         lists: list[tuple[Node, list[Node]]] = []
         if not menu.nested:
-            anchors = menu.items if menu.kind == "flat" else [li.elements()[0] for li in menu.items]
+            anchors = (
+                menu.items
+                if menu.kind in ("flat", "run")
+                else [li.elements()[0] for li in menu.items]
+            )
             lists.append((menu.node, anchors))
         else:
             for sub in menu.nested.values():
@@ -968,8 +981,9 @@ class Editable:
             self.left_out[page.path] = self.left_out.get(page.path, 0) + 1
             return
         menu = self._menu(page, node, prefix, section, root, in_layout, group)
-        if menu is not None:
+        if menu is not None and menu.kind != "run":
             return
+        in_menu = {a.start for a in menu.items} if menu is not None else set()
         if node.tag in ("img", "picture"):
             self._image(page, node, prefix, section, region, root, in_layout)
             return
@@ -994,7 +1008,15 @@ class Editable:
                 run.clear()
 
         for child in node.children:
-            if child.kind == "text" or (child.kind == "element" and self._inline(child, page)):
+            if child.start in in_menu:
+                flush()
+                continue
+            # A link straight inside a <nav> is an item of it: its text is a block of its
+            # own, never part of one block that holds the links.
+            loose_link = node.tag == "nav" and child.kind == "element" and child.tag == "a"
+            if child.kind == "text" or (
+                child.kind == "element" and not loose_link and self._inline(child, page)
+            ):
                 run.append(child)
                 continue
             flush()
@@ -1256,21 +1278,69 @@ class Editable:
         if not in_layout and node.tag != "nav" and not _inside(node, "nav"):
             return None
         shape = self._menu_shape(page, node)
+        differ = shape is not None and not self._uniform(page, *shape)
+        legacy = shape is not None and not differ
+        if shape is None or differ:
+            run = self._link_run(page, node) if node.tag == "nav" else None
+            shape = ("run", run, {}) if run is not None else None
+        where = f"{page.path}:{page.line(node.start)}"
         if shape is None:
+            if differ:
+                self.report.notes.append(
+                    f"{where}: a navigation whose links differ in markup stays as written, "
+                    "its link texts are blocks"
+                )
             return None
         kind, items, nested = shape
-        if not self._uniform(page, kind, items, nested):
+        if differ:
             self.report.notes.append(
-                f"{page.path}:{page.line(node.start)}: a navigation whose links differ in "
-                "markup stays as written, its link texts are blocks"
+                f"{where}: the navigation's links that differ in markup from its menu stay "
+                "as written beside it, their texts are blocks"
             )
-            return None
-        name = self._menu_name(page, node, prefix, section, in_layout)
+        name = self._menu_name(page, node, prefix, section, in_layout, legacy)
         menu = _Menu(page, node, name, kind, items, nested, group)
         self.menus.append(menu)
         self.report.menus.append(name)
-        page.overlay.replace[node.start] = (node.end, _menu_renderer(self, menu))
+        start, end = menu.span
+        page.overlay.replace[start] = (end, _menu_renderer(self, menu))
         return menu
+
+    def _link_run(self, page: Any, node: Node) -> list[Node] | None:
+        """The longest run of alike links among a ``<nav>``'s children, two or more.
+
+        A design writes its main links straight inside ``<nav>`` beside a button and a
+        dropdown, or after a heading. The links follow one another (spaces between
+        them only) and share their markup but for ``href`` and the current page's mark.
+        """
+        text = page.text
+        runs: list[list[Node]] = []
+        current: list[Node] = []
+        for child in node.children:
+            if child.kind == "text" and not child.text(text).strip():
+                continue
+            link = (
+                child.kind == "element"
+                and child.tag == "a"
+                and child.attr(text, "href") is not None
+                and self._link_ok(page, child)
+            )
+            if link and current:
+                alike = self._signature(page, current[0], ("href",)) == self._signature(
+                    page, child, ("href",)
+                )
+                if not alike:
+                    runs.append(current)
+                    current = []
+            if link:
+                current.append(child)
+                continue
+            if current:
+                runs.append(current)
+                current = []
+        if current:
+            runs.append(current)
+        best = max(runs, key=len, default=[])
+        return best if len(best) >= 2 else None
 
     def _menu_shape(self, page: Any, node: Node) -> tuple[str, list[Node], dict[int, Node]] | None:
         text = page.text
@@ -1352,7 +1422,14 @@ class Editable:
                 return False
         return True
 
-    def _menu_name(self, page: Any, node: Node, prefix: str, section: str, in_layout: bool) -> str:
+    def _menu_name(
+        self, page: Any, node: Node, prefix: str, section: str, in_layout: bool, legacy: bool
+    ) -> str:
+        """The menu's name: from its navigation's ``aria-label`` or ``id`` when it has one.
+
+        A menu an earlier import named by where it is (``header``) keeps that name,
+        so the menu the client edited stays the one the site shows.
+        """
         if in_layout and prefix == "shared":
             base = section
             heading = _heading_before(node, page.text)
@@ -1361,6 +1438,17 @@ class Editable:
         else:
             base = f"{prefix}-{section}".replace("_", "-")
         base = base.replace("_", "-").strip("-") or "menu"
+        old = base
+        if old in self.menu_names:
+            counter = 2
+            while f"{base}-{counter}" in self.menu_names:
+                counter += 1
+            old = f"{base}-{counter}"
+        labelled = _label_name(page, node)
+        if legacy and old in self.previous_menus:
+            base = old
+        elif labelled:
+            base = labelled
         name, counter = base, 2
         while name in self.menu_names:
             name = f"{base}-{counter}"
@@ -1457,6 +1545,9 @@ def _mark_rows(markup: str, menu: _Menu, rows: Mapping[int, str]) -> str:
     inserts: list[tuple[int, str]] = []
     for start, model in rows.items():
         attribute = f' data-karni-children-from="{model}"'
+        if start == menu.node.start and menu.kind == "run":
+            markup = f"<div{attribute}>{markup}</div>"
+            continue
         if start == menu.node.start:
             match = _START_TAG.search(markup)
         else:
@@ -1532,16 +1623,23 @@ def _menu_markup(
     esc = rewrite.escape_template_syntax
     var = "menu_" + menu.name.replace("-", "_")
     container = menu.node
-    out = [
-        '{% get_menu "'
-        + menu.name
-        + '" seed="'
-        + editable._seed(menu.name)
-        + '" as '
-        + var
-        + " %}",
-        _generalized(page, container, variations, span_start, renderer.patterns),
-    ]
+    get_menu = (
+        '{% get_menu "' + menu.name + '" seed="' + editable._seed(menu.name) + '" as ' + var + " %}"
+    )
+    if menu.kind == "run":
+        pattern = _pattern_item(menu.items, page, variations, span_start)
+        between = esc(text[menu.items[0].end : menu.items[1].start])
+        return (
+            get_menu
+            + "{% for item in "
+            + var
+            + " %}"
+            + _link(page, pattern, variations, span_start, "item")
+            + "{% if not forloop.last %}"
+            + between
+            + "{% endif %}{% endfor %}"
+        )
+    out = [get_menu, _generalized(page, container, variations, span_start, renderer.patterns)]
     first, last = menu.items[0], menu.items[-1]
     inner_start, inner_end = container.inner
     lead = esc(text[inner_start : first.start])
@@ -1642,16 +1740,18 @@ def _list_item(
     return "".join(out)
 
 
-def _slice_rendered(renderer: Any, page: Any, root: Node, node: Node, variations: Any) -> str:
-    """The rendered markup of ``node``, a part of the shared block ``root``.
+def _slice_rendered(
+    renderer: Any, page: Any, root: Node, span: tuple[int, int], variations: Any
+) -> str:
+    """The rendered markup of ``span``, a part of the shared block ``root``.
 
     The variations index the block's elements from its own first element, so
     the whole block is rendered, with markers around the node to cut it out.
     """
     marker_open, marker_close = "\x00karni-seed\x00", "\x01karni-seed\x01"
     overlay = Overlay()
-    overlay.opens[node.start] = [marker_open]
-    overlay.closes[node.end] = [marker_close]
+    overlay.opens[span[0]] = [marker_open]
+    overlay.closes[span[1]] = [marker_close]
     page.overlay = overlay
     markup = renderer.span(page, root.start, root.end, variations)
     return markup.split(marker_open, 1)[1].split(marker_close, 1)[0]
@@ -1671,6 +1771,45 @@ def _path(root: Node, node: Node) -> str:
         parts.append(str(parent.elements().index(current)) if current.kind == "element" else "t")
         current = parent
     return "/".join(reversed(parts))
+
+
+#: Words a navigation's label or id adds that say nothing of which menu it is.
+_MENU_WORDS: Final = frozenset(
+    {"nav", "navigation", "navbar", "menu", "menus", "links", "link", "list", "drop", "dropdown"}
+)
+
+
+def _label_name(page: Any, node: Node) -> str:
+    """A name from the ``aria-label`` or ``id`` of ``node`` or of the ``<nav>`` it is in.
+
+    ``"Main navigation"`` is ``main``, ``givingdrop`` is ``giving``, ``mainNav`` is
+    ``main``. ``""`` when neither says more than that it is a navigation.
+    """
+    current: Node | None = node
+    while current is not None and current.kind == "element":
+        for attribute in ("aria-label", "id"):
+            name = _label_words(current.attr(page.text, attribute) or "")
+            if name:
+                return name
+        if current.tag == "nav":
+            break
+        current = current.parent
+    return ""
+
+
+def _label_words(value: str) -> str:
+    spaced = re.sub(r"([a-z0-9])([A-Z])", r"\1 \2", value)
+    kept: list[str] = []
+    for word in re.split(r"[^a-z0-9]+", spaced.lower()):
+        if not word:
+            continue
+        for word_end in sorted(_MENU_WORDS, key=len, reverse=True):
+            if word != word_end and word.endswith(word_end) and len(word) - len(word_end) >= 3:
+                word = word[: -len(word_end)]
+                break
+        if word not in _MENU_WORDS:
+            kept.append(word)
+    return "-".join(kept)[:40].strip("-")
 
 
 def _inside(node: Node, tag: str) -> bool:
