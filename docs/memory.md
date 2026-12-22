@@ -100,9 +100,8 @@ requests, median of 5 runs:
 
 ### Validating settings in the checks only (experimental)
 
-!!! warning "Experimental"
-    `KARNI_VALIDATE = "checks"` is new, and no project uses it yet. Its name
-    and value may change in a minor release ([stability](stability.md#experimental-names)).
+`KARNI_VALIDATE = "checks"` is new in 0.8.0, and no project uses it yet. Its
+name and value may change in a minor release ([stability](stability.md#experimental-names)).
 
 By default every process validates the merged settings as it starts, so a
 bad value stops the deploy (`karni explain E504`). That loads Pydantic and
