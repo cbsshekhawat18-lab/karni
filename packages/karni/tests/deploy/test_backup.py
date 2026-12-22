@@ -365,10 +365,12 @@ def server() -> Iterator[tuple[str, list[str]]]:
         ],
         "server version",
     )
+    # A newer client restores (without the settings the server lacks), an older pg_dump
+    # refuses a newer server.
     client_major = int(re.findall(r"\d+", client)[0])
-    if client_major > int(server_version.strip()) // 10000:
+    if client_major < int(server_version.strip()) // 10000:
         pytest.skip(
-            f"{client.strip()} is newer than the server: set KARNI_BACKUP_PG_BIN to the "
+            f"{client.strip()} is older than the server: set KARNI_BACKUP_PG_BIN to the "
             "server's major version"
         )
     created: list[str] = []
@@ -444,6 +446,111 @@ def test_dump_restore_and_compare_row_counts(server: tuple[str, list[str]], tmp_
     backup.restore(config, newest, target, clean=True)
     assert backup.row_counts(config, target) == counts
     assert backup.main(["counts", "--database-url", source, "--against", target]) == 0
+
+
+# A pg_restore of a newer major version than the server (stand-ins for both)
+
+_FAKE_PG_RESTORE = """#!/bin/sh
+# pg_restore 17: --version, the script (--file=-), or a direct restore, which a server
+# older than 17 refuses at its first line, as the real one does.
+case "$1" in --version) echo "pg_restore (PostgreSQL) 17.2"; exit 0 ;; esac
+echo "pg_restore $*" >> "$FAKE_LOG"
+for arg in "$@"; do
+  case "$arg" in
+    --file=-)
+      printf 'SET statement_timeout = 0;\\nSET transaction_timeout = 0;\\nSET lock_timeout = 0;\\n'
+      printf 'BEGIN;\\nCREATE TABLE public.note (body text);\\n'
+      printf 'COPY public.note (body) FROM stdin;\\nSET transaction_timeout = 0;\\n\\\\.\\n'
+      printf 'COMMIT;\\n'
+      exit 0 ;;
+  esac
+done
+if [ "$FAKE_SERVER" -lt 170000 ]; then
+  echo 'pg_restore: error: could not execute query: ERROR:  unrecognized configuration' \\
+    'parameter "transaction_timeout"' >&2
+  exit 1
+fi
+"""
+
+_FAKE_PSQL = """#!/bin/sh
+# psql: the server's version and settings (-c), or a script on stdin, kept in $FAKE_SCRIPT.
+for arg in "$@"; do
+  if [ "$arg" = -c ]; then
+    echo "$FAKE_SERVER"
+    printf 'lock_timeout\\nsearch_path\\nstatement_timeout\\n'
+    [ "$FAKE_SERVER" -ge 170000 ] && echo transaction_timeout
+    exit 0
+  fi
+done
+echo "psql $*" >> "$FAKE_LOG"
+cat > "$FAKE_SCRIPT"
+if [ -n "${FAKE_PSQL_ERROR:-}" ]; then echo "$FAKE_PSQL_ERROR" >&2; exit 3; fi
+"""
+
+
+@pytest.fixture
+def newer_tools(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Config:
+    tools = tmp_path / "bin"
+    tools.mkdir()
+    for name, text in (("pg_restore", _FAKE_PG_RESTORE), ("psql", _FAKE_PSQL)):
+        (tools / name).write_text(text)
+        (tools / name).chmod(0o755)
+    made = _fake_backup(tmp_path / "backups", "20261026T030000Z")
+    (made / backup.DUMP_FILE).write_bytes(b"dump")
+    monkeypatch.setenv("FAKE_LOG", str(tmp_path / "calls.log"))
+    monkeypatch.setenv("FAKE_SCRIPT", str(tmp_path / "script.sql"))
+    monkeypatch.setenv("FAKE_SERVER", "160004")
+    return Config(directory=tmp_path / "backups", pg_bin=tools)
+
+
+def _calls(tmp_path: Path) -> list[str]:
+    log = tmp_path / "calls.log"
+    return log.read_text().splitlines() if log.exists() else []
+
+
+def test_a_newer_pg_restore_leaves_out_the_settings_the_server_lacks(
+    newer_tools: Config, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """pg_restore 17 into PostgreSQL 16: SET transaction_timeout is left out, nothing else."""
+    made = newer_tools.directory / "20261026T030000Z"
+    backup.restore(newer_tools, made, "postgres://shop:pw@db/shop", clean=True)
+    calls = _calls(tmp_path)
+    assert calls[0].startswith("pg_restore ") and "--file=-" in calls[0]
+    assert "--single-transaction" in calls[0] and "--clean" in calls[0]
+    assert "--dbname" not in calls[0], "the script goes through psql"
+    assert calls[1].startswith("psql ") and "--set=ON_ERROR_STOP=1" in calls[1]
+    script = (tmp_path / "script.sql").read_text().splitlines()
+    assert "SET transaction_timeout = 0;" not in script[:4], "the server has no such setting"
+    assert script[:3] == ["SET statement_timeout = 0;", "SET lock_timeout = 0;", "BEGIN;"]
+    copy = script.index("COPY public.note (body) FROM stdin;")
+    assert script[copy + 1] == "SET transaction_timeout = 0;", "a row of data stays as it is"
+    assert script[-1] == "COMMIT;"
+    assert "left out the session settings the server does not have (transaction_timeout)" in (
+        capsys.readouterr().out
+    )
+
+
+def test_a_pg_restore_of_the_server_version_restores_directly(
+    newer_tools: Config, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("FAKE_SERVER", "170002")
+    made = newer_tools.directory / "20261026T030000Z"
+    backup.restore(newer_tools, made, "postgres://shop:pw@db/shop")
+    (call,) = _calls(tmp_path)
+    assert "--dbname=postgresql://shop@db/shop" in call and "--file=-" not in call
+
+
+def test_what_a_newer_dump_holds_beyond_the_settings_still_fails_clearly(
+    newer_tools: Config, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("FAKE_PSQL_ERROR", 'ERROR:  syntax error at or near "NEWSYNTAX"')
+    made = newer_tools.directory / "20261026T030000Z"
+    with pytest.raises(backup.BackupError) as caught:
+        backup.restore(newer_tools, made, "postgres://shop:pw@db/shop")
+    message = str(caught.value)
+    assert 'syntax error at or near "NEWSYNTAX"' in message
+    assert "pg_restore 17 is newer than the server (16)" in message
+    assert "KARNI_BACKUP_PG_BIN" in message
 
 
 def test_restoring_over_the_live_database_must_say_so(tmp_path: Path) -> None:

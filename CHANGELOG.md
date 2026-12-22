@@ -280,7 +280,10 @@ apply codemods and list the manual steps. This file is the human summary.
   database and renders the pages the sitemap lists against it with the page test's
   checks (`/readyz` without a public site), then drops it. A failure is `E525`.
   `karni backup` and `karni restore` run `manage.py karni_backup`, and on the server
-  `deploy.sh --backup` and `--restore-check` do the same.
+  `deploy.sh --backup` and `--restore-check` do the same. A restore with a `pg_restore`
+  of a newer major version than the server (17 into 16) failed at its first line, `SET
+  transaction_timeout`: it now leaves out the session settings the server does not
+  have, and says which.
 
 ## 0.7.0 (2026-11-26)
 
