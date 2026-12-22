@@ -30,6 +30,7 @@ It is part of the karni-ai module (`karni add ai`). Karni core and
 
 ```tsx
 import { useAIPrompt } from "@karni/ai-ui";
+import { Button } from "@karni/ui";
 
 function ReviewSummary({ review }: { review: string }) {
   const summarise = useAIPrompt("summarise");
@@ -192,6 +193,7 @@ download:
 
 ```tsx
 import { useBrowserAI } from "@karni/ai-ui";
+import { Button } from "@karni/ui";
 
 function OnDeviceSetting() {
   const { availability, download, progress } = useBrowserAI();
@@ -199,7 +201,7 @@ function OnDeviceSetting() {
     return <Button onClick={() => void download()}>Use the on-device model (a large download)</Button>;
   }
   if (availability === "downloading") {
-    return <Progress value={progress === null ? undefined : progress * 100} />;
+    return <p>Downloading the on-device model: {Math.round((progress ?? 0) * 100)}%</p>;
   }
   return null;
 }
