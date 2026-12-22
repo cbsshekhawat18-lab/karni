@@ -3956,10 +3956,6 @@ apply codemods and list the manual steps. This file is the human summary.
   author, still appears once per project, never in CI, and
   `karni config set suggest_tools false` silences it. The README, the AI
   guide and a new project's README mention it as optional.
-- **AI visibility baseline.** `scripts/ai-visibility-check.md` records the
-  first run (2026-10-22): Karni appeared in 0 of 10 questions with web
-  search and 0 of 10 without, and a search for its own name found no Karni
-  page yet.
 
 - **Plainer wording across the docs, error codes, CLI help and agent files.**
   The documentation, the error code explanations and fixes, `karni --help`,
