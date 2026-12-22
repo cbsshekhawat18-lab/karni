@@ -438,6 +438,12 @@ apply codemods and list the manual steps. This file is the human summary.
   "badge"}`). A job or inbox entry that names no installed model is `karni.W303`,
   and an inbox filter its model cannot apply `karni.W304`.
   `karni remove admin-simple` takes the dict out. See docs/admin.md, "The simple admin".
+- **`karni check` says that `karni check --seo` exists.** A clean run of a project that
+  uses karni-site prints one line on stderr: `--seo` renders every page and checks titles,
+  descriptions, images and links (`SITE010` to `SITE018`), so SEO problems are found before
+  a deploy and not after. Karni did not run the quick part inside `karni check`: every SEO
+  check needs the rendered pages, so it would add a crawl to each run. `-q` and `--seo`
+  leave the line out.
 
 ## 0.7.0 (2026-11-26)
 
