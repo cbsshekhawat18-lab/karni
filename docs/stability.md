@@ -374,6 +374,11 @@ Experimental now:
   `approver_roles` as a method, `approval_confirm`, `PendingChange.roles`,
   `services.confirm`, `withdraw` and `may_confirm`, the confirmation page and
   `KARNI_APPROVALS_NOTIFY_APPLIED`, and `KarniWriteDeferred`'s `admin_view`.
+- [Sign-in safety](accounts.md#sign-in-safety): `karni.accounts.signin`
+  (lock-out, `LockoutModelBackend`, `unlock`), `karni.admin.signin` (the
+  admin's two-factor and password reset pages), `KARNI_SIGNIN_LOCKOUT_ATTEMPTS`,
+  `KARNI_SIGNIN_LOCKOUT_MINUTES`, `KARNI_2FA_REQUIRED_ROLES`,
+  `KARNI_ADMIN_PASSWORD_RESET`, and `request_password_reset`'s `link=`.
   No real site uses them yet.
 
 Stable since 0.8.0. These were experimental and are now used for real, so the

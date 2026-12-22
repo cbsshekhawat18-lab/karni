@@ -1919,6 +1919,10 @@ class Lead(BaseModel):
 | `KARNI_EMAIL_OTP_LENGTH` | `KARNI_EMAIL_OTP_LENGTH` | `6` | Digits in a sign-in code (4 to 10). |
 | `KARNI_EMAIL_OTP_MAX_ATTEMPTS` | `KARNI_EMAIL_OTP_MAX_ATTEMPTS` | `5` | Guesses a sign-in code takes before it dies (1 to 10). A wrong guess that reaches the cap kills the code. |
 | `KARNI_EMAIL_OTP_SIGNUP` | `KARNI_EMAIL_OTP_SIGNUP` | `None` | What a code for an address without an account does: `open` creates the account when the code is verified, `approval` creates it inactive until an administrator activates it (`E224`), `existing` sends no code. `None` is `open` while `KARNI_ACCOUNTS_REGISTRATION` is on, else `existing`. |
+| `KARNI_SIGNIN_LOCKOUT_ATTEMPTS` | `KARNI_SIGNIN_LOCKOUT_ATTEMPTS` | `5` | Wrong passwords for one sign-in name, inside `KARNI_SIGNIN_LOCKOUT_MINUTES`, that lock it for that long (0 to 100, `0` turns lock-out off). A locked name is refused even with the right password, a password reset by email opens it. See [sign-in safety](accounts.md#sign-in-safety). |
+| `KARNI_SIGNIN_LOCKOUT_MINUTES` | `KARNI_SIGNIN_LOCKOUT_MINUTES` | `15` | How long the count of wrong passwords lives and a lock lasts (1 to 1440). |
+| `KARNI_2FA_REQUIRED_ROLES` | `KARNI_2FA_REQUIRED_ROLES` | `[]` | Roles whose holders must sign in with a TOTP code, such as `["owner"]`. The admin sends them to set it up before any page opens, and `login/` refuses them with `E238` until they have. Needs `KARNI_2FA` (`karni.W237`). |
+| `KARNI_ADMIN_PASSWORD_RESET` | `KARNI_ADMIN_PASSWORD_RESET` | `True` | The admin's "Forgotten your password?" pages, which email a link to choose a new password. `False` leaves them out. |
 | `KARNI_TERMS` | `KARNI_TERMS` | `None` | A versioned terms acceptance gate, as a dict (JSON in the environment): `{"version": "2026-11", "url": "/terms/", "required": True}`, with optional `paths` (the URL prefixes it covers, default `["/api/"]`) and `exempt` (more prefixes it leaves open). Set, it mounts `terms/` and `terms/accept/` and adds `terms` to `me/`. While it requires acceptance, a signed-in user gets 403 `E245` under `paths` until they accept the current version, staff included. `None` gates nothing. See [terms acceptance](accounts.md#terms-acceptance). |
 | `KARNI_FRONTEND_URL` | `KARNI_FRONTEND_URL` | `"http://localhost:5173"` | The SPA's origin. It is used in account emails and, in session mode, added to `CSRF_TRUSTED_ORIGINS`, so the browser's origin must match it. |
 | `KARNI_ACCOUNTS_EMAIL_BACKEND` |  | `"karni.accounts.emails.DjangoEmailBackend"` | Dotted path of the `AccountsEmailBackend` that sends every account email: verification, password reset, email change and the sign-in code. |
@@ -2722,6 +2726,10 @@ Every code Karni, its modules, the CLI, the agent rules and the ESLint plugin ca
 | [`E227`](errors.md#e227) | api | An account with this email exists and is not linked |
 | [`E235`](errors.md#e235) | api | The sign-in code is wrong or has expired |
 | [`E236`](errors.md#e236) | api | Sign-in with a code is turned off |
+| [`E237`](errors.md#e237) | api | The account is locked after too many wrong passwords |
+| [`W237`](errors.md#w237) | warning | Roles need two-factor sign-in, but two-factor sign-in is off |
+| [`E238`](errors.md#e238) | api | The role needs two-factor sign-in, and it is not set up |
+| [`W238`](errors.md#w238) | warning | Sign-in lock-out is on, but no backend enforces it |
 | [`E245`](errors.md#e245) | api | The signed-in user has not accepted the current terms |
 | [`E246`](errors.md#e246) | api | The accepted terms version is not the current one |
 | [`E247`](errors.md#e247) | exception | A terms acceptance is a permanent record |

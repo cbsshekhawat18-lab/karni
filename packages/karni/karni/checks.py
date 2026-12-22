@@ -882,6 +882,52 @@ def check_throttle_cache(app_configs: Any = None, **kwargs: Any) -> list[checks.
     ]
 
 
+@checks.register()
+def check_signin_safety(app_configs: Any = None, **kwargs: Any) -> list[checks.CheckMessage]:
+    """karni.W237 / karni.W238: a sign-in safety setting that cannot take effect.
+
+    ``W237``: with DEBUG off, ``KARNI_2FA_REQUIRED_ROLES`` names roles while
+    ``KARNI_2FA`` is off, so nobody is asked for a code (in development a
+    password is enough, so a new site project starts quiet). ``W238``: lock-out is on
+    (``KARNI_SIGNIN_LOCKOUT_ATTEMPTS`` above 0) but no backend in
+    ``AUTHENTICATION_BACKENDS`` enforces it.
+    """
+    from django.conf import settings
+
+    from karni.accounts import signin
+
+    if not apps.is_installed("karni.accounts"):
+        return []
+    messages: list[checks.CheckMessage] = []
+    roles = signin.required_roles()
+    if roles and not settings.DEBUG and not getattr(settings, "KARNI_2FA", False):
+        messages.append(
+            check_warning(
+                signin.NOT_ENFORCED_CODE,
+                f"KARNI_2FA_REQUIRED_ROLES is {roles!r}, but KARNI_2FA is off, so the holders "
+                "of these roles sign in with a password only.",
+                hint="Install karni[2fa] and set KARNI_2FA=True, or empty "
+                "KARNI_2FA_REQUIRED_ROLES.",
+                obj="KARNI_2FA_REQUIRED_ROLES",
+            )
+        )
+    if signin.attempts() > 0 and not signin.enforced():
+        messages.append(
+            check_warning(
+                "W238",
+                "KARNI_SIGNIN_LOCKOUT_ATTEMPTS is "
+                f"{signin.attempts()}, but no backend in AUTHENTICATION_BACKENDS is a "
+                "karni.accounts.signin.LockoutModelBackend, so wrong passwords are counted "
+                "and nothing is locked.",
+                hint="Put 'karni.accounts.signin.LockoutModelBackend' first in "
+                "AUTHENTICATION_BACKENDS (in place of Django's ModelBackend), or set "
+                "KARNI_SIGNIN_LOCKOUT_ATTEMPTS = 0.",
+                obj="AUTHENTICATION_BACKENDS",
+            )
+        )
+    return messages
+
+
 def _short(value: Any) -> str:
     text = repr(value)
     return text if len(text) <= 60 else text[:57] + "..."

@@ -254,6 +254,14 @@ marks = [
     "modules/karni-approvals/karni_approvals/services.py::confirm",
 ]
 
+[[feature]]
+name = "Sign-in safety"
+docs = ["docs/accounts.md#sign-in-safety"]
+marks = [
+    "packages/karni/karni/accounts/signin.py",
+    "packages/karni/karni/admin/signin.py",
+]
+
 [[allow]]
 path = "*"
 line = '''["']experimental["']'''

@@ -813,6 +813,46 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 
 **Fix.** Set KARNI_EMAIL_OTP = True (or KARNI_EMAIL_OTP=True in the environment) to offer sign-in with a code, or sign in with login/.
 
+<a id="e237"></a>
+
+#### E237: The account is locked after too many wrong passwords
+
+*API 400 response* · from `karni.accounts.signin.LockoutModelBackend; karni.accounts.api.views.LoginView`
+
+**Why Karni objects.** KARNI_SIGNIN_LOCKOUT_ATTEMPTS wrong passwords for one sign-in name inside KARNI_SIGNIN_LOCKOUT_MINUTES lock it for that many minutes. While it is locked even the right password is refused (403 with retry_after, and the admin's sign-in page says so). A name without an account locks the same way, so the answer tells nobody whether an account exists.
+
+**Fix.** Wait the minutes the answer names, or reset the password by email (the admin's 'Forgotten your password?' or POST password/reset/): a new password opens the lock. In code, karni.accounts.signin.unlock(email) opens it.
+
+<a id="w237"></a>
+
+#### W237: Roles need two-factor sign-in, but two-factor sign-in is off
+
+*system check (warning)* · from `karni.checks.check_signin_safety`
+
+**Why Karni objects.** With DEBUG off, KARNI_2FA_REQUIRED_ROLES names roles, but KARNI_2FA is False, so there is no code to ask for and the holders of these roles sign in with a password only. A site project names the owner role.
+
+**Fix.** Install karni[2fa] and set KARNI_2FA=True (a site project turns it on in production), or empty KARNI_2FA_REQUIRED_ROLES.
+
+<a id="e238"></a>
+
+#### E238: The role needs two-factor sign-in, and it is not set up
+
+*API 400 response* · from <code>karni.accounts.signin.setup_refusal (login/, social/&lt;provider&gt;/, otp/verify/)</code>
+
+**Why Karni objects.** The user holds a role in KARNI_2FA_REQUIRED_ROLES and has no confirmed TOTP device, so the API gives no session or token (403). The admin instead sends the user to its two-factor setup page.
+
+**Fix.** Sign in to the admin once and set up the authenticator app there, then sign in again. Or take the role off KARNI_2FA_REQUIRED_ROLES.
+
+<a id="w238"></a>
+
+#### W238: Sign-in lock-out is on, but no backend enforces it
+
+*system check (warning)* · from `karni.checks.check_signin_safety`
+
+**Why Karni objects.** The project sets AUTHENTICATION_BACKENDS itself and none of them is karni.accounts.signin.LockoutModelBackend, so wrong passwords are counted and no sign-in name is ever locked.
+
+**Fix.** Put 'karni.accounts.signin.LockoutModelBackend' first in AUTHENTICATION_BACKENDS in place of Django's ModelBackend (subclass it to combine it with a backend of your own), or set KARNI_SIGNIN_LOCKOUT_ATTEMPTS = 0 to turn lock-out off.
+
 <a id="e245"></a>
 
 #### E245: The signed-in user has not accepted the current terms

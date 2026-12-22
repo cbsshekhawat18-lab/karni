@@ -485,7 +485,7 @@ class TwoFALoginView(APIView):
         me_data = MeSerializer(user, context={"request": request}).data
 
         if getattr(settings, "KARNI_AUTH_MODE", "jwt") == "session":
-            django_login(request, user, backend="django.contrib.auth.backends.ModelBackend")
+            django_login(request, user, backend=settings.AUTHENTICATION_BACKENDS[0])
             django_otp = _require_django_otp()
             django_otp.login(request, device)
             return Response({"user": me_data})

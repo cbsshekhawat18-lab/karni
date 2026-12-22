@@ -53,7 +53,7 @@ from rest_framework_simplejwt.settings import api_settings as simplejwt_settings
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenRefreshView
 
-from karni.accounts import services
+from karni.accounts import services, signin
 from karni.accounts.api.serializers import (
     EmailChangeSerializer,
     LoginSerializer,
@@ -174,6 +174,15 @@ def _session_login(request: Request, user: AbstractBaseUser) -> None:
     auth_login(request, user, backend=backend)
 
 
+def _refused(refusal: signin.SignInRefused) -> Response:
+    """The answer to a sign-in a safety rule refused (``E237`` lock, ``E238`` 2FA setup)."""
+    _log().warning("accounts.login.refused", code=refusal.code)
+    response = Response(refusal.payload(), status=refusal.status)
+    if refusal.retry_after:
+        response["Retry-After"] = str(refusal.retry_after)
+    return response
+
+
 def _twofa_gate_payload(user: AbstractBaseUser) -> dict[str, Any] | None:
     """The 2FA login-gate payload, or ``None`` when login may proceed.
 
@@ -257,11 +266,17 @@ class LoginView(APIView):
             _log().warning(
                 "accounts.login.failed", email=email_fingerprint(request.data.get("email"))
             )
+            lock = signin.locked_refusal(request.data.get(serializer.username_field))
+            if lock is not None:
+                return _refused(lock)
             raise
         user = serializer.user
         if user is None:  # pragma: no cover - TokenObtainSerializer raises first
             raise AuthenticationFailed()
 
+        setup = signin.setup_refusal(user)
+        if setup is not None:
+            return _refused(setup)
         gate = _twofa_gate_payload(user)
         if gate is not None:
             _log().info("accounts.login.2fa_required", user_id=str(user.pk))
@@ -352,6 +367,9 @@ class SocialTokenLoginView(APIView):
             )
             return Response(refused.payload(), status=refused.status)
 
+        setup = signin.setup_refusal(user)
+        if setup is not None:
+            return _refused(setup)
         gate = _twofa_gate_payload(user)
         if gate is not None:
             _log().info("accounts.social.2fa_required", provider=provider, user_id=str(user.pk))
@@ -478,6 +496,9 @@ class OtpVerifyView(APIView):
             )
             return Response(waiting.payload(), status=waiting.status)
 
+        setup = signin.setup_refusal(user)
+        if setup is not None:
+            return _refused(setup)
         gate = _twofa_gate_payload(user)
         if gate is not None:
             _log().info("accounts.otp.2fa_required", user_id=str(user.pk))

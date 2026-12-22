@@ -268,6 +268,20 @@ apply codemods and list the manual steps. This file is the human summary.
   row, `approval_confirm = "maker"`, `services.confirm` and `withdraw` (`APR008`),
   `PendingChange.roles` (migration 0003) and `KARNI_APPROVALS_NOTIFY_APPLIED`.
   `KarniWriteDeferred` takes `admin_view`, the admin page that opens next.
+- **Added: sign-in safety** (site report 5, item 3). Five wrong passwords for one
+  sign-in name in 15 minutes lock it for 15 minutes, even for the right password
+  (`KARNI_SIGNIN_LOCKOUT_ATTEMPTS`, `KARNI_SIGNIN_LOCKOUT_MINUTES`): the admin's sign-in
+  page says so and `login/` answers 403 `E237`. A password reset by email opens the
+  lock. `karni_settings()` now sets `AUTHENTICATION_BACKENDS` to
+  `karni.accounts.signin.LockoutModelBackend` (Django's `ModelBackend` with the check),
+  unless the project sets it, and `karni.W238` says when no backend enforces the lock.
+  `KARNI_2FA_REQUIRED_ROLES` names roles that must use TOTP: the admin sends them to a
+  setup page with a QR code, the API refuses them with `E238` until they have, and
+  `karni.W237` warns in production while `KARNI_2FA` is off. A site project names the
+  owner role, and karni-site depends on `karni[2fa]`, which adds `segno`. The admin now
+  asks for the TOTP code after the password (before, only the API did), and has
+  "Forgotten your password?" pages that email a link
+  (`KARNI_ADMIN_PASSWORD_RESET`). `request_password_reset` takes `link=`.
 
 ## 0.7.0 (2026-11-26)
 
