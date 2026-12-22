@@ -18,7 +18,7 @@ karni design extract ../design --map content/design-map.json -o content/site.jso
 karni load content/site.json
 ```
 
-Before `karni design models`, the agent retyped every `karni make model`
+Before [`karni design models`](cli.md#karni-design-models), the agent retyped every `karni make model`
 command analyze printed, ran each command again with `--force` to add the
 fields of the decisions it kept, then ran `karni make migration` and `karni
 migrate`. For the school design in Karni's tests (three models, the

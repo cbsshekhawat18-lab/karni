@@ -12,7 +12,7 @@ goes wrong at launch is everything else: a www name without a certificate, a
 form whose email reaches nobody, a page that still says "email us for our
 payment details" where the details should be.
 
-`karni launch` runs the checks below, and writes the three lines only when
+[`karni launch`](cli.md#karni-launch) runs the checks below, and writes the three lines only when
 none of them finds anything missing:
 
 ```bash

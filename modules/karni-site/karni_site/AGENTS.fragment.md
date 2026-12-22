@@ -12,4 +12,4 @@
   `{% karni_form "<name>" %}`, a gift form `{% karni_gift %}`. Select labels: `area:choice:a=Alpha|b=Beta`, its empty option `choose="..."`, not `placeholders=` (SITE031). Never hand-write a form view, throttle, script or captcha (keys in .env only). Then `karni mail test`.
 - Redirects, page titles, roles: the admin (plain words: `karni add admin-simple`). Bank/giving details: `{% editable "<key>" role="owner" %}`.
   `{% karni_seo %}` in base.html. Uploads: `{% image obj.photo width=400 alt=... %}`. `karni check --seo` renders every page (SITE010-SITE018).
-- A client's copy review: `karni content export --docx`, then `karni content import FILE --dry-run`.
+- A client's copy review: `karni content export --docx`, then `karni content import FILE --dry-run`. A staff app for a site made `--no-staff-app`: `karni add staff-app`. Unused blocks (SITE025): `manage.py karni_site_orphans`.

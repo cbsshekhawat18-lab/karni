@@ -870,6 +870,9 @@ environment.
 | `KARNI_SITE_MENU_FOLLOW_SEED` | `True` | Whether a menu seeded from a template follows it: the items nobody changed take the seed's new links. `False` seeds it once. |
 | `KARNI_SITE_REDIRECTS_BEFORE_VIEWS` | `False` | `True` looks every request up before its view, so a redirect also replaces a page that exists. |
 | `KARNI_SITE_EDITOR_ROLE` | `"editor"` | The slug of the role this module declares, or `None` for none. |
+| `KARNI_SITE_OWNER_ROLE` | `"owner"` | The slug of the owner role: every model and action, and the only role that changes the blocks a template keeps for it. `None` for none. |
+| `KARNI_SITE_VIEWER_ROLE` | `"viewer"` | The slug of the viewer role: reads the inbox and exports it, changes nothing. `None` for none. |
+| `KARNI_SITE_OWNER_CONFIRM` | `"maker"` | Who confirms a change to a block kept for a role, through karni-approvals: `"maker"` (the person who made it types their password again, or another holder approves) or `"checker"` (another holder approves). |
 | `KARNI_SITE_EDITOR_GRANTS` | `{}` | Grants merged over the editor role's own: `{"website.article:*": "all"}`, written as in `KARNI_ROLES`. `karni check` names one the role cannot give (`SITE026`). |
 | `KARNI_SITE_FORMS` | `{}` | Form name to a viewset's dotted path or a model label, for a name that is not a model's. |
 | `KARNI_SITE_FORM_CLASS` | `"karni_site.forms.SiteForm"` | The class that describes, renders and submits a form. |
@@ -936,8 +939,25 @@ environment.
 - `SITE020`: every form a `{% karni_form %}` names exists.
 - `SITE026`: every grant `KARNI_SITE_EDITOR_GRANTS` adds can be given, and
   the editor role it adds to is the module's.
+- `SITE062`: every role a `{% editable ... role="..." %}` keeps a block for
+  is declared, and `SITE063`: `KARNI_SITE_OWNER_CONFIRM` is `maker` or
+  `checker`.
 - `SITE080`: `KARNI_SITE_INSTANT_NAV_SKIP` is a list of paths from the
   site's root.
+
+Warnings, which never fail the run: `SITE031` (`placeholders=` names a
+select, a radio group or a checkbox, which have no placeholder), `SITE054`
+(the forms' privacy line has no page to link, or a template writes its own
+note too), `SITE061` (blocks kept for a role without karni-approvals: a
+change is written without a confirmation) and `SITE064` (a form's
+`field_roles` hide its status and notes from the owner role).
+
+`karni check --deploy` fails with `SITE050` when the forms email staff
+(`notify_recipients`) and `EMAIL_URL` is not set, and with `SITE051` or
+`SITE052` for a captcha set up wrongly or with the provider's test keys. A
+form view whose captcha provider does not answer refuses the form with
+`SITE053`. A save of a block kept for a role, by someone without the role,
+is refused with `SITE060`.
 
 It also prints `SITE025`, a warning that never fails the run, for the
 blocks no template names any more

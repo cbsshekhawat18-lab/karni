@@ -630,8 +630,8 @@ second item in the admin.
 
 ### Review the copy in a document (experimental)
 
-Clients review a site's copy in a word processor. `karni content export`
-writes every block a page shows to a document, and `karni content import`
+Clients review a site's copy in a word processor. [`karni content export`](cli.md#karni-content-export)
+writes every block a page shows to a document, and [`karni content import`](cli.md#karni-content-import)
 reads the reviewed document back as a change per block:
 
 ```sh
@@ -1148,7 +1148,7 @@ search engines without project code:
   `KARNI_SITE_ROBOTS_TAG`, `KARNI_SITE_NOTIFY_FROM`) are read from the
   environment, as Karni's own are.
 
-`karni seo seed` writes a *Page titles and descriptions* row for every page
+[`karni seo seed`](cli.md#karni-seo-seed) writes a *Page titles and descriptions* row for every page
 that has none, from the title and description its template gives, so a client
 finds each page in the admin and can change it. It leaves a page that has a row
 (of its address or of its URL name), a page that asks not to be indexed, and a
@@ -1357,7 +1357,7 @@ task carries.
 
 ### Forms that deliver (experimental)
 
-The captcha, the privacy line, `karni mail test` and the form email deploy
+The captcha, the privacy line, [`karni mail test`](cli.md#karni-mail-test) and the form email deploy
 check are new in 0.8.0, and their settings and texts may still change in a
 minor release ([stability](stability.md#experimental-names)).
 

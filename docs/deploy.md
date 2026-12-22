@@ -738,7 +738,7 @@ lines in a location that has its own. Uploads under `/media/` get
 the vhost. A header value with a `$` cannot be an nginx line (nginx reads it
 as a variable), so the command stops with `E512`.
 
-`karni publish nginx` also copies the built staff app (`frontend/dist`, or
+[`karni publish nginx`](cli.md#karni-publish) also copies the built staff app (`frontend/dist`, or
 `--app`) into `app/` and each `--front PATH=DIR` build into its folder, the
 same way the compose stack's release step does: the files of the previous
 build stay a week, for pages still open. The staff app is built for `/app/`,
@@ -863,8 +863,8 @@ systemctl list-timers shop-backup.timer   # when the next one runs
 journalctl -u shop-backup                 # how the last one went (E521 when it failed)
 ```
 
-In a project folder the same commands are `karni backup` (`run` by
-default, `list`, `check`) and `karni restore`.
+In a project folder the same commands are [`karni backup`](cli.md#karni-backup) (`run` by
+default, `list`, `check`) and [`karni restore`](cli.md#karni-restore).
 
 #### The restore check
 
