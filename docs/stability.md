@@ -409,12 +409,12 @@ Experimental now:
   `analyze(score=..., min_confidence=...)`), `--min-confidence`, the map's
   model key `"confidence"`, the JSON's `min_confidence`, `low_confidence` and
   `shared_layout`, and the models it proposes for a form's `<select>`
-  (`karni_cli.design.choices`). New in 0.8, no project has used them yet.
+  (`karni_cli.design.choices`). New in 0.8.0, no project has used them yet.
 - [The design folder](public-site.md#the-design-folder): the copy of the
   design into the project's `design/` folder by `karni import design` and
   `karni new --design`, `--copy-design/--no-copy-design` and
   `karni_cli.design.folder` (`copy_design`, `design_label`, `MAX_FILE_BYTES`).
-  New in 0.8, no project has used them yet.
+  New in 0.8.0, no project has used them yet.
 - [Short output](agents.md#short-output-quiet-and-json): the global
   `karni --quiet` and `karni --json`, the envelope `--json` prints (its keys and
   `note`), the lines each command marks as detail and `karni_cli.output`. New
