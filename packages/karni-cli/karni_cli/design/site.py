@@ -26,6 +26,7 @@ from __future__ import annotations
 import hashlib
 import posixpath
 import re
+import shlex
 from bisect import bisect_left
 from collections.abc import Iterable
 from dataclasses import dataclass, field
@@ -35,7 +36,7 @@ from typing import Any, Final
 
 from karni_cli.design import compare, rewrite, seo
 from karni_cli.design.compare import Block, Group, Layout, Variation
-from karni_cli.design.forms import forms_in
+from karni_cli.design.forms import choice_token, forms_in
 from karni_cli.design.images import WIDTHS as _COPY_WIDTHS
 from karni_cli.design.images import Sizer, first_picture
 from karni_cli.design.parse import Document, Node, parse
@@ -1006,8 +1007,16 @@ def _form_notes(result: SitePlan, pages: list[PageSource]) -> None:
         for form in forms_in(page.text):
             fields = ", ".join(form.names) or "no named fields"
             target = f' to "{form.action}"' if form.action else ""
+            tokens = [token for item in form.fields if (token := choice_token(item))]
+            worded = (
+                " The options as the design words them: "
+                + " ".join(shlex.quote(token) for token in tokens)
+                + "."
+                if tokens
+                else ""
+            )
             result.notes.append(
                 f"form: {page.path}:{form.line} posts{target} ({fields}). Make it a working "
                 "form: karni make form <name> <field:type> ... prints the {% karni_form %} "
-                "that replaces it."
+                f"that replaces it.{worded}"
             )

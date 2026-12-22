@@ -326,6 +326,26 @@ apply codemods and list the manual steps. This file is the human summary.
   They compared the new row's status with the first state named at generation time, so
   changing the model's states afterwards (subscribed, unsubscribed) broke them. They
   now compare with `Model().status`.
+- **Fixed: the form tag keeps the design's layout.** `karni import design` and `karni make
+  form` print a `{% karni_form %}` that now carries what a 2-column grid depends on:
+  `row_classes="message: field full"` (the whole class of a field's element where it
+  differs from the others), `actions_class` (the element around the button, so a button
+  in a grid is not stretched) and `before=`, `before_button=` and `after=` (the design's
+  notes inside the form that are not fields, such as a consent note, with their
+  markup). The notes are written by the import with their position, so no hand edit is
+  needed. A value written in the template is HTML, a variable is escaped.
+- **Added: `choice:value=Label|...` in the field DSL.** `karni make model` and `karni make
+  form` give the choice that label (`TextChoices` member `VALUE = "value", "Label"`), and
+  the import prints the choice tokens with the labels of the design's `<option>` text
+  for a select whose labels Django would not make from the values.
+- **Added: the printed tag sets `choose=` from the design's empty first option** ("Choose
+  an area"). **`karni check` warns (SITE031, `karni explain SITE031`) when `placeholders=`
+  names a select, a radio group or a checkbox**, which have no placeholder and showed
+  nothing before.
+- **Added: `area:list:VolunteerArea` in `karni make form`.** A choice staff manage in the
+  admin in one command: the list model (`name`, `slug`, `position`, ordered by position),
+  its public-read viewset, a ForeignKey to it, and the imported design's own `<option>`
+  texts as `content/lists.json` for `karni load`. A list that exists is reused.
 
 ## 0.7.0 (2026-11-26)
 

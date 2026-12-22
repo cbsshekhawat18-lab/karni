@@ -4579,6 +4579,16 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 
 **Fix.** Write each grant as 'app_label.model:action' (the model's label as the admin's addresses show it, /admin/website/article/ is 'website.article', an action the model has, '*' for either part) with a scope ('all', 'own', 'related:&lt;key>', 'custom:&lt;name>', 'tree:&lt;path>'). When KARNI_ROLES has the editor role, put the grants there, or take the role out of KARNI_ROLES.
 
+<a id="site031"></a>
+
+### SITE031: {% karni_form %} gives a placeholder to a field that has none
+
+*system check (warning)* · from `karni_site.form_checks.ignored_placeholders`
+
+**Why Karni objects.** A placeholder shows inside an input or a textarea. A select, a group of radio buttons or a checkbox has none, so placeholders="area: Choose an area" on one is never shown. A design's select has its own first option instead (the empty &lt;option value="">Choose an area&lt;/option>). karni check prints the warning and never fails because of it.
+
+**Fix.** Write choose="Choose an area" for the empty first option of every select in the form (karni make form prints it from the design), and remove the placeholder of that field.
+
 ## STORE (`STORE`)
 
 <a id="store001"></a>

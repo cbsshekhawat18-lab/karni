@@ -705,7 +705,9 @@ under the enforced Content-Security-Policy as it is.
 | `next="/thanks/"` | where a sent form goes (default: back to this page) |
 | `id` | the form's id (default `karni-form-<name>`) |
 | `classes="bootstrap"` | a preset of class names (`KARNI_SITE_FORM_PRESETS`) |
-| `<part>_class` | the class of one part: `form`, `row`, `column`, `field`, `label`, `input`, `select`, `check`, `check_input`, `check_label`, `invalid`, `error`, `help`, `message`, `success`, `failure`, `button`, `required` |
+| `<part>_class` | the class of one part: `form`, `row`, `column`, `field`, `label`, `input`, `select`, `check`, `check_input`, `check_label`, `invalid`, `error`, `help`, `message`, `success`, `failure`, `button`, `actions` (an element around the button, none by default), `required` |
+| `row_classes="message: field full \| day: field full"` | the whole class of one field's element, as the design gives it: `field_class` and `column_class` are not added to it |
+| `before`, `before_button`, `after` | markup the design has inside its form besides the fields, such as a consent note: above the fields, above the button, below the button. A string written in the template is HTML as it is (attributes in single quotes), a variable is escaped |
 | `template` | another template for the whole form |
 | `editable="contact.enquiry"` | each field's label and placeholder, the button and the sent message are editable blocks under that key (`contact.enquiry.email.label`, `contact.enquiry.button`), the texts above as their defaults |
 
@@ -722,6 +724,15 @@ design's controls to the form's fields by name, then by label and type, says
 which control fills which field, and adds `editable=` after an editable
 import. `karni make form <name> --tag` prints the tag again and writes
 nothing.
+
+The tag also keeps what the design's grid depends on, so the design's own CSS
+lays the form out unchanged: the whole class of a field's element where it
+differs from the others (`row_classes="message: field full"`), the element
+around the button and its class (`actions_class`), and the notes inside the
+form that are not fields (`before`, `before_button`, `after`). Notes are
+read as the design has them, with their position, so a link in a consent note
+stays a link and a note above the button stays above it. One between two
+fields is not kept.
 
 ### `notify_recipients`: the email a new submission sends
 

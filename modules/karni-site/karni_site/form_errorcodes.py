@@ -1,4 +1,4 @@
-"""The error codes of karni-site's public forms (SITE020 to SITE023), part of ``CODES``."""
+"""The error codes of karni-site's public forms (SITE020 to SITE023, SITE031), part of ``CODES``."""
 
 from __future__ import annotations
 
@@ -77,6 +77,24 @@ FORM_CODES: Final[tuple[ErrorCode, ...]] = (
             'Pass setting= or to=. For a setting, add NAME = env.list("NAME", default=[]) to '
             "config/settings.py and NAME=team@example.com to .env (karni make form --notify "
             "NAME writes both)."
+        ),
+    ),
+    ErrorCode(
+        code="SITE031",
+        title="{% karni_form %} gives a placeholder to a field that has none",
+        kind="warning",
+        source=f"{_SOURCE}.form_checks.ignored_placeholders",
+        why=(
+            "A placeholder shows inside an input or a textarea. A select, a group of radio "
+            'buttons or a checkbox has none, so placeholders="area: Choose an area" on one is '
+            "never shown. A design's select has its own first option instead (the empty "
+            '<option value="">Choose an area</option>). karni check prints the warning and never '
+            "fails because of it."
+        ),
+        fix=(
+            'Write choose="Choose an area" for the empty first option of every select in the '
+            "form (karni make form prints it from the design), and remove the placeholder of "
+            "that field."
         ),
     ),
 )
