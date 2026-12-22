@@ -259,6 +259,12 @@ Experimental now:
   `karni_site.sitemaps.pages` and `declared_pages`, and the page test's
   `*declared_pages()` that `karni make site` writes. No project or example
   uses it yet.
+- [Content review in a document](public-site.md#review-the-copy-in-a-document-experimental):
+  `karni content export` and `import`, `manage.py karni_site_content_export`
+  and `karni_site_content_import`, the layout of the review file (its boxes,
+  key lines and record), `karni_site.review`, `Block.newer_html` and the
+  admin's *Compare with the design*. New in 0.8.0: no project has reviewed
+  its copy through it yet.
 - [People](people.md): the `karni.people` app and its models, the functions
   of `karni.people`, its events, the `KARNI_PEOPLE*` settings, the people
   endpoints and `fk:people.Person` in `karni.yaml`. It arrived with the family foundation in 0.6.0 and only Karni's own modules

@@ -266,6 +266,19 @@ own given a variable), and templates that do not come from a folder (a
 loader of your own, another template engine). Name such keys in
 `KARNI_SITE_CODE_BLOCKS`, shell wildcards allowed (`["promo.*"]`).
 
+### The copy reviewed in a document
+
+`karni content export --docx` (or `--md`) writes every block a page shows
+to a document a client edits, each block in a locked box whose hidden tag
+is its key, and `karni content import FILE --dry-run` reads it back as a
+change per block (`manage.py karni_site_content_export` and
+`karni_site_content_import`, `karni_site.review`). Without `--dry-run` the
+changes are applied, one history entry per block. A block someone edited
+keeps their text when the template's text changes: *Page content* marks it
+(*the design has newer text*) and *Compare with the design* shows both
+texts and takes one. The [public site guide](https://cbsshekhawat18-lab.github.io/karni/public-site/#review-the-copy-in-a-document-experimental)
+has the details.
+
 ### `{% get_menu %}`: menus in the design's own markup
 
 ```django
@@ -885,7 +898,8 @@ environment.
 
 It also prints `SITE025`, a warning that never fails the run, for the
 blocks no template names any more
-([above](#blocks-no-template-shows-any-more)). It reads them from the
+([above](#blocks-no-template-shows-any-more)), and `SITE045` for the edited
+blocks whose design text is newer. It reads them from the
 database when the database answers, and prints nothing otherwise.
 
 It prints `SITE027`, also a warning, for a migration or `seeds.py` that creates a
@@ -907,7 +921,7 @@ with `SITE006`, a menu item that points nowhere with `SITE007`, and a
 `SITE009`. A form whose view is not routed raises `SITE022`, and a
 notification naming a setting the project lacks `SITE023`. A page that
 fails while `manage.py karni_site_seed` renders it stops that command with
-`SITE024`.
+`SITE024`. The content review's commands print `SITE040` to `SITE046`.
 
 ## Escape hatches
 

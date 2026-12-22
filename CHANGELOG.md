@@ -444,6 +444,20 @@ apply codemods and list the manual steps. This file is the human summary.
   a deploy and not after. Karni did not run the quick part inside `karni check`: every SEO
   check needs the rendered pages, so it would add a crawl to each run. `-q` and `--seo`
   leave the line out.
+- **New (experimental): the copy reviewed in a document.** `karni content export --docx`
+  (or `--md`) writes every block a page shows, page by page, to a document a client edits:
+  each block is a locked box whose hidden tag is its key, with the key in grey above it, and
+  a picture is its file name and alt text. `karni content import FILE --dry-run` reads the
+  reviewed file back and prints a change per block (`[-old-]{+new+}`), keys the site does not
+  have (`SITE041`), blocks changed on the site since the export (`SITE042`, left alone unless
+  `--force`) and notes for a person (`SITE043`). Without `--dry-run` the changes are applied
+  in one transaction, one history entry per block, and the cache is cleared. The `.docx` is
+  written and read with the standard library. Codes `SITE040` to `SITE046`.
+- **New: the admin marks a block when the design has newer text than a staff edit.** The
+  edit stays, the template's new text waits in `Block.newer_html` (migration
+  `karni_site.0003`), *Compare with the design* shows both texts and the words that differ
+  and takes the design's text or keeps the page's, and `karni check` counts such blocks
+  (`SITE045`).
 
 ## 0.7.0 (2026-11-26)
 

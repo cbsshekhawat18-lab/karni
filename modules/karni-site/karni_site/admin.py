@@ -9,7 +9,10 @@
   cleaned. An image block takes an upload and its alternative text. The
   History tab has every change. *Reset to the template's text* hands a
   block back to the template. *in a template* marks a block no template
-  names any more, which no page shows (:mod:`karni_site.orphans`).
+  names any more, which no page shows (:mod:`karni_site.orphans`). *The
+  design has newer text* marks an edited block whose template text changed
+  after the edit: *Compare with the design* shows both texts and the words
+  that differ, and takes the design's text or keeps the edit.
 * **Menus** edit their items as rows: where each goes (one of the site's
   pages, a row's page, or an address), under which item, in which order.
 * **Redirects** and **Page titles and descriptions**.
@@ -37,15 +40,18 @@ from typing import Any, ClassVar
 from django import forms
 from django.contrib import admin, messages
 from django.contrib.contenttypes.models import ContentType
+from django.core.exceptions import PermissionDenied
 from django.db import models
 from django.db.models import QuerySet
-from django.http import HttpRequest, HttpResponse, HttpResponseRedirect
+from django.http import Http404, HttpRequest, HttpResponse, HttpResponseRedirect
+from django.template.response import TemplateResponse
 from django.urls import reverse
 from django.utils.html import escape, format_html
 from django.utils.text import Truncator
 from django.utils.translation import gettext_lazy as _
 from karni.admin import KarniInlineMixin, KarniModelAdmin
 from unfold.admin import TabularInline
+from unfold.decorators import action
 
 from karni_site import routes
 from karni_site.models import Block, Menu, MenuItem, OpeningHours, PageSeo, Redirect, SocialLink
@@ -54,6 +60,7 @@ from karni_site.sitesettings import settings_model
 
 __all__ = [
     "BlockAdmin",
+    "DesignNewerFilter",
     "InTemplateFilter",
     "KindNameFilter",
     "PageNameFilter",
@@ -323,6 +330,31 @@ class KindNameFilter(admin.SimpleListFilter):
         return queryset.filter(kind=self.value()) if self.value() else queryset
 
 
+class DesignNewerFilter(admin.SimpleListFilter):
+    """Edited blocks whose template text changed after the edit (``Block.newer_html``)."""
+
+    title = _("the design has newer text")
+    parameter_name = "design_newer"
+
+    def lookups(self, request: HttpRequest, model_admin: Any) -> list[tuple[str, Any]]:
+        return [("yes", _("Yes"))]
+
+    def queryset(self, request: HttpRequest | None, queryset: QuerySet[Any]) -> QuerySet[Any]:
+        if self.value() == "yes":
+            return queryset.filter(kind=Block.Kind.TEXT).exclude(newer_html="")
+        return queryset
+
+
+def diff_html(before: str, after: str) -> str:
+    """The words of ``after`` with what changed from ``before`` as ``<del>`` and ``<ins>``."""
+    from karni_site.review.content import diff_parts
+
+    tags = {"same": ("", ""), "old": ("<del>", "</del>"), "new": ("<ins>", "</ins>")}
+    return "".join(
+        tags[kind][0] + escape(text) + tags[kind][1] for kind, text in diff_parts(before, after)
+    )
+
+
 class BlockAdmin(SiteAdmin):
     """Every editable piece of the site's pages, grouped by page.
 
@@ -333,13 +365,14 @@ class BlockAdmin(SiteAdmin):
     """
 
     form = BlockForm
-    list_display = ("key", "kind", "in_template", "shows", "changed", "updated_at")
+    list_display = ("key", "kind", "in_template", "shows", "changed", "design", "updated_at")
     list_display_links = ("key",)
-    list_filter = ("page", "kind", InTemplateFilter)
+    list_filter = ("page", "kind", InTemplateFilter, DesignNewerFilter)
     search_fields = ("key", "html", "alt")
     ordering = ("page", "position", "key")
     readonly_fields = ("key", "page", "shows", "template_default")
-    actions = ("reset_to_template",)
+    actions = ("reset_to_template", "take_design_text")
+    actions_detail = ("compare_design",)
 
     def get_queryset(self, request: HttpRequest) -> QuerySet[Any]:
         """The blocks, each with ``in_template``: ``True``, ``False`` (an orphan) or ``None``."""
@@ -374,6 +407,18 @@ class BlockAdmin(SiteAdmin):
         form_url: str = "",
         obj: Any = None,
     ) -> Any:
+        if obj is not None and obj.design_has_newer_text:
+            url = reverse(f"{self.admin_site.name}:karni_site_block_compare_design", args=[obj.pk])
+            self.message_user(
+                request,
+                format_html(
+                    '{} <a href="{}">{}</a>',
+                    _("The design has newer text for this block than the text shown."),
+                    url,
+                    _("Compare with the design"),
+                ),
+                messages.WARNING,
+            )
         if obj is not None and getattr(obj, "in_template", True) is False:
             self.message_user(
                 request,
@@ -460,6 +505,82 @@ class BlockAdmin(SiteAdmin):
     @admin.display(description=_("changed"), boolean=True)
     def changed(self, obj: Block) -> bool:
         return obj.edited
+
+    @admin.display(description=_("the design"))
+    def design(self, obj: Block) -> str:
+        if not obj.design_has_newer_text:
+            return ""
+        url = reverse(f"{self.admin_site.name}:karni_site_block_compare_design", args=[obj.pk])
+        return format_html('<a href="{}">{}</a>', url, _("has newer text"))
+
+    def has_design_text_permission(self, request: HttpRequest, object_id: Any = None) -> bool:
+        """The compare button: on an edited block whose design text is newer, for an editor."""
+        if object_id is None:
+            return bool(self.has_change_permission(request))
+        block = Block.objects.filter(pk=object_id).first()
+        return bool(
+            block is not None
+            and block.design_has_newer_text
+            and self.has_change_permission(request, block)
+        )
+
+    @action(
+        description=_("Compare with the design"),
+        url_path="design-text",
+        permissions=["design_text"],
+        icon="compare",
+    )
+    def compare_design(self, request: HttpRequest, object_id: str) -> HttpResponse:
+        """Both texts and the words that differ, then: take the design's text or keep the edit."""
+        block = self.get_object(request, object_id)
+        if block is None:
+            raise Http404
+        if not self.has_change_permission(request, block):
+            raise PermissionDenied
+        opts = self.model._meta
+        change_url = reverse(
+            f"{self.admin_site.name}:{opts.app_label}_{opts.model_name}_change", args=[block.pk]
+        )
+        if request.method == "POST":
+            choice = request.POST.get("choice")
+            if choice == "take":
+                block.take_newer_text()
+                self.message_user(
+                    request, _("The block shows the design's text."), messages.SUCCESS
+                )
+            elif choice == "keep":
+                block.keep_edit()
+                self.message_user(
+                    request, _("The block keeps its text. The mark is gone."), messages.SUCCESS
+                )
+            return HttpResponseRedirect(change_url)
+        shown, newer = to_editing(block.html), to_editing(block.newer_html)
+        context = {
+            **self.admin_site.each_context(request),
+            "opts": opts,
+            "title": _("Compare with the design: %(key)s") % {"key": block.key},
+            "block": block,
+            "shown": shown,
+            "newer": newer,
+            "edited_from": to_editing(block.default_html),
+            "difference": diff_html(shown, newer),
+            "pending": bool(block.design_has_newer_text),
+            "change_url": change_url,
+        }
+        return TemplateResponse(request, "karni_site/admin/design_text.html", context)
+
+    @admin.action(description=_("Take the design's newer text"), permissions=["change"])
+    def take_design_text(self, request: HttpRequest, queryset: QuerySet[Any]) -> None:
+        count = 0
+        for block in queryset:
+            if block.design_has_newer_text:
+                block.take_newer_text()
+                count += 1
+        self.message_user(
+            request,
+            _("%(count)d block(s) show the design's text.") % {"count": count},
+            messages.SUCCESS,
+        )
 
     @admin.action(description=_("Reset to the template's text or image"), permissions=["change"])
     def reset_to_template(self, request: HttpRequest, queryset: QuerySet[Any]) -> None:

@@ -111,6 +111,7 @@ def test_entry_points_register_codes_and_checks() -> None:
         | {f"SITE01{n}" for n in range(10)}
         | {f"SITE02{n}" for n in range(8)}
         | {"SITE031"}
+        | {f"SITE04{n}" for n in range(7)}
     )
 
 

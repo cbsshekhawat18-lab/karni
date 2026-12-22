@@ -13,7 +13,8 @@ adds to is the module's (:func:`karni_site.roles.check_grants`).
 SITE025 is a warning, printed and never a failure: blocks no template names any
 more (:mod:`karni_site.orphans`), read from the database when it answers. So is
 SITE027: a migration that creates a menu item its seed template has
-(:mod:`karni_site.menu_checks`).
+(:mod:`karni_site.menu_checks`), and SITE045: edited blocks whose design text is
+newer (:func:`newer_design_warning`).
 
 Every check is skipped when ``karni_site`` is not in ``INSTALLED_APPS``.
 """
@@ -202,14 +203,36 @@ def run_checks() -> list[str]:
     from karni_site.roles import check_grants  # SITE026: KARNI_SITE_EDITOR_GRANTS
 
     failures.extend(check_grants())
+    from karni_site.menu_checks import warning as menu_warning  # SITE027: same warning style
     from karni_site.orphans import warning  # SITE025: printed, never a failure
 
-    found = warning()
-    if found:
-        sys.stdout.write(f"site: {found}\n")
-    from karni_site.menu_checks import warning as menu_warning  # SITE027: same warning style
-
-    duplicated = menu_warning()
-    if duplicated:
-        sys.stdout.write(f"site: {duplicated}\n")
+    for found in (warning(), menu_warning(), newer_design_warning()):
+        if found:
+            sys.stdout.write(f"site: {found}\n")
     return failures
+
+
+NEWER_CODE = "SITE045"
+
+
+def newer_design_warning() -> str | None:
+    """``SITE045`` when edited blocks have newer text in the design. ``None`` when none do,
+    or when the database cannot be read."""
+    from karni_site.models import Block
+
+    try:
+        keys = list(
+            Block.objects.filter(kind=Block.Kind.TEXT)
+            .exclude(newer_html="")
+            .order_by("key")
+            .values_list("key", flat=True)[:11]
+        )
+    except Exception:  # noqa: BLE001 - no database, or not migrated: a warning never fails a run
+        return None
+    if not keys:
+        return None
+    shown = ", ".join(keys[:10]) + (" ..." if len(keys) > 10 else "")
+    return (
+        f"{NEWER_CODE}: the design has newer text for edited block(s) {shown}. Compare them in "
+        "the admin's Page content (filter: the design has newer text)."
+    )

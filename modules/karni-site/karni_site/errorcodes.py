@@ -417,4 +417,128 @@ CONTENT_CODES: Final[tuple[ErrorCode, ...]] = (
     ),
 )
 
-CODES = (*CODES, *SEO_CODES, *DEPLOY_CODES, *CONTENT_CODES)  # type: ignore[misc]  # CODES is Final: extended once, here
+#: The content review loop: karni content export and import (karni_site.review).
+REVIEW_CODES: Final[tuple[ErrorCode, ...]] = (
+    ErrorCode(
+        code="SITE040",
+        title="A review file cannot be written or read",
+        kind="exception",
+        source=f"{_SOURCE}.management.commands.karni_site_content_import",
+        why=(
+            "karni content export writes the site's blocks to a .docx or Markdown file, and "
+            "karni content import reads it back. The import reads a .docx (a zip of XML parts) or "
+            "a .md file that the export wrote. A file of another kind, a damaged archive, a part "
+            "larger than 25 MB or a file without blocks cannot be read. The export stops when "
+            "the file is there already (it may be a reviewed copy) or when the site has no "
+            "blocks yet: a page stores its blocks on its first render."
+        ),
+        fix=(
+            "Import the file the export wrote, after the review, saved as .docx (not .doc or "
+            ".pdf). Pass -o or --force to the export to write another file or replace it, and run "
+            "`python manage.py karni_site_seed` first on a site whose pages were never rendered."
+        ),
+    ),
+    ErrorCode(
+        code="SITE041",
+        title="The review file and the site have different blocks",
+        kind="warning",
+        source=f"{_SOURCE}.review.content",
+        why=(
+            "Each block in the file names its key. A key the site does not have (a block whose "
+            "tag left the template, or a key typed by hand) is not read. A block the export gave "
+            "that the file no longer has (its box was deleted) is left as it is on the site. A "
+            "block whose kind changed (a picture in the file where the site has text) is not read "
+            "either."
+        ),
+        fix=(
+            "Nothing changes for these blocks. When a reviewer meant a change there, make it in "
+            "the admin's Page content, or export again and send the new file for review."
+        ),
+    ),
+    ErrorCode(
+        code="SITE042",
+        title="A block changed in the review file and on the site since the export",
+        kind="warning",
+        source=f"{_SOURCE}.review.content",
+        why=(
+            "The export records a digest of each block's text. A block whose text in the file "
+            "differs from that record was changed by the reviewer. When the site's text also "
+            "differs from it, someone edited the block after the export, and taking the file's "
+            "text would undo that edit. The import leaves the block alone and shows both."
+        ),
+        fix=(
+            "Compare the two texts the import printed and make the change in the admin, or run "
+            "the import again with --force to take the file's text for every such block."
+        ),
+    ),
+    ErrorCode(
+        code="SITE043",
+        title="The review file has notes for a person",
+        kind="warning",
+        source=f"{_SOURCE}.review.content",
+        why=(
+            "A reviewer writes more than new text: a note in a picture's box (\"use the photo of "
+            'the team"), a changed picture name, a comment, a picture pasted into a text box, '
+            "text outside every box. The import cannot turn these into a change, so it prints "
+            "each with its block and applies nothing for it. A picture pasted into a picture's "
+            "box is taken as its new image; one that is not an allowed image type is a note."
+        ),
+        fix=(
+            "Read each note and make the change in the admin: upload the picture, change the "
+            "text. The import printed the block key of each."
+        ),
+    ),
+    ErrorCode(
+        code="SITE044",
+        title="The review file lost the record of the export",
+        kind="warning",
+        source=f"{_SOURCE}.review.content",
+        why=(
+            "The export keeps a record of the text it gave each block (a hidden part of the .docx, "
+            "the block lines of the Markdown). Some editors drop it when they convert a file. "
+            "Without it a text that differs from the site counts as the reviewer's change, even "
+            "where the site changed after the export, so the import could undo an edit made "
+            "since."
+        ),
+        fix=(
+            "Read the dry run's changes before applying them. To keep the record, ask the "
+            "reviewer to edit and save the file in a word processor that keeps .docx parts, or "
+            "export again and import soon after."
+        ),
+    ),
+    ErrorCode(
+        code="SITE045",
+        title="The design has newer text than a staff edit",
+        kind="warning",
+        source=f"{_SOURCE}.blocks (admin, karni check)",
+        why=(
+            "A block someone edited keeps their text when the template's text changes, so a "
+            "designer's new copy never overwrites a client's edit. The new text is stored beside "
+            "the edit (Block.newer_html), and the admin's Page content marks the block: the "
+            "design has newer text. karni check counts these blocks."
+        ),
+        fix=(
+            "Open the block in the admin and press Compare with the design: it shows both texts "
+            "and the words that differ. Take the design's text, or keep the page's text, which "
+            "clears the mark. The list's action takes the design's text for many blocks at once."
+        ),
+    ),
+    ErrorCode(
+        code="SITE046",
+        title="A reviewed block loses markup the review file cannot carry",
+        kind="warning",
+        source=f"{_SOURCE}.review.content",
+        why=(
+            "A review file carries bold, italic, links, line breaks and the highlight marker. A "
+            "block whose HTML has other markup (a span with a class, a superscript) is exported "
+            "as its text. When the reviewer changes that block, its new HTML is made from the "
+            "file and that markup is gone. The import marks such a block."
+        ),
+        fix=(
+            "After the import, open the block in the admin and put the markup back, or move "
+            "that markup out of the {% editable %} tag into the template, around the tag."
+        ),
+    ),
+)
+
+CODES = (*CODES, *SEO_CODES, *DEPLOY_CODES, *CONTENT_CODES, *REVIEW_CODES)  # type: ignore[misc]  # CODES is Final: extended once, here
