@@ -80,7 +80,8 @@ def test_the_admin_sign_in_screen_names_only_the_site(client: Client, white: Set
     shown = re.sub(r"<(script|style)\b.*?</\1>", " ", html, flags=re.S | re.I)
     shown = re.sub(r"<[^>]+>", " ", shown)
     assert TOOL.search(shown) is None, " ".join(shown.split())
-    assert TOOL.search(re.search(r"<title>(.*?)</title>", html, re.S).group(1)) is None
+    title = re.search(r"<title>(.*?)</title>", html, re.S)
+    assert title is not None and TOOL.search(title.group(1)) is None
     assert "karni-mark" not in html
 
 
