@@ -179,3 +179,35 @@ def test_a_snapshot_leaves_out_display_hints() -> None:
 
     schema = {"properties": {"price": {"type": "string", "x-karni-money": {"currency": "EUR"}}}}
     assert normalise_schema(schema) == {"properties": {"price": {"type": "string"}}}
+
+
+def _add_labels(schema: object) -> int:
+    """Put an ``x-karni-label`` on every list operation, as a 0.8.0 snapshot holds them."""
+    added = 0
+    for item in schema.get("paths", {}).values() if isinstance(schema, dict) else ():
+        get = item.get("get")
+        if isinstance(get, dict):
+            get["x-karni-label"] = "Rows"
+            added += 1
+    return added
+
+
+def test_a_snapshot_with_or_without_the_menu_labels_still_matches(tmp_path: Path) -> None:
+    # Upgrading must not fail a project's snapshot over a display hint: one written by
+    # 0.7.0 (no labels) and one written with labels both match the served schema.
+    served = generate_schema()
+    assert "x-karni-label" in json.dumps(served)  # the served document has them
+    old = json.loads(json.dumps(served))
+    for item in old.get("paths", {}).values():
+        for operation in item.values():
+            if isinstance(operation, dict):
+                operation.pop("x-karni-label", None)
+    before = tmp_path / "before.json"
+    before.write_text(json.dumps(old))
+    assert_schema_snapshot(before)
+    with_labels = json.loads(before.read_text())
+    assert _add_labels(with_labels) > 0
+    after = tmp_path / "after.json"
+    after.write_text(json.dumps(with_labels))
+    assert_schema_snapshot(after)
+    assert "x-karni-label" not in json.dumps(normalise_schema(generate_schema()))

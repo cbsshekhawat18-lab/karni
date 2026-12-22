@@ -730,7 +730,9 @@ apply codemods and list the manual steps. This file is the human summary.
 - **Added: menu entries named after the models (experimental).** The schema's list
   operations carry `x-karni-label` (the model's `verbose_name_plural`), and the
   scaffold's layout names each resource's page with `useRouteLabel()`: `/faqs` reads
-  "Questions (FAQ)", not "Faqs".
+  "Questions (FAQ)", not "Faqs". The label is a display hint: `assert_schema_snapshot`
+  leaves it out on both sides (as it does `x-karni-money`), so an existing snapshot
+  still matches.
 - **Changed: one sign-in for a site (experimental).** A new site defaults to
   `KARNI_AUTH_MODE=session` (in `.env.example`, `.env.prod.example` and as the
   settings' default), so signing in to the admin signs in to the staff app at `/app/`

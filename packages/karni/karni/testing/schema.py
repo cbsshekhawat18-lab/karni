@@ -143,9 +143,11 @@ def _truthy(value: str | None) -> bool:
 _BACKEND_BOUNDS = frozenset({-(2**31), 2**31 - 1, -(2**63), 2**63 - 1})
 
 
-#: Display hints that follow a field's own type, left out of a snapshot: a snapshot
-#: written before Karni published one still matches (the served document has them).
-_DISPLAY_HINTS = ("x-karni-money",)
+#: Display hints, left out of a snapshot on both sides: a snapshot written before Karni
+#: published one still matches, and so does one written after (the served document has
+#: them). ``x-karni-money`` follows a field's type, ``x-karni-label`` a list operation's
+#: model (its ``verbose_name_plural``, for the staff app's menu).
+_DISPLAY_HINTS = ("x-karni-money", "x-karni-label")
 
 
 def normalise_schema(schema: Any) -> Any:
@@ -153,7 +155,7 @@ def normalise_schema(schema: Any) -> Any:
 
     A snapshot generated on SQLite must match CI's PostgreSQL and the other
     way round; the served document still carries the real bounds. Display
-    hints that follow a field's type (``x-karni-money``) are left out too.
+    hints (``x-karni-money``, ``x-karni-label``) are left out too.
     """
     if isinstance(schema, dict):
         for hint in _DISPLAY_HINTS:
@@ -210,7 +212,8 @@ def assert_schema_snapshot(
         _write(target, generated)
         warnings.warn(f"Wrote the OpenAPI snapshot {target}: commit it.", UserWarning, stacklevel=2)
         return
-    committed = json.loads(target.read_text(encoding="utf-8"))
+    # Normalised too: a snapshot that still holds a display hint or a backend bound matches.
+    committed = normalise_schema(json.loads(target.read_text(encoding="utf-8")))
     if generated == committed:
         return
     changes = schema_changes(committed, generated)

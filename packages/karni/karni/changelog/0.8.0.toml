@@ -121,10 +121,11 @@ id = "schema-snapshot-labels"
 kind = "behaviour"
 symbol = "OpenAPI schema: x-karni-label, /api/payments/ interval"
 summary = """\
-The schema's list operations carry x-karni-label and /api/payments/ gains an \
-interval field and filter. A project's schema snapshot test fails with E608, \
-every change an addition: accept it once with KARNI_UPDATE_SNAPSHOTS=1 \
-karni test and commit the file."""
+The schema's list operations carry x-karni-label, a display hint the schema \
+snapshot leaves out, so it changes no snapshot. /api/payments/ gains an \
+interval field and filter: a project with karni-payments and a schema snapshot \
+sees E608 once, every change an addition: accept it with \
+KARNI_UPDATE_SNAPSHOTS=1 karni test and commit the file."""
 mechanical = false
 migration = "migrations/0.8.md#the-schema-snapshot-gains-labels"
 
