@@ -2280,6 +2280,8 @@ class Lead(BaseModel):
 | `KARNI_SITE_FORM_MESSAGES` |  | `{}` | The texts a form shows, merged over the defaults: success, invalid, throttled, refused, failed, choose (a select's empty option) and button. A tag's own success="..." wins. |
 | `KARNI_SITE_FORM_REQUIRED_MARK` |  | `"*"` | The text after a required field's label. |
 | `KARNI_SITE_FORM_SCRIPT` |  | `True` | Whether {% karni_form %} adds karni_site/forms.js (submit in place, inline errors). False leaves the form working without JavaScript, and a site may load its own script. |
+| `KARNI_SITE_INSTANT_NAV` |  | `False` | Whether {% karni_seo %} adds karni_site/nav.js to every page: links to the site's own pages are fetched on pointer rest and swapped in place (karni_site.instantnav). Off: every page loads as usual. |
+| `KARNI_SITE_INSTANT_NAV_SKIP` |  | `[]` | More paths whose links load as usual with KARNI_SITE_INSTANT_NAV, from the site's root: ["/downloads/"]. The API, the staff app, static and media files always do. |
 | `KARNI_SITE_FORM_SENT_PARAM` |  | `"sent"` | The query parameter the page gets after a form was sent without JavaScript: ?sent=&lt;form&gt;. |
 | `KARNI_SITE_FORM_PAGE_TEMPLATE` |  | `"karni_site/forms/page.html"` | The page that shows a form with its errors when the page it was sent from cannot be rendered again (no page, a page that needs a POST, a page that fails). |
 | `KARNI_SITE_NOTIFY_FROM` | `KARNI_SITE_NOTIFY_FROM` | `""` | The sender of karni_site.notify emails. Empty: Django's DEFAULT_FROM_EMAIL. |
@@ -3094,6 +3096,7 @@ Every code Karni, its modules, the CLI, the agent rules and the ESLint plugin ca
 | [`SITE024`](errors.md#site024) | exception | A page fails while karni_site_seed renders it |
 | [`SITE025`](errors.md#site025) | warning | Blocks no template shows any more |
 | [`SITE026`](errors.md#site026) | check | KARNI_SITE_EDITOR_GRANTS adds a grant the editor role cannot give |
+| [`SITE080`](errors.md#site080) | check | KARNI_SITE_INSTANT_NAV_SKIP holds something that is not a path from the root |
 | [`STORE001`](errors.md#store001) | check | KARNI_STORAGE_PROVIDER names no preset |
 | [`STORE002`](errors.md#store002) | check | The storage provider has no credentials |
 | [`STORE003`](errors.md#store003) | check | The storage preset needs a value it does not have |

@@ -366,6 +366,10 @@ Experimental now:
   `AICall.kind` and `AICall.unit`, the `unit` of a `KARNI_AI_PRICES` entry,
   `spent(unit=)` and `log_call(kind=)`. No project uses a provider for another
   job yet.
+- [Instant navigation between a site's pages](public-site.md#instant-navigation-experimental):
+  `KARNI_SITE_INSTANT_NAV`, `KARNI_SITE_INSTANT_NAV_SKIP`, `karni_site/nav.js`
+  with its `page:leave` and `page:load` events, `data-no-swap` and
+  `data-nav-once` (`karni_site.instantnav`). No project uses it yet.
 
 Stable since 0.8.0. These were experimental and are now used for real, so the
 promise above covers them:

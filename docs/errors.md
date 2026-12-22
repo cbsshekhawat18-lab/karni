@@ -4579,6 +4579,16 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 
 **Fix.** Write each grant as 'app_label.model:action' (the model's label as the admin's addresses show it, /admin/website/article/ is 'website.article', an action the model has, '*' for either part) with a scope ('all', 'own', 'related:&lt;key>', 'custom:&lt;name>', 'tree:&lt;path>'). When KARNI_ROLES has the editor role, put the grants there, or take the role out of KARNI_ROLES.
 
+<a id="site080"></a>
+
+### SITE080: KARNI_SITE_INSTANT_NAV_SKIP holds something that is not a path from the root
+
+*system check (error)* · from `karni_site.instantnav.check_skip`
+
+**Why Karni objects.** With KARNI_SITE_INSTANT_NAV on, karni_site/nav.js swaps the site's pages in place, except the links whose path starts with one of the paths it is given: the API, the staff app, static and media files, then KARNI_SITE_INSTANT_NAV_SKIP. A path there that does not start with '/' (or a string in place of the list) matches no link, so the links it was meant for are still swapped.
+
+**Fix.** Make KARNI_SITE_INSTANT_NAV_SKIP a list of paths from the site's root, each starting with '/': ['/downloads/']. A single link can carry data-no-swap instead.
+
 ## STORE (`STORE`)
 
 <a id="store001"></a>

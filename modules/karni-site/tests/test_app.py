@@ -78,6 +78,8 @@ def test_settings_fragment_is_import_light_and_read_through_get() -> None:
         "KARNI_SITE_FORM_MESSAGES",
         "KARNI_SITE_FORM_REQUIRED_MARK",
         "KARNI_SITE_FORM_SCRIPT",
+        "KARNI_SITE_INSTANT_NAV",
+        "KARNI_SITE_INSTANT_NAV_SKIP",
         "KARNI_SITE_FORM_SENT_PARAM",
         "KARNI_SITE_FORM_PAGE_TEMPLATE",
         "KARNI_SITE_NOTIFY_FROM",
@@ -109,6 +111,7 @@ def test_entry_points_register_codes_and_checks() -> None:
         {f"SITE00{n}" for n in range(1, 10)}
         | {f"SITE01{n}" for n in range(10)}
         | {f"SITE02{n}" for n in range(7)}
+        | {"SITE080"}
     )
 
 

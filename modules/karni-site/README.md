@@ -825,6 +825,8 @@ environment.
 | `KARNI_SITE_FORM_MESSAGES` | `{}` | The texts, merged over the defaults: success, invalid, throttled, refused, failed, choose, button. |
 | `KARNI_SITE_FORM_REQUIRED_MARK` | `"*"` | The text after a required field's label. |
 | `KARNI_SITE_FORM_SCRIPT` | `True` | Whether the tag loads `karni_site/forms.js`. `False` keeps the form working without it. |
+| `KARNI_SITE_INSTANT_NAV` | `False` | Whether `{% karni_seo %}` adds `karni_site/nav.js`, which swaps the site's pages in place ([instant navigation](../../docs/public-site.md#instant-navigation-experimental)). |
+| `KARNI_SITE_INSTANT_NAV_SKIP` | `[]` | More paths from the root whose links load as usual with it: `["/downloads/"]`. |
 | `KARNI_SITE_FORM_SENT_PARAM` | `"sent"` | The query parameter a page gets after a form was sent. |
 | `KARNI_SITE_FORM_PAGE_TEMPLATE` | `"karni_site/forms/page.html"` | The page that shows a refused form when its own page cannot be rendered again. |
 | `KARNI_SITE_NOTIFY_FROM` | `""` | The sender of `notify_recipients` emails. Empty: `DEFAULT_FROM_EMAIL`. |
@@ -855,7 +857,7 @@ environment.
 
 ## Checks
 
-`karni check` runs six checks while `karni_site` is installed:
+`karni check` runs these checks while `karni_site` is installed:
 
 - `SITE001`: the template engine passes the request to templates
   (`django.template.context_processors.request`). The tags need it.
@@ -870,6 +872,8 @@ environment.
 - `SITE020`: every form a `{% karni_form %}` names exists.
 - `SITE026`: every grant `KARNI_SITE_EDITOR_GRANTS` adds can be given, and
   the editor role it adds to is the module's.
+- `SITE080`: `KARNI_SITE_INSTANT_NAV_SKIP` is a list of paths from the
+  site's root.
 
 It also prints `SITE025`, a warning that never fails the run, for the
 blocks no template names any more

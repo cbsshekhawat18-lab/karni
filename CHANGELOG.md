@@ -254,6 +254,15 @@ apply codemods and list the manual steps. This file is the human summary.
 - **Fixed: the browser tests of `@karni/game` keep their screenshots in the package's
   own cache folder** (`node_modules/.cache/shots`, or `KARNI_SHOTS`), not in a folder
   under the home directory.
+- **Added: instant navigation between a site's pages (experimental).**
+  `KARNI_SITE_INSTANT_NAV = True` (off by default) has `{% karni_seo %}` add
+  `karni_site/nav.js`, a static file the Content-Security-Policy allows as it is. A link
+  to another page of the site is fetched while the pointer rests on it, and a click swaps
+  the title, the description, the canonical link, the share tags, the JSON-LD and the
+  body in place. Back and Forward work, and any error loads the page as usual. The API,
+  the staff app, files, other origins, `download` and `target` links, `data-no-swap`
+  and `KARNI_SITE_INSTANT_NAV_SKIP` (SITE080) load as usual. `page:leave` and
+  `page:load` fire on `document`, and `forms.js` binds the forms of each new page.
 
 ## 0.7.0 (2026-11-26)
 

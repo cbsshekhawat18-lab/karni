@@ -500,6 +500,62 @@ a block (the import puts it at the start of `{% block content %}`): a
 child template renders only its blocks. Never add `'unsafe-inline'` to
 `script-src` for a site: the browser would ignore the hashes.
 
+### Instant navigation (experimental)
+
+Off by default. With `KARNI_SITE_INSTANT_NAV = True` in `config/settings.py`,
+a link to another page of the site replaces the page in place instead of
+loading a new one: the styles, fonts and scripts already loaded stay.
+
+`{% karni_seo %}` adds one tag to each page's head,
+`<script src="/static/karni_site/nav.js" defer data-skip="...">`, a static
+file of the site, so the Content-Security-Policy allows it as it is. The
+script:
+
+- fetches a link to another page of the site while the pointer rests on it
+  (65 ms), when a finger touches it or when the keyboard focuses it, and
+  keeps the answer for 30 seconds,
+- on click, swaps the page in place: the title, the description, the robots
+  tag, the canonical link, the language links, the share tags, the JSON-LD,
+  the `lang` of `<html>`, stylesheets the new page adds, and the body. It
+  scrolls to the top (or to the link's `#fragment`) and moves the focus to
+  `<main>` for screen readers,
+- keeps the address bar and the history in step, so Back and Forward swap
+  the pages again and restore where the page was scrolled to,
+- loads the page as usual on any error: a failed request, an answer that is
+  not HTML, or a page without the script.
+
+A link loads as usual when it goes to another origin, has `download` or a
+`target`, points at a file (a path that ends in an extension other than
+`.html`), carries `data-no-swap`, or starts with a path in `data-skip`:
+`/api/`, the staff app (the path of `KARNI_FRONTEND_URL`, `/app/` by
+default), `STATIC_URL`, `MEDIA_URL`, then `KARNI_SITE_INSTANT_NAV_SKIP` (a
+list of paths from the root, such as `["/downloads/"]`; `karni check` reports
+one that is not, SITE080). The admin is not in that list, so its path, kept
+secret in production, is never written into a public page: its answer has no
+`nav.js`, so it loads as usual.
+
+Scripts. The body's scripts run again after each swap, as on a first load,
+so a design's script that binds to the page's elements keeps working. A
+script that should run once per visit carries `data-nav-once` and binds
+again on `page:load`. `forms.js` does: a form on a page reached by a swap
+submits in place as on any page.
+
+Events, on `document`:
+
+- `page:leave` before the swap, `event.detail.url` the page being left,
+- `page:load` after it, `event.detail.url` the new page.
+
+```js
+document.addEventListener("page:load", () => {
+  // bind what the new page needs
+});
+```
+
+Escape hatches: `data-no-swap` on a link, `KARNI_SITE_INSTANT_NAV_SKIP` for
+a whole path, the setting off for the whole site, or
+`karni_site.instantnav.script_tag()` to write the tag in a template that does
+not use `{% karni_seo %}`.
+
 ## The page test
 
 `karni make site` writes `tests/test_pages.py`, which passes a list of the

@@ -537,4 +537,9 @@ def render_head(context: Any, request: Any, markup: str) -> str:
     jsonld = _jsonld(context, request)
     if jsonld:
         generated.append(jsonld)
+    from karni_site.instantnav import script_tag
+
+    nav = script_tag()
+    if nav:
+        generated.append(nav)
     return _assemble(head, generated)

@@ -8,7 +8,7 @@
 - Menus: `{% get_menu "header" as items %}` looped in the design's markup (`item.url`, `item.title`,
   `item.active`, `item.children`). Outside a menu: `{% ifactive "<app>:<name>" %}`.
 - Inline scripts stay inside `{% csp_hash %}...{% endcsp_hash %}`, another origin is `{% csp_allow %}`.
-  Never add 'unsafe-inline' to KARNI_CSP for a site.
+  Never add 'unsafe-inline' to KARNI_CSP for a site. Pages swap in place with KARNI_SITE_INSTANT_NAV.
 - A public form: `karni make form <name> <field:type> ... [--notify SETTING]`, then
   `{% karni_form "<name>" %}`. Never hand-write its view, throttle or script.
 - Redirects, page titles, the `editor` role: the admin. `{% karni_seo %}` in base.html. Uploads:

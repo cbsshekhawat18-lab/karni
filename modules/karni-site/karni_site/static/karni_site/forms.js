@@ -8,7 +8,9 @@
  * it, the rate-limit message. It is a static file from the site itself, with
  * no inline code, so it runs under Karni's Content-Security-Policy as it is.
  * Class names and texts come from the form's data-karni-* attributes, which the
- * tag fills from its arguments and settings.
+ * tag fills from its arguments and settings. With instant navigation
+ * (KARNI_SITE_INSTANT_NAV) it runs once and binds the forms of each page
+ * swapped in on `page:load`.
  */
 (function () {
   "use strict";
@@ -174,4 +176,5 @@
   } else {
     start();
   }
+  document.addEventListener("page:load", start);
 })();

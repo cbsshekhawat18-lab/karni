@@ -9,6 +9,8 @@ SITE008: one block key is not given two different defaults.
 SITE020: every form a ``{% karni_form %}`` names exists (:mod:`karni_site.form_checks`).
 SITE026: every grant ``KARNI_SITE_EDITOR_GRANTS`` adds can be given, and the editor role it
 adds to is the module's (:func:`karni_site.roles.check_grants`).
+SITE080: ``KARNI_SITE_INSTANT_NAV_SKIP`` is a list of paths from the site's root
+(:func:`karni_site.instantnav.check_skip`).
 
 SITE025 is a warning, printed and never a failure: blocks no template names any
 more (:mod:`karni_site.orphans`), read from the database when it answers.
@@ -196,6 +198,9 @@ def run_checks() -> list[str]:
     from karni_site.roles import check_grants  # SITE026: KARNI_SITE_EDITOR_GRANTS
 
     failures.extend(check_grants())
+    from karni_site.instantnav import check_skip  # SITE080: KARNI_SITE_INSTANT_NAV_SKIP
+
+    failures.extend(check_skip())
     from karni_site.orphans import warning  # SITE025: printed, never a failure
 
     found = warning()
