@@ -2547,7 +2547,7 @@ class Lead(BaseModel):
 | `KARNI_SITE_INSTANT_NAV` |  | `False` | Whether {% karni_seo %} adds karni_site/nav.js to every page: links to the site's own pages are fetched on pointer rest and swapped in place (karni_site.instantnav). Off: every page loads as usual. |
 | `KARNI_SITE_INSTANT_NAV_SKIP` |  | `[]` | More paths whose links load as usual with KARNI_SITE_INSTANT_NAV, from the site's root: ["/downloads/"]. The API, the staff app, static and media files always do. |
 | `KARNI_SITE_DATA_PREFIX` |  | `None` | The prefix of the data attributes the forms and the site's pages carry: data-&lt;prefix&gt;-*. None: "karni", or "form" under KARNI_WHITE_LABEL (karni_site.whitelabel). |
-| `KARNI_SITE_STATIC_DIR` |  | `"site"` | The static folder the module's scripts are served from under KARNI_WHITE_LABEL: /static/&lt;folder&gt;/forms.js and nav.js, in place of /static/karni_site/. |
+| `KARNI_SITE_STATIC_DIR` |  | `"site"` | The static folder the module's scripts are served from under KARNI_WHITE_LABEL: /static/&lt;folder&gt;/forms.js, gift.js and nav.js, in place of /static/karni_site/. |
 | `KARNI_SITE_FORM_SENT_PARAM` |  | `"sent"` | The query parameter the page gets after a form was sent without JavaScript: ?sent=&lt;form&gt;. |
 | `KARNI_SITE_FORM_PAGE_TEMPLATE` |  | `"karni_site/forms/page.html"` | The page that shows a form with its errors when the page it was sent from cannot be rendered again (no page, a page that needs a POST, a page that fails). |
 | `KARNI_SITE_NOTIFY_FROM` | `KARNI_SITE_NOTIFY_FROM` | `""` | The sender of karni_site.notify emails. Empty: Django's DEFAULT_FROM_EMAIL. |

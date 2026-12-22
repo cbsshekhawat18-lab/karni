@@ -60,7 +60,7 @@ from django.utils.module_loading import import_string
 from django.utils.translation import gettext_lazy as _
 from karni.exceptions import KarniImproperlyConfigured
 
-from karni_site import conf
+from karni_site import conf, whitelabel
 from karni_site.forms import (
     FieldView,
     FormView,
@@ -105,6 +105,10 @@ GIFT_CLASSES: Final[dict[str, str]] = {
     "soon": "karni-gift-soon",  # the "coming soon" note
 }
 GIFT_CLASS_KEYS: Final[tuple[str, ...]] = tuple(GIFT_CLASSES)
+#: The defaults that differ under ``KARNI_WHITE_LABEL``: class names without the tool's name.
+WHITE_LABEL_GIFT_CLASSES: Final[dict[str, str]] = {
+    key: value.removeprefix("karni-") for key, value in GIFT_CLASSES.items() if value
+}
 
 #: The texts of a gift planner, before KARNI_SITE_FORM_MESSAGES and the tag's arguments.
 GIFT_MESSAGES: Final[dict[str, Any]] = {
@@ -216,6 +220,8 @@ class GiftView(FormView):
     total: str = ""
     other_ways: str = ""
     gift_script: bool = False
+    #: The static path of gift.js: ``karni_site/gift.js``, or under the site's own folder.
+    gift_script_path: str = "karni_site/gift.js"
     per: dict[str, str] = field(default_factory=dict)
 
     @property
@@ -372,8 +378,11 @@ class GiftForm(SiteForm):
         names = [view.name for view in base.fields]
         self.check_model(names)
         by_name = {view.name: view for view in base.fields}
+        defaults = (
+            {**GIFT_CLASSES, **WHITE_LABEL_GIFT_CLASSES} if whitelabel.enabled() else GIFT_CLASSES
+        )
         classes = {
-            key: " ".join(str(options.get(f"{key}_class", GIFT_CLASSES[key]) or "").split())
+            key: " ".join(str(options.get(f"{key}_class", defaults[key]) or "").split())
             for key in GIFT_CLASS_KEYS
         }
         places = self.places()
@@ -384,7 +393,7 @@ class GiftForm(SiteForm):
         amount.template = loader.get_template("karni_site/gifts/amount.html")
         amount.attributes["step"] = "1" if places == 0 else str(Decimal(1).scaleb(-places))
         amount.attributes.setdefault("min", "1")
-        amount.attributes["data-karni-gift-amount"] = True
+        amount.attributes[f"data-{base.prefix}-gift-amount"] = True
         presets_text = texts["amounts"]
         chosen = _decimal(amount.value) or _decimal(options.get("amount"))
         if not amount.value and chosen is not None:
@@ -469,6 +478,7 @@ class GiftForm(SiteForm):
             total=total,
             other_ways=self.other_ways(options.get("other_ways")),
             gift_script=script,
+            gift_script_path=whitelabel.static_path("gift.js"),
             per=per,
         )
 

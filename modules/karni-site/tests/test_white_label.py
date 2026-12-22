@@ -9,10 +9,15 @@ names only the site. Off, everything is as before: the generator tag stays.
 
 from __future__ import annotations
 
+import json
 import re
+import shutil
+import subprocess
+from pathlib import Path
 from typing import Any
 
 import pytest
+from django.conf import settings
 from django.contrib.staticfiles import finders
 from django.test import Client
 from pytest_django import Settings
@@ -21,6 +26,11 @@ pytestmark = [pytest.mark.urls("tests.white_urls"), pytest.mark.django_db]
 
 TOOL = re.compile("karni", re.IGNORECASE)
 PAGES = ["/", "/other/", "/book/", "/apply/", "/no-such-page/"]
+REPO_ROOT = Path(__file__).resolve().parents[3]
+GIFT_DOM = Path(__file__).with_name("gift_dom.js")
+needs_gifts = pytest.mark.skipif(
+    not getattr(settings, "GIFTS", False), reason="needs karni-payments"
+)
 
 
 @pytest.fixture
@@ -105,3 +115,87 @@ def test_a_prefix_of_the_sites_own(client: Client, white: Settings) -> None:
     assert 'data-bakery-form="subscriber"' in home
     assert '<script src="/static/bakery/forms.js" defer data-nav-once data-prefix="bakery">' in home
     assert finders.find("bakery/nav.js")
+
+
+# the gift page ----------------------------------------------------------------------
+
+
+@pytest.fixture
+def _payments() -> Any:
+    from karni_payments.providers.test import TestProvider
+
+    TestProvider.reset()
+    yield
+    TestProvider.reset()
+
+
+@needs_gifts
+def test_a_gift_page_names_the_tool_nowhere(
+    client: Client, white: Settings, _payments: Any
+) -> None:
+    response = client.get("/give/")
+    assert response.status_code == 200
+    assert traces(response) == []
+    html = response.content.decode()
+    # gift.js from the site's own folder, told the prefix the way forms.js is.
+    assert '<script src="/static/site/gift.js" defer data-prefix="form"></script>' in html
+    assert finders.find("site/gift.js")
+    script = Path(str(finders.find("site/gift.js"))).read_text()
+    assert 'getAttribute("data-prefix")' in script and "data-karni-" not in script
+    # The planner's attributes and default classes carry no tool name.
+    assert 'data-form-gift data-form-symbol="$" data-form-places="2"' in html
+    assert 'data-form-amount="100"' in html and 'data-form-frequency="monthly"' in html
+    assert "data-form-gift-amount" in html and 'data-form-gift-show="amount"' in html
+    assert 'class="gift-frequency"' in html and 'class="gift-amounts"' in html
+    assert 'class="gift-summary"' in html and 'class="gift-total"' in html
+
+
+@needs_gifts
+def test_the_coming_soon_gift_page_names_the_tool_nowhere(
+    client: Client, white: Settings, _payments: Any
+) -> None:
+    white.KARNI_PAYMENTS_TEST_CHECKOUT_PAGE = False
+    response = client.get("/give/")
+    assert traces(response) == []
+    html = response.content.decode()
+    assert '<div id="giftform" class="site-form" data-form-gift-soon>' in html
+    assert '<p class="gift-soon">' in html
+
+
+def _jsdom() -> tuple[str, str] | None:
+    """``(node, jsdom module)`` when node and packages/karni-ui's jsdom are installed."""
+    node = shutil.which("node")
+    module = REPO_ROOT / "packages" / "karni-ui" / "node_modules" / "jsdom"
+    if node is None or not (module / "package.json").is_file():
+        return None
+    return node, str(module)
+
+
+@needs_gifts
+@pytest.mark.parametrize("white_label", [False, True], ids=["default", "white-label"])
+def test_the_gift_planner_works_under_either_prefix(
+    client: Client, settings: Settings, tmp_path: Path, _payments: Any, white_label: bool
+) -> None:
+    found = _jsdom()
+    if found is None:
+        pytest.skip("needs node and jsdom (npm ci in packages/karni-ui)")
+    node, jsdom = found
+    settings.KARNI_WHITE_LABEL = white_label
+    page = tmp_path / "give.html"
+    page.write_text(client.get("/give/").content.decode())
+    prefix = "form" if white_label else ""
+    script = str(finders.find("site/gift.js" if white_label else "karni_site/gift.js"))
+    run = subprocess.run(
+        [node, str(GIFT_DOM), jsdom, str(page), script, *([prefix] if prefix else [])],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=60,
+    )
+    assert run.returncode == 0, run.stderr
+    result = json.loads(run.stdout)
+    assert result["ready"] is True
+    assert result["amount"] == "100" and result["pressed"] == "true"
+    assert result["frequency"] == "monthly"
+    assert result["shows"]["amount"] == "$100.00 / month"
+    assert result["shows"]["frequency"] == "Monthly"

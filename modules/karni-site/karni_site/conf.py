@@ -249,7 +249,7 @@ DEFAULTS |= {
     # None: "karni", or "form" under KARNI_WHITE_LABEL (karni_site.whitelabel).
     "KARNI_SITE_DATA_PREFIX": None,
     # The static folder the module's scripts are served from under KARNI_WHITE_LABEL:
-    # /static/<folder>/forms.js and nav.js, in place of /static/karni_site/.
+    # /static/<folder>/forms.js, gift.js and nav.js, in place of /static/karni_site/.
     "KARNI_SITE_STATIC_DIR": "site",
     # The query parameter the page gets after a form was sent without JavaScript: ?sent=<form>.
     "KARNI_SITE_FORM_SENT_PARAM": "sent",

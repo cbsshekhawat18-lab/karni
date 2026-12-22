@@ -1179,7 +1179,10 @@ built for a client who wants no trace of the tool sets
   `form-row`, `form-field`, `form-check`, `field-error`, `field-help`,
   `form-message` and `required-mark` (`KARNI_SITE_FORM_CLASSES` still
   changes any of them), the id `<form>-form` (`contact-form`), the hidden
-  field `form-next` and the honeypot's class `form-trap`.
+  field `form-next` and the honeypot's class `form-trap`. `{% karni_gift %}`
+  does the same, and its parts' default classes lose the tool's name
+  (`gift-frequency`, `gift-amounts`, `gift-summary`, `gift-total`,
+  `gift-soon`).
 - The data attributes the forms and the pages carry take another prefix:
   `data-form-form`, `data-form-field` and so on in place of
   `data-karni-form`. `KARNI_SITE_DATA_PREFIX = "bakery"` gives
@@ -1187,8 +1190,9 @@ built for a client who wants no trace of the tool sets
   middleware also renames the ones a design import wrote into the templates
   (`data-karni-image`, `data-karni-children-from`) in each page it sends, so
   the templates need no change. The admin's pages are left as they are.
-- The scripts load from the site's own static folder: `/static/site/forms.js`
-  and `/static/site/nav.js` in place of `/static/karni_site/`.
+- The scripts load from the site's own static folder: `/static/site/forms.js`,
+  `/static/site/gift.js` and `/static/site/nav.js` in place of
+  `/static/karni_site/`.
   `KARNI_SITE_STATIC_DIR` names the folder. `collectstatic` copies them
   there (`karni.whitelabel.AliasFinder`, in `STATICFILES_FINDERS` by
   default).
@@ -1452,7 +1456,8 @@ it in a design's own markup:
 A Django tag stays on one line, so the design's page keeps it long.
 
 - **The frequency** renders as buttons over a hidden input
-  (`data-karni-frequency`), labelled and ordered by `frequencies=` (only the
+  (`data-karni-frequency`, `data-form-frequency` under
+  [the white label](#white-label-experimental)), labelled and ordered by `frequencies=` (only the
   field's own choices, `SITE070` otherwise). `once` (or `single`, `one_time`)
   is a single payment, `daily`, `weekly`, `monthly` and `yearly` (or `day`,
   `week`, `month`, `year`, `annual`) repeat.

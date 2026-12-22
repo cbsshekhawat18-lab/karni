@@ -1,5 +1,5 @@
 {% load static %}{# The gift planner {% karni_gift %} renders while a payment can be taken. Override it in a project's templates/karni_site/gifts/form.html, or per tag with template="...". The frequency and the amount render frequency.html and amount.html, every other field karni_site/forms/field.html. #}
-<form id="{{ form.id }}"{% if form.classes.form %} class="{{ form.classes.form }}"{% endif %} action="{{ form.action }}" method="post"{{ form.data_attrs }} data-karni-gift data-karni-symbol="{{ gift.symbol }}" data-karni-places="{{ gift.places }}" data-karni-chosen-class="{{ gift.gift_classes.chosen }}">
+<form id="{{ form.id }}"{% if form.classes.form %} class="{{ form.classes.form }}"{% endif %} action="{{ form.action }}" method="post"{{ form.data_attrs }} data-{{ form.prefix }}-gift data-{{ form.prefix }}-symbol="{{ gift.symbol }}" data-{{ form.prefix }}-places="{{ gift.places }}" data-{{ form.prefix }}-chosen-class="{{ gift.gift_classes.chosen }}">
   {% csrf_token %}<input type="hidden" name="{{ form.next_field }}" value="{{ form.next }}">
   <p{% if form.message_class %} class="{{ form.message_class }}"{% endif %} role="status" aria-live="polite" data-{{ form.prefix }}-form-message{% if not form.message %} hidden{% endif %}>{{ form.message }}{% for error in form.errors %} {{ error }}{% endfor %}</p>
   {% if form.before %}{{ form.before }}
@@ -17,4 +17,4 @@
 </form>{% if form.captcha.script %}
 <script src="{{ form.captcha.script }}" async defer></script>{% endif %}{% if form.script %}
 <script src="{% static form.script_path %}" defer data-nav-once{% if form.prefix != "karni" %} data-prefix="{{ form.prefix }}"{% endif %}></script>{% endif %}{% if gift.gift_script %}
-<script src="{% static 'karni_site/gift.js' %}" defer></script>{% endif %}
+<script src="{% static gift.gift_script_path %}" defer{% if form.prefix != "karni" %} data-prefix="{{ form.prefix }}"{% endif %}></script>{% endif %}

@@ -697,6 +697,9 @@ apply codemods and list the manual steps. This file is the human summary.
   (`/static/site/forms.js`, `KARNI_SITE_STATIC_DIR`, served by
   `karni.whitelabel.AliasFinder`), and an admin sign-in screen without the tool's name
   or mark. With instant navigation on too, no page's HTML, headers or file names hold it.
+  The gift planner follows it: `gift.js` loads from the site's folder and reads the
+  prefix from its script tag's `data-prefix`, as `forms.js` does, and its parts' default
+  classes are `gift-frequency`, `gift-amounts` and so on.
 - **Added (experimental): karni-ai prompt tasks, run by the browser's on-device model
   (Chrome's Prompt API) with the server as fallback.** `useAIPrompt(task)` in
   `@karni/ai-ui` runs a small task (`summarise`, `rewrite`, `classify`, or a project's own)

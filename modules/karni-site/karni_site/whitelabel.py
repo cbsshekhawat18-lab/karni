@@ -44,6 +44,8 @@ CLASSES: Final[dict[str, str]] = {
 TRAP_CLASS: Final = {False: "karni-hp", True: "form-trap"}
 #: The hidden field with the page to go back to, off and on.
 NEXT_FIELD: Final = {False: "karni-next", True: "form-next"}
+#: The module's scripts, served under the site's own folder while the white label is on.
+SCRIPTS: Final = ("forms.js", "gift.js", "nav.js")
 _ATTRIBUTE = re.compile(r"(?<=[\s\[])data-karni-")
 
 
@@ -76,7 +78,7 @@ def aliases() -> dict[str, str]:
     """The scripts under the site's own folder, while the white label is on."""
     if not enabled():
         return {}
-    return {f"{static_dir()}/{name}": f"karni_site/{name}" for name in ("forms.js", "nav.js")}
+    return {f"{static_dir()}/{name}": f"karni_site/{name}" for name in SCRIPTS}
 
 
 def rewrite(html: str) -> str:
