@@ -235,6 +235,11 @@ marks = [
 ]
 
 [[feature]]
+name = "karni design models"
+docs = ["docs/design-content.md#models-from-the-map"]
+marks = ["packages/karni-cli/karni_cli/design/models.py"]
+
+[[feature]]
 name = "karni-ai for jobs other than extraction"
 docs = [
     "docs/ai-extraction.md#jobs-other-than-extraction",

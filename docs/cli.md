@@ -901,7 +901,8 @@ karni make model [OPTIONS] NAME [FIELDS...]
 | `--writable` |  | With --external: let the API and the admin write it (class Karni: writable). |
 | `--migrate` |  | Run `karni make migration` for the app afterwards. |
 | `--order` TEXT |  | Order rows by this field (Meta.ordering), e.g. position or -created_at. |
-| `--key` TEXT |  | The field karni load and imports match rows on (Karni.import_key). Rows nested under a parent are matched on the parent plus this field, e.g. position. |
+| `--key` TEXT |  | The field karni load and imports match rows on (Karni.import_key). Rows nested under a parent are matched on the parent plus this field, e.g. position. With --order on the same integer field and one required fk (the parent), the model also gets a unique (parent, field) among live rows. |
+| `--natural-key` TEXT |  | The field that names a row (Karni.natural_key): karni load, imports and exports match and refer to rows by it, e.g. year. |
 | `--pk` TEXT |  | The primary key: uuid (BaseModel) or bigint (BigIntBaseModel). Default: KARNI_PK in config/settings.py, else uuid. |
 | `--app` TEXT |  | Target app label (default: the project's only local app). |
 | `--force` |  | Overwrite / replace existing targets. |
@@ -1360,6 +1361,30 @@ karni design analyze [OPTIONS] DIRECTORY
 | `--map` PATH |  | Write a draft content map to this file, for karni design extract. |
 | `--force` |  | Replace a map file that is there. |
 | `--min-confidence` FLOAT RANGE | `0.5` | Leave out the models scored below this (0 to 1), named on one line instead. |
+
+#### `karni design models`
+
+Create or update the map's models from the content map, without retyping them.
+
+Prints one line per model and field change, and writes nothing. --apply writes them through the karni make model generator (a top-level model's key as Karni.natural_key, a child's as Karni.import_key with a unique parent and position), then runs karni make migration and karni migrate (--no-migrate skips both). A second run changes nothing. A field the map no longer has is removed only with --allow-remove. A statement changed by hand since it was generated (.karni/design-models.json keeps a sha256 of each) is reported and kept. A field whose decision is open in the map is left out until it is answered.
+
+Example:
+
+```sh
+karni design models --apply
+```
+
+```
+karni design models [OPTIONS]
+```
+
+| Argument / option | Default | Description |
+| --- | --- | --- |
+| `--map` PATH | `content/design-map.json` | The content map the models come from. |
+| `--apply` |  | Write the models, then make and run the migration. |
+| `--migrate/--no-migrate` | on | With --apply: make and run the migration. |
+| `--allow-remove` |  | Remove a field the map no longer has (its column and data go too). |
+| `--app` TEXT |  | The app the models go in (default: the map's app, else website). |
 
 #### `karni design extract`
 

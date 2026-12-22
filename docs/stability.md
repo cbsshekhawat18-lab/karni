@@ -361,6 +361,10 @@ Experimental now:
   (`karni.management.commands.makemigrations` and `migrate`) and
   `karni.migration_autodetector` (`KarniAutodetector`, `attached_to_field`).
   New in 0.8.0, they replace Django's commands.
+- [`karni design models`](design-content.md#models-from-the-map): the command,
+  its options and output, `karni_cli.design.models` and the record
+  `.karni/design-models.json`. New in 0.8.0, no project has made its models
+  with it yet.
 - [karni-ai for jobs other than extraction](ai-extraction.md#jobs-other-than-extraction):
   `StructuredRequest.metadata`, `Usage.unit` and `karni_ai.providers.base.TOKENS`,
   `AICall.kind` and `AICall.unit`, the `unit` of a `KARNI_AI_PRICES` entry,

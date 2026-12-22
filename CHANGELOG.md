@@ -281,6 +281,38 @@ apply codemods and list the manual steps. This file is the human summary.
   `low_confidence` and `shared_layout`. `analyze(score=...)` replaces the score. A
   test fixture holds an invented charity site with the structure of the real ones.
 
+- **Fixed: `karni load` matches rows on a model's one unique field.** A model keyed by a
+  unique integer (`year = models.IntegerField(unique=True)`) and no `class Karni:
+  natural_key` failed with `E805`, because the natural key was looked for only among
+  slug, char and email fields and the load fell back to the primary key. A model's one
+  unique field of another type (`unique=True`, or a `UniqueConstraint` on that one field
+  without a condition other than the live-row one) is now its natural key, for loads,
+  imports and exports. A declared `natural_key` still wins. With two such fields and no
+  declaration nothing is guessed, and the load error names both and asks for the
+  declaration. `karni make model --natural-key <field>` writes `class Karni:
+  natural_key = "<field>"`, and child rows keyed by their position (`--key position
+  --order position` with one required foreign key, as `karni design analyze` prints for
+  child rows) get `LiveUniqueConstraint(fields=["<parent>", "position"])` in their `Meta`.
+  `karni design extract` writes a key read from the key field itself (`"key": {"from":
+  "field", "field": "year"}`) as that field's value (`2026`, not `"2026"`), and no longer
+  reports it as two values that disagree. See
+  [content loading](docs/content-loading.md#how-rows-are-matched).
+
+- **Added (experimental): `karni design models` makes the models from the content map.**
+  The agent retyped every `karni make model` command `karni design analyze` printed, added
+  the fields of the decisions it kept with `--force`, and the models drifted from
+  `content/design-map.json`. `karni design models` prints one line per model and field
+  change, and `--apply` writes them through the `karni make model` generator (a top-level
+  model's key as `class Karni: natural_key`, a child's with a unique parent and position),
+  then makes and runs the migration (`--no-migrate` to skip). A second run changes nothing.
+  A field the map no longer has is removed only with `--allow-remove`, and a statement
+  changed by hand since it was generated is reported and kept:
+  `.karni/design-models.json` keeps a sha256 of each generated statement. Fields whose
+  decision is still open wait until it is answered. The `site-from-design` procedure and
+  analyze's next step use it: for the school design in the tests the steps between
+  analyze and extract go from 6 commands to 1. See
+  [models from the map](docs/design-content.md#models-from-the-map).
+
 ## 0.7.0 (2026-11-26)
 
 - **Changed (experimental): `karni new --kind game` makes a game first.** Karni makes web

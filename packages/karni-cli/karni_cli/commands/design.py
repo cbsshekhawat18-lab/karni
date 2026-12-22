@@ -1,9 +1,13 @@
-"""``karni design analyze`` and ``karni design extract``: a design's content as models and rows.
+"""``karni design analyze``, ``models`` and ``extract``: a design's content as models and rows.
 
 ``analyze`` reads a folder of static pages (the one ``karni import design``
 imports) and proposes the models its repeated content needs, with ready-to-run
 ``karni make model`` commands, and the relations the markup cannot settle as
 decisions for the agent. ``--map FILE`` writes a draft content map.
+
+``models`` creates or updates the map's models from the map, through the
+``karni make model`` generator, then makes and runs the migration (see
+:mod:`karni_cli.design.models`).
 
 ``extract`` reads the pages with that map and writes their content in the
 ``karni load`` format, with the images it names copied next to the output
@@ -25,8 +29,10 @@ from karni_cli.design.analyze import MIN_CONFIDENCE, Analysis
 from karni_cli.design.analyze import analyze as run_analysis
 from karni_cli.design.extract import MapError, read_map
 from karni_cli.design.extract import extract as run_extract
+from karni_cli.design.models import plan_models
 from karni_cli.design.site import DESIGN_RECORD
-from karni_cli.project import CliError
+from karni_cli.generators.core import Workspace, resolve_app
+from karni_cli.project import CliError, require_project, run_manage
 
 design_app = typer.Typer(
     help="Read a designer's pages: the models their content needs, and the content itself.",
@@ -195,9 +201,79 @@ def analyze(
         typer.echo(f"wrote the draft map {map_file}.")
     typer.echo("")
     typer.echo(
-        "next: run the commands, answer the decisions in the map, then "
+        "next: answer the decisions in the map, then karni design models --apply, "
         "karni design extract <design> --map <map> and karni load <content file>."
     )
+
+
+def _read_map_for_models(map_file: Path) -> dict[str, Any]:
+    """The map, checked the way extract checks it, open decisions allowed."""
+    try:
+        return read_map(map_file)
+    except MapError as exc:
+        if exc.pending:
+            return dict(json.loads(map_file.read_text(encoding="utf-8")))
+        raise CliError(str(exc), code=exc.code or "C121") from None
+
+
+@design_app.command("models")
+def models(
+    map_file: Path = typer.Option(
+        Path("content/design-map.json"), "--map", help="The content map the models come from."
+    ),
+    apply: bool = typer.Option(
+        False, "--apply", help="Write the models, then make and run the migration."
+    ),
+    migrate: bool = typer.Option(
+        True, "--migrate/--no-migrate", help="With --apply: make and run the migration."
+    ),
+    allow_remove: bool = typer.Option(
+        False,
+        "--allow-remove",
+        help="Remove a field the map no longer has (its column and data go too).",
+    ),
+    app: str | None = typer.Option(
+        None, "--app", help="The app the models go in (default: the map's app, else website)."
+    ),
+) -> None:
+    """Create or update the map's models from the content map, without retyping them.
+
+    Prints one line per model and field change, and writes nothing. --apply
+    writes them through the karni make model generator (a top-level model's
+    key as Karni.natural_key, a child's as Karni.import_key with a unique
+    parent and position), then runs karni make migration and karni migrate
+    (--no-migrate skips both). A second run changes nothing. A field the map
+    no longer has is removed only with --allow-remove. A statement changed by
+    hand since it was generated (.karni/design-models.json keeps a sha256 of
+    each) is reported and kept. A field whose decision is open in the map is
+    left out until it is answered.
+
+    Example: karni design models --apply
+    """
+    root = require_project()
+    spec = _read_map_for_models(map_file)
+    ws = Workspace(root, force=True)
+    target = resolve_app(ws, app or str(spec.get("app") or "") or _app_label(None, _record()))
+    changes = plan_models(ws, target, spec, allow_remove=allow_remove)
+    for change in changes:
+        typer.echo(change.line())
+    if not any(change.changes_code for change in changes):
+        typer.echo("Nothing to change: the models match the map.")
+        return
+    if not apply:
+        typer.echo("next: karni design models --apply (nothing written).")
+        return
+    ws.commit(dry_run=False)
+    if not migrate:
+        typer.echo(f"next: karni make migration --app {target.label} && karni migrate")
+        return
+    for args in (["makemigrations", target.label, "--noinput"], ["migrate", "--noinput"]):
+        proc = run_manage(
+            root, args, capture=False, database="connect" if args[0] == "migrate" else "load"
+        )
+        if proc.returncode != 0:
+            raise typer.Exit(proc.returncode)
+    typer.echo(f"next: karni design extract <design> --map {map_file} -o content/site.json")
 
 
 @design_app.command("extract")

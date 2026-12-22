@@ -1202,10 +1202,10 @@ PROCEDURES: tuple[Procedure, ...] = (
             "exists.",
             "`karni design analyze <design folder> --app <site app> --map "
             "content/design-map.json` lists the content that repeats (cards, detail pages, "
-            "galleries, lists of links), the models and relations it proposes as `karni make "
-            "model` commands, and the decisions the markup cannot settle, and writes a draft "
-            "content map. Read it first: rename a model or field in its command and in the map "
-            "together, and delete from both what should stay in a template.",
+            "galleries, lists of links), the models and relations it proposes, and the "
+            "decisions the markup cannot settle, and writes a draft content map. Read it "
+            "first: the map is where the models come from, so rename a model or field there "
+            "and delete from it what should stay in a template.",
             "`karni import design <design folder> --app <site app> --editable --map "
             "content/design-map.json` turns the pages into the site app: `base.html` with the "
             "shared header and footer, a template, view and route per page, the files under "
@@ -1215,13 +1215,16 @@ PROCEDURES: tuple[Procedure, ...] = (
             "report names each `<form>`. Then `karni migrate` and `karni test`: the page test "
             "covers every page. Change which structures the map holds later? Import again "
             "before you edit the templates.",
-            "Answer every decision in the map. A hand-picked list or flag: keep the value, "
-            "remove its `decide` and add the field the decision names to that model's command. "
-            "One a query derives (every project of this service, the newest three): delete the "
-            "value from the map and query it in the view.",
-            "Run the `karni make model` commands in the order printed (models others point at "
-            "come first), then `karni make migration && karni migrate`. Staff edit the rows in "
-            "the admin as it is: write no viewset, serializer or admin class for them.",
+            "Answer every decision in the map. A hand-picked list or flag: keep the value and "
+            "remove its `decide`. One a query derives (every project of this service, the "
+            "newest three): delete the value and its field from the map and query it in the "
+            "view.",
+            "`karni design models --apply` writes the map's models with `karni make model` "
+            "(models others point at first, each model's key as its natural key) and makes and "
+            "runs the migration. After any change to the map, run it again: it changes only "
+            "what changed, removes a field only with `--allow-remove`, and keeps what you "
+            "changed by hand. Staff edit the rows in the admin as it is: write no viewset, "
+            "serializer or admin class for them.",
             "`karni design extract <design folder> --map content/design-map.json -o "
             "content/site.json` writes the pages' real content and copies the images it names "
             "to `content/files/`. Fix what it reports (a missing image, two pages that disagree "

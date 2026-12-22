@@ -12,11 +12,19 @@ is made up:
 
 ```bash
 karni design analyze ../design --map content/design-map.json   # the models it needs
-# run the karni make model commands it prints, answer its decisions in the map
-karni make migration && karni migrate
+# answer its decisions in the map
+karni design models --apply                                    # the models and the migration
 karni design extract ../design --map content/design-map.json -o content/site.json
 karni load content/site.json
 ```
+
+Before `karni design models`, the agent retyped every `karni make model`
+command analyze printed, ran each command again with `--force` to add the
+fields of the decisions it kept, then ran `karni make migration` and `karni
+migrate`. For the school design in Karni's tests (three models, the
+decisions on one of them) that was 6 commands between analyze and extract,
+9 in all. It is now 1 command, 4 in all, and the models cannot drift from
+the map: a change to the map is `karni design models --apply` again.
 
 `karni rules --procedure site-from-design` gives an agent these steps in
 order: the analysis, the import (`karni import design --editable --map
@@ -235,11 +243,12 @@ Commands (models others point at come first):
   karni make model CourseImage course:fk:Course image:image ... --app website --order position --key position
 ```
 
-The commands run as printed. `--order position` keeps the rows in the
-design's order, and `--key position` lets `karni load` match a child row by
-its parent and position. A field a decision names joins its model's command
-once you keep it (a list of the same model, once the model exists, with
-`--force`). `--app` defaults to the app `karni import design` used.
+The commands say what [`karni design models`](#models-from-the-map) writes
+from the map, which is how the models are made: you need not run them.
+`--order position` keeps the rows in the design's order, and `--key
+position` lets `karni load` match a child row by its parent and position.
+A field a decision names is left out until you keep it. `--app` defaults to
+the app `karni import design` used.
 
 ### Highlighted words: one convention
 
@@ -390,6 +399,63 @@ they do not list.
 | `link` | `"link": "path"` | A link to a page of the design, written as that page's URL path. Any other value is refused with C124. |
 | `decide` | `"decide": "Is the price per visit or per course?"` | A question the analysis left open. Extract refuses to run until every decide is answered: remove it to keep the value, or delete the value (and the field). |
 <!-- /generated:map-keys -->
+
+## Models from the map
+
+!!! warning "Experimental"
+    `karni design models` is [experimental](stability.md#experimental-names):
+    its options, its output and `.karni/design-models.json` may change in a
+    minor release, with a CHANGELOG entry.
+
+```text
+$ karni design models
+website.Course: featured left out, its decision is open in the map.
+website.Teacher: create (title, slug, photo, subject, text, position)
+website.Course: create (title, slug, topics, intro, image, ...)
+website.CourseImage: create (course, image, image_alt, caption, position)
+next: karni design models --apply (nothing written).
+$ karni design models --apply
+...
+$ karni design models --apply
+Nothing to change: the models match the map.
+```
+
+Without `--apply` it prints one line per model and field change and writes
+nothing. `--apply` writes the models through `karni make model`, models
+others point at first, then runs `karni make migration` and `karni migrate`
+(`--no-migrate` skips both). Each model gets:
+
+- its `fields`, each in `karni make model`'s types;
+- `Meta.ordering` on the map's `order`, else on `position` when it has one;
+- a top-level model's `key` as `class Karni: natural_key = "<key>"`, so
+  `karni load` matches its rows and the relations that point at it by that
+  field (a `year` as well as a `slug`);
+- a child model's `key` as `class Karni: import_key = "position"`, with
+  `LiveUniqueConstraint(fields=["<parent>", "position"])` in its `Meta`
+  ([children](content-loading.md#children)).
+
+Run it again after any change to the map. It compares each statement of a
+model's class (a field, `Meta`, `class Karni`, `__str__`) with what the map
+generates:
+
+- A statement the map adds is added, and one the map changes is rewritten.
+- A field the map no longer has stays, and the line says so: `--allow-remove`
+  removes it, with its column and data, in the migration that follows.
+- A statement changed by hand since it was generated is reported and kept.
+  `.karni/design-models.json` holds a sha256 of each statement as it was
+  last generated, the way `karni build` records the code it owns. Commit it
+  with the models. A model made before, by hand or with `karni make model`,
+  has no record: what matches the map is adopted, and what differs is
+  reported and kept.
+- Methods, `AdminMeta`, a docstring and fields the map never had are not
+  touched.
+- A field whose value still has an open `decide` is left out, and joins its
+  model on the run after you answer it.
+
+A type the map changes is an `AlterField` in the migration, and the
+database converts the column's values the way Django's migration does. To
+make a class your own, delete its entry from `.karni/design-models.json`:
+the command then reports its differences instead of writing them.
 
 ## Extract
 
