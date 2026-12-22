@@ -23,11 +23,12 @@ def run_checks() -> list[str]:
     from django.apps import apps
     from karni.exceptions import KarniImproperlyConfigured
 
+    if not apps.is_installed("karni_ai"):
+        return []  # installed in the environment, not in this project
+    # Imported only now: the prompts load karni_ai's models, which need the app.
     from karni_ai.prompts import prompt_tasks
     from karni_ai.providers.base import get_provider
 
-    if not apps.is_installed("karni_ai"):
-        return []  # installed in the environment, not in this project
     failures: list[str] = []
     try:
         provider = get_provider()

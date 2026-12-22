@@ -34,7 +34,7 @@ import json
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Any, Final
+from typing import TYPE_CHECKING, Any, Final
 
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import SchemaError
@@ -43,9 +43,12 @@ from karni.exceptions import KarniImproperlyConfigured
 from karni_ai import conf
 from karni_ai.conf import load_class
 from karni_ai.exceptions import ExtractionRefused, ProviderError
-from karni_ai.models import AICall
 from karni_ai.providers.base import StructuredRequest
-from karni_ai.usage import check_budget, log_call, usage_dict
+
+if TYPE_CHECKING:
+    # The model and the usage log are imported where a task runs: the registry
+    # (and karni check's AI019) must load while karni_ai is not an installed app.
+    from karni_ai.models import AICall
 
 __all__ = [
     "DEFAULT_TASKS",
@@ -202,6 +205,8 @@ class PromptAnswer:
 
     def to_dict(self) -> dict[str, Any]:
         """The endpoint's answer. ``provider`` says where it ran: always ``"server"`` here."""
+        from karni_ai.usage import usage_dict
+
         return {
             "task": self.task,
             "text": self.text,
@@ -266,6 +271,8 @@ class Prompter:
             )
 
     def check_budget(self) -> None:
+        from karni_ai.usage import check_budget
+
         check_budget(self.user)
 
     def instructions(self, task: PromptTask, schema: dict[str, Any] | None) -> str:
@@ -284,6 +291,8 @@ class Prompter:
     def run(self, name: str, text: str, schema: Any = None) -> PromptAnswer:
         """Run task ``name`` on ``text`` with the configured provider, logged and budgeted."""
         from karni_ai.extraction import ready_provider
+        from karni_ai.models import AICall
+        from karni_ai.usage import log_call
 
         task = self.task(name)
         answer_schema = self.schema_for(task, schema)
