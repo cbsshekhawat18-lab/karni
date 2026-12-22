@@ -249,6 +249,14 @@ Escape hatches, least to most drastic:
 6. `auto_register = False` plus your own view (the `viewset-base` rule still
    applies).
 
+These hatches change the API only. A viewset's `access` (a `Where(...)`
+included) and `filter_queryset_for_user` decide what the API returns; the
+admin follows the role grants and never reads the viewset. For one row rule
+in both places, register it as a scope with `register_scope(name, fn)`, grant
+`custom:<name>` to the role, and leave the viewset on `access = Granted()`
+([the example](accounts.md#one-rule-for-the-api-and-the-admin), and the
+admin's [row scope](admin.md#row-scope)).
+
 Deprecated: `object_permission_classes` on a `BaseViewSet` warns
 (`KarniDeprecationWarning`) and is removed in 1.0. Until then it still runs,
 after the access object check. Express the rule in `access` instead
