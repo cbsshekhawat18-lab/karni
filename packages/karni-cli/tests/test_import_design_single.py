@@ -189,10 +189,12 @@ def test_import_design_takes_a_single_file(project: Path, tmp_path: Path) -> Non
     )
     assert dry.exit_code == 0, dry.output
     assert not (project / "design").exists()  # --dry-run splits into a temporary folder
+    assert "copied the design" not in dry.output  # the split writes design/, never a copy
     result = CliRunner().invoke(app, ["import", "design", str(design), "--app", "website"])
     assert result.exit_code == 0, result.output
     assert "split    the single-file design into design/ (5 pages, 2 images" in result.output
     assert "imported 5 page(s)" in result.output
+    assert "copied the design" not in result.output and "nothing copied" not in result.output
     record = json.loads((project / ".karni" / "design.json").read_text())
     assert record["source"] == "design"
     assert [page["route"] for page in record["pages"]] == [
@@ -235,6 +237,7 @@ def test_new_with_a_single_file_design(tmp_path: Path, monkeypatch: pytest.Monke
         result.output
     )
     assert (project / "design" / "programs.html").is_file()
+    assert "copied the design" not in result.output
     record = json.loads((project / ".karni" / "design.json").read_text())
     assert record["source"] == "design" and len(record["pages"]) == 4
     content_map = json.loads((project / "content" / "design-map.json").read_text())

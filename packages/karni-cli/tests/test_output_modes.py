@@ -111,7 +111,7 @@ def test_quiet_analysis_is_a_line_per_model_and_decision(tmp_path: Path) -> None
     assert full.exit_code == quiet.exit_code == 0, quiet.output
     assert "  slug      slug:title" in full.output  # the field table
     assert "  slug      slug:title" not in quiet.output
-    assert "Teacher: 3 row(s), on teachers.html, 6 field(s)" in quiet.output
+    assert "Teacher: 3 row(s), on teachers.html, confidence 1.00, 6 field(s)" in quiet.output
     assert "  1. Course.featured: " in quiet.output and "     - chosen by hand" not in quiet.output
     commands = [line for line in full.output.splitlines() if "karni make model" in line]
     assert commands and all(line in quiet.output for line in commands)  # nothing to act on lost
@@ -171,5 +171,5 @@ def test_quiet_keeps_every_note_that_asks_for_something(
     # The import's own notes on a page stay, and its counts go.
     academy = _run("--quiet", "import", "design", str(DESIGNS / "academy"), "--editable", "--force")
     assert academy.exit_code == 0, academy.output
-    assert "  - index.html:12: a navigation whose links differ in markup" in academy.output
+    assert "  - index.html:12: the navigation's links that differ in markup" in academy.output
     assert "editable: " not in academy.output

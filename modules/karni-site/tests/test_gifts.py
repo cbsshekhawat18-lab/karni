@@ -191,6 +191,33 @@ def test_a_refused_gift_shows_the_planner_again_with_the_error(client: Client) -
     assert not Donation.objects.exists()
 
 
+def test_the_captcha_guards_a_gift_as_it_guards_a_form(
+    client: Client, settings: Settings, monkeypatch: pytest.MonkeyPatch, programs: list[Any]
+) -> None:
+    from karni_payments.models import Payment
+
+    from karni_site import captcha
+    from tests.giftapp.models import Donation
+
+    calls: list[str] = []
+
+    def provider(url: str, data: Any, timeout: float) -> dict[str, Any]:
+        calls.append(str(data.get("response")))
+        return {"success": data.get("response") == "XXXX.DUMMY.TOKEN.XXXX"}
+
+    monkeypatch.setattr(captcha, "post", provider)
+    settings.KARNI_SITE_CAPTCHA = "turnstile"
+    settings.KARNI_SITE_CAPTCHA_SITE_KEY = "1x00000000000000000000AA"  # the published test keys
+    settings.KARNI_SITE_CAPTCHA_SECRET = "1x0000000000000000000000000000000AA"
+    form = _form(client.get(PAGE).content.decode())
+    assert 'data-sitekey="1x00000000000000000000AA"' in form
+    refused = client.post(FORM, _valid(), **JSON)
+    assert refused.status_code == 400 and refused.json()["status"] == "unconfirmed"
+    assert not Donation.objects.exists() and not Payment.objects.exists() and calls == []
+    sent = client.post(FORM, _valid(**{"cf-turnstile-response": "XXXX.DUMMY.TOKEN.XXXX"}))
+    assert sent.status_code in (302, 303) and Donation.objects.count() == 1
+
+
 def test_the_honeypot_answers_as_sent_and_opens_no_checkout(client: Client) -> None:
     from karni_payments.models import Payment
 
