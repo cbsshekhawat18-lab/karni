@@ -945,6 +945,20 @@ def _host(value: str, option: str) -> str:
     return host
 
 
+def _certs(value: str | None, cert: str | None) -> str:
+    """``--certs``: certbot (the default) or manual (the default with ``--cert``), else
+    ``C106``."""
+    if value is None:
+        return "manual" if cert else "certbot"
+    if value not in ("certbot", "manual"):
+        raise CliError(
+            f"--certs {value!r}: give certbot (deploy.sh gets Let's Encrypt's certificates) "
+            "or manual (the certificate of --cert and --cert-key).",
+            code="C106",
+        )
+    return value
+
+
 def default_www(domain: str) -> bool:
     """Whether ``www.<domain>`` answers too: for a domain of two labels (example.org)."""
     return domain.count(".") == 1
@@ -961,6 +975,7 @@ def _systemd_nginx(
     keep: int | None,
     cert: str | None,
     cert_key: str | None,
+    certs: str,
     celery: bool,
     single_process: bool,
     force: bool,
@@ -981,6 +996,7 @@ def _systemd_nginx(
         keep=systemd_nginx.DEFAULT_KEEP if keep is None else keep,
         cert=cert or "",
         cert_key=cert_key or "",
+        certs=certs,
         celery=celery and not single_process,
         auth_mode=base.auth_mode,
         ready_path=base.ready_path,
@@ -1106,6 +1122,13 @@ def command(
         help="systemd-nginx: the certificate's key (default Let's Encrypt's for the domain).",
         show_default=False,
     ),
+    certs: str | None = typer.Option(
+        None,
+        "--certs",
+        help="systemd-nginx: certbot (deploy.sh gets Let's Encrypt's certificates for the "
+        "domain and the server's address, the default) or manual (--cert and --cert-key).",
+        show_default=False,
+    ),
     single_process: bool = typer.Option(
         False,
         "--single-process",
@@ -1143,6 +1166,7 @@ def command(
             ("--keep", keep is not None),
             ("--cert", cert is not None),
             ("--cert-key", cert_key is not None),
+            ("--certs", certs is not None),
             ("--single-process", single_process),
             ("--www/--no-www", www is not None),
         )
@@ -1182,6 +1206,7 @@ def command(
             keep=keep,
             cert=cert,
             cert_key=cert_key,
+            certs=_certs(certs, cert),
             celery=celery,
             single_process=single_process,
             force=force,

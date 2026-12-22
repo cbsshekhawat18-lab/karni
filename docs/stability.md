@@ -399,6 +399,14 @@ Experimental now:
   `rsync_backups`), and in the files of `karni make deploy systemd-nginx`
   the backup timer, `deploy.sh --backup` and `--restore-check`, and
   `--no-backups`. New in 0.8.0, no project runs them yet.
+- [Several sites on one server](deploy.md#several-sites-on-one-server-experimental):
+  `karni deploy vps` and `karni deploy move` (`karni_cli.commands.deploy`,
+  `karni_cli.remote`, `karni_cli.pack`), and in the files of `karni make
+  deploy systemd-nginx` `--certs`, `nginx-locations.conf`,
+  `karni-acme.conf`, `/etc/karni/sites`, the server address's certificate
+  and port, the role and database `deploy.sh` creates, the secrets of the
+  first `.env`, and `deploy.sh --restore`. New in 0.8.0, no project deploys
+  with them yet.
 - [karni-ai for jobs other than extraction](ai-extraction.md#jobs-other-than-extraction):
   `StructuredRequest.metadata`, `Usage.unit` and `karni_ai.providers.base.TOKENS`,
   `AICall.kind` and `AICall.unit`, the `unit` of a `KARNI_AI_PRICES` entry,

@@ -284,6 +284,14 @@ marks = [
 ]
 
 [[feature]]
+name = "Several sites on one server"
+docs = ["docs/deploy.md#several-sites-on-one-server-experimental"]
+marks = [
+    "packages/karni-cli/karni_cli/commands/deploy.py",
+    "packages/karni-cli/karni_cli/remote.py",
+]
+
+[[feature]]
 name = "The staff app of a site"
 docs = ["docs/public-site.md#the-staff-app-of-a-site-experimental"]
 # ThemeProvider's `only`, karniTheme's options and x-karni-label are parameters and a

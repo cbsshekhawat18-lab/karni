@@ -7053,6 +7053,106 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 
 **Fix.** Put the change into the file in deploy/ (the + lines of the diff, with @DOMAIN@, @ROOT@ and the like in place of the server's values), commit it and deploy again. Or run `sudo deploy/deploy.sh --force`, which replaces the server's file and keeps its copy in &lt;root>/shared/installed/ as &lt;name>.by-hand.&lt;time>. `deploy/deploy.sh --check` lists every file's state and changes nothing.
 
+<a id="c910"></a>
+
+### C910: Port 80 has another default server, so Let's Encrypt cannot reach this one
+
+*karni command* · from `deploy/deploy.sh with CERTS=certbot (karni make deploy systemd-nginx, karni deploy vps)`
+
+**Why Karni objects.** deploy.sh gets the certificates from Let's Encrypt through one port-80 server all sites on the server share (karni-acme.conf, the default server on port 80). It answers the challenge for any name or address, so a domain whose site is not served yet and the server's own address get a certificate. nginx -t refuses two default servers on one port, and a distribution's own site (sites-enabled/default) usually is one. deploy.sh takes karni-acme.conf out again and stops.
+
+**Fix.** Remove the other default server's link (sudo rm /etc/nginx/sites-enabled/default) and deploy again. Or keep it, have it serve the challenge folder (ACME_ROOT, /var/www/karni-acme) at /.well-known/acme-challenge/, and set ACME_SERVER=no at the top of deploy/deploy.sh.
+
+<a id="c911"></a>
+
+### C911: That port on the server's address is another site's
+
+*karni command* · from `deploy/deploy.sh: IP_PORT (DEPLOY_IP_PORT, karni deploy vps --ip-port)`
+
+**Why Karni objects.** Until a site's domain points to the server, the site answers at the server's address on a port of its own, https://&lt;IP>:&lt;port>/. Each site keeps its port in /etc/karni/sites, and other vhosts in sites-enabled listen on theirs. Two sites on one port would answer for each other, so deploy.sh stops before it changes anything.
+
+**Fix.** Give this site the free port the message names (DEPLOY_IP_PORT=&lt;port>, or karni deploy vps --ip-port &lt;port>), or leave IP_PORT empty: deploy.sh then takes the port the site had, or the first free one from 8441.
+
+<a id="c912"></a>
+
+### C912: There is no certificate for the domain, and no server address to serve the site at
+
+*karni command* · from `deploy/deploy.sh (karni make deploy systemd-nginx)`
+
+**Why Karni objects.** A site needs a certificate before nginx serves it: the domain's, or, while the domain does not point to the server yet, the server address's. With CERTS=certbot deploy.sh asks Let's Encrypt for the domain's when it points here, and for the address's when it knows the address (IP). Here it had neither.
+
+**Fix.** Point the domain (and www.) to the server and deploy again. Or give the server's address: karni deploy vps root@&lt;address> does, or DEPLOY_IP=&lt;address>. Or set CERTS=manual at the top of deploy/deploy.sh with CERT and CERT_KEY naming a certificate you have.
+
+<a id="c913"></a>
+
+### C913: Let's Encrypt gave no certificate for the server's address
+
+*karni command* · from `deploy/deploy.sh with CERTS=certbot and IP set`
+
+**Why Karni objects.** The site answers at https://&lt;IP>:&lt;port>/ with a certificate for the address itself, a short-lived one Let's Encrypt renews every few days. Let's Encrypt checks the address over port 80, and certbot asks for it with --ip-address, which certbot 5 and later know. The lines certbot printed say which step failed.
+
+**Fix.** Check that port 80 of the address reaches this server's nginx (a firewall, a cloud provider's security group), and that certbot --version says 5 or later (the distribution's package may be older: install certbot with pip or snap). Then deploy again.
+
+<a id="c914"></a>
+
+### C914: Two sites on the server would share one Redis database
+
+*karni command* · from <code>deploy/deploy.sh: REDIS_URL in &lt;root&gt;/shared/.env and /etc/karni/sites</code>
+
+**Why Karni objects.** Each site's cache keys and Celery queues live in its Redis database. Two sites on the same one would read each other's cache and run each other's tasks. The first .env deploy.sh writes takes a free database (0 to 15). A .env written by hand, or brought from another server by karni deploy move, can name one a site here has.
+
+**Fix.** Set REDIS_URL in &lt;root>/shared/.env to the free database the message names (redis://127.0.0.1:6379/&lt;n>), then deploy again. With all 16 taken, give Redis more databases (databases in redis.conf) or this site a Redis of its own.
+
+<a id="c915"></a>
+
+### C915: PostgreSQL did not create the site's role and database
+
+*karni command* · from <code>deploy/deploy.sh: DATABASE_URL in &lt;root&gt;/shared/.env</code>
+
+**Why Karni objects.** deploy.sh creates the role and the database DATABASE_URL names when they are on this server and missing, with the URL's password (as the postgres user, through psql). An existing role or database is left as it is. PostgreSQL refused: its error is printed above.
+
+**Fix.** Check that PostgreSQL runs on this server (systemctl status postgresql) and that DATABASE_URL names a role and a database it may create. Or create them yourself: sudo -u postgres createuser --createdb --pwprompt &lt;role>, then sudo -u postgres createdb --owner &lt;role> &lt;database>, and deploy again.
+
+<a id="c916"></a>
+
+### C916: The project has no deploy/ folder for a server
+
+*karni command* · from `karni deploy vps, karni deploy move`
+
+**Why Karni objects.** karni deploy vps copies the project to the server and runs deploy/deploy.sh there, the script karni make deploy systemd-nginx writes. Without it there is nothing to run.
+
+**Fix.** Run karni make deploy systemd-nginx --domain &lt;domain>, commit the deploy/ folder, then karni deploy vps &lt;user>@&lt;server> again.
+
+<a id="c917"></a>
+
+### C917: A step on the server over ssh failed
+
+*karni command* · from `karni deploy vps, karni deploy move`
+
+**Why Karni objects.** Every step on a server is an ssh command: copying the project there (tar over ssh), running deploy.sh as root (sudo -n), copying a backup between two servers. The command that failed is named, and its output is above.
+
+**Fix.** Check that <code>ssh &lt;user&gt;@&lt;server&gt; true</code> works without a password prompt (an ssh key, --key), and that the user is root or may run sudo without a password. `karni deploy vps --print` shows every command without running it.
+
+<a id="c918"></a>
+
+### C918: The old server made no backup to move
+
+*karni command* · from `karni deploy move`
+
+**Why Karni objects.** karni deploy move backs up the site on the old server first (deploy.sh --backup: the database and the uploads), then copies that backup and the site's .env to the new one. The backup did not finish, or its name was not in its output, so nothing was copied and the new server is untouched.
+
+**Fix.** Run <code>sudo &lt;root&gt;/current/deploy/deploy.sh --backup</code> on the old server and read its E521 line. Check the free space and the PostgreSQL client tools there, then run karni deploy move again.
+
+<a id="c919"></a>
+
+### C919: The new server runs this site already
+
+*karni command* · from `karni deploy move`
+
+**Why Karni objects.** karni deploy move copies the site's .env (its secret key, its admin path, its database password) to the new server, then restores the backup over its database. Where the site's .env is there already, that would replace a site that runs, so it stops before it copies anything.
+
+**Fix.** Move to a server without the site. To update the site on that server instead, run karni deploy vps &lt;server>. To replace it on purpose, remove &lt;root>/shared/.env there first.
+
 <a id="c920"></a>
 
 ### C920: karni add staff-app found a frontend/ folder that is not a staff app
@@ -7595,7 +7695,7 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 
 *agent rule, must* · enforced by `review`
 
-**Rule.** Never write auth flows, user models, admin registration, serializers, routers, settings, Docker/Compose config, Celery config, HTML tables, forms, or detail views, nor a search over several models (declare `class Karni: search` on each model: `GET /api/search/` and <code>&lt;GlobalSearch&gt;</code> serve it). Karni provides all of these. Never write a table of per-user permissions either: access given to one user is a per-user grant (`features: user_grants`, `karni.accounts.grants`), which Granted() already reads. If you think you need one, you need an override on an existing Karni base instead. The tables, forms and detail views meant here are app screens. A public server-rendered site (K309) is the one place for hand-written HTML pages, and its forms still post to a BaseViewSet. The deploy is not written either: `karni make deploy compose` or `karni make deploy systemd-nginx` writes it into the project, and a change for the server goes into those files, never onto the server by hand (`deploy/deploy.sh --check` shows one, C900). Nor a backup script: `karni backup` (a nightly systemd timer on a server without Docker) and `karni restore --check` do that.
+**Rule.** Never write auth flows, user models, admin registration, serializers, routers, settings, Docker/Compose config, Celery config, HTML tables, forms, or detail views, nor a search over several models (declare `class Karni: search` on each model: `GET /api/search/` and <code>&lt;GlobalSearch&gt;</code> serve it). Karni provides all of these. Never write a table of per-user permissions either: access given to one user is a per-user grant (`features: user_grants`, `karni.accounts.grants`), which Granted() already reads. If you think you need one, you need an override on an existing Karni base instead. The tables, forms and detail views meant here are app screens. A public server-rendered site (K309) is the one place for hand-written HTML pages, and its forms still post to a BaseViewSet. The deploy is not written either: `karni make deploy compose` or `karni make deploy systemd-nginx` writes it into the project, and a change for the server goes into those files, never onto the server by hand (`deploy/deploy.sh --check` shows one, C900): `karni deploy vps` runs it on a server, beside other sites, and `karni deploy move` moves a site. Nor a backup script: `karni backup` (a nightly systemd timer on a server without Docker) and `karni restore --check` do that.
 
 **Why Karni objects.** Each of these ships in Karni with tested defaults and override points. A public site is the client's own markup, so it has its own rule.
 

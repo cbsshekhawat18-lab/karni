@@ -17,6 +17,7 @@ from karni_cli.commands.config import config_app
 from karni_cli.commands.content import content_app
 from karni_cli.commands.context import context
 from karni_cli.commands.createsuperuser import createsuperuser
+from karni_cli.commands.deploy import deploy_app
 from karni_cli.commands.design import design_app
 from karni_cli.commands.doctor import doctor
 from karni_cli.commands.explain import explain
@@ -244,6 +245,8 @@ app.command("why-empty", help="Explain an empty list: which step removes the row
 # Generators: `karni make <type>` (+ hidden `karni make:<type>` aliases).
 app.add_typer(make_app, name="make")
 register_aliases(app)
+# Servers: `karni deploy vps HOST`, `karni deploy move FROM TO` (deploy/ over ssh).
+app.add_typer(deploy_app, name="deploy")
 # Imports: `karni import design <dir>`.
 app.add_typer(import_app, name="import")
 # A design's content: `karni design analyze <dir>`, `karni design extract <dir> --map <file>`.

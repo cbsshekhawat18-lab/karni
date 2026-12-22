@@ -935,6 +935,64 @@ karni restore [OPTIONS] [ARGS...]
 | `--docker/--no-docker` |  |  |
 | `--service` TEXT | `django` | Env: `KARNI_COMPOSE_SERVICE`. |
 
+#### `karni deploy`
+
+Run the project on a server over ssh, with deploy/ (karni make deploy systemd-nginx).
+
+```
+karni deploy COMMAND [ARGS]...
+```
+
+##### `karni deploy vps`
+
+Deploy this project to a server over ssh, beside any other sites there.
+
+It copies the project to the server (without .git, virtual environments, local data or .env files) and runs deploy/deploy.sh there as root: a new release, the site's own database, units and nginx vhost, and the certificates from Let's Encrypt. Until the domain points to the server, the site answers at https://&lt;address&gt;:&lt;port&gt;/, each site on its own port. Run it again once the domain points there, and the domain is served, with www. sent to it. The user must be root, or may run sudo without a password. Run `karni make deploy systemd-nginx` first.
+
+Example:
+
+```sh
+karni deploy vps root@203.0.113.10
+```
+
+```
+karni deploy vps [OPTIONS] HOST
+```
+
+| Argument / option | Default | Description |
+| --- | --- | --- |
+| `HOST` (required) |  | The server: user@host, such as root@203.0.113.10. |
+| `--ip` TEXT |  | The server's public IPv4 address (default: HOST's, when an address). |
+| `--ip-port` INTEGER |  | The site's port on that address (default: the one it had, else the first free one from 8441). |
+| `--key` TEXT |  | The ssh key (ssh -i). |
+| `--check` |  | Compare the server's files with deploy/ only (deploy.sh --check). |
+| `--print` |  | Print each command instead of running it. |
+
+##### `karni deploy move`
+
+Move this site to another server with its database, uploads and .env.
+
+It backs the site up on SOURCE (deploy.sh --backup), copies that backup and the site's .env to TARGET, so the secret key, the admin path and the database password stay, deploys there with karni deploy vps, and restores the backup over the new database and uploads (deploy.sh --restore). Until the domain points to TARGET, the site there answers at its address on its own port. SOURCE is not changed and keeps running.
+
+Example:
+
+```sh
+karni deploy move root@203.0.113.10 root@198.51.100.20
+```
+
+```
+karni deploy move [OPTIONS] SOURCE TARGET
+```
+
+| Argument / option | Default | Description |
+| --- | --- | --- |
+| `SOURCE` (required) |  | The server the site runs on now: user@host. |
+| `TARGET` (required) |  | The server it moves to: user@host. |
+| `--ip` TEXT |  | The new server's public IPv4 address (default: TARGET's). |
+| `--ip-port` INTEGER |  | The site's port on the new server's address. |
+| `--key` TEXT |  | The ssh key for both servers. |
+| `--print` |  | Print each command instead of running it. |
+
 #### `karni sync-roles`
 
 Create or update the roles KARNI_ROLES declares.
@@ -1510,6 +1568,7 @@ karni make deploy [OPTIONS] TARGET
 | `--keep` INTEGER |  | systemd-nginx: the releases kept for a rollback (default 5). |
 | `--cert` TEXT |  | systemd-nginx: the TLS certificate (default Let's Encrypt's for the domain). |
 | `--cert-key` TEXT |  | systemd-nginx: the certificate's key (default Let's Encrypt's for the domain). |
+| `--certs` TEXT |  | systemd-nginx: certbot (deploy.sh gets Let's Encrypt's certificates for the domain and the server's address, the default) or manual (--cert and --cert-key). |
 | `--single-process` |  | systemd-nginx: one process for a small server, without Redis or Celery (KARNI_SINGLE_PROCESS, one gunicorn worker with threads, no worker or beat). |
 | `--force` |  | Overwrite / replace existing targets. |
 | `--dry-run` |  | Print the files and diff it would write, but write nothing. |
@@ -3625,6 +3684,16 @@ Every code Karni, its modules, the CLI, the agent rules and the ESLint plugin ca
 | [`C840`](errors.md#c840) | cli | karni add was given a name that is not a module |
 | [`C830`](errors.md#c830) | cli | karni make test --role names a role the project does not declare |
 | [`C900`](errors.md#c900) | cli | A server file was changed by hand, and the deploy would undo it |
+| [`C910`](errors.md#c910) | cli | Port 80 has another default server, so Let's Encrypt cannot reach this one |
+| [`C911`](errors.md#c911) | cli | That port on the server's address is another site's |
+| [`C912`](errors.md#c912) | cli | There is no certificate for the domain, and no server address to serve the site at |
+| [`C913`](errors.md#c913) | cli | Let's Encrypt gave no certificate for the server's address |
+| [`C914`](errors.md#c914) | cli | Two sites on the server would share one Redis database |
+| [`C915`](errors.md#c915) | cli | PostgreSQL did not create the site's role and database |
+| [`C916`](errors.md#c916) | cli | The project has no deploy/ folder for a server |
+| [`C917`](errors.md#c917) | cli | A step on the server over ssh failed |
+| [`C918`](errors.md#c918) | cli | The old server made no backup to move |
+| [`C919`](errors.md#c919) | cli | The new server runs this site already |
 | [`C920`](errors.md#c920) | cli | karni add staff-app found a frontend/ folder that is not a staff app |
 | [`C860`](errors.md#c860) | cli | Tool-specific agent files are deprecated |
 | [`C890`](errors.md#c890) | cli | Something is missing before launch |

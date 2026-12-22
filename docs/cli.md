@@ -37,7 +37,7 @@ They go before the command: `karni --quiet import design ../design`. [Short outp
 - **Frontend**: [ui](#karni-ui)
 - **Agents and checks**: [context](#karni-context), [rules](#karni-rules), [check](#karni-check), [suggest](#karni-suggest), [explain](#karni-explain), [types](#karni-types), [mcp](#karni-mcp)
 - **Debugging**: [queries](#karni-queries)
-- **Runners**: [serve](#karni-serve), [migrate](#karni-migrate), [test](#karni-test), [shell](#karni-shell), [routes](#karni-routes), [schema](#karni-schema), [worker](#karni-worker), [beat](#karni-beat), [schedule](#karni-schedule), [seed](#karni-seed), [load](#karni-load), [content](#karni-content), [publish](#karni-publish), [backup](#karni-backup), [restore](#karni-restore), [sync-roles](#karni-sync-roles), [createsuperuser](#karni-createsuperuser), [manage](#karni-manage)
+- **Runners**: [serve](#karni-serve), [migrate](#karni-migrate), [test](#karni-test), [shell](#karni-shell), [routes](#karni-routes), [schema](#karni-schema), [worker](#karni-worker), [beat](#karni-beat), [schedule](#karni-schedule), [seed](#karni-seed), [load](#karni-load), [content](#karni-content), [publish](#karni-publish), [backup](#karni-backup), [restore](#karni-restore), [deploy](#karni-deploy), [sync-roles](#karni-sync-roles), [createsuperuser](#karni-createsuperuser), [manage](#karni-manage)
 - **Debugging**: [why](#karni-why), [why-empty](#karni-why-empty)
 - **Generators**: [make](#karni-make), [import](#karni-import), [design](#karni-design), [spec](#karni-spec), [plan](#karni-plan), [build](#karni-build)
 - **Debugging**: [trace](#karni-trace), [replay](#karni-replay)
@@ -820,6 +820,64 @@ karni restore [OPTIONS] [ARGS...]
 | `--docker/--no-docker` |  |  |
 | `--service` TEXT | `django` | Env: `KARNI_COMPOSE_SERVICE`. |
 
+### `karni deploy`
+
+Run the project on a server over ssh, with deploy/ (karni make deploy systemd-nginx).
+
+```
+karni deploy COMMAND [ARGS]...
+```
+
+#### `karni deploy vps`
+
+Deploy this project to a server over ssh, beside any other sites there.
+
+It copies the project to the server (without .git, virtual environments, local data or .env files) and runs deploy/deploy.sh there as root: a new release, the site's own database, units and nginx vhost, and the certificates from Let's Encrypt. Until the domain points to the server, the site answers at https://&lt;address&gt;:&lt;port&gt;/, each site on its own port. Run it again once the domain points there, and the domain is served, with www. sent to it. The user must be root, or may run sudo without a password. Run `karni make deploy systemd-nginx` first.
+
+Example:
+
+```sh
+karni deploy vps root@203.0.113.10
+```
+
+```
+karni deploy vps [OPTIONS] HOST
+```
+
+| Argument / option | Default | Description |
+| --- | --- | --- |
+| `HOST` (required) |  | The server: user@host, such as root@203.0.113.10. |
+| `--ip` TEXT |  | The server's public IPv4 address (default: HOST's, when an address). |
+| `--ip-port` INTEGER |  | The site's port on that address (default: the one it had, else the first free one from 8441). |
+| `--key` TEXT |  | The ssh key (ssh -i). |
+| `--check` |  | Compare the server's files with deploy/ only (deploy.sh --check). |
+| `--print` |  | Print each command instead of running it. |
+
+#### `karni deploy move`
+
+Move this site to another server with its database, uploads and .env.
+
+It backs the site up on SOURCE (deploy.sh --backup), copies that backup and the site's .env to TARGET, so the secret key, the admin path and the database password stay, deploys there with karni deploy vps, and restores the backup over the new database and uploads (deploy.sh --restore). Until the domain points to TARGET, the site there answers at its address on its own port. SOURCE is not changed and keeps running.
+
+Example:
+
+```sh
+karni deploy move root@203.0.113.10 root@198.51.100.20
+```
+
+```
+karni deploy move [OPTIONS] SOURCE TARGET
+```
+
+| Argument / option | Default | Description |
+| --- | --- | --- |
+| `SOURCE` (required) |  | The server the site runs on now: user@host. |
+| `TARGET` (required) |  | The server it moves to: user@host. |
+| `--ip` TEXT |  | The new server's public IPv4 address (default: TARGET's). |
+| `--ip-port` INTEGER |  | The site's port on the new server's address. |
+| `--key` TEXT |  | The ssh key for both servers. |
+| `--print` |  | Print each command instead of running it. |
+
 ### `karni sync-roles`
 
 Create or update the roles KARNI_ROLES declares.
@@ -1395,6 +1453,7 @@ karni make deploy [OPTIONS] TARGET
 | `--keep` INTEGER |  | systemd-nginx: the releases kept for a rollback (default 5). |
 | `--cert` TEXT |  | systemd-nginx: the TLS certificate (default Let's Encrypt's for the domain). |
 | `--cert-key` TEXT |  | systemd-nginx: the certificate's key (default Let's Encrypt's for the domain). |
+| `--certs` TEXT |  | systemd-nginx: certbot (deploy.sh gets Let's Encrypt's certificates for the domain and the server's address, the default) or manual (--cert and --cert-key). |
 | `--single-process` |  | systemd-nginx: one process for a small server, without Redis or Celery (KARNI_SINGLE_PROCESS, one gunicorn worker with threads, no worker or beat). |
 | `--force` |  | Overwrite / replace existing targets. |
 | `--dry-run` |  | Print the files and diff it would write, but write nothing. |

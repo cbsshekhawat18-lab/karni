@@ -14,6 +14,8 @@ WorkingDirectory=@ROOT@/current
 # Worker processes, about two per CPU core. WEB_CONCURRENCY in the .env replaces it.
 Environment=WEB_CONCURRENCY=2
 EnvironmentFile=@ROOT@/shared/.env
+# The server's address in ALLOWED_HOSTS while the site answers there (deploy.sh).
+EnvironmentFile=-@ROOT@/shared/address.env
 # /run/@APP@/, where the socket nginx proxies to lives.
 RuntimeDirectory=@APP@
 ExecStart=@ROOT@/current/.venv/bin/gunicorn config.asgi:application -k uvicorn_worker.UvicornWorker \
