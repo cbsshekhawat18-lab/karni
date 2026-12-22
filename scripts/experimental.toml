@@ -243,6 +243,14 @@ docs = [
 # Parameters and fields of stable karni-ai names: no entry point of their own to mark.
 marks = []
 
+[[feature]]
+name = "The simple admin"
+docs = ["docs/admin.md#the-simple-admin"]
+marks = [
+    "packages/karni/karni/admin/simple.py",
+    "packages/karni-cli/karni_cli/commands/admin_simple.py",
+]
+
 [[allow]]
 path = "*"
 line = '''["']experimental["']'''

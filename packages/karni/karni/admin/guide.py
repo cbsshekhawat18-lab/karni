@@ -47,8 +47,13 @@ _INSTALLED: Final = "_karni_guide_installed"
 
 
 def guide_enabled() -> bool:
-    """Whether the panel exists at all (``KARNI_ADMIN_GUIDE``, default ``True``)."""
-    return bool(getattr(settings, "KARNI_ADMIN_GUIDE", True))
+    """Whether the panel exists at all (``KARNI_ADMIN_GUIDE``, default ``True``).
+
+    The simple admin's dashboard (``KARNI_ADMIN_SIMPLE``) replaces it.
+    """
+    from karni.admin.simple import enabled as simple_admin
+
+    return bool(getattr(settings, "KARNI_ADMIN_GUIDE", True)) and not simple_admin()
 
 
 def _dismissed(user: Any) -> bool:
@@ -256,7 +261,8 @@ def install(site: Any) -> None:
         return HttpResponseRedirect(reverse(f"{site.name}:index"))
 
     def urls() -> list[Any]:
-        if not guide_enabled():
+        # The setting alone: the simple admin hides the panel per request, not its URLs.
+        if not getattr(settings, "KARNI_ADMIN_GUIDE", True):
             return get_urls()
         return [
             path(DISMISS_PATH, site.admin_view(dismiss), name=DISMISS_NAME),

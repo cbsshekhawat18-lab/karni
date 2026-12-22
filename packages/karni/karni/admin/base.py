@@ -485,7 +485,13 @@ class KarniAdminMixin(admin.ModelAdmin):
 
     def get_changelist_instance(self, request: HttpRequest) -> Any:
         request._karni_per_page = self.karni_page_size(request)  # type: ignore[attr-defined]
-        return super().get_changelist_instance(request)
+        changelist = super().get_changelist_instance(request)
+        from karni.admin.simple import config as simple_admin
+
+        simple = simple_admin()
+        if simple is not None and not simple["date_drilldown"]:
+            changelist.date_hierarchy = None  # the simple admin: no year / month row above lists
+        return changelist
 
     def get_ordering(self, request: HttpRequest) -> Any:
         """The admin's ordering, else the model's, else newest updated first, else newest key.
@@ -657,6 +663,12 @@ class KarniAdminMixin(admin.ModelAdmin):
     ) -> Any:
         extra = dict(extra_context or {})
         extra.setdefault("karni_help", self.model_help(request))
+        from karni.admin.menu import plain_name
+
+        plain = plain_name(self.model)  # the side menu's plain words for this list
+        if plain:
+            extra.setdefault("title", plain)
+            extra.setdefault("karni_plain_title", plain)  # shown above the list
         return super().changelist_view(request, extra)
 
     def render_change_form(

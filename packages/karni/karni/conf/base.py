@@ -729,6 +729,10 @@ BASE: dict[str, Any] = {
     # Each user sees what they may open; superusers get the rest in a last group.
     # None keeps unfold's list of every app (karni.admin.menu).
     "KARNI_ADMIN_MENU": None,
+    # The simple admin (karni add admin-simple): plain words in the menu, a
+    # dashboard of jobs and new rows, a sign-in page in the site's colours. None is off,
+    # True every default, a dict sets its parts (karni.admin.simple).
+    "KARNI_ADMIN_SIMPLE": None,
     # The project's brand tokens, the file `karni ui detect` writes for the
     # staff app; the admin loads it too (karni.admin.theme). "" for none.
     "KARNI_THEME_CSS": env("KARNI_THEME_CSS", default="frontend/src/karni-theme.css"),

@@ -39,6 +39,82 @@ DEFAULTS: dict[str, Any] = {
             "items": ["karni_accounts.User", "karni_accounts.Role"],
         },
     ],
+    # The simple admin a site project starts with (karni add admin-simple writes
+    # KARNI_ADMIN_SIMPLE = {**KARNI_SITE_ADMIN_SIMPLE, ...}). The website's
+    # words, pictures, menus and page titles first, then the inbox (every model with
+    # Karni.dashboard: a form's messages), the content, the settings. Karni's own
+    # technical tables stay reachable for superusers under Other. See Karni's docs/admin.md.
+    "KARNI_SITE_ADMIN_SIMPLE": {
+        "menu": [
+            {
+                "title": "Website",
+                "icon": "web",
+                "items": [
+                    {
+                        "model": "karni_site.Block",
+                        "title": "Words & pictures on pages",
+                        "icon": "edit_note",
+                    },
+                    {"model": "karni_site.Menu", "title": "Menus", "icon": "menu"},
+                    {
+                        "model": "karni_site.PageSeo",
+                        "title": "Page titles for Google",
+                        "icon": "travel_explore",
+                    },
+                ],
+            },
+            {"title": "Inbox", "icon": "inbox", "items": ["@inbox"]},
+            {"title": "Content", "icon": "article", "items": ["@project"]},
+            {
+                "title": "Settings",
+                "icon": "settings",
+                "items": [
+                    {
+                        "model": "karni_site.SiteSettings",
+                        "title": "Site details (name, logo, email)",
+                        "icon": "storefront",
+                    },
+                    {"model": "karni_accounts.User", "title": "Logins", "icon": "manage_accounts"},
+                ],
+            },
+        ],
+        "jobs": [
+            {
+                "title": "Change words on a page",
+                "icon": "edit_note",
+                "model": "karni_site.Block",
+                "query": "kind__exact=text",
+            },
+            {
+                "title": "Replace a picture on a page",
+                "icon": "image",
+                "model": "karni_site.Block",
+                "query": "kind__exact=image",
+            },
+            {"title": "Change the menus", "icon": "menu", "model": "karni_site.Menu"},
+            {
+                "title": "Change page titles for Google",
+                "icon": "travel_explore",
+                "model": "karni_site.PageSeo",
+            },
+            {
+                "title": "Update name, logo or email",
+                "icon": "storefront",
+                "model": "karni_site.SiteSettings",
+            },
+        ],
+        "help": [
+            "Change words or a picture: open Words & pictures on pages, choose the page, "
+            "click the text, change it and press Save.",
+            "Lists: use Add new to add one, click a row to change it.",
+            "Messages from the website show a number in the menu. Open one and set its status "
+            "when it is done.",
+            "Made a mistake? In Words & pictures on pages, tick the row and choose Reset to "
+            "the template's text or image.",
+        ],
+        "sign_in": {"text": "Sign in to manage the website."},
+        "pages": {"shared": "Every page (header & footer)"},
+    },
     # The function {% ifactive %} asks whether a pattern names the current page:
     # (request, pattern) -> bool. A dotted path, so a project can swap the rule.
     "KARNI_SITE_IS_ACTIVE": "karni_site.navigation.is_active",

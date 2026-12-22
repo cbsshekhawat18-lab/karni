@@ -111,7 +111,7 @@ karni add MODULE
 
 | Argument / option | Default | Description |
 | --- | --- | --- |
-| `MODULE` (required) |  | Module short name, e.g. "payments" (karni modules list). An unknown name is C840. |
+| `MODULE` (required) |  | Module short name, e.g. "payments" (karni modules list), or "admin-simple" for the simple admin's settings. An unknown name is C840. |
 
 ### `karni remove`
 
@@ -123,7 +123,7 @@ karni remove [OPTIONS] MODULE
 
 | Argument / option | Default | Description |
 | --- | --- | --- |
-| `MODULE` (required) |  | Module short name, e.g. "payments" |
+| `MODULE` (required) |  | Module short name, e.g. "payments", or "admin-simple" for its settings |
 | `--dry-run` |  | Print every change and each table's rows. Write nothing. |
 | `--keep-tables` |  | Take the module out although its tables exist: they stay in the database. |
 

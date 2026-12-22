@@ -12,10 +12,22 @@ open, alphabetical. With it, the menu holds the groups as written::
 Each item is an app label (every model of the app, in the order of the
 admin's home page), a model label (``app_label.ModelName``, in any case) or
 ``"@project"``, every app whose code lives in the project folder (the rule of
-:func:`karni.testing._source.project_app_configs`). A model goes to the first
+:func:`karni.testing._source.project_app_configs`), or ``"@inbox"``, every model
+that declares ``Karni.dashboard`` (:mod:`karni.dashboard`: a form's messages, a
+shop's orders), each with a badge of its new rows. A model goes to the first
 group that names it by its own label, else to the first that names its app,
-else to the first ``"@project"``. A group's icon (a Material Symbols name)
-marks each of its entries.
+else to the first ``"@inbox"`` (when it declares a dashboard), else to the
+first ``"@project"``. A group's icon (a Material Symbols name) marks each of
+its entries.
+
+A model's item may be a mapping that names the entry in plain words::
+
+    {"model": "karni_site.Block", "title": "Words & pictures on pages",
+     "icon": "edit_note", "query": "kind__exact=text", "badge": True}
+
+``title`` replaces the model's plural name in the menu, on the home page and
+as the heading of its list, ``icon`` the group's icon, ``query`` is added to
+the link, and ``badge`` shows the number of new rows (:func:`karni.admin.simple.new_rows`).
 
 Each user sees the entries they may open (a role's grant or a Django
 permission, :mod:`karni.admin.base`), and a group with none is left out.
@@ -52,12 +64,16 @@ from django.utils.html import escape
 from django.utils.translation import gettext as _
 
 __all__ = [
+    "INBOX",
     "NAVIGATION",
     "PROJECT",
+    "declared_menu",
     "grouped_app_list",
     "in_use",
+    "in_use_label",
     "install",
     "menu_problems",
+    "plain_name",
     "sidebar_navigation",
     "unknown_labels",
 ]
@@ -65,10 +81,14 @@ __all__ = [
 #: The item that stands for every app of the project (its code in the project folder).
 PROJECT: Final = "@project"
 
+#: The item that stands for every model that declares ``Karni.dashboard``, with badges.
+INBOX: Final = "@inbox"
+
 #: What ``karni_settings()`` sets ``UNFOLD["SIDEBAR"]["navigation"]`` to (unfold imports it).
 NAVIGATION: Final = "karni.admin.menu.sidebar_navigation"
 
 _GROUP_KEYS: Final = frozenset({"title", "icon", "items"})
+_ITEM_KEYS: Final = frozenset({"model", "title", "icon", "query", "badge"})
 _INSTALLED: Final = "_karni_menu_installed"
 
 
@@ -94,23 +114,89 @@ class _Section:
     icon: str | None
     entries: tuple[_Entry, ...]
     other: bool = False  # superusers' last group: what the menu does not name
+    # A model label -> its item's mapping, when the group names it with one.
+    named: Mapping[str, Mapping[str, Any]] = field(default_factory=dict, compare=False)
+    # The model labels whose entries carry a badge of new rows ("@inbox", "badge": True).
+    badges: frozenset[str] = frozenset()
 
 
-def menu_problems(value: Any) -> list[str]:
+def declared_menu() -> Any:
+    """The side menu's groups: ``KARNI_ADMIN_SIMPLE["menu"]`` while the simple admin has one.
+
+    Else ``KARNI_ADMIN_MENU``. One reading for the side menu, the home page,
+    the guide and the checks.
+    """
+    from karni.admin.simple import preset_menu
+
+    menu = preset_menu()
+    return menu if menu is not None else getattr(settings, "KARNI_ADMIN_MENU", None)
+
+
+def in_use_label(label: str) -> str:
+    """``label``, or the model that replaces it when it names a swapped one.
+
+    ``karni_site.SiteSettings`` is ``website.Details`` in a project whose
+    ``KARNI_SITE_SETTINGS_MODEL`` says so, as ``auth.User`` is the
+    ``AUTH_USER_MODEL``: a menu written for the original still finds it.
+    """
+    from django.apps import apps
+
+    if label.count(".") != 1:
+        return label
+    try:
+        swapped = apps.get_model(label)._meta.swapped
+    except (LookupError, ValueError):
+        return label
+    return str(swapped) if swapped else label
+
+
+def _item_label(item: Any) -> str:
+    """The label an item names: the text itself, or a mapping's ``model``."""
+    named = item.get("model", "") if isinstance(item, Mapping) else item
+    return in_use_label(str(named).strip())
+
+
+def _item_problems(where: str, item: Any) -> list[str]:
+    """What is wrong with one item: a label, or a mapping that names a model."""
+    if isinstance(item, str):
+        return [] if item.strip() else [f"{where} is empty: write an app or model label"]
+    if not isinstance(item, Mapping):
+        return [
+            f"{where} = {item!r} must be an app label, a model label ('app_label.ModelName'), "
+            f"{PROJECT!r}, {INBOX!r} or a mapping with a 'model'"
+        ]
+    problems: list[str] = []
+    extra = sorted(set(item) - _ITEM_KEYS)
+    if extra:
+        problems.append(f"{where} has keys {extra}, and an item takes {sorted(_ITEM_KEYS)}")
+    model = item.get("model")
+    if not isinstance(model, str) or model.count(".") != 1:
+        problems.append(f"{where}['model'] = {model!r} must be a model label ('app.ModelName')")
+    for key in ("title", "icon", "query"):
+        value = item.get(key)
+        if value is not None and not (isinstance(value, str) and value.strip()):
+            problems.append(f"{where}[{key!r}] = {value!r} must be text")
+    if not isinstance(item.get("badge", False), bool):
+        problems.append(f"{where}['badge'] must be True or False")
+    return problems
+
+
+def menu_problems(value: Any, name: str = "KARNI_ADMIN_MENU") -> list[str]:
     """What is wrong with the shape of a ``KARNI_ADMIN_MENU`` value, one line each.
 
     ``None`` or a list of groups, each a mapping with a ``title`` (text), an
-    optional ``icon`` (text) and ``items`` (a list of labels). Settings
-    validation reports these at startup.
+    optional ``icon`` (text) and ``items`` (a list of labels, or mappings that
+    name a model). Settings validation reports these at startup. ``name`` is
+    the setting the lines name (the simple admin's menu is another).
     """
     if value is None:
         return []
     example = '[{"title": "Content", "icon": "article", "items": ["blog", "shop.Product"]}]'
     if not isinstance(value, list | tuple):
-        return [f"KARNI_ADMIN_MENU = {value!r} must be None or a list of groups, e.g. {example}"]
+        return [f"{name} = {value!r} must be None or a list of groups, e.g. {example}"]
     problems: list[str] = []
     for index, group in enumerate(value):
-        where = f"KARNI_ADMIN_MENU[{index}]"
+        where = f"{name}[{index}]"
         if not isinstance(group, Mapping):
             problems.append(f"{where} = {group!r} must be a mapping, e.g. {example}")
             continue
@@ -124,15 +210,14 @@ def menu_problems(value: Any) -> list[str]:
         if icon is not None and not isinstance(icon, str):
             problems.append(f"{where}['icon'] = {icon!r} must be a Material Symbols name")
         items = group.get("items")
-        if (
-            not isinstance(items, list | tuple)
-            or not items
-            or not all(isinstance(item, str) and item.strip() for item in items)
-        ):
+        if not isinstance(items, list | tuple) or not items:
             problems.append(
                 f"{where}['items'] = {items!r} must be a list of app labels, model labels "
-                f"('app_label.ModelName') or {PROJECT!r}"
+                f"('app_label.ModelName'), {PROJECT!r} or {INBOX!r}"
             )
+            continue
+        for number, item in enumerate(items):
+            problems += _item_problems(f"{where}['items'][{number}]", item)
     return problems
 
 
@@ -147,11 +232,12 @@ def unknown_labels(value: Any) -> list[str]:
     unknown: list[str] = []
     for group in value:
         for item in group["items"]:
-            key = item.strip().lower()
-            if key == PROJECT or key in apps_installed or key in models_installed:
+            label = _item_label(item)
+            key = label.lower()
+            if key in (PROJECT, INBOX) or key in apps_installed or key in models_installed:
                 continue
-            if item not in unknown:
-                unknown.append(item)
+            if label not in unknown:
+                unknown.append(label)
     return unknown
 
 
@@ -161,7 +247,7 @@ def in_use() -> bool:
     An ``UNFOLD["SIDEBAR"]`` navigation of the project's own replaces the menu,
     and then the home page keeps its list of every app too (``karni.W302``).
     """
-    declared = getattr(settings, "KARNI_ADMIN_MENU", None)
+    declared = declared_menu()
     return bool(declared) and not menu_problems(declared) and karni_sidebar()
 
 
@@ -207,19 +293,32 @@ def _project_apps() -> frozenset[str]:
     return frozenset(config.label for config in project_app_configs(skip_apps=False))
 
 
+def _inbox_models(entries: list[_Entry]) -> frozenset[str]:
+    """The labels of the entries whose model declares ``Karni.dashboard`` (``@inbox``)."""
+    from karni.admin.simple import inbox_spec
+
+    return frozenset(
+        entry.label
+        for entry in entries
+        if entry.row.get("model") is not None and inbox_spec(entry.row["model"]) is not None
+    )
+
+
 def _place(groups: list[Mapping[str, Any]], entries: list[_Entry]) -> list[list[_Entry]]:
     """Each group's entries, in the order its items are written.
 
     A model goes to the first group that names it by its own label, else to
-    the first group that names its app, else to the first ``@project``. An app
-    label and ``@project`` list their models in the home page's order.
+    the first group that names its app, else to the first ``@inbox`` (when it
+    declares a dashboard), else to the first ``@project``. An app label,
+    ``@inbox`` and ``@project`` list their models in the home page's order.
     """
-    labels = [[str(item).strip().lower() for item in group["items"]] for group in groups]
+    labels = [[_item_label(item).lower() for item in group["items"]] for group in groups]
     owner: dict[str, int] = {}  # a model label or an app label -> the first group naming it
     for index, items in enumerate(labels):
         for item in items:
             owner.setdefault(item, index)
     project = _project_apps() if any(PROJECT in items for items in labels) else frozenset()
+    inbox = _inbox_models(entries) if any(INBOX in items for items in labels) else frozenset()
 
     def home(entry: _Entry) -> tuple[int, str] | None:
         """The group that takes ``entry`` and the item it comes under there."""
@@ -228,6 +327,8 @@ def _place(groups: list[Mapping[str, Any]], entries: list[_Entry]) -> list[list[
         app = entry.app_label.lower()
         if app in owner:
             return owner[app], app
+        if INBOX in owner and entry.label in inbox:
+            return owner[INBOX], INBOX
         if PROJECT in owner and entry.app_label in project:
             return owner[PROJECT], PROJECT
         return None
@@ -242,11 +343,55 @@ def _place(groups: list[Mapping[str, Any]], entries: list[_Entry]) -> list[list[
     return placed
 
 
-def _item(entry: _Entry, icon: str | None) -> dict[str, Any]:
-    item: dict[str, Any] = {"title": escape(entry.name), "link": entry.url}
+def _named(group: Mapping[str, Any]) -> dict[str, Mapping[str, Any]]:
+    """A group's items written as mappings, by the model label they name (lower case)."""
+    return {_item_label(item).lower(): item for item in group["items"] if isinstance(item, Mapping)}
+
+
+def _badges(group: Mapping[str, Any], placed: list[_Entry]) -> frozenset[str]:
+    """The entries of a group that carry a badge: ``"badge": True``, or placed by ``@inbox``."""
+    named = _named(group)
+    labels = [_item_label(item).lower() for item in group["items"]]
+    inbox = _inbox_models(placed) if INBOX in labels else frozenset()
+    return frozenset(
+        entry.label
+        for entry in placed
+        if named.get(entry.label, {}).get("badge") or (entry.label in inbox)
+    )
+
+
+def _item(
+    entry: _Entry,
+    icon: str | None,
+    named: Mapping[str, Any] | None = None,
+    badge: int | None = None,
+) -> dict[str, Any]:
+    named = named or {}
+    url = entry.url + (f"?{named['query']}" if named.get("query") else "")
+    item: dict[str, Any] = {"title": escape(named.get("title") or entry.name), "link": url}
+    icon = named.get("icon") or icon
     if icon:
         item["icon"] = icon
+    if badge:
+        item["badge"] = badge  # a number, which unfold shows as it is
     return item
+
+
+def plain_name(model: Any) -> str | None:
+    """The title the side menu gives ``model`` with a mapping item, or ``None``.
+
+    The heading of the model's list uses it, so the menu and the page say the
+    same plain words (``"Words & pictures on pages"``).
+    """
+    declared = declared_menu()
+    if not declared or menu_problems(declared):
+        return None
+    label = model._meta.label_lower
+    for group in declared:
+        found = _named(group).get(label)
+        if found is not None and found.get("title"):
+            return str(found["title"])
+    return None
 
 
 def _other(entries: list[_Entry]) -> dict[str, Any] | None:
@@ -276,7 +421,7 @@ def _sections(request: HttpRequest, app_list: list[dict[str, Any]]) -> list[_Sec
     a group without one is left out. Superusers get the rest in a last group,
     *Other*. The side menu, the home page and the guide all read this.
     """
-    declared = getattr(settings, "KARNI_ADMIN_MENU", None)
+    declared = declared_menu()
     if not declared or menu_problems(declared):
         return []
     entries = _entries(app_list)
@@ -287,7 +432,15 @@ def _sections(request: HttpRequest, app_list: list[dict[str, Any]]) -> list[_Sec
         if not placed:
             continue
         shown.update(entry.label for entry in placed)
-        sections.append(_Section(group["title"], group.get("icon"), tuple(placed)))
+        sections.append(
+            _Section(
+                group["title"],
+                group.get("icon"),
+                tuple(placed),
+                named=_named(group),
+                badges=_badges(group, placed),
+            )
+        )
     user = getattr(request, "user", None)
     rest = tuple(entry for entry in entries if entry.label not in shown)
     if getattr(user, "is_superuser", False) and rest:
@@ -301,9 +454,10 @@ def sidebar_navigation(request: HttpRequest) -> list[dict[str, Any]]:
     ``[]`` without the setting, which keeps unfold's app list. The groups are
     :func:`_sections`, the ones the home page shows.
     """
+    from karni.admin.simple import new_rows
     from karni.scoping import admin_site
 
-    if not getattr(settings, "KARNI_ADMIN_MENU", None):
+    if not declared_menu():
         return []
     navigation: list[dict[str, Any]] = []
     for section in _sections(request, admin_site().get_app_list(request)):
@@ -315,7 +469,17 @@ def sidebar_navigation(request: HttpRequest) -> list[dict[str, Any]]:
         navigation.append(
             {
                 "title": section.title,
-                "items": [_item(entry, section.icon) for entry in section.entries],
+                "items": [
+                    _item(
+                        entry,
+                        section.icon,
+                        section.named.get(entry.label),
+                        new_rows(request, entry.row["model"])
+                        if entry.label in section.badges and entry.row.get("model") is not None
+                        else None,
+                    )
+                    for entry in section.entries
+                ],
             }
         )
     return navigation
@@ -336,6 +500,10 @@ def grouped_app_list(request: HttpRequest, app_list: list[dict[str, Any]]) -> li
         first = section.entries[0]
         one_app = all(entry.app_label == first.app_label for entry in section.entries)
         rows = [dict(entry.row) for entry in section.entries]
+        for row, entry in zip(rows, section.entries, strict=True):
+            title = section.named.get(entry.label, {}).get("title")
+            if title:
+                row["name"] = title
         if section.other:
             for row, entry in zip(rows, section.entries, strict=True):
                 row["name"] = _("%(app)s › %(model)s") % {

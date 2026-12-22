@@ -144,6 +144,7 @@ class KarniSettingsModel(BaseModel):
     KARNI_NOTIFY_MOVE_CHANNELS: list[_Channel] = Field(default_factory=_both_channels)
     KARNI_ADMIN_EXCLUDE: list[Any] = Field(default_factory=list)
     KARNI_ADMIN_MENU: Any = None
+    KARNI_ADMIN_SIMPLE: Any = None
     KARNI_ADMIN_GRANTS_OPEN_PAGES: bool = True
     KARNI_MATRIX_EXCLUDE: list[Any] = Field(default_factory=list)
     KARNI_IMPORT_INLINE_ROWS: int = Field(default=500, ge=0)
@@ -744,6 +745,10 @@ class KarniSettingsModel(BaseModel):
         from karni.admin.menu import menu_problems
 
         errors.extend(menu_problems(self.KARNI_ADMIN_MENU))
+        # The simple admin's shape (karni.admin.simple); its model labels are W301 and W303.
+        from karni.admin.simple import preset_problems
+
+        errors.extend(preset_problems(self.KARNI_ADMIN_SIMPLE))
         # Read per request by the admin, so a bad value set after the call is caught here.
         from karni.conf.admin_logo import logo_paths
 

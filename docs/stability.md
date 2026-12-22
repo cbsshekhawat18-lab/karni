@@ -366,6 +366,13 @@ Experimental now:
   `AICall.kind` and `AICall.unit`, the `unit` of a `KARNI_AI_PRICES` entry,
   `spent(unit=)` and `log_call(kind=)`. No project uses a provider for another
   job yet.
+- [The simple admin](admin.md#the-simple-admin): `KARNI_ADMIN_SIMPLE` and its
+  keys, `karni.admin.simple`, karni-site's `KARNI_SITE_ADMIN_SIMPLE`,
+  `karni_site.admin.PageNameFilter`, `KindNameFilter` and `page_name`, `karni
+  add admin-simple` and `karni remove admin-simple`, the side menu's `"@inbox"`
+  item and its mapping items, and the templates
+  `karni_admin/includes/simple_dashboard.html` and
+  `karni_admin/sign_in_layout.html`. New in 0.8.0, no project uses it yet.
 
 Stable since 0.8.0. These were experimental and are now used for real, so the
 promise above covers them:

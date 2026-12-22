@@ -479,11 +479,16 @@ def _game_kind(ws: Workspace) -> list[str]:
 def add(
     module: str = typer.Argument(
         ...,
-        help='Module short name, e.g. "payments" (karni modules list). An unknown name is C840.',
+        help='Module short name, e.g. "payments" (karni modules list), or "admin-simple" for '
+        "the simple admin's settings. An unknown name is C840.",
     ),
 ) -> None:
+    from karni_cli.commands import admin_simple
     from karni_cli.generators.core import Workspace
 
+    if module in admin_simple.NAMES:  # a preset of settings, not a module
+        admin_simple.add()
+        return
     project = require_project()
     manifest, loaded = find_manifest(project, module)
     if manifest is not None:

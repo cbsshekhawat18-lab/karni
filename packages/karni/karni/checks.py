@@ -798,23 +798,44 @@ def check_admin_scope(app_configs: Any = None, **kwargs: Any) -> list[checks.Che
 
 @checks.register(checks.Tags.admin)
 def check_admin_menu(app_configs: Any = None, **kwargs: Any) -> list[checks.CheckMessage]:
-    """karni.W301 / W302: ``KARNI_ADMIN_MENU`` names what is not installed, or is not used.
+    """karni.W301 to W304: the side menu or the simple admin name what is not there.
 
     A label that matches no installed app or model shows nothing, which a typo
     otherwise hides. An ``UNFOLD["SIDEBAR"]`` of the project's own replaces the
-    menu Karni builds, so the setting would change nothing.
+    menu Karni builds, so the setting would change nothing. The simple admin's
+    menu (``KARNI_ADMIN_SIMPLE["menu"]``) is checked like ``KARNI_ADMIN_MENU``,
+    a job or inbox entry that names no installed model is W303, and an inbox
+    filter its model cannot apply is W304.
     """
-    from django.conf import settings
+    from karni.admin.menu import declared_menu, karni_sidebar, unknown_labels
+    from karni.admin.simple import bad_filters, preset_menu, unknown_models
 
-    from karni.admin.menu import karni_sidebar, unknown_labels
-
-    declared = getattr(settings, "KARNI_ADMIN_MENU", None)
-    if not declared:
-        return []
     messages: list[checks.CheckMessage] = [
         check_warning(
+            "W303",
+            f"KARNI_ADMIN_SIMPLE names {label!r} in its jobs or inbox, which is no installed "
+            "model ('app_label.ModelName'), so the dashboard shows nothing for it.",
+            hint=_fix("W303"),
+        )
+        for label in unknown_models()
+    ]
+    messages += [
+        check_warning(
+            "W304",
+            f"KARNI_ADMIN_SIMPLE['inbox'] filters {label} by something it cannot apply, so the "
+            f"dashboard leaves its card out: {why}",
+            hint=_fix("W304"),
+        )
+        for label, why in bad_filters()
+    ]
+    declared = declared_menu()
+    if not declared:
+        return messages
+    name = "KARNI_ADMIN_SIMPLE['menu']" if preset_menu() is not None else "KARNI_ADMIN_MENU"
+    messages += [
+        check_warning(
             "W301",
-            f"KARNI_ADMIN_MENU names {label!r}, which is no installed app label or model "
+            f"{name} names {label!r}, which is no installed app label or model "
             "label ('app_label.ModelName'), so the admin's side menu shows nothing for it.",
             hint=_fix("W301"),
         )
@@ -824,7 +845,7 @@ def check_admin_menu(app_configs: Any = None, **kwargs: Any) -> list[checks.Chec
         messages.append(
             check_warning(
                 "W302",
-                "KARNI_ADMIN_MENU is set, but UNFOLD['SIDEBAR'] has a navigation of the "
+                f"{name} is set, but UNFOLD['SIDEBAR'] has a navigation of the "
                 "project's own, which replaces the menu Karni builds from it.",
                 hint=_fix("W302"),
             )

@@ -14,6 +14,12 @@
   pages, a row's page, or an address), under which item, in which order.
 * **Redirects** and **Page titles and descriptions**.
 
+While Karni's simple admin is on (``KARNI_ADMIN_SIMPLE``), the
+blocks list leads with what each block shows and the page it is on, by the
+page's name (``KARNI_ADMIN_SIMPLE["pages"]``, else the key in words), filters
+by page name and by words or pictures, and keeps the key out of sight
+(:func:`page_name`, :class:`PageNameFilter`).
+
 These pages open for whoever the roles' grants admit (``karni.accounts``
 roles, the permission matrix), as every Karni admin page does: the
 ``editor`` role this module declares needs no Django permission ticked, only
@@ -25,6 +31,7 @@ subclass (``admin.site.unregister(Block)``).
 
 from __future__ import annotations
 
+import copy
 from typing import Any, ClassVar
 
 from django import forms
@@ -48,10 +55,13 @@ from karni_site.sitesettings import settings_model
 __all__ = [
     "BlockAdmin",
     "InTemplateFilter",
+    "KindNameFilter",
+    "PageNameFilter",
     "MenuAdmin",
     "PageSeoAdmin",
     "RedirectAdmin",
     "SiteSettingsAdmin",
+    "page_name",
 ]
 
 
@@ -269,6 +279,50 @@ class InTemplateFilter(admin.SimpleListFilter):
         return queryset.filter(in_template=_IN_TEMPLATE[value])
 
 
+def _simple() -> bool:
+    from karni.admin.simple import enabled
+
+    return enabled()
+
+
+def page_name(page: str) -> str:
+    """A page's name for people: ``KARNI_ADMIN_SIMPLE["pages"]``, else its key in words.
+
+    ``"get_involved"`` is *Get involved* unless the setting names it otherwise.
+    """
+    from karni.admin.simple import config
+
+    names = (config() or {}).get("pages") or {}
+    return str(names.get(page) or page.replace("_", " ").replace(".", " ").strip().capitalize())
+
+
+class PageNameFilter(admin.SimpleListFilter):
+    """Blocks by page, each page by its name (:func:`page_name`). The simple admin's filter."""
+
+    title = _("page")
+    parameter_name = "page__exact"
+
+    def lookups(self, request: HttpRequest, model_admin: Any) -> list[tuple[str, str]]:
+        pages = Block.objects.order_by("page").values_list("page", flat=True).distinct()
+        return [(page, page_name(page)) for page in pages]
+
+    def queryset(self, request: HttpRequest | None, queryset: QuerySet[Any]) -> QuerySet[Any]:
+        return queryset.filter(page=self.value()) if self.value() else queryset
+
+
+class KindNameFilter(admin.SimpleListFilter):
+    """Blocks by kind, in plain words: words or pictures. The simple admin's filter."""
+
+    title = _("type")
+    parameter_name = "kind__exact"
+
+    def lookups(self, request: HttpRequest, model_admin: Any) -> list[tuple[str, Any]]:
+        return [(str(Block.Kind.TEXT), _("Words")), (str(Block.Kind.IMAGE), _("Pictures"))]
+
+    def queryset(self, request: HttpRequest | None, queryset: QuerySet[Any]) -> QuerySet[Any]:
+        return queryset.filter(kind=self.value()) if self.value() else queryset
+
+
 class BlockAdmin(SiteAdmin):
     """Every editable piece of the site's pages, grouped by page.
 
@@ -331,16 +385,61 @@ class BlockAdmin(SiteAdmin):
             )
         return super().render_change_form(request, context, add, change, form_url, obj)
 
+    def get_list_display(self, request: HttpRequest) -> Any:
+        shown = super().get_list_display(request)
+        if not _simple():
+            return shown
+        # What it shows and where; the row actions column (not a name) stays last.
+        return ["shows", "on_page", "changed", *(c for c in shown if not isinstance(c, str))]
+
+    def get_list_display_links(self, request: HttpRequest, list_display: Any) -> Any:
+        if _simple():
+            return ("shows",)
+        return super().get_list_display_links(request, list_display)
+
+    def get_list_filter(self, request: HttpRequest) -> Any:
+        if _simple():
+            return [PageNameFilter, KindNameFilter]
+        return super().get_list_filter(request)
+
+    def get_readonly_fields(self, request: HttpRequest, obj: Any = None) -> Any:
+        fields = tuple(super().get_readonly_fields(request, obj))
+        return (*fields, "on_page") if _simple() and "on_page" not in fields else fields
+
+    def get_form(
+        self, request: HttpRequest, obj: Any = None, change: bool = False, **kwargs: Any
+    ) -> Any:
+        form = super().get_form(request, obj, change, **kwargs)
+        if _simple():
+            labels = {"text": _("Words"), "alt": _("Picture description")}
+            for name, label in labels.items():
+                if name in form.base_fields:
+                    # A copy: a declared field is shared with the form class itself.
+                    field = copy.deepcopy(form.base_fields[name])
+                    field.label = label
+                    form.base_fields[name] = field
+        return form
+
+    @admin.display(description=_("page"), ordering="page")
+    def on_page(self, obj: Block) -> str:
+        return page_name(obj.page)
+
     def get_fields(self, request: HttpRequest, obj: Any = None) -> Any:
+        first = "on_page" if _simple() else "key"
         if obj is not None and obj.kind == Block.Kind.IMAGE:
-            return ("key", "shows", "image", "alt", "template_default")
-        return ("key", "text", "shows", "template_default")
+            return (first, "shows", "image", "alt", "template_default")
+        return (first, "text", "shows", "template_default")
 
     def get_fieldsets(self, request: HttpRequest, obj: Any = None) -> Any:
         return [(None, {"fields": self.get_fields(request, obj)})]
 
     def has_add_permission(self, request: HttpRequest, *args: Any) -> bool:
         return False  # a block comes from a template's {% editable %}
+
+    def has_delete_permission(self, request: HttpRequest, obj: Any = None) -> bool:
+        if _simple():
+            return False  # the simple admin: a page makes its blocks again
+        return super().has_delete_permission(request, obj)
 
     @admin.display(description=_("shows"))
     def shows(self, obj: Block) -> str:
