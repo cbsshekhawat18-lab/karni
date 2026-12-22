@@ -1,7 +1,10 @@
 """``karni upgrade`` — move a project across Karni versions.
 
 1. Find where the project is: the karni its interpreter has installed
-   (``--from`` overrides), and where it goes: ``--to``, default the newest
+   (``--from`` overrides; a project with no environment of its own, no
+   ``.venv``, activated virtualenv or compose service, starts from its
+   ``[tool.karni] baseline``, because the interpreter karni-cli runs on holds
+   the CLI's own karni), and where it goes: ``--to``, default the newest
    release in the changelog this karni-cli carries.
 2. Select every recorded breaking change in between, in release order
    (:func:`karni_cli.upgrades.changelog.select`).
@@ -19,6 +22,7 @@ the range of the release it moves to for karni and every module in pyproject.tom
 
 from __future__ import annotations
 
+import os
 import subprocess
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -51,6 +55,23 @@ def _installed_version(project: Path, docker: bool | None, service: str) -> str:
             code="C009",
         )
     return proc.stdout.strip()
+
+
+def _has_own_environment(project: Path, docker: bool | None, service: str) -> bool:
+    """Whether the project has an environment of its own to ask for its karni version.
+
+    Its ``.venv``, an activated virtualenv or its compose service count. The
+    interpreter karni-cli itself runs on does not: its karni is the CLI's
+    own, whatever the project was generated for.
+    """
+    if docker is True:
+        return True
+    if (project / ".venv" / "bin" / "python").exists() or os.environ.get("VIRTUAL_ENV"):
+        return True
+    try:
+        return project_mod.resolve_execution(project, docker, service) == "docker"
+    except CliError:
+        return False
 
 
 def _baseline(project: Path) -> str | None:
@@ -217,13 +238,22 @@ def upgrade(
         return
 
     project = require_project()
-    current = from_version or _installed_version(project, docker, service)
+    baseline = _baseline(project) if from_version is None else None
+    if baseline is not None and not _has_own_environment(project, docker, service):
+        # No interpreter of the project's own: the one running karni-cli holds the CLI's karni.
+        current = baseline
+        typer.echo(
+            f"karni upgrade: no environment of its own for this project, starting from "
+            f"[tool.karni] baseline {baseline}.",
+            err=True,
+        )
+    else:
+        current = from_version or _installed_version(project, docker, service)
     target = to or changelog.newest_release(changes)
     now, then = (
         changelog.parse(current, "The project's karni version"),
         changelog.parse(target, "--to"),
     )
-    baseline = _baseline(project) if from_version is None else None
     if baseline is not None and changelog.parse(baseline, "[tool.karni] baseline") > now:
         current, now = baseline, changelog.parse(baseline, "[tool.karni] baseline")
     if then < now:

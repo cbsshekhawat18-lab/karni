@@ -380,6 +380,12 @@ apply codemods and list the manual steps. This file is the human summary.
   12,335 with it, 27% less. Before this change they printed 21,529, so 43% less with
   `--quiet`. `karni new --design` alone went from 10,959 to 6,419, and to 2,844 with
   `--quiet`.
+- **Fixed: `karni upgrade` in a folder with no environment of its own starts from the
+  project's baseline.** It asked the interpreter karni-cli runs on for the installed karni,
+  which is the CLI's own, so a project with `[tool.karni] baseline = "0.7.0"` was reported as
+  "0.8.0 -> 0.8.0" and every 0.8.0 entry was skipped. When the project has no `.venv`, no
+  activated virtualenv and no compose service, `karni upgrade` now starts from the baseline
+  and says so in one line.
 
 ## 0.7.0 (2026-11-26)
 

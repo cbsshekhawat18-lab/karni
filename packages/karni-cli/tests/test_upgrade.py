@@ -600,3 +600,27 @@ def test_the_npm_floor_codemod_leaves_a_project_range_alone(tmp_path: Path) -> N
     outcome = codemod.apply(tmp_path)
     assert outcome.files == {} and package.read_text() == odd
     assert len(outcome.sites) == 1 and '"npm": ">=10.8"' in outcome.sites[0].render()
+
+
+def test_a_project_without_an_environment_starts_from_its_baseline(
+    runner, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The interpreter karni-cli runs on holds the CLI's karni, not the project's."""
+    (tmp_path / "manage.py").write_text("")
+    (tmp_path / "pyproject.toml").write_text('[tool.karni]\nbaseline = "0.7.0"\n')
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("VIRTUAL_ENV", raising=False)
+    newest = changelog.newest_release(changelog.load())
+    # What the CLI's own interpreter answers: the newest release.
+    monkeypatch.setattr(upgrade_mod, "_installed_version", lambda *args: newest)
+    monkeypatch.setattr(upgrade_mod.project_mod, "resolve_execution", lambda *a: "venv")
+    result = runner.invoke(app, ["upgrade", "--dry-run"])
+    assert result.exit_code == 0, result.output
+    assert "starting from [tool.karni] baseline 0.7.0" in result.output
+    assert f"karni 0.7.0 -> {newest}" in result.output
+
+    # With an environment of its own, its installed version is asked, as before.
+    (tmp_path / ".venv" / "bin").mkdir(parents=True)
+    (tmp_path / ".venv" / "bin" / "python").write_text("")
+    result = runner.invoke(app, ["upgrade", "--dry-run"])
+    assert "starting from" not in result.output
