@@ -700,3 +700,22 @@ def test_the_inventory_ranges_read_as_words() -> None:
     assert inventory._range([True, True]) == "yes"
     assert inventory._range([False, False]) == "no"
     assert inventory._range([True, False, True]) == "2 of 3"
+
+
+def test_the_quiet_output_section_matches_its_data_and_counts_tokens_as_karni_does() -> None:
+    measure = _load("output")
+    assert measure.main(["--report-only", "--check"]) == 0  # docs/benchmarks/tokens.md is current
+    assert measure.tokens(0) == 0 and measure.tokens(1) == 1 and measure.tokens(9) == 3
+    run = [{"command": "new --design", "exit_code": 0, "codes": [], "chars": 400, "tokens": 100}]
+    text = measure.render(
+        {
+            "version": "karni-cli 0",
+            "sequence": ["new"],
+            "chars_per_token": 4,
+            "runs": {
+                "default": {fixture: run for fixture in measure.FIXTURES},
+                "quiet": {fixture: [{**run[0], "tokens": 25}] for fixture in measure.FIXTURES},
+            },
+        }
+    )
+    assert "| `karni new --design` | 400 | 100 | 75% |" in text

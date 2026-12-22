@@ -258,6 +258,9 @@ marks = [
 name = "The design folder"
 docs = ["docs/public-site.md#the-design-folder"]
 marks = ["packages/karni-cli/karni_cli/design/folder.py"]
+name = "Short output: karni --quiet and --json"
+docs = ["docs/agents.md#short-output-quiet-and-json"]
+marks = ["packages/karni-cli/karni_cli/output.py"]
 
 [[allow]]
 path = "*"

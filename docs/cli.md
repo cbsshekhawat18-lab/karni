@@ -21,6 +21,16 @@ driver or an unreachable database is a coded error with the fix
 ([C012](errors.md#c012), [C013](errors.md#c013)) instead of Django's
 traceback. `KARNI_DB_CHECK=false` skips the check.
 
+## Global options
+
+They go before the command: `karni --quiet import design ../design`. [Short output](agents.md#short-output-quiet-and-json) describes `--quiet` and `--json`.
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `--version`, `-V` |  | Print the karni-cli version and exit (the project's karni: karni doctor). |
+| `--quiet`, `-q` |  | One line per step, with every warning and error and its code. Before the command: karni --quiet import design ../design. |
+| `--json` |  | One JSON object for the command: {command, ok, exit_code, codes, data or lines}. Before the command: karni --json check. |
+
 ## Contents
 
 - **Project**: [new](#karni-new), [add](#karni-add), [remove](#karni-remove), [modules](#karni-modules), [upgrade](#karni-upgrade), [doctor](#karni-doctor), [config](#karni-config)

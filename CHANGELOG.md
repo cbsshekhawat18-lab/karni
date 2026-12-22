@@ -355,6 +355,31 @@ apply codemods and list the manual steps. This file is the human summary.
 - **Added: an inline `<svg>` logo is kept.** `karni import design --editable` writes it as
   `img/logo.svg`, shows it as an `<img>` inside `{% site_image "logo" %}`, and the footer's
   copy of any logo is an `{% editable_image %}` of its own.
+- **New (experimental): `karni --quiet` and `karni --json`, for every command.** They go
+  before the command. `--quiet` prints one line per step and every warning and error with
+  its code: a generator says `wrote 22 file(s): 19 created, 3 modified` instead of a line
+  per file, `karni design analyze` prints a line per model and per decision and then the
+  `karni make model` commands, and `karni import design` leaves out the wiring it did and
+  the files it copied. `--json` prints one JSON object, `{command, ok, exit_code, codes,
+  data or lines}`. A command's own `--quiet` (`check`, `doctor`) or `--json` (`rules`,
+  `design analyze`, `explain` and others) is the same switch, and its JSON is the
+  envelope's `data`. A command without its own JSON gives its text as `lines` and says so
+  in `note`. `--json` refuses the commands that run until stopped or ask questions (new
+  code C014). Without the flags the output is as before, but for the next change. The generated
+  AGENTS.md tells agents to use `--quiet` (run `karni rules sync`). docs/agents.md, "Short
+  output".
+- **Changed: `karni new --design` prints the next step of the site-from-design procedure
+  once.** It printed every remaining step, which `karni rules --procedure
+  site-from-design` prints again when the agent gets there. It now prints step 4 and
+  points to that command for steps 5 to 12, with the project's design folder and site app.
+  No other command printed procedure text.
+- **Measured: what `--quiet` saves.** `scripts/benchmarks/tokens/output.py` runs eight
+  commands on four design fixtures with and without `--quiet`. docs/benchmarks/tokens.md,
+  "Command output with and without `--quiet`", has the numbers. All eight commands on
+  the four fixtures print about 16,989 tokens (4 characters a token) without it and
+  12,335 with it, 27% less. Before this change they printed 21,529, so 43% less with
+  `--quiet`. `karni new --design` alone went from 10,959 to 6,419, and to 2,844 with
+  `--quiet`.
 
 ## 0.7.0 (2026-11-26)
 

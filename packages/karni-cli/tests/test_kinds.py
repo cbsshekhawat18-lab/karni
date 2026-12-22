@@ -644,17 +644,19 @@ def test_design_builds_the_site_from_each_fixture(
     assert content_map["design"] == "../design" and content_map["app"] == "website"
     assert (project / "website" / "templates" / "website" / "base.html").is_file()
     assert "proposed from the markup" in out and "wrote the draft map" in out
-    # The next steps: set up, then the procedure from step 4 with the project's own paths.
+    # The next steps: set up, then step 4 of the procedure, printed once: the rest is
+    # `karni rules --procedure site-from-design`, with the project's own names beside it.
     steps = out.split("Next steps:")[1]
     assert "  cd made_from_design\n" in steps and "karni migrate && karni test" in steps
     assert "\n  karni createsuperuser  # the first admin account: " in steps
     assert "it goes on at step 4:\n  4. Answer every decision in the map." in steps
-    assert "  2. " not in steps and "  3. " not in steps
-    assert "`karni design extract design --map content/design-map.json -o" in steps
+    assert (
+        "Steps 5 to 12: `karni rules --procedure site-from-design` (design folder design, "
+        "site app website)." in steps
+    )
     assert "<design folder>" not in steps and "<site app>" not in steps
-    assert "  8. Turn the repeated markup into loops." in steps
-    assert "`karni make form <name> <field:type> ...`" in steps
-    assert "Then `karni check`." in steps and "`karni createsuperuser`" in steps
+    for later in ("  2. ", "  3. ", "  5. ", "  8. ", "  12. ", "karni design extract"):
+        assert later not in steps
     # The staff app and the admin wear the design's brand.
     assert "staff app theme: " in out
     # karni context says where the site from the design stands.

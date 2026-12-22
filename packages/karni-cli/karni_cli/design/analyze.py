@@ -213,8 +213,13 @@ class Analysis:
             ],
         }
 
-    def render(self) -> str:
-        """The analysis for a person: models with fields and examples, decisions, commands."""
+    def render(self, *, quiet: bool = False) -> str:
+        """The analysis for a person: models with fields and examples, decisions, commands.
+
+        ``quiet`` (``karni --quiet``): one line per model and per decision, then
+        the commands. The fields and the choices are in the map and in the full
+        analysis.
+        """
         lines = [
             (
                 f"Design {self.design}: {len(self.pages)} page(s), "
@@ -229,6 +234,9 @@ class Analysis:
                 + "."
             )
         for model in self.models:
+            if quiet:
+                lines.append(f"{_render_model(model)[0]}, {len(model.columns)} field(s)")
+                continue
             lines.append("")
             lines.extend(_render_model(model))
         for choices in self.choices:
@@ -246,13 +254,20 @@ class Analysis:
             lines.append(f"Decide ({len(self.decisions)}), the markup cannot tell:")
             for index, decision in enumerate(self.decisions, start=1):
                 lines.append(f"  {index}. {decision.model}.{decision.field}: {decision.question}")
+                if quiet:
+                    continue
                 lines.append(f"     {decision.evidence}")
                 lines.extend(f"     - {choice}" for choice in decision.choices)
         if self.page_copy:
             lines.append("")
-            lines.append("Left in the templates (page copy, not models):")
-            for copy in self.page_copy:
-                lines.append(f"  - {copy.where}: {copy.step} x{copy.items}, {copy.reason}")
+            if quiet:
+                lines.append(
+                    f"Left in the templates (page copy, not models): {len(self.page_copy)} list(s)."
+                )
+            else:
+                lines.append("Left in the templates (page copy, not models):")
+                for copy in self.page_copy:
+                    lines.append(f"  - {copy.where}: {copy.step} x{copy.items}, {copy.reason}")
         if self.highlight is not None:
             lines.append("")
             marker = self.highlight.marker
@@ -264,6 +279,10 @@ class Analysis:
         lines.append("")
         lines.append("Commands (models others point at come first):")
         lines.extend(f"  {command}" for command in self.commands())
+        if quiet and (self.models or self.decisions):
+            lines.append(
+                "Fields, examples and each decision's choices: the same command without --quiet."
+            )
         return "\n".join(lines)
 
 
