@@ -90,10 +90,17 @@ change or reference the other's.
 1. Change the declaration.
 2. `Where(...)` for arbitrary row logic, `@action(access=...)` for one
    action, or `get_access()` to compute the declaration per request.
-3. Override `filter_queryset_for_user(queryset)` (it receives the scoped
+3. `scope_exempt = True` with `scope_exempt_reason = "..."`: the gate stays
+   and the row filter goes. `karni check` lists every exemption.
+4. Override `filter_queryset_for_user(queryset)` (it receives the scoped
    queryset) with a `# karni: allow(access-override): <reason>` marker.
-4. `access = Unscoped(reason="...")`: plain DRF permissions, rows limited
+5. `access = Unscoped(reason="...")`: plain DRF permissions, rows limited
    only by model scopes. The reason is published in the schema.
+6. `auto_register = False` plus your own view.
+
+These change the API only: the admin follows the role grants, so a rule for
+both is a `register_scope` scope granted as `custom:<name>`, with
+`access = Granted()` on the viewset ([the example](../accounts.md#one-rule-for-the-api-and-the-admin)).
 
 Everything in between is a declaration you can read in one place, and that
 `karni context` prints for every viewset.

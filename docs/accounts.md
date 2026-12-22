@@ -268,6 +268,74 @@ class Event(BaseModel):
 A role can see a row without seeing every field of it, on the API, in
 `?expand=`, in the schema and in the admin.
 
+### One rule for the API and the admin
+
+A viewset's `access` (a `Where(...)` included) and `filter_queryset_for_user`
+narrow the API only. The admin shows the rows the role grants reach
+([row scope](admin.md#row-scope)). A rule that both must follow, such as "the
+Berlin desk sees the events at Berlin venues", is a custom scope. It takes
+four steps:
+
+1. The function. `register_scope(name, fn)` takes the scope's name and a
+   function of `(user, model)` that returns a `Q` (or `True` for every row,
+   `False` for none):
+
+    ```python
+    # events/scopes.py
+    from typing import Any
+
+    from django.db.models import Q
+
+
+    def berlin_events(user: Any, model: type[Any]) -> Q:
+        return Q(venue__city="Berlin")
+    ```
+
+2. Register it once at startup, in the app's `AppConfig.ready()`:
+
+    ```python
+    # events/apps.py
+    from django.apps import AppConfig
+
+
+    class EventsConfig(AppConfig):
+        name = "events"
+
+        def ready(self) -> None:
+            from karni.accounts.roles import register_scope
+
+            from events.scopes import berlin_events
+
+            register_scope("berlin_events", berlin_events)
+    ```
+
+3. Grant it to the role as `custom:<name>`:
+
+    ```python
+    KARNI_ROLES = {
+        "staff": {"name": "Staff", "system": True, "grants": {"*": "all"}},
+        "berlin_desk": {
+            "name": "Berlin desk",
+            "grants": {"events.event:view": "custom:berlin_events"},
+        },
+    }
+    ```
+
+4. Leave the viewset on the grants, `access = Granted()` (the default):
+
+    ```python
+    class EventViewSet(BaseViewSet):
+        model = Event
+        access = Granted()
+    ```
+
+A user with the `berlin_desk` role now gets the same rows from
+`/api/events/` and from the admin's event list. Karni refuses a `custom:`
+grant whose scope nobody registered ([E206](errors.md#e206)), and `karni
+check` one whose `Q` names a path a covered model does not have
+([E214](errors.md#e214)). The test `tests/admin/test_custom_scope_parity.py`
+runs this example.
+
 ### Membership: workspaces, teams, client accounts
 
 "A member sees the rows of every workspace they belong to" is `own` with an
