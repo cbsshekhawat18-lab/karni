@@ -8,12 +8,19 @@
   saves the rows once the user confirms. Only a signed-in user the resource's
   ``access`` lets create may call it, at most ``30/hour`` each (the
   ``ai.extract`` throttle scope).
+* ``POST /api/ai/prompt/`` with ``task`` (a registered task's name), ``input``
+  and an optional ``schema`` runs one prompt task with the configured provider
+  (:mod:`karni_ai.prompts`) and answers ``{task, text, data, provider:
+  "server", usage}``. A signed-in user may call it at most ``60/hour`` (the
+  ``ai.prompt`` throttle scope). ``GET /api/ai/prompt/tasks/`` lists the tasks,
+  for the browser's on-device model.
 * ``GET /api/ai/`` lists the caller's own provider calls (tokens, cost),
   read-only. The admin shows everyone's.
 
 Override / escape hatch: ``REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"]["ai.extract"]``
-sets the rate (``None`` turns it off), ``KARNI_AI_EXTRACTOR`` swaps the class
-that runs an extraction.
+and ``["ai.prompt"]`` set the rates (``None`` turns one off),
+``KARNI_AI_EXTRACTOR`` and ``KARNI_AI_PROMPTER`` swap the classes that run an
+extraction and a prompt task.
 """
 
 from __future__ import annotations
@@ -32,7 +39,8 @@ from rest_framework.response import Response
 from karni_ai.exceptions import ExtractionRefused, ProviderError
 from karni_ai.extraction import get_extractor
 from karni_ai.models import AICall
-from karni_ai.serializers import ExtractSerializer
+from karni_ai.prompts import get_prompter, prompt_tasks
+from karni_ai.serializers import ExtractSerializer, PromptSerializer
 
 __all__ = ["AICallViewSet"]
 
@@ -42,18 +50,20 @@ def _refused(code: str, detail: str, status: int) -> Response:
 
 
 class AICallViewSet(BaseViewSet):
-    """The usage log, each user reading their own calls, and the extract action."""
+    """The usage log, each user reading their own calls, and the extract and prompt actions."""
 
     model = AICall
     route = "ai"
     access = Access(read=Owned("user"), write=Owned("user"))
-    throttle = Throttle(extract="30/hour")
+    throttle = Throttle(extract="30/hour", prompt="60/hour")
     #: The extraction previews every proposed row, so its queries grow with the rows,
     #: like the import's own actions: unbudgeted.
     unbudgeted_actions = BaseViewSet.unbudgeted_actions | {"extract"}
 
     def create(self, request: Request, *args: Any, **kwargs: Any) -> Response:
-        raise MethodNotAllowed("POST", detail="Calls are logged by extract/, never posted.")
+        raise MethodNotAllowed(
+            "POST", detail="Calls are logged by extract/ and prompt/, never posted."
+        )
 
     def update(self, request: Request, *args: Any, **kwargs: Any) -> Response:
         raise MethodNotAllowed(request.method or "PUT", detail="The usage log is read-only.")
@@ -92,3 +102,28 @@ class AICallViewSet(BaseViewSet):
         except ProviderError as exc:
             return _refused(exc.code, exc.message, exc.status)
         return Response(extraction.to_dict(request), status=201)
+
+    @extend_schema(request=PromptSerializer, responses={200: OpenApiTypes.OBJECT})
+    @action(
+        detail=False,
+        methods=["post"],
+        url_path="prompt",
+        access=Authenticated(),
+        parser_classes=[JSONParser],
+    )
+    def prompt(self, request: Request, *args: Any, **kwargs: Any) -> Response:
+        """One prompt task run by the configured provider: the fallback of the browser's model."""
+        body = PromptSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        data = body.validated_data
+        try:
+            answer = get_prompter(request).run(data["task"], data["input"], data.get("schema"))
+        except (ExtractionRefused, ProviderError) as exc:
+            return _refused(exc.code, exc.message, exc.status)
+        return Response(answer.to_dict(), status=200)
+
+    @extend_schema(request=None, responses={200: OpenApiTypes.OBJECT})
+    @action(detail=False, methods=["get"], url_path="prompt/tasks", access=Authenticated())
+    def prompt_tasks(self, request: Request, *args: Any, **kwargs: Any) -> Response:
+        """The prompt tasks, with the system prompt the browser's model is given."""
+        return Response({"results": [task.to_dict() for task in prompt_tasks().values()]})
