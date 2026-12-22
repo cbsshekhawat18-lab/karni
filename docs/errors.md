@@ -2097,7 +2097,7 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 
 **Why Karni objects.** A backup that fails quietly is found missing on the day it is needed, so the backup service reports the failure in its log, and its health check turns unhealthy until a backup succeeds.
 
-**Fix.** Read the line after E521: it names the step (pg_dump, pg_restore, psql, the media archive, S3) and its error. Check DATABASE_URL, that the client tools match the database's major version (the backup image's POSTGRES_VERSION), the free space in KARNI_BACKUP_DIR and, with KARNI_BACKUP_S3_BUCKET, the AWS_* credentials. Then run `docker compose -f docker-compose.prod.yml exec backup karni-backup run`.
+**Fix.** Read the line after E521: it names the step (pg_dump, pg_restore, psql, the media archive, S3) and its error. Check DATABASE_URL, that the client tools match the database's major version (the backup image's POSTGRES_VERSION), the free space in KARNI_BACKUP_DIR and, with KARNI_BACKUP_S3_BUCKET, the AWS_* credentials, with KARNI_BACKUP_RSYNC_TARGET that rsync reaches it (KARNI_BACKUP_RSYNC_SSH). Then run `docker compose -f docker-compose.prod.yml exec backup karni-backup run`, or `karni backup` (`sudo deploy/deploy.sh --backup` on a server without Docker).
 
 <a id="w521"></a>
 
@@ -2108,6 +2108,16 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 **Why Karni objects.** Karni's packages are released together, and a module's range on karni is its own minor. An install that left karni on 0.7 and a module on 0.6 (a bare name in pyproject.toml takes whatever is newest that day) runs code written for another release. The message names each package that is off karni's line. A checkout installed in editable mode, and a version with a .dev or +local part, are not compared.
 
 **Fix.** Install each package named at the range the message gives, and pin karni and the modules with that range in pyproject.toml so an install cannot drift (karni new writes it, karni upgrade writes it for a project that lists them bare). To move to a newer line, run karni upgrade. Add 'karni.W521' to SILENCED_SYSTEM_CHECKS where the mix is deliberate.
+
+<a id="e525"></a>
+
+#### E525: The restore check failed
+
+*exception* · from `karni.deploy.restore_check; karni restore --check, manage.py karni_backup restore-check`
+
+**Why Karni objects.** A backup that was never restored is a hope, not a backup. The restore check restores the newest backup (or the one named) into a scratch database, &lt;database>_restore_check, and its uploads into a temporary folder, then renders the site against them: every page /sitemap.xml lists, through the page test's checks (assert_pages), or /readyz in a project without a public site. It fails when the restore fails (the dump, the scratch database, the client tools) or when a page does not pass, and names which.
+
+**Fix.** For a restore that failed: the line names the step. The site's database role must be allowed to create the scratch database (ALTER ROLE &lt;role> CREATEDB), or set KARNI_RESTORE_CHECK_DATABASE_URL to a scratch database it may use. For a page that failed: the same page fails `karni test` with the restored rows, so fix it there; `--keep` keeps the scratch database to look at it.
 
 <a id="w530"></a>
 
@@ -7055,7 +7065,7 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 
 *agent rule, must* · enforced by `review`
 
-**Rule.** Never write auth flows, user models, admin registration, serializers, routers, settings, Docker/Compose config, Celery config, HTML tables, forms, or detail views, nor a search over several models (declare `class Karni: search` on each model: `GET /api/search/` and <code>&lt;GlobalSearch&gt;</code> serve it). Karni provides all of these. Never write a table of per-user permissions either: access given to one user is a per-user grant (`features: user_grants`, `karni.accounts.grants`), which Granted() already reads. If you think you need one, you need an override on an existing Karni base instead. The tables, forms and detail views meant here are app screens. A public server-rendered site (K309) is the one place for hand-written HTML pages, and its forms still post to a BaseViewSet. The deploy is not written either: `karni make deploy compose` or `karni make deploy systemd-nginx` writes it into the project, and a change for the server goes into those files, never onto the server by hand (`deploy/deploy.sh --check` shows one, C900).
+**Rule.** Never write auth flows, user models, admin registration, serializers, routers, settings, Docker/Compose config, Celery config, HTML tables, forms, or detail views, nor a search over several models (declare `class Karni: search` on each model: `GET /api/search/` and <code>&lt;GlobalSearch&gt;</code> serve it). Karni provides all of these. Never write a table of per-user permissions either: access given to one user is a per-user grant (`features: user_grants`, `karni.accounts.grants`), which Granted() already reads. If you think you need one, you need an override on an existing Karni base instead. The tables, forms and detail views meant here are app screens. A public server-rendered site (K309) is the one place for hand-written HTML pages, and its forms still post to a BaseViewSet. The deploy is not written either: `karni make deploy compose` or `karni make deploy systemd-nginx` writes it into the project, and a change for the server goes into those files, never onto the server by hand (`deploy/deploy.sh --check` shows one, C900). Nor a backup script: `karni backup` (a nightly systemd timer on a server without Docker) and `karni restore --check` do that.
 
 **Why Karni objects.** Each of these ships in Karni with tested defaults and override points. A public site is the client's own markup, so it has its own rule.
 

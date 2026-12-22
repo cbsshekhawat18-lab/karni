@@ -368,6 +368,13 @@ Experimental now:
   `--www`, and [the records of what a deploy installed](deploy.md#changes-made-on-the-server-experimental)
   with `deploy.sh --check` and `--force`. New in 0.8.0, no project deploys
   with them yet.
+- [Backups without Docker](deploy.md#backups-without-docker-experimental):
+  `karni backup`, `karni restore` and its `--check`, `manage.py
+  karni_backup`, `karni.deploy.restore_check`, `KARNI_BACKUP_RSYNC_TARGET`
+  and `KARNI_BACKUP_RSYNC_SSH` (`karni.deploy.backup.rsync_backup` and
+  `rsync_backups`), and in the files of `karni make deploy systemd-nginx`
+  the backup timer, `deploy.sh --backup` and `--restore-check`, and
+  `--no-backups`. New in 0.8.0, no project runs them yet.
 - [karni-ai for jobs other than extraction](ai-extraction.md#jobs-other-than-extraction):
   `StructuredRequest.metadata`, `Usage.unit` and `karni_ai.providers.base.TOKENS`,
   `AICall.kind` and `AICall.unit`, the `unit` of a `KARNI_AI_PRICES` entry,

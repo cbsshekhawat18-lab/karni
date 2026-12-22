@@ -13,6 +13,12 @@ It writes a ``deploy/`` folder:
   its own paths and never writes over the ``.env`` on the server.
 * ``web.service`` (gunicorn), and with Celery ``worker.service`` and ``beat.service``:
   systemd units, installed as ``<app>-web.service`` and so on.
+* ``backup.service`` and ``backup.timer``: the database and the uploads backed up every
+  night (``manage.py karni_backup run``, the code of the compose stack's backup service)
+  into ``<root>/shared/backups/``, and off the server to S3 or with rsync when the
+  ``.env`` names a target. A systemd timer, not Celery beat: a one-process server runs
+  no beat, a timer runs while the site is down, and ``Persistent`` catches up a night
+  the server was off. ``--no-backups`` leaves them out.
 * ``nginx.conf``: the vhost, TLS for the domain (and ``www.<domain>`` sent there),
   ``/static/`` and ``/media/`` from disk, everything else proxied to gunicorn's
   socket. Each release publishes into ``<root>/shared/web/`` with ``manage.py
@@ -89,6 +95,8 @@ class Options:
     app: bool = False
     #: ``www.<domain>`` answers too, with a redirect to the domain.
     www: bool = False
+    #: The nightly backup: ``backup.service`` and ``backup.timer``.
+    backups: bool = True
 
     @property
     def www_name(self) -> str:
@@ -109,6 +117,11 @@ class Options:
     @property
     def units(self) -> list[str]:
         return ["web", "worker", "beat"] if self.celery and not self.single_process else ["web"]
+
+    @property
+    def timers(self) -> list[str]:
+        """Units a systemd timer starts: the nightly backup."""
+        return ["backup"] if self.backups else []
 
 
 def validate(options: Options) -> Options:
@@ -301,6 +314,7 @@ def _fill(name: str, options: Options) -> str:
         "cert": options.certificate,
         "cert_key": options.certificate_key,
         "units": " ".join(options.units),
+        "timers": " ".join(options.timers),
         "ready_path": options.ready_path,
         "server_kind": (
             "one process, its threads share the cache"
@@ -427,6 +441,25 @@ def env_example(
         *static,
         "",
     ]
+    if options.backups:
+        out += [
+            "# --- Backups (docs/deploy.md#backups-without-docker-experimental) -----------------------------",
+            "# backup.timer backs up the database and the uploads every night into this folder,",
+            "# and keeps the newest KARNI_BACKUP_KEEP. `sudo deploy/deploy.sh --backup` runs one",
+            "# now, `sudo deploy/deploy.sh --restore-check` proves the newest one restores.",
+            f"KARNI_BACKUP_DIR={root}/shared/backups",
+            "KARNI_BACKUP_KEEP=7",
+            "# Copies off this server, which a backup only on the server is not. With rsync to a",
+            "# folder of another machine (rsync on both, an ssh key the units' user can read):",
+            f"# KARNI_BACKUP_RSYNC_TARGET=backup@backups.example.com:/srv/backups/{options.slug}/",
+            f"# KARNI_BACKUP_RSYNC_SSH=ssh -i /etc/karni/{options.slug}-backup-key",
+            "# Or to a bucket (any S3-compatible service, boto3 installed in the project):",
+            "# KARNI_BACKUP_S3_BUCKET=",
+            "# AWS_ACCESS_KEY_ID=",
+            "# AWS_SECRET_ACCESS_KEY=",
+            "# AWS_S3_ENDPOINT_URL=",
+            "",
+        ]
     if not options.single_process:
         out += [
             "# --- Sizing -----------------------------------------------------------------------",
@@ -459,6 +492,30 @@ def _games_readme(options: Options) -> list[str]:
         "again. A rollback publishes the builds of the release it goes back to.",
         "",
         *door,
+    ]
+
+
+def _backups_readme(options: Options) -> list[str]:
+    if not options.backups:
+        return []
+    root = options.app_root
+    return [
+        "## Backups",
+        "",
+        f"`{options.slug}-backup.timer` backs up the database (pg_dump) and the uploads every",
+        f"night into `{root}/shared/backups/` and keeps the newest `KARNI_BACKUP_KEEP`. A",
+        "backup on the server is lost with the server: set `KARNI_BACKUP_RSYNC_TARGET` (rsync",
+        "to another machine) or `KARNI_BACKUP_S3_BUCKET` in the `.env` for a copy off it.",
+        "",
+        "```sh",
+        "sudo deploy/deploy.sh --backup          # one now",
+        "sudo deploy/deploy.sh --restore-check   # the newest, restored into a scratch database, serves the pages",
+        f"systemctl list-timers {options.slug}-backup.timer",
+        "```",
+        "",
+        "The restore check creates a scratch database, so the database role may create",
+        "databases (`createuser --createdb` below, or `ALTER ROLE ... CREATEDB`).",
+        "",
     ]
 
 
@@ -497,6 +554,12 @@ def readme(options: Options) -> str:
         else "PostgreSQL and Redis on the same server."
     )
     unit_rows = [f"| `web.service` | gunicorn, the web process, as `{slug}-web.service`. |"]
+    if options.backups:
+        backup_row = (
+            f"| `backup.service`, `backup.timer` | The nightly backup of the database and the "
+            f"uploads, as `{slug}-backup.service` and `{slug}-backup.timer`. |"
+        )
+        unit_rows.append(backup_row)
     if options.celery:
         unit_rows += [
             f"| `worker.service` | the Celery worker, as `{slug}-worker.service`. |",
@@ -556,7 +619,7 @@ def readme(options: Options) -> str:
             "",
             "```sh",
             f"sudo apt install {packages}",
-            f"sudo -u postgres createuser --pwprompt {slug}     # the password goes in DATABASE_URL",
+            f"sudo -u postgres createuser --createdb --pwprompt {slug}   # the password goes in DATABASE_URL",
             f"sudo -u postgres createdb --owner {slug} {slug}",
             f"sudo certbot certonly --nginx {names}   # or set CERT and CERT_KEY in deploy.sh",
             "```",
@@ -575,6 +638,7 @@ def readme(options: Options) -> str:
             "sudo deploy/deploy.sh                     # the release, the units, nginx",
             "```",
             "",
+            *_backups_readme(options),
             *_app_readme(options),
             *_games_readme(options),
             "## Updates",
@@ -620,6 +684,11 @@ def files(
     found = {
         SCRIPT: _fill("deploy.sh", options),
         **{f"{FOLDER}/{unit}.service": _fill(f"{unit}.service", options) for unit in options.units},
+        **{
+            f"{FOLDER}/{timer}.{kind}": _fill(f"{timer}.{kind}", options)
+            for timer in options.timers
+            for kind in ("service", "timer")
+        },
         f"{FOLDER}/nginx.conf": _fill("nginx.conf", options),
         f"{FOLDER}/env.example": env_example(options, email, static, app),
         f"{FOLDER}/README.md": readme(options),

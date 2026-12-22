@@ -1,0 +1,28 @@
+# The backups of {{slug}}: the database (pg_dump) and the uploads, into
+# @ROOT@/shared/backups/, the newest KARNI_BACKUP_KEEP kept there, in KARNI_BACKUP_S3_BUCKET
+# and at KARNI_BACKUP_RSYNC_TARGET when the .env sets them. backup.timer starts it.
+# `karni make deploy systemd-nginx` wrote this file, and it is yours to edit. deploy.sh fills
+# in the names between at signs from the values at its top and installs the result as
+# /etc/systemd/system/<app>-backup.service. `sudo deploy/deploy.sh --backup` runs one now.
+[Unit]
+Description=@APP@ backup (database and uploads)
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=@RUN_AS@
+Group=@RUN_AS@
+WorkingDirectory=@ROOT@/current
+# Where the backups go. KARNI_BACKUP_DIR in the .env replaces it.
+Environment=KARNI_BACKUP_DIR=@ROOT@/shared/backups
+EnvironmentFile=@ROOT@/shared/.env
+ExecStart=@ROOT@/current/.venv/bin/python manage.py karni_backup run
+# A backup waits for the site: the lowest CPU and disk priority.
+Nice=10
+IOSchedulingClass=idle
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=true
+ReadWritePaths=@ROOT@/shared/backups

@@ -819,6 +819,53 @@ karni publish [OPTIONS] SERVER [ARGS...]
 | `--docker/--no-docker` |  |  |
 | `--service` TEXT | `django` | Env: `KARNI_COMPOSE_SERVICE`. |
 
+#### `karni backup`
+
+Back up the database and the uploads. It wraps `manage.py karni_backup [ARGS]`.
+
+A backup is a folder named by its UTC time in KARNI_BACKUP_DIR: the database (pg_dump), the media files and a manifest. The newest KARNI_BACKUP_KEEP are kept, there and off the server: in KARNI_BACKUP_S3_BUCKET, and with rsync in KARNI_BACKUP_RSYNC_TARGET (user@host:/folder/). It reads the database and the media root from the project's settings. `list` shows the backups, `check` whether the last one failed. On a server without Docker, the systemd timer of `karni make deploy systemd-nginx` runs it every night. In the compose stack the backup service runs the same code.
+
+Example:
+
+```sh
+karni backup, then karni restore --check
+```
+
+```
+karni backup [OPTIONS] [ARGS...]
+```
+
+| Argument / option | Default | Description |
+| --- | --- | --- |
+| `ARGS...` |  | run (the default), list, check, restore NAME ..., counts ...: passed to manage.py karni_backup. |
+| `--docker/--no-docker` |  |  |
+| `--service` TEXT | `django` | Env: `KARNI_COMPOSE_SERVICE`. |
+
+#### `karni restore`
+
+Restore a backup. It wraps `manage.py karni_backup restore [ARGS]`.
+
+--check proves a backup can be restored, without touching the site: it restores the newest backup (or the one named) into a scratch database, &lt;database&gt;_restore_check, and its uploads into a temporary folder, then renders the site against them as the page test does: every page the sitemap lists answers 200 with a title, a description and alt text, and its links work (a project without a public site: /readyz answers 200). Then it drops the scratch database. A failure is E525.
+
+Without --check it restores over a database: name it with --database-url, or pass --clean to restore over the live one (stop what writes to it first). docs/deploy.md#11-restore has the procedure.
+
+Example:
+
+```sh
+karni restore --check
+```
+
+```
+karni restore [OPTIONS] [ARGS...]
+```
+
+| Argument / option | Default | Description |
+| --- | --- | --- |
+| `ARGS...` |  | The backup (latest by default), then options passed to manage.py karni_backup restore, or with --check to restore-check: --restored URL, --media-root DIR, --url PATH, --keep. |
+| `--check` |  | Restore into a scratch database, check the pages against it, then drop it. |
+| `--docker/--no-docker` |  |  |
+| `--service` TEXT | `django` | Env: `KARNI_COMPOSE_SERVICE`. |
+
 #### `karni sync-roles`
 
 Create or update the roles KARNI_ROLES declares.
@@ -1383,7 +1430,7 @@ karni make deploy [OPTIONS] TARGET
 | `--app/--no-app` | on | Serve the staff app at all (systemd-nginx: at /app/, when frontend/ exists). |
 | `--www/--no-www` |  | systemd-nginx: www.&lt;domain&gt; answers too, sent to the domain (default: for a domain of two labels, such as example.org). |
 | `--celery/--no-celery` | on | Celery worker and beat services. |
-| `--backups/--no-backups` | on | The backup service. |
+| `--backups/--no-backups` | on | The backup service (systemd-nginx: a backup unit and its nightly timer). |
 | `--db/--no-db` | on | A PostgreSQL service (--no-db: a managed one). |
 | `--redis/--no-redis` | on | A Redis service (--no-redis: a managed one). |
 | `--root` TEXT |  | systemd-nginx: the folder the releases, the uploads and the .env live in (default /srv/&lt;project&gt;). |
@@ -2871,6 +2918,7 @@ Every code Karni, its modules, the CLI, the agent rules and the ESLint plugin ca
 | [`E520`](errors.md#e520) | exception | The deploy checks failed when the container started |
 | [`E521`](errors.md#e521) | exception | A backup failed |
 | [`W521`](errors.md#w521) | warning | karni, karni-cli and the modules are not on one version line |
+| [`E525`](errors.md#e525) | exception | The restore check failed |
 | [`W530`](errors.md#w530) | warning | Anyone may read a resource whose ids can be guessed |
 | [`E530`](errors.md#e530) | exception | KARNI_NAVIGATION is not valid |
 | [`E531`](errors.md#e531) | exception | KARNI_NAVIGATION = 'db' without the karni.navigation app |

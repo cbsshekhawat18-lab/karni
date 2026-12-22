@@ -404,8 +404,11 @@ its health check turns unhealthy until a backup succeeds.
 Backups in the `backups` volume do not survive the loss of the server. Set
 `KARNI_BACKUP_S3_BUCKET` (with `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`,
 and `AWS_S3_ENDPOINT_URL` for a service other than AWS) and each backup is
-also uploaded there, with the same retention. Otherwise, copy the volume's
-contents off the server on a schedule.
+also uploaded there, with the same retention. Or set
+`KARNI_BACKUP_RSYNC_TARGET` to a folder on another machine
+(`backup@backups.example.com:/srv/backups/shop/`) and rsync copies each
+backup there, with the same retention
+([backups without Docker](#backups-without-docker-experimental)).
 
 | Variable | Default | Meaning |
 |---|---|---|
@@ -415,6 +418,8 @@ contents off the server on a schedule.
 | `KARNI_BACKUP_MEDIA_ROOT` | `MEDIA_ROOT` | the media folder to archive (empty: none) |
 | `KARNI_BACKUP_S3_BUCKET` | none | also upload each backup to this bucket |
 | `KARNI_BACKUP_S3_PREFIX` | `backups/` | the key prefix in the bucket |
+| `KARNI_BACKUP_RSYNC_TARGET` | none | also copy each backup there with rsync |
+| `KARNI_BACKUP_RSYNC_SSH` | rsync's own (`ssh`) | the remote shell rsync uses, such as `ssh -i /etc/karni/backup_key` |
 | `POSTGRES_VERSION` | `16` | the database's major version, which the backup image's `pg_dump` matches |
 
 The backup service uses the PostgreSQL client tools of `POSTGRES_VERSION`.
@@ -427,8 +432,10 @@ installed.
 
 ## 11. Restore
 
-Restore into a second database first, and compare it with the live one. The
-row counts match when nothing was written since the backup:
+`karni restore --check` proves a backup restores and serves the site, in
+one command ([the restore check](#the-restore-check)). By hand, restore
+into a second database first, and compare it with the live one. The row
+counts match when nothing was written since the backup:
 
 ```sh
 prod exec backup sh -c 'karni-backup restore latest --create --database-url "${DATABASE_URL%/*}/restore_check"'
@@ -631,6 +638,7 @@ karni make deploy systemd-nginx --domain example.com
 | `deploy/deploy.sh` | The deploy, run on the server from the project's folder. |
 | `deploy/web.service` | gunicorn with uvicorn workers on a Unix socket, installed as `<project>-web.service`. |
 | `deploy/worker.service`, `deploy/beat.service` | The Celery worker and beat (`--no-celery` leaves them out). |
+| `deploy/backup.service`, `deploy/backup.timer` | The nightly backup ([below](#backups-without-docker-experimental), `--no-backups` leaves them out). |
 | `deploy/nginx.conf` | The vhost: TLS for the domain (and `www.<domain>` sent to it), `/static/` and `/media/` from disk with the security headers Django sends, the staff app at `/app/`, everything else proxied to the socket. |
 | `deploy/env.example` | Every production value for this server. |
 | `deploy/README.md` | Preparing the server, the first deploy, updates, rollback, logs. |
@@ -645,6 +653,7 @@ karni make deploy systemd-nginx --domain example.com
 | `--keep` | `5` | The releases kept for a rollback, at least 2. |
 | `--cert`, `--cert-key` | Let's Encrypt's for the domain | The certificate and its key, for example a CDN's origin certificate. |
 | `--no-celery` | Celery on | No worker and no beat. |
+| `--no-backups` | backups on | No backup timer. |
 | `--single-process` | off | One process for a small server, without Redis or Celery ([below](#a-small-server-one-process)). |
 
 The values live at the top of `deploy.sh`. The units and the vhost hold
@@ -809,6 +818,70 @@ runs no migration: when the earlier code cannot run with the newer
 migrations, reverse them first with the newer code, as in
 [rollback](#8-rollback).
 
+### Backups without Docker (experimental)
+
+The files of `karni make deploy systemd-nginx` include a nightly backup:
+`backup.service` runs `manage.py karni_backup run` in the running release,
+and `backup.timer` starts it every night at a moment within half an hour
+of 03:00. `deploy.sh` installs and enables both, as
+`<project>-backup.service` and `<project>-backup.timer`. It is the same
+backup as the compose stack's backup service
+([backups](#10-backups)): the database (`pg_dump`) and the uploads, in
+`<root>/shared/backups/`, the newest `KARNI_BACKUP_KEEP` kept.
+
+A systemd timer runs it, not Celery beat. A small server runs one process
+without beat ([below](#a-small-server-one-process)), a timer still runs
+when the site is down, `Persistent=true` runs a backup missed while the
+server was off at the next start, and `pg_dump` stays out of the Celery
+workers.
+
+A backup on the server is lost with the server. Copy each one off it:
+
+```sh
+KARNI_BACKUP_RSYNC_TARGET=backup@backups.example.com:/srv/backups/shop/   # in the server's .env
+KARNI_BACKUP_RSYNC_SSH=ssh -i /etc/karni/backup_key
+```
+
+or `KARNI_BACKUP_S3_BUCKET` with its `AWS_*` values. rsync copies the
+manifest last, so a copy that stopped half way is never counted, and keeps
+the same number of backups there. `karni restore` finds a backup there
+when it is no longer on the server.
+
+```sh
+sudo deploy/deploy.sh --backup            # one now
+sudo deploy/deploy.sh --restore-check     # the restore check, below
+systemctl list-timers shop-backup.timer   # when the next one runs
+journalctl -u shop-backup                 # how the last one went (E521 when it failed)
+```
+
+In a project folder the same commands are `karni backup` (`run` by
+default, `list`, `check`) and `karni restore`.
+
+#### The restore check
+
+A backup that was never restored is a hope. `karni restore --check` (or
+`deploy.sh --restore-check` on the server) restores the newest backup, or
+the one named, into a scratch database, `<database>_restore_check`, and its
+uploads into a temporary folder. Then it renders the site against them:
+every page `/sitemap.xml` lists, with the page test's checks (each page
+answers 200 with a title, a description and alt text, and its links work),
+or `/readyz` in a project without a public site. Then it drops the scratch
+database. A failure is `E525` and names the step or the page.
+
+```sh
+karni restore --check                       # the newest backup
+karni restore 20261026T030000Z --check      # that one
+karni restore --check --url /contact/       # and this page too
+karni restore --check --keep                # keep the scratch database to look at
+```
+
+The site's database role creates the scratch database, so it needs
+`CREATEDB` (`deploy/README.md` creates it so). Where it may not have it,
+`KARNI_RESTORE_CHECK_DATABASE_URL` names a scratch database it may use. In
+the compose stack, restore into a second database with the backup service
+([restore](#11-restore)), then check it with `karni restore --check
+--restored <its DATABASE_URL>`.
+
 ### Differences from the compose stack
 
 - The database and Redis are the server's: `DATABASE_URL` and `REDIS_URL`
@@ -816,9 +889,9 @@ migrations, reverse them first with the newer code, as in
 - nginx serves `/static/` and `/media/` from `<root>/shared/`. Uploads get
   `X-Content-Type-Options: nosniff` and `Content-Security-Policy:
   script-src 'none'`, as in the Caddyfile.
-- Backups are not included: back up the database with the server's own
-  tools (`pg_dump` on a timer), or run `python -m karni.deploy.backup run`
-  from a release's `.venv` ([backups](#10-backups)).
+- Backups run from a systemd timer, not from a service that loops
+  ([above](#backups-without-docker-experimental)). They are the same
+  backups, made by the same code.
 - The staff app in `frontend/` is served at `/app/` only (the compose
   stack also serves it at another path or on its own host), and it is built
   on the server unless `frontend/dist/` comes with the project. The games

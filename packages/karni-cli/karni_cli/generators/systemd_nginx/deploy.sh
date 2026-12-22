@@ -9,6 +9,9 @@
 #   deploy/deploy.sh --list                  the releases on this server, the current one marked
 #   deploy/deploy.sh --check                 compare the server's files with deploy/, change nothing
 #   sudo deploy/deploy.sh --force            deploy over files changed on the server by hand
+#   sudo deploy/deploy.sh --backup           back up the database and the uploads now
+#   sudo deploy/deploy.sh --restore-check    restore the newest backup into a scratch database
+#                                            and check the pages against it
 #
 # It touches only its own paths: $ROOT (releases/, shared/, current), the units
 # <app>-<unit>.service in $SYSTEMD_DIR, and <app>.conf in nginx's sites-available with its
@@ -35,6 +38,8 @@ CERT_KEY="${DEPLOY_CERT_KEY:-{{cert_key}}}"
 # www.<domain>, sent to the domain by the vhost. Empty when the vhost has no www. server.
 WWW="${DEPLOY_WWW:-{{www}}}"
 UNITS="${DEPLOY_UNITS:-{{units}}}"
+# Units a systemd timer starts (<name>.service and <name>.timer): the nightly backup.
+TIMERS="${DEPLOY_TIMERS:-{{timers}}}"
 PYTHON="${DEPLOY_PYTHON:-python3}"
 SYSTEMD_DIR="${DEPLOY_SYSTEMD_DIR:-/etc/systemd/system}"
 NGINX_DIR="${DEPLOY_NGINX_DIR:-/etc/nginx}"
@@ -58,7 +63,7 @@ need() { command -v "$1" >/dev/null 2>&1 || fail "$1 is not installed. $2"; }
 as_root() { [ "$(id -u)" = 0 ]; }
 
 usage() {
-  sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 # Runs a command as the user the units run as (root runs it as RUN_AS, anyone else as
@@ -187,7 +192,7 @@ or set CERT and CERT_KEY at the top of deploy/deploy.sh to the certificate you h
 
 shared() {
   mkdir -p "$ROOT/releases" "$ROOT/shared/media" "$ROOT/shared/static" "$ROOT/shared/web" \
-    "$ROOT/shared/installed"
+    "$ROOT/shared/installed" "$ROOT/shared/backups"
   if [ ! -e "$ROOT/shared/.env" ]; then
     [ -f "$SRC/deploy/env.example" ] || fail "$SRC/deploy/env.example is missing: run karni make deploy systemd-nginx in the project."
     (umask 077 && cp "$SRC/deploy/env.example" "$ROOT/shared/.env")
@@ -200,6 +205,8 @@ shared() {
   echo "   $ROOT/shared/.env is there, left as it is"
   if as_root; then
     chown -R "$RUN_AS:$RUN_AS" "$ROOT/shared/media" "$ROOT/shared/static" "$ROOT/shared/web"
+    chown "$RUN_AS:$RUN_AS" "$ROOT/shared/backups"
+    chmod 750 "$ROOT/shared/backups"
   fi
 }
 
@@ -286,11 +293,28 @@ install_units() {
     fi
     remember "$TMP/$unit.service" "$APP-$unit.service"
   done
+  local timer kind
+  for timer in $TIMERS; do
+    for kind in service timer; do
+      template="$release/deploy/$timer.$kind"
+      [ -f "$template" ] || fail "$template is missing: run karni make deploy systemd-nginx --force in the project."
+      target="$SYSTEMD_DIR/$APP-$timer.$kind"
+      render "$template" "$TMP/$timer.$kind"
+      if ! cmp -s "$TMP/$timer.$kind" "$target"; then
+        install -m 644 "$TMP/$timer.$kind" "$target"
+        changed=1
+      fi
+      remember "$TMP/$timer.$kind" "$APP-$timer.$kind"
+    done
+  done
   if [ -n "$changed" ]; then
     systemctl daemon-reload
   fi
   for unit in $UNITS; do
     systemctl enable --quiet "$APP-$unit.service"
+  done
+  for timer in $TIMERS; do
+    systemctl enable --quiet --now "$APP-$timer.timer"
   done
 }
 
@@ -353,9 +377,14 @@ install_vhost() {
 
 # The files deploy.sh installs, one per line: "<template in deploy/> <target> <record name>".
 installed_files() {
-  local unit
+  local unit kind
   for unit in $UNITS; do
     printf '%s %s %s\n' "$unit.service" "$SYSTEMD_DIR/$APP-$unit.service" "$APP-$unit.service"
+  done
+  for unit in $TIMERS; do
+    for kind in service timer; do
+      printf '%s %s %s\n' "$unit.$kind" "$SYSTEMD_DIR/$APP-$unit.$kind" "$APP-$unit.$kind"
+    done
   done
   printf '%s %s %s\n' nginx.conf "$NGINX_DIR/sites-available/$APP.conf" "$APP.conf"
 }
@@ -510,6 +539,16 @@ rollback() {
   echo "reverse them with $cur's code first (manage.py migrate <app> <migration>), then roll back."
 }
 
+# backups <karni_backup arguments>: manage.py karni_backup in the running release, with the
+# server's .env and $ROOT/shared/backups unless the .env names another folder.
+backups() {
+  local cur
+  cur="$(current)"
+  [ -n "$cur" ] || fail "no current release in $ROOT: deploy first."
+  (cd "$ROOT/current" && as_user env KARNI_BACKUP_DIR="${KARNI_BACKUP_DIR:-$ROOT/shared/backups}" \
+    ./.venv/bin/python manage.py karni_backup "$@")
+}
+
 check() {
   check_values
   say "the server's files against deploy/"
@@ -548,6 +587,13 @@ main() {
       ;;
     --check)
       check
+      ;;
+    --backup)
+      backups run
+      ;;
+    --restore-check)
+      shift
+      backups restore-check "$@"
       ;;
     -h | --help)
       usage

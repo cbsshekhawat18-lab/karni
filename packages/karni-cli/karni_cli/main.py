@@ -6,6 +6,7 @@ import typer
 
 from karni_cli import __version__
 from karni_cli.commands.add import add
+from karni_cli.commands.backup import backup, restore
 from karni_cli.commands.beat import beat
 from karni_cli.commands.build import build
 from karni_cli.commands.check import check
@@ -130,6 +131,8 @@ app.add_typer(schedule_app, name="schedule")
 app.command(context_settings=PASSTHROUGH)(seed)
 app.command(context_settings=PASSTHROUGH)(load)
 app.command(context_settings=PASSTHROUGH)(publish)
+app.command(context_settings=PASSTHROUGH)(backup)
+app.command(context_settings=PASSTHROUGH)(restore)
 app.command("sync-roles", context_settings=PASSTHROUGH)(sync_roles)
 app.command(context_settings=PASSTHROUGH)(createsuperuser)
 app.command(context_settings=PASSTHROUGH)(manage)

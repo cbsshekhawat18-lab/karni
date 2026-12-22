@@ -2634,8 +2634,27 @@ CODES: Final[tuple[ErrorCode, ...]] = (
         "Read the line after E521: it names the step (pg_dump, pg_restore, psql, the media "
         "archive, S3) and its error. Check DATABASE_URL, that the client tools match the "
         "database's major version (the backup image's POSTGRES_VERSION), the free space in "
-        "KARNI_BACKUP_DIR and, with KARNI_BACKUP_S3_BUCKET, the AWS_* credentials. Then run "
-        "`docker compose -f docker-compose.prod.yml exec backup karni-backup run`.",
+        "KARNI_BACKUP_DIR and, with KARNI_BACKUP_S3_BUCKET, the AWS_* credentials, with "
+        "KARNI_BACKUP_RSYNC_TARGET that rsync reaches it (KARNI_BACKUP_RSYNC_SSH). Then run "
+        "`docker compose -f docker-compose.prod.yml exec backup karni-backup run`, or "
+        "`karni backup` (`sudo deploy/deploy.sh --backup` on a server without Docker).",
+    ),
+    _e(
+        "E525",
+        "The restore check failed",
+        "exception",
+        "karni.deploy.restore_check; karni restore --check, manage.py karni_backup restore-check",
+        "A backup that was never restored is a hope, not a backup. The restore check restores "
+        "the newest backup (or the one named) into a scratch database, <database>_restore_check, "
+        "and its uploads into a temporary folder, then renders the site against them: every "
+        "page /sitemap.xml lists, through the page test's checks (assert_pages), or /readyz "
+        "in a project without a public site. It fails when the restore fails (the dump, the "
+        "scratch database, the client tools) or when a page does not pass, and names which.",
+        "For a restore that failed: the line names the step. The site's database role must "
+        "be allowed to create the scratch database (ALTER ROLE <role> CREATEDB), or set "
+        "KARNI_RESTORE_CHECK_DATABASE_URL to a scratch database it may use. For a page that "
+        "failed: the same page fails `karni test` with the restored rows, so fix it there; "
+        "`--keep` keeps the scratch database to look at it.",
     ),
     # W521 one version line (karni.versions)
     _e(

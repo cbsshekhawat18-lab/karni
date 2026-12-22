@@ -187,6 +187,123 @@ def test_s3_upload_retention_and_fetch(tmp_path: Path) -> None:
     assert (fetched / backup.DUMP_FILE).read_bytes() == b"dump"
 
 
+# rsync: a copy off the server
+
+
+def test_the_rsync_target_comes_from_the_environment() -> None:
+    config = Config.from_env(
+        {
+            "KARNI_BACKUP_RSYNC_TARGET": " backup@203.0.113.7:/srv/backups/shop ",
+            "KARNI_BACKUP_RSYNC_SSH": "ssh -i /etc/karni/key",
+        }
+    )
+    assert config.rsync_target == "backup@203.0.113.7:/srv/backups/shop/"
+    assert config.rsync_ssh == "ssh -i /etc/karni/key"
+    assert Config.from_env({}).rsync_target == ""
+
+
+class FakeRsync:
+    """Records each rsync call. A listing answers with the names in ``there``."""
+
+    def __init__(self, there: list[str] | None = None, fail: str = "") -> None:
+        self.calls: list[list[str]] = []
+        self.there = there or []
+        self.fail = fail
+
+    def __call__(
+        self, args: list[str], *, capture_output: bool, text: bool, check: bool
+    ) -> subprocess.CompletedProcess[str]:
+        self.calls.append(list(args))
+        if self.fail and self.fail in " ".join(args):
+            return subprocess.CompletedProcess(args, 23, "", "connection refused")
+        out = ""
+        if "--list-only" in args:
+            out = "drwxr-xr-x  128 2026/10/26 03:00:00 .\n" + "".join(
+                f"-rw-r--r--  2 2026/10/26 03:00:00 {name}/manifest.json\n" for name in self.there
+            )
+        return subprocess.CompletedProcess(args, 0, out, "")
+
+
+def test_a_backup_is_copied_with_rsync_and_the_target_keeps_the_newest(tmp_path: Path) -> None:
+    config = Config(
+        directory=tmp_path,
+        keep=2,
+        rsync_target="backup@203.0.113.7:/srv/backups/shop/",
+        rsync_ssh="ssh -i /etc/karni/key",
+    )
+    made = _fake_backup(tmp_path, "20261026T030000Z")
+    fake = FakeRsync(there=["20261026T030000Z", "20261025T030000Z", "20261024T030000Z"])
+    backup.rsync_backup(config, made, fake)
+    copy, manifest = fake.calls
+    assert copy[1:3] == ["--rsh", "ssh -i /etc/karni/key"]
+    assert copy[-2:] == [f"{made}/", "backup@203.0.113.7:/srv/backups/shop/20261026T030000Z/"]
+    assert "--exclude=manifest.json" in copy, "the manifest goes last"
+    assert manifest[-2:] == [
+        f"{made}/manifest.json",
+        "backup@203.0.113.7:/srv/backups/shop/20261026T030000Z/",
+    ]
+    fake.calls.clear()
+    removed = backup.prune(config, runner=fake)
+    assert removed == ["20261024T030000Z"]
+    delete = fake.calls[-1]
+    assert "--delete" in delete and "--include=/20261024T030000Z/***" in delete
+    assert delete[-1] == "backup@203.0.113.7:/srv/backups/shop/"
+
+
+def test_an_rsync_that_fails_is_a_backup_error(tmp_path: Path) -> None:
+    config = Config(directory=tmp_path, rsync_target="backup@203.0.113.7:/srv/backups/")
+    made = _fake_backup(tmp_path, "20261026T030000Z")
+    with pytest.raises(BackupError, match="rsync \\(copy 20261026T030000Z\\).*refused"):
+        backup.rsync_backup(config, made, FakeRsync(fail="20261026T030000Z"))
+
+
+_FAKE_PG_DUMP = """#!/bin/sh
+for arg in "$@"; do
+  case "$arg" in --file=*) printf 'dump' > "${arg#--file=}" ;; esac
+done
+"""
+
+
+@pytest.mark.skipif(shutil.which("rsync") is None, reason="needs rsync on PATH")
+def test_rsync_to_a_folder_for_real(tmp_path: Path) -> None:
+    """rsync itself, to a local folder: the copy, the retention there, and a fetch back."""
+    tools = tmp_path / "bin"
+    tools.mkdir()
+    (tools / "pg_dump").write_text(_FAKE_PG_DUMP)
+    (tools / "pg_dump").chmod(0o755)
+    (tmp_path / "media" / "a").mkdir(parents=True)
+    (tmp_path / "media" / "a" / "photo.jpg").write_bytes(b"jpeg")
+    target = tmp_path / "elsewhere"
+    target.mkdir()
+    config = Config(
+        database_url="postgres://shop@db/shop",
+        directory=tmp_path / "backups",
+        keep=2,
+        media_root=tmp_path / "media",
+        pg_bin=tools,
+        rsync_target=f"{target}/",
+    )
+    for minute in range(3):
+        backup.run_backup(config, now=datetime(2026, 10, 26, 3, minute, tzinfo=UTC))
+    copies = sorted(path.name for path in target.iterdir())
+    assert copies == ["20261026T030100Z", "20261026T030200Z"]
+    assert (target / "20261026T030200Z" / backup.DUMP_FILE).read_bytes() == b"dump"
+    assert (target / "20261026T030200Z" / backup.MEDIA_FILE).is_file()
+    shutil.rmtree(config.directory)
+    fetched = backup.find_backup(config, "latest")
+    assert fetched.name == "20261026T030200Z"
+    assert (fetched / backup.MANIFEST_FILE).is_file()
+    assert backup.main(["list"], environ=_environ(config)) == 0
+
+
+def _environ(config: Config) -> dict[str, str]:
+    return {
+        "DATABASE_URL": config.database_url,
+        "KARNI_BACKUP_DIR": str(config.directory),
+        "KARNI_BACKUP_RSYNC_TARGET": config.rsync_target,
+    }
+
+
 # PostgreSQL round trip
 
 
