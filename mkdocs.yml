@@ -121,6 +121,7 @@ nav:
       - "Saved charts (karni-charts)": charts.md
       - Reports (PDF): reports.md
       - "AI extraction (karni-ai)": ai-extraction.md
+      - "Browser AI (karni-ai)": browser-ai.md
       - Protected files (S3): storage.md
       - "Commerce (karni-commerce)": commerce.md
       - Apps and games: apps-and-games.md

@@ -697,6 +697,28 @@ apply codemods and list the manual steps. This file is the human summary.
   (`/static/site/forms.js`, `KARNI_SITE_STATIC_DIR`, served by
   `karni.whitelabel.AliasFinder`), and an admin sign-in screen without the tool's name
   or mark. With instant navigation on too, no page's HTML, headers or file names hold it.
+- **Added (experimental): karni-ai prompt tasks, run by the browser's on-device model
+  (Chrome's Prompt API) with the server as fallback.** `useAIPrompt(task)` in
+  `@karni/ai-ui` runs a small task (`summarise`, `rewrite`, `classify`, or a project's own)
+  on the on-device model when `LanguageModel.availability()` answers `available`, and
+  posts it to the new `POST /api/ai/prompt/` (`task`, `input`, an optional `schema`)
+  otherwise. The answer is `{text, data, provider}` on both paths. `responseConstraint`
+  gives a structured answer and a Zod `schema` validates it on both paths. It takes an
+  `AbortSignal`, streams with `onText`, and destroys its sessions on unmount.
+  `useBrowserAI()` answers `{availability, download, progress}`, with `unsupported` where
+  the browser has no `LanguageModel` (feature detection only), and `download()` runs only
+  from a user's click. `KarniAIProvider` sets `preferBrowser` and `allowServerFallback`
+  (both on by default), `languages` and local `tasks`. On the server the browser names a
+  task and never sends a system prompt: the tasks are `karni_ai.prompts` and
+  `KARNI_AI_PROMPT_TASKS`, listed at `GET /api/ai/prompt/tasks/`, and `KARNI_AI_PROMPTER`
+  swaps the class that runs them. A server call uses the configured provider, is logged
+  as an `AICall` of kind `prompt` with its tokens and cost, counts towards the monthly
+  budgets and has its own throttle scope, `ai.prompt` (60 an hour). New codes: `AI017`
+  (no such task), `AI018` (the input or the schema is refused), `AI019` (a bad
+  `KARNI_AI_PROMPT_TASKS` entry, in `karni check`) and `AI020` (no model may answer in
+  the browser with the fallback off). `@karni/ai-ui` now has `zod` as a peer dependency,
+  as `@karni/ui` does. The fallback sends the user's text to the project's provider: see
+  [Browser AI](docs/browser-ai.md).
 
 ## 0.7.0 (2026-11-26)
 

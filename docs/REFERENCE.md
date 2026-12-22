@@ -2396,6 +2396,8 @@ class Lead(BaseModel):
 | `KARNI_AI_FETCH_PORTS` | `KARNI_AI_FETCH_PORTS` | `[80, 443]` | The ports a URL may name (AI011). |
 | `KARNI_AI_FETCHER` | `KARNI_AI_FETCHER` | `"karni_ai.services.fetch.Fetcher"` | The dotted path of the class that fetches a URL (karni_ai.services.fetch.Fetcher). |
 | `KARNI_AI_EXTRACTOR` | `KARNI_AI_EXTRACTOR` | `"karni_ai.extraction.Extractor"` | The dotted path of the class that runs an extraction (karni_ai.extraction.Extractor). |
+| `KARNI_AI_PROMPT_TASKS` |  | `{}` | Prompt tasks the browser may name (POST /api/ai/prompt/), by name, over the built-in summarise, rewrite and classify: {"&lt;name&gt;": {"instructions": "...", "schema": None, "max_input_chars": 4000, "max_output_tokens": 1000}}. None removes a task. An entry that is not a valid task fails karni check (AI019). |
+| `KARNI_AI_PROMPTER` | `KARNI_AI_PROMPTER` | `"karni_ai.prompts.Prompter"` | The dotted path of the class that runs a prompt task (karni_ai.prompts.Prompter). |
 | `KARNI_AI_PRICES` |  | `{}` | Prices per million tokens, by model name: {"&lt;model&gt;": {"input": "1.00", "output": "4.00"}}. A model missing from the table logs no cost. |
 | `KARNI_AI_MONTHLY_TOKENS_PER_USER` | `KARNI_AI_MONTHLY_TOKENS_PER_USER` | `None` | Tokens one user may spend in a calendar month (None: no budget, AI013). |
 | `KARNI_AI_MONTHLY_TOKENS` | `KARNI_AI_MONTHLY_TOKENS` | `None` | Tokens the whole project may spend in a calendar month (None: no budget, AI014). |
@@ -3273,7 +3275,11 @@ Every code Karni, its modules, the CLI, the agent rules and the ESLint plugin ca
 | [`AI013`](errors.md#ai013) | api | Your monthly token budget is spent |
 | [`AI014`](errors.md#ai014) | api | The project's monthly token budget is spent |
 | [`AI015`](errors.md#ai015) | api | The resource has no field extraction can fill |
-| [`AI016`](errors.md#ai016) | exception | KARNI_AI_EXTRACTOR or KARNI_AI_FETCHER cannot be loaded |
+| [`AI016`](errors.md#ai016) | exception | KARNI_AI_EXTRACTOR, KARNI_AI_FETCHER or KARNI_AI_PROMPTER cannot be loaded |
+| [`AI017`](errors.md#ai017) | api | No prompt task has this name |
+| [`AI018`](errors.md#ai018) | api | The prompt's input or schema is refused |
+| [`AI019`](errors.md#ai019) | check | A KARNI_AI_PROMPT_TASKS entry is not a valid task |
+| [`AI020`](errors.md#ai020) | exception | No model may answer the prompt in this browser |
 | [`APR001`](errors.md#apr001) | api | The change was sent for approval instead of being written |
 | [`APR002`](errors.md#apr002) | api | The maker cannot be the checker |
 | [`APR003`](errors.md#apr003) | api | This user may not decide this pending change |

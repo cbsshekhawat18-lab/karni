@@ -8,6 +8,12 @@ property is split on commas, a value for an integer, number or boolean
 property is converted, and anything else stays text. Lines that name no
 property are ignored, so a source with none gives no rows.
 
+A prompt task's request (its schema is ``{"answer": ...}``, see
+:mod:`karni_ai.prompts`) is answered with the input itself, without its
+``<input>`` tags, when the answer is text, and else with the simplest value
+the schema allows: the first of an ``enum`` or ``const``, ``0``, ``false``,
+an empty list, an object of its required properties.
+
 Tests steer it with class-level state, reset by :meth:`TestProvider.reset`:
 
 * :meth:`TestProvider.answer_with` queues the next answers verbatim (any JSON,
@@ -72,6 +78,35 @@ def _convert(value: str, part: dict[str, Any]) -> Any:
     return value
 
 
+def _is_prompt(schema: dict[str, Any]) -> bool:
+    properties = schema.get("properties")
+    return isinstance(properties, dict) and set(properties) == {"answer"}
+
+
+def _example(part: Any, source: str) -> Any:
+    """The simplest value ``part`` allows: the input for text, the first allowed value."""
+    if not isinstance(part, dict):
+        return None
+    if "const" in part:
+        return part["const"]
+    if isinstance(part.get("enum"), list) and part["enum"]:
+        return part["enum"][0]
+    types = _types(part)
+    if "string" in types or not types:
+        text = re.sub(r"^<input>\n|\n</input>$", "", source)
+        return text
+    if "object" in types:
+        properties = part.get("properties") or {}
+        return {name: _example(properties.get(name), source) for name in part.get("required", [])}
+    if "array" in types:
+        return []
+    if "integer" in types or "number" in types:
+        return 0
+    if "boolean" in types:
+        return False
+    return None
+
+
 class TestProvider(Provider):
     """Answers from the source's ``field: value`` lines, or from a queue."""
 
@@ -111,6 +146,8 @@ class TestProvider(Provider):
             if isinstance(queued, ProviderError):
                 raise queued
             data = queued
+        elif _is_prompt(request.schema):
+            data = {"answer": _example(request.schema["properties"]["answer"], request.source)}
         else:
             data = {"rows": self.read(request.source, _row_schema(request.schema))}
         raw = json.dumps(data, sort_keys=True)

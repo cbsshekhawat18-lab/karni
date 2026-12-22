@@ -31,7 +31,7 @@ def test_the_manifest_matches_the_module() -> None:
 
 def test_error_codes_are_registered() -> None:
     codes = registry()
-    assert all(f"AI{n:03d}" in codes for n in range(1, 17))
+    assert all(f"AI{n:03d}" in codes for n in range(1, 21))
     assert codes["AI011"].source.startswith("karni_ai")
 
 

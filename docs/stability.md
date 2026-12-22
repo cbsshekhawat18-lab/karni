@@ -478,6 +478,14 @@ Experimental now:
 - [White label](public-site.md#white-label-experimental): `KARNI_WHITE_LABEL`,
   `KARNI_SITE_DATA_PREFIX`, `KARNI_SITE_STATIC_DIR`, `karni.whitelabel` and
   `karni_site.whitelabel`. No project uses them yet.
+- [karni-ai prompt tasks and the browser's on-device model](browser-ai.md):
+  `POST /api/ai/prompt/` and `GET /api/ai/prompt/tasks/` and their answers,
+  `karni_ai.prompts` (`PromptTask`, `Prompter`, `prompt_tasks`, the built-in
+  tasks and their instructions), `KARNI_AI_PROMPT_TASKS`, `KARNI_AI_PROMPTER`,
+  the `ai.prompt` throttle scope, `AICall.PROMPT`, and in `@karni/ai-ui`
+  `useAIPrompt`, `useBrowserAI`, `KarniAIProvider` and the Prompt API types.
+  New in 0.8.0, and Chrome's Prompt API (the browser's on-device model) is
+  itself new and still changing.
 
 Stable since 0.8.0. These were experimental and are now used for real, so the
 promise above covers them:
