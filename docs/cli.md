@@ -93,6 +93,12 @@ Example:
 mkdir crumb && cd crumb && karni new "Crumb Bakery" --kind site --here
 ```
 
+Example:
+
+```sh
+karni new "Crumb Bakery" --kind site --python 3.14
+```
+
 ```
 karni new [OPTIONS] NAME
 ```
@@ -111,6 +117,8 @@ karni new [OPTIONS] NAME
 | `--git/--no-git` | on | Make the project a git repository with a first commit of what karni new wrote. Skipped inside an existing repository and when git is not installed. |
 | `--genre` TEXT |  | With --kind game: start the game from a starter (karni starters list): runner, a one-tap endless runner with a daily run, a cosmetics shop and an ad continue, from karni-game. blank (the default) is the small game --kind game writes on its own. |
 | `--recipe` TEXT (repeatable) |  | Start the app from a recipe (karni recipes list, or blank): its karni.yaml with this name, then karni build, which also writes the recipe's own domain code, seeds and tests and runs the tests and karni check. Repeat it for several recipes in one project (--recipe booking --recipe crm): each one after the first is merged as karni recipes add does. Without the project's interpreter or database it stops after karni.yaml: run karni build next. |
+| `--venv/--no-venv` |  | Make the project's .venv and install the project, its dev group and karni-cli into it (uv when it is on PATH, else venv and pip), so karni and .venv/bin/karni work in it. On unless --no-venv or KARNI_NEW_VENV=0. |
+| `--python` TEXT |  | The interpreter of the .venv and the Dockerfile's PYTHON_VERSION: a path, or a version such as 3.14 (python3.14 on PATH, or uv finds it). Default: the Python running karni. |
 
 ### `karni add`
 

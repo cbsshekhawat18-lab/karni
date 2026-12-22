@@ -22,10 +22,13 @@
 #                     outside this build.
 #   KARNI_APP_PATH    where the staff app is served (/app/), its Vite base.
 #   POSTGRES_VERSION  the database's major version (16). pg_dump must match it.
+#   PYTHON_VERSION    the Python of the images (3.12 to 3.14). karni new writes the
+#                     version of the project's .venv, so the host and the images agree.
 
 ARG POSTGRES_VERSION=16
+ARG PYTHON_VERSION={{ cookiecutter.python_version }}
 
-FROM python:3.12-slim AS base
+FROM python:${PYTHON_VERSION}-slim AS base
 # Uploads and static files live on the /data volume in every container (on the
 # host they default to data/ under the project).
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -97,7 +100,7 @@ RUN mkdir -p /out/game \
     done
 {%- endif %}
 
-FROM python:3.12-slim AS prod
+FROM python:${PYTHON_VERSION}-slim AS prod
 WORKDIR /app
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \

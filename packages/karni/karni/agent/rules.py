@@ -199,7 +199,8 @@ RULES: tuple[Rule, ...] = (
             "types + typed hooks from the API schema. `karni check` runs architecture and system "
             "checks. `karni context` prints the inventory. `karni make <type>` scaffolds. Runners "
             "like `karni test`, `karni shell`, `karni routes`, `karni worker`, "
-            "`karni schedule list` wrap manage.py/celery/pytest."
+            "`karni schedule list` wrap manage.py/celery/pytest. When `karni` is not on PATH, "
+            "the project's own is `.venv/bin/karni`."
         ),
         rationale="They run inside the right interpreter (project .venv or compose service).",
     ),

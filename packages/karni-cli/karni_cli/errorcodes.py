@@ -1653,6 +1653,19 @@ CODES: Final[tuple[CliCode, ...]] = (
         "Add the page's route to frontend/src/routes.tsx (karni make page <name> --kind blank "
         "starts one), then run karni build again. The routes are in the message.",
     ),
+    _c(
+        "C852",
+        "karni new could not make the project's .venv",
+        "karni new (karni_cli.venv)",
+        "karni new ends by making the project's .venv and installing the project, its dev "
+        "group and karni-cli into it, from the package index (or from the Karni checkout "
+        "karni-cli runs from). Without a network, without the index, or without the "
+        "interpreter --python names, that step fails. The half-made .venv is removed, so no "
+        "command runs in a broken interpreter. The project itself is complete.",
+        "Run the commands the message prints in the project once the network is back (they "
+        'are the step karni new tried), or make the venv your own way (README.md, "Using a '
+        'local Karni checkout"). karni new --no-venv, or KARNI_NEW_VENV=0, skips the step.',
+    ),
     # C840-C849 scaffold, add and remove (self-test fixes)
     _c(
         "C841",

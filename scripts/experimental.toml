@@ -353,6 +353,11 @@ name = "Validating settings in the checks only"
 docs = ["docs/memory.md#validating-settings-in-the-checks-only-experimental"]
 marks = ["packages/karni/karni/checks.py::check_settings_validation"]
 
+[[feature]]
+name = "The project's .venv from karni new"
+docs = ["docs/quickstart.md#the-projects-venv-experimental"]
+marks = ["packages/karni-cli/karni_cli/venv.py"]
+
 [[allow]]
 path = "*"
 line = '''["']experimental["']'''

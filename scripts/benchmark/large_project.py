@@ -182,7 +182,9 @@ def make_project(parent: Path, models: int, apps: int) -> tuple[Path, float]:
     saved = scaffold.run_npm
     scaffold.run_npm = no_npm  # the frontend is removed below: @karni/ui is never built
     try:
-        result = CliRunner().invoke(app, ["new", "Bench", "--kind", "app", "-o", str(parent)])
+        result = CliRunner().invoke(
+            app, ["new", "Bench", "--kind", "app", "--no-venv", "-o", str(parent)]
+        )
     finally:
         scaffold.run_npm = saved
     if result.exit_code != 0:
