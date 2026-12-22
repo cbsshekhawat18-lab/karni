@@ -251,10 +251,20 @@ def test_every_code_the_source_uses_is_registered(module: Module | None) -> None
     assert not unknown, f"register these codes in karni/errorcodes (or the module's): {unknown}"
 
 
+def _ui_sources() -> list[Path]:
+    """A module's browser package source, where a code its React hooks raise lives (not tests)."""
+    return [
+        path
+        for module in MODULES
+        for path in sorted((module.source.parent / "ui" / "src").rglob("*.ts*"))
+        if ".test." not in path.name and path.suffix in {".ts", ".tsx"}
+    ]
+
+
 def test_every_registered_code_is_used_somewhere() -> None:
     text = "\n".join(
         path.read_text()
-        for path in _python_files()
+        for path in [*_python_files(), *_ui_sources()]
         if _rel(path) not in ALLOWED_FILES and path.name != "errorcodes.py"
     )
     unused = [code for code in errorcodes.registry() if f'"{code}"' not in text]
