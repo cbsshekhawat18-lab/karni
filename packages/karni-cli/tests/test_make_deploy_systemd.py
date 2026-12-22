@@ -84,6 +84,8 @@ def test_it_writes_the_deploy_folder(project: Path) -> None:
         "web.service",
         "worker.service",
         "beat.service",
+        "backup.service",
+        "backup.timer",
         "nginx.conf",
         "env.example",
         "README.md",
@@ -191,7 +193,7 @@ def test_it_refuses_to_overwrite_without_force(project: Path) -> None:
         (["--root", "/"], "--root"),
         (["--cert", "/etc/ssl/a cert.pem"], "--cert"),
         (["--keep", "1"], "--keep"),
-        (["--no-backups"], "--no-backups"),
+        (["--no-redis"], "--no-redis"),
         (["--app-path", "/staff/"], "--app-path"),
     ],
 )
@@ -284,6 +286,7 @@ if [ "$1" = "-m" ] && [ "$2" = "pip" ]; then echo "pip $*" >> "$FAKE_LOG"; exit 
 if [ "$1" = "manage.py" ]; then
   echo "manage $2 in $(basename "$(pwd)")" >> "$FAKE_LOG"
   [ "$2" = karni_publish_web ] && echo "publish $*" >> "$FAKE_LOG"
+  [ "$2" = karni_backup ] && echo "backup $* to $KARNI_BACKUP_DIR" >> "$FAKE_LOG"
   [ "$2" = "${FAKE_MANAGE_FAIL:-}" ] && exit 1
   exit 0
 fi
@@ -844,3 +847,66 @@ def test_a_rollback_stops_at_a_change_made_by_hand(server: Server) -> None:
     result = server.run("--rollback")
     assert result.returncode == 1 and "C900" in result.stderr
     assert server.current() == newer
+
+
+# the backups (karni backup, a systemd timer)
+
+
+def test_a_deploy_installs_and_starts_the_backup_timer(server: Server) -> None:
+    first_deploy(server)
+    for kind in ("service", "timer"):
+        text = (server.systemd / f"clinic_hours-backup.{kind}").read_text()
+        assert "@" not in text, kind
+    service = (server.systemd / "clinic_hours-backup.service").read_text()
+    assert f"WorkingDirectory={server.root}/current" in service
+    assert f"KARNI_BACKUP_DIR={server.root}/shared/backups" in service
+    assert "manage.py karni_backup run" in service
+    assert "Persistent=true" in (server.systemd / "clinic_hours-backup.timer").read_text()
+    calls = server.calls()
+    assert "systemctl enable --quiet --now clinic_hours-backup.timer" in calls
+    assert "systemctl restart clinic_hours-backup.service" not in calls, "the timer starts it"
+    assert (server.root / "shared" / "backups").is_dir()
+
+
+def test_backup_and_restore_check_run_karni_backup_in_the_current_release(
+    server: Server,
+) -> None:
+    first_deploy(server)
+    server.clear()
+    assert server.run("--backup").returncode == 0
+    assert server.run("--restore-check", "20261026T030000Z", "--keep").returncode == 0
+    backups = [call for call in server.calls() if call.startswith("backup ")]
+    folder = server.root / "shared" / "backups"
+    assert backups == [
+        f"backup manage.py karni_backup run to {folder}",
+        f"backup manage.py karni_backup restore-check 20261026T030000Z --keep to {folder}",
+    ]
+    assert "manage karni_backup in current" in server.calls(), "the running release's code"
+
+
+def test_backup_before_the_first_deploy_says_so(server: Server) -> None:
+    result = server.run("--backup")
+    assert result.returncode == 1 and "deploy first" in result.stderr
+
+
+def test_a_timer_changed_by_hand_stops_the_deploy(server: Server) -> None:
+    first_deploy(server)
+    timer = server.systemd / "clinic_hours-backup.timer"
+    timer.write_text(timer.read_text().replace("03:00:00", "05:00:00"))
+    stopped = server.run()
+    assert stopped.returncode == 1 and "C900" in stopped.stderr
+    assert "+OnCalendar=*-*-* 05:00:00" in stopped.stderr
+
+
+def test_no_backups_writes_no_timer(project: Path) -> None:
+    assert make("--domain", "clinic.example.com", "--no-backups").exit_code == 0
+    folder = project / "deploy"
+    assert not (folder / "backup.timer").exists() and not (folder / "backup.service").exists()
+    assert 'TIMERS="${DEPLOY_TIMERS:-}"' in (folder / "deploy.sh").read_text()
+    assert "KARNI_BACKUP_DIR" not in (folder / "env.example").read_text()
+
+
+def test_the_backup_units_match_their_golden_files(project: Path) -> None:
+    assert make("--domain", "example.org").exit_code == 0
+    _golden("backup.service", (project / "deploy" / "backup.service").read_text())
+    _golden("backup.timer", (project / "deploy" / "backup.timer").read_text())

@@ -14,6 +14,11 @@ an S3 bucket is configured. docs/deploy.md has the procedures.
     karni-backup counts --database-url postgres://.../live --against postgres://.../restored
     karni-backup check                     # health: the last run did not fail
 
+In a project, ``karni backup ARGS`` runs the same commands through ``manage.py
+karni_backup``, which takes ``DATABASE_URL`` and ``MEDIA_ROOT`` from the
+project's settings, and ``karni restore --check`` restores the newest backup
+into a scratch database and checks the site's pages against it.
+
 A backup is a directory named by its UTC time, ``20261026T030000Z``, holding
 ``database.dump`` (``pg_dump --format=custom``), ``media.tar.gz`` (the media
 root, when it has files) and ``manifest.json``. It is written under a hidden
@@ -40,15 +45,23 @@ Settings, all environment variables:
     Also upload each backup to this bucket under the prefix (default
     ``backups/``). Credentials and endpoint come from ``AWS_ACCESS_KEY_ID``,
     ``AWS_SECRET_ACCESS_KEY``, ``AWS_S3_ENDPOINT_URL`` and ``AWS_S3_REGION_NAME``.
+``KARNI_BACKUP_RSYNC_TARGET``
+    Also copy each backup there with rsync, off the server: a folder of
+    another machine, ``user@host:/srv/backups/shop/`` (or any rsync
+    destination, a local folder too). The same retention applies there.
+``KARNI_BACKUP_RSYNC_SSH``
+    The remote shell rsync uses, for example ``ssh -i /etc/karni/backup_key``
+    (default: rsync's own, ``ssh``).
 ``KARNI_BACKUP_PG_BIN``
-    The directory holding ``pg_dump``, ``pg_restore``, ``psql`` and
-    ``createdb`` (default: found on ``PATH``). Its major version must be at
+    The directory holding ``pg_dump``, ``pg_restore``, ``psql``, ``createdb``
+    and ``dropdb`` (default: found on ``PATH``). Its major version must be at
     least the server's.
 
 Override / escape hatch: every function takes its configuration as a
-:class:`Config`, and :func:`run_backup` takes a ``client`` for S3, so another
-scheduler (cron, a Celery task) can call it. A failure exits with status 1 and
-an ``E521`` line.
+:class:`Config`, and :func:`run_backup` takes a ``client`` for S3 and a
+``runner`` for rsync (``subprocess.run`` by default, a stand-in in tests), so
+another scheduler (cron, a systemd timer, a Celery task) can call it. A failure
+exits with status 1 and an ``E521`` line.
 """
 
 from __future__ import annotations
@@ -79,8 +92,11 @@ __all__ = [
     "main",
     "prune",
     "restore",
+    "known_settings_only",
+    "newer_client",
     "row_counts",
     "run_backup",
+    "rsync_backups",
 ]
 
 #: The error code every failure carries: ``karni explain E521``.
@@ -124,6 +140,14 @@ LIBPQ_PARAMETERS = frozenset(
 
 class BackupError(Exception):
     """A backup, restore or count failed; the message says what and how to fix it."""
+
+
+class Runner(Protocol):
+    """Runs one command, as :func:`subprocess.run` with ``capture_output`` and ``text``."""
+
+    def __call__(
+        self, args: list[str], *, capture_output: bool, text: bool, check: bool
+    ) -> subprocess.CompletedProcess[str]: ...
 
 
 class S3Client(Protocol):
@@ -178,6 +202,8 @@ class Config:
     s3_endpoint: str = ""
     s3_region: str = ""
     pg_bin: Path | None = None
+    rsync_target: str = ""
+    rsync_ssh: str = ""
 
     @classmethod
     def from_env(cls, environ: Mapping[str, str] | None = None) -> Config:
@@ -200,7 +226,15 @@ class Config:
             s3_endpoint=env.get("AWS_S3_ENDPOINT_URL", "").strip(),
             s3_region=env.get("AWS_S3_REGION_NAME", "").strip(),
             pg_bin=Path(pg_bin) if pg_bin else None,
+            rsync_target=_rsync_target(env.get("KARNI_BACKUP_RSYNC_TARGET", "")),
+            rsync_ssh=env.get("KARNI_BACKUP_RSYNC_SSH", "").strip(),
         )
+
+
+def _rsync_target(value: str) -> str:
+    """The rsync destination, ending in ``/`` (a folder each backup goes into)."""
+    target = value.strip()
+    return target if not target or target.endswith("/") else target + "/"
 
 
 # PostgreSQL connections and tools
@@ -322,9 +356,14 @@ def archive_media(root: Path, target: Path) -> dict[str, int]:
 
 
 def run_backup(
-    config: Config, *, client: S3Client | None = None, now: datetime | None = None
+    config: Config,
+    *,
+    client: S3Client | None = None,
+    now: datetime | None = None,
+    runner: Runner | None = None,
 ) -> Path:
-    """Dump the database and archive the media into a new backup, then apply retention."""
+    """Dump the database and archive the media into a new backup, copy it off the server
+    (S3, rsync), then apply retention."""
     conn = connection(config.database_url)
     moment = now or _now()
     name = backup_name(moment)
@@ -361,12 +400,17 @@ def run_backup(
         raise
     if config.s3_bucket:
         upload(config, final, client or s3_client(config))
-    prune(config, client=client if config.s3_bucket else None)
+    if config.rsync_target:
+        rsync_backup(config, final, runner or _run)
+    prune(config, client=client if config.s3_bucket else None, runner=runner)
     return final
 
 
-def prune(config: Config, *, client: S3Client | None = None) -> list[str]:
-    """Delete all but the newest ``config.keep`` backups, locally and in the bucket."""
+def prune(
+    config: Config, *, client: S3Client | None = None, runner: Runner | None = None
+) -> list[str]:
+    """Delete all but the newest ``config.keep`` backups, locally, in the bucket and at the
+    rsync target."""
     removed = []
     for path in list_backups(config.directory)[config.keep :]:
         shutil.rmtree(path)
@@ -381,7 +425,105 @@ def prune(config: Config, *, client: S3Client | None = None) -> list[str]:
                 )
             if name not in removed:
                 removed.append(name)
+    if config.rsync_target:
+        run = runner or _run
+        for name in rsync_backups(config, run)[config.keep :]:
+            rsync_delete(config, name, run)
+            if name not in removed:
+                removed.append(name)
     return removed
+
+
+# rsync: a folder off the server
+
+
+def _run(
+    args: list[str], *, capture_output: bool, text: bool, check: bool
+) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(args, capture_output=capture_output, text=text, check=check)
+
+
+def _rsync(config: Config, runner: Runner, args: Sequence[str], what: str) -> str:
+    rsync = shutil.which("rsync") or "rsync"
+    argv = [rsync, *(["--rsh", config.rsync_ssh] if config.rsync_ssh else []), *args]
+    try:
+        result = runner(argv, capture_output=True, text=True, check=False)
+    except FileNotFoundError:
+        raise BackupError(
+            "rsync is not installed, and KARNI_BACKUP_RSYNC_TARGET is set: install it on this "
+            "server and on the target (apt install rsync)."
+        ) from None
+    if result.returncode != 0:
+        detail = (result.stderr or result.stdout).strip() or f"exit status {result.returncode}"
+        raise BackupError(f"rsync ({what}) to {config.rsync_target} failed: {detail}")
+    return result.stdout
+
+
+def rsync_backup(config: Config, backup: Path, runner: Runner) -> None:
+    """Experimental. Copy ``backup`` to ``<target>/<name>/``. The manifest goes last, so a
+    copy that stopped half way is never listed there."""
+    target = f"{config.rsync_target}{backup.name}/"
+    _rsync(
+        config,
+        runner,
+        ["-a", "--partial", f"--exclude={MANIFEST_FILE}", f"{backup}/", target],
+        f"copy {backup.name}",
+    )
+    _rsync(config, runner, ["-a", f"{backup / MANIFEST_FILE}", target], f"copy {backup.name}")
+
+
+def rsync_backups(config: Config, runner: Runner) -> list[str]:
+    """Complete backups at the rsync target (those with a manifest), newest first."""
+    listed = _rsync(
+        config,
+        runner,
+        [
+            "-r",
+            "--list-only",
+            f"--include=/*/{MANIFEST_FILE}",
+            "--include=/*/",
+            "--exclude=*",
+            config.rsync_target,
+        ],
+        "list",
+    )
+    names = set()
+    for line in listed.splitlines():
+        path = line.rsplit(" ", 1)[-1]
+        name, _, file = path.partition("/")
+        if NAME_PATTERN.match(name) and file == MANIFEST_FILE:
+            names.add(name)
+    return sorted(names, reverse=True)
+
+
+def rsync_delete(config: Config, name: str, runner: Runner) -> None:
+    """Delete ``<target>/<name>/``: an empty folder synced over it with --delete."""
+    if not NAME_PATTERN.match(name):
+        raise BackupError(f"{name!r} is not a backup name.")
+    with tempfile.TemporaryDirectory() as empty:
+        _rsync(
+            config,
+            runner,
+            [
+                "-r",
+                "--delete",
+                f"--include=/{name}/***",
+                "--exclude=*",
+                f"{empty}/",
+                config.rsync_target,
+            ],
+            f"delete {name}",
+        )
+
+
+def rsync_fetch(config: Config, name: str, runner: Runner, target: Path) -> Path:
+    """Copy one backup from the rsync target into ``target/<name>``."""
+    folder = target / name
+    folder.mkdir(parents=True, exist_ok=True)
+    _rsync(config, runner, ["-a", f"{config.rsync_target}{name}/", f"{folder}/"], f"fetch {name}")
+    if not (folder / MANIFEST_FILE).is_file():
+        raise BackupError(f"No backup {name} at {config.rsync_target}.")
+    return folder
 
 
 # S3
@@ -448,8 +590,15 @@ def fetch(config: Config, name: str, client: S3Client, target: Path) -> Path:
 # Restore and row counts
 
 
-def find_backup(config: Config, name: str, *, client: S3Client | None = None) -> Path:
-    """A local backup by name (``latest`` for the newest), fetched from S3 when only there."""
+def find_backup(
+    config: Config,
+    name: str,
+    *,
+    client: S3Client | None = None,
+    runner: Runner | None = None,
+) -> Path:
+    """A local backup by name (``latest`` for the newest), fetched from S3 or the rsync
+    target when only there."""
     local = list_backups(config.directory)
     if name == "latest":
         if local:
@@ -458,6 +607,10 @@ def find_backup(config: Config, name: str, *, client: S3Client | None = None) ->
             remote = s3_backups(config, client or s3_client(config))
             if remote:
                 name = remote[0]
+        if name == "latest" and config.rsync_target:
+            copies = rsync_backups(config, runner or _run)
+            if copies:
+                name = copies[0]
         if name == "latest":
             raise BackupError(f"No backup in {config.directory} yet. Run `karni-backup run`.")
     path = config.directory / name
@@ -465,7 +618,26 @@ def find_backup(config: Config, name: str, *, client: S3Client | None = None) ->
         return path
     if config.s3_bucket:
         return fetch(config, name, client or s3_client(config), Path(tempfile.mkdtemp()))
+    if config.rsync_target:
+        return rsync_fetch(config, name, runner or _run, Path(tempfile.mkdtemp()))
     raise BackupError(f"No backup named {name} in {config.directory} (karni-backup list).")
+
+
+def drop_database(config: Config, database_url: str) -> None:
+    """Drop ``database_url``'s database when it exists (a scratch database)."""
+    conn = connection(database_url)
+    maintenance = connection(with_database(database_url, "postgres"))
+    _postgres(
+        config,
+        conn,
+        [
+            _tool(config, "dropdb"),
+            "--if-exists",
+            f"--maintenance-db={maintenance.url}",
+            conn.database,
+        ],
+        f"dropdb {conn.database}",
+    )
 
 
 def create_database(config: Config, database_url: str) -> None:
@@ -477,6 +649,158 @@ def create_database(config: Config, database_url: str) -> None:
         [_tool(config, "createdb"), f"--maintenance-db={maintenance.url}", conn.database],
         f"createdb {conn.database}",
     )
+
+
+@dataclass(frozen=True)
+class NewerClient:
+    """pg_restore's major version above the server's, and the settings the server has."""
+
+    client: int
+    server: int
+    settings: frozenset[str]
+
+
+#: A session setting at the start of a line of pg_restore's script: ``SET name = value;``.
+_SET_LINE = re.compile(rb"^SET ([a-z_][a-z0-9_]*) = .*;\r?\n?$")
+
+
+def _major(version: str) -> int | None:
+    found = re.search(r"\b(\d+)(?:\.\d+)*", version)
+    return int(found.group(1)) if found else None
+
+
+def newer_client(config: Config, conn: Connection) -> NewerClient | None:
+    """The versions when ``pg_restore`` is of a newer major version than the server, else None.
+
+    A newer ``pg_restore`` restores into an older server, except that it starts with
+    session settings the older server does not have (``SET transaction_timeout = 0`` from
+    PostgreSQL 17 on), which the server refuses. :func:`restore` then sends the script
+    through ``psql`` without those settings. None also when a version cannot be read: the
+    restore then runs as before, and its error says what failed.
+    """
+    env = {**os.environ, **conn.env}
+    version = subprocess.run(
+        [_tool(config, "pg_restore"), "--version"],
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    client = _major(version.stdout) if version.returncode == 0 else None
+    if client is None:
+        return None
+    server = subprocess.run(
+        [
+            _tool(config, "psql"),
+            "--no-psqlrc",
+            "--no-align",
+            "--tuples-only",
+            "-c",
+            "SHOW server_version_num",
+            "-c",
+            "SELECT name FROM pg_settings",
+            f"--dbname={conn.url}",
+        ],
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    lines = [line.strip() for line in server.stdout.splitlines() if line.strip()]
+    if server.returncode != 0 or not lines or not lines[0].isdigit():
+        return None
+    major = int(lines[0]) // 10000
+    if client <= major:
+        return None
+    return NewerClient(client, major, frozenset(name.lower() for name in lines[1:]))
+
+
+def known_settings_only(
+    lines: Iterator[bytes], settings: frozenset[str], dropped: set[str]
+) -> Iterator[bytes]:
+    """The lines of a pg_restore script without the ``SET`` of a setting not in ``settings``.
+
+    The rows of a ``COPY ... FROM stdin`` block pass as they are, whatever they hold. Each
+    setting left out is added to ``dropped``.
+    """
+    copying = False
+    for line in lines:
+        if copying:
+            if line.rstrip(b"\r\n") == b"\\.":
+                copying = False
+        elif line.startswith(b"COPY ") and line.rstrip().endswith(b"FROM stdin;"):
+            copying = True
+        else:
+            found = _SET_LINE.match(line)
+            if found is not None and found.group(1).decode() not in settings:
+                dropped.add(found.group(1).decode())
+                continue
+        yield line
+
+
+def _restore_through_psql(
+    config: Config, conn: Connection, script: Sequence[str], newer: NewerClient
+) -> None:
+    """``pg_restore --file=-`` into ``psql``, without the settings the server does not have.
+
+    The script holds the restore's own BEGIN and COMMIT (``--single-transaction``), and
+    psql stops at the first error (``ON_ERROR_STOP``), so a restore that fails half way
+    still changes nothing.
+    """
+    psql = [
+        _tool(config, "psql"),
+        "--no-psqlrc",
+        "--quiet",
+        "--set=ON_ERROR_STOP=1",
+        f"--dbname={conn.url}",
+    ]
+    env = {**os.environ, **conn.env}
+    dropped: set[str] = set()
+    with tempfile.TemporaryFile() as restore_errors, tempfile.TemporaryFile() as psql_errors:
+        producer = subprocess.Popen(
+            list(script), stdout=subprocess.PIPE, stderr=restore_errors, env=env
+        )
+        consumer = subprocess.Popen(
+            psql,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.DEVNULL,
+            stderr=psql_errors,
+            env=env,
+        )
+        if producer.stdout is None or consumer.stdin is None:  # pragma: no cover
+            raise BackupError("pg_restore and psql could not be connected by a pipe.")
+        try:
+            for line in known_settings_only(iter(producer.stdout), newer.settings, dropped):
+                consumer.stdin.write(line)
+        except BrokenPipeError:
+            pass  # psql stopped at an error: its message says which
+        finally:
+            try:
+                consumer.stdin.close()
+            except BrokenPipeError:
+                pass
+            producer.stdout.close()
+        psql_status = consumer.wait()
+        restore_status = producer.wait()
+        psql_errors.seek(0)
+        restore_errors.seek(0)
+        failed = (
+            psql_errors.read().decode("utf-8", "replace").strip()
+            or restore_errors.read().decode("utf-8", "replace").strip()
+        )
+    if psql_status != 0 or restore_status != 0:
+        raise BackupError(
+            f"pg_restore failed: {failed or f'exit status {psql_status or restore_status}'} "
+            f"pg_restore {newer.client} is newer than the server ({newer.server}), and the "
+            "dump holds something the server cannot run. Restore with the client tools of "
+            f"the server's major version ({newer.server}): the backup image's "
+            "POSTGRES_VERSION, or KARNI_BACKUP_PG_BIN."
+        )
+    if dropped:
+        _say(
+            f"pg_restore {newer.client} is newer than the server ({newer.server}): left out "
+            f"the session settings the server does not have ({', '.join(sorted(dropped))})."
+        )
 
 
 def restore(
@@ -502,7 +826,11 @@ def restore(
     argv = [_tool(config, "pg_restore"), "--no-owner", "--no-privileges", "--single-transaction"]
     if clean:
         argv += ["--clean", "--if-exists"]
-    _postgres(config, conn, [*argv, f"--dbname={conn.url}", str(dump)], "pg_restore")
+    newer = newer_client(config, conn)
+    if newer is None:
+        _postgres(config, conn, [*argv, f"--dbname={conn.url}", str(dump)], "pg_restore")
+    else:
+        _restore_through_psql(config, conn, [*argv, "--file=-", str(dump)], newer)
     archive = backup / MEDIA_FILE
     if media_root is not None and archive.is_file():
         if clean and media_root.is_dir():
@@ -682,6 +1010,9 @@ def main(argv: Sequence[str] | None = None, environ: Mapping[str, str] | None = 
             if config.s3_bucket:
                 for name in s3_backups(config, s3_client(config)):
                     print(f"{name}  in s3://{config.s3_bucket}/{config.s3_prefix}")
+            if config.rsync_target:
+                for name in rsync_backups(config, _run):
+                    print(f"{name}  at {config.rsync_target}")
             return 0
         if args.command == "check":
             healthy, detail = health(config)

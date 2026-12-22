@@ -548,6 +548,22 @@ apply codemods and list the manual steps. This file is the human summary.
   --check` shows every file's state, `--force` replaces the change and keeps the
   server's copy. A header value with a `$` is `E512`. An existing `deploy/` folder gets
   this with `karni make deploy systemd-nginx --force`.
+- **New: `karni backup`, `karni restore --check`, and nightly backups without Docker
+  (experimental).** A server without Docker had no backups: the compose stack's backup
+  service was the only scheduler. `karni make deploy systemd-nginx` now writes a
+  `backup.timer` that runs the same backup every night (`manage.py karni_backup run`,
+  installed and enabled by `deploy.sh`, `--no-backups` leaves it out). A systemd timer,
+  not Celery beat: a one-process server runs no beat, and a timer still runs while the
+  site is down and catches up a night the server was off. `KARNI_BACKUP_RSYNC_TARGET`
+  copies each backup off the server with rsync, with the same retention, beside the
+  S3 bucket. `karni restore --check` restores the newest backup into a scratch
+  database and renders the pages the sitemap lists against it with the page test's
+  checks (`/readyz` without a public site), then drops it. A failure is `E525`.
+  `karni backup` and `karni restore` run `manage.py karni_backup`, and on the server
+  `deploy.sh --backup` and `--restore-check` do the same. A restore with a `pg_restore`
+  of a newer major version than the server (17 into 16) failed at its first line, `SET
+  transaction_timeout`: it now leaves out the session settings the server does not
+  have, and says which.
 
 ## 0.7.0 (2026-11-26)
 

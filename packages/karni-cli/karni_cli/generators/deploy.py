@@ -955,6 +955,7 @@ def _systemd_nginx(
     domain: str | None,
     www: bool | None,
     app: bool,
+    backups: bool,
     root: str | None,
     user: str | None,
     keep: int | None,
@@ -974,6 +975,7 @@ def _systemd_nginx(
         domain=base.domain,
         app=staff_app,
         www=default_www(base.domain) if www is None else www,
+        backups=backups,
         root=(root or "").rstrip("/") or (root or ""),
         user=user or systemd_nginx.DEFAULT_USER,
         keep=systemd_nginx.DEFAULT_KEEP if keep is None else keep,
@@ -1062,7 +1064,11 @@ def command(
     celery: bool = typer.Option(
         True, "--celery/--no-celery", help="Celery worker and beat services."
     ),
-    backups: bool = typer.Option(True, "--backups/--no-backups", help="The backup service."),
+    backups: bool = typer.Option(
+        True,
+        "--backups/--no-backups",
+        help="The backup service (systemd-nginx: a backup unit and its nightly timer).",
+    ),
     db: bool = typer.Option(
         True, "--db/--no-db", help="A PostgreSQL service (--no-db: a managed one)."
     ),
@@ -1154,7 +1160,6 @@ def command(
             for flag, given in (
                 ("--app-path", app_path != DEFAULT_APP_PATH),
                 ("--app-domain", app_domain is not None),
-                ("--no-backups", not backups),
                 ("--no-db", not db),
                 ("--no-redis", not redis),
             )
@@ -1171,6 +1176,7 @@ def command(
             domain=domain,
             www=www,
             app=app,
+            backups=backups,
             root=root,
             user=user,
             keep=keep,

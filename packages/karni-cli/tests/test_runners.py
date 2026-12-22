@@ -231,6 +231,17 @@ VENV_CASES: list[tuple[list[str], list[str]]] = [
         ["manage.py", "karni_publish_web", "--server", "nginx", "--root", "/srv/shop/shared/web"],
     ),
     (["publish", "caddy"], ["manage.py", "karni_publish_web", "--server", "caddy"]),
+    (["backup"], ["manage.py", "karni_backup", "run"]),
+    (["backup", "list"], ["manage.py", "karni_backup", "list"]),
+    (["restore", "--check"], ["manage.py", "karni_backup", "restore-check"]),
+    (
+        ["restore", "20261026T030000Z", "--check", "--keep"],
+        ["manage.py", "karni_backup", "restore-check", "20261026T030000Z", "--keep"],
+    ),
+    (
+        ["restore", "latest", "--clean"],
+        ["manage.py", "karni_backup", "restore", "latest", "--clean"],
+    ),
     (["createsuperuser"], ["manage.py", "createsuperuser"]),
     (
         ["createsuperuser", "--email", "a@example.com", "--noinput"],
