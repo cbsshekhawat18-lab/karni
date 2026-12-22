@@ -195,7 +195,7 @@ DESCRIPTIONS: Final[dict[str, str]] = {
     "KARNI_PHONE_TRUNK_PREFIX": 'The prefix a national number loses before the country code goes in front (`"0"`, `"1"` in North America, `"8"` in Russia, `""` where the number is dialled as written, as in Italy).',
     "KARNI_PHONE_NORMALIZER": "Dotted path of the function a `PhoneField`, its form field and its API field clean a number with: it takes the value as typed and returns E.164, or the value unchanged to reject it. `karni.fields.to_e164` holds Karni's rules for your own function.",
     "KARNI_THUMBNAILER": "Dotted path of the function `karni.storage.thumbnails` renders thumbnails with.",
-    "KARNI_VALIDATE": "Validate the merged settings at startup (`karni.conf.validation`). `False` skips it.",
+    "KARNI_VALIDATE": 'Validate the merged settings at startup (`karni.conf.validation`). `False` skips it. `"checks"` validates them in the system checks only (`manage.py check`, `migrate`, `runserver`, the deploy gate), so a web worker never loads Pydantic: about 7 MB less in each. See [memory per site](memory.md).',
     "KARNI_REQUEST_ID_TRUST_HEADER": "Accept a client's `X-Request-ID` as the request id with `DEBUG` off. Turn it on only when the proxy in front overwrites the header on every request. It is ignored when `NUM_PROXIES` is 0. See [capture](debugging/capture.md#request-ids).",
     "KARNI_REQUEST_ID_EMAILS": "Stamp `X-Karni-Request-ID` on every outgoing email (wraps `EmailMessage.send`) and trace the send in development.",
     "KARNI_DEBUG_CAPTURE": "With `DEBUG` on, record requests, failures and a trace under `.karni/` for `karni trace`, `karni replay` and `karni explain --failure`. `False` turns it off, and with `DEBUG` off it never runs. See [capture](debugging/capture.md).",

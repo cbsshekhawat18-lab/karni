@@ -21,10 +21,8 @@ from urllib.parse import urlsplit
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from karni.conf.base import INSECURE_SECRET_KEY
+from karni.conf.rates import THROTTLE_RATE_RE
 from karni.exceptions import KarniImproperlyConfigured
-
-THROTTLE_RATE_RE = re.compile(r"^\d+/(s|sec|second|m|min|minute|h|hour|d|day)$")
-"""Accepted DRF throttle-rate format, e.g. ``"100/min"`` or ``"5/second"``."""
 
 _REDIS_SCHEMES = frozenset({"redis", "rediss", "unix"})
 _VALID_STORAGES = frozenset({"local", "s3"})

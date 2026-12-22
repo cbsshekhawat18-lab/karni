@@ -608,7 +608,7 @@ has a limit in `.env.prod` (`KARNI_DJANGO_MEMORY` and the others).
 
 - **More requests:** raise `WEB_CONCURRENCY`, about two gunicorn workers per
   CPU core, and the memory limit with it. Each worker holds the application
-  once. If that is not enough, start a second `django` container
+  once ([memory per site](memory.md) has the measured numbers). If that is not enough, start a second `django` container
   (`prod up -d --scale django=2`) and Caddy sends requests to both.
 - **More background work:** raise `KARNI_WORKER_CONCURRENCY`, or run a second
   `worker` service on its own queue. Leave `beat` at one.
@@ -778,7 +778,8 @@ changed.
 ### A small server: one process
 
 A server with 1 GB of memory, shared with other sites, has no room for
-Redis and a Celery worker. One switch runs the project as one process:
+Redis and a Celery worker ([memory per site](memory.md) counts what fits).
+One switch runs the project as one process:
 
 ```sh
 KARNI_SINGLE_PROCESS=True    # in the server's .env

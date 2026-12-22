@@ -2412,9 +2412,12 @@ CODES: Final[tuple[ErrorCode, ...]] = (
         "E504",
         "Karni settings failed validation",
         "exception",
-        "karni.conf.validation.validate_settings (at startup)",
+        "karni.conf.validation.validate_settings (at startup, or as a system check with "
+        'KARNI_VALIDATE = "checks")',
         "Settings are validated once at boot so a bad value fails the deploy, not the "
-        "first request that reads it.",
+        'first request that reads it. With KARNI_VALIDATE = "checks" the system checks '
+        "validate them (manage.py check, migrate, runserver and the deploy gate) and each "
+        "process skips the step at startup.",
         "Fix every setting the message lists. KARNI_VALIDATE = False skips validation "
         "(not recommended).",
     ),

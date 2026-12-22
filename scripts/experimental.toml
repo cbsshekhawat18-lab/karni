@@ -348,6 +348,11 @@ marks = [
     "modules/karni-site/karni_site/preview.py",
 ]
 
+[[feature]]
+name = "Validating settings in the checks only"
+docs = ["docs/memory.md#validating-settings-in-the-checks-only-experimental"]
+marks = ["packages/karni/karni/checks.py::check_settings_validation"]
+
 [[allow]]
 path = "*"
 line = '''["']experimental["']'''
