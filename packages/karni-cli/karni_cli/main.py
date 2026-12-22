@@ -24,6 +24,7 @@ from karni_cli.commands.migrate import migrate
 from karni_cli.commands.modules import modules_app
 from karni_cli.commands.new import new
 from karni_cli.commands.plan import plan
+from karni_cli.commands.publish import publish
 from karni_cli.commands.queries import queries
 from karni_cli.commands.recipes import recipes_app
 from karni_cli.commands.remove import remove
@@ -128,6 +129,7 @@ app.command(context_settings=PASSTHROUGH)(beat)
 app.add_typer(schedule_app, name="schedule")
 app.command(context_settings=PASSTHROUGH)(seed)
 app.command(context_settings=PASSTHROUGH)(load)
+app.command(context_settings=PASSTHROUGH)(publish)
 app.command("sync-roles", context_settings=PASSTHROUGH)(sync_roles)
 app.command(context_settings=PASSTHROUGH)(createsuperuser)
 app.command(context_settings=PASSTHROUGH)(manage)

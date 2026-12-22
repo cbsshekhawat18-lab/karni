@@ -1979,6 +1979,16 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 
 **Fix.** Set SECRET_KEY in the production environment to a random value of at least 50 characters, for example the output of `python -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"`. Never commit it.
 
+<a id="e512"></a>
+
+#### E512: The security headers cannot be published for that web server
+
+*exception* · from `karni.deploy.web.nginx_headers; manage.py karni_publish_web --server`
+
+**Why Karni objects.** karni_publish_web writes the security headers Django sends as a snippet for the web server, so the files it serves itself get the same policy: Caddy's karni-headers.caddy or, with --server nginx, nginx's karni-headers.conf of add_header lines. nginx reads $name in any string as a variable and has no escape for it, so a header value with a $ cannot be written as an nginx line. --server takes caddy or nginx only.
+
+**Fix.** Take the $ out of the setting the message names (KARNI_CSP for the Content-Security-Policy), or write the snippet yourself with karni.deploy.web.security_headers(). Give --server caddy or --server nginx.
+
 <a id="w512"></a>
 
 #### W512: ALLOWED_HOSTS is empty or allows every host
@@ -6583,6 +6593,16 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 
 **Fix.** Pass one of the declared roles the error lists, or declare the role in KARNI_ROLES (config/settings.py) first.
 
+<a id="c900"></a>
+
+### C900: A server file was changed by hand, and the deploy would undo it
+
+*karni command* · from `deploy/deploy.sh (karni make deploy systemd-nginx): a deploy, --rollback and --check`
+
+**Why Karni objects.** deploy.sh keeps a copy of each systemd unit and nginx vhost it installs, in &lt;root>/shared/installed/. A file on the server that differs both from that copy and from what deploy/ writes now was changed on the server since, by hand (a www. redirect added to the vhost, a timeout raised in a unit). Writing over it would lose that change without a word, so the deploy stops before it changes anything and shows the change as a diff. Before the first copy exists, the running release's deploy/ files stand for what the last deploy installed.
+
+**Fix.** Put the change into the file in deploy/ (the + lines of the diff, with @DOMAIN@, @ROOT@ and the like in place of the server's values), commit it and deploy again. Or run `sudo deploy/deploy.sh --force`, which replaces the server's file and keeps its copy in &lt;root>/shared/installed/ as &lt;name>.by-hand.&lt;time>. `deploy/deploy.sh --check` lists every file's state and changes nothing.
+
 <a id="c860"></a>
 
 ### C860: Tool-specific agent files are deprecated
@@ -7035,7 +7055,7 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 
 *agent rule, must* · enforced by `review`
 
-**Rule.** Never write auth flows, user models, admin registration, serializers, routers, settings, Docker/Compose config, Celery config, HTML tables, forms, or detail views, nor a search over several models (declare `class Karni: search` on each model: `GET /api/search/` and <code>&lt;GlobalSearch&gt;</code> serve it). Karni provides all of these. Never write a table of per-user permissions either: access given to one user is a per-user grant (`features: user_grants`, `karni.accounts.grants`), which Granted() already reads. If you think you need one, you need an override on an existing Karni base instead. The tables, forms and detail views meant here are app screens. A public server-rendered site (K309) is the one place for hand-written HTML pages, and its forms still post to a BaseViewSet.
+**Rule.** Never write auth flows, user models, admin registration, serializers, routers, settings, Docker/Compose config, Celery config, HTML tables, forms, or detail views, nor a search over several models (declare `class Karni: search` on each model: `GET /api/search/` and <code>&lt;GlobalSearch&gt;</code> serve it). Karni provides all of these. Never write a table of per-user permissions either: access given to one user is a per-user grant (`features: user_grants`, `karni.accounts.grants`), which Granted() already reads. If you think you need one, you need an override on an existing Karni base instead. The tables, forms and detail views meant here are app screens. A public server-rendered site (K309) is the one place for hand-written HTML pages, and its forms still post to a BaseViewSet. The deploy is not written either: `karni make deploy compose` or `karni make deploy systemd-nginx` writes it into the project, and a change for the server goes into those files, never onto the server by hand (`deploy/deploy.sh --check` shows one, C900).
 
 **Why Karni objects.** Each of these ships in Karni with tested defaults and override points. A public site is the client's own markup, so it has its own rule.
 

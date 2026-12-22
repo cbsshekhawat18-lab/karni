@@ -197,6 +197,11 @@ VENV_CASES: list[tuple[list[str], list[str]]] = [
         ["load", "content/site.json", "--dry-run", "--prune"],
         ["manage.py", "karni_load", "content/site.json", "--dry-run", "--prune"],
     ),
+    (
+        ["publish", "nginx", "--root", "/srv/shop/shared/web"],
+        ["manage.py", "karni_publish_web", "--server", "nginx", "--root", "/srv/shop/shared/web"],
+    ),
+    (["publish", "caddy"], ["manage.py", "karni_publish_web", "--server", "caddy"]),
     (["createsuperuser"], ["manage.py", "createsuperuser"]),
     (
         ["createsuperuser", "--email", "a@example.com", "--noinput"],
@@ -507,3 +512,13 @@ def test_runners_outside_a_project_fail_cleanly(
 def test_the_cli_never_imports_django() -> None:
     code = "import sys, karni_cli.main; sys.exit('django' in sys.modules)"
     assert subprocess.run([sys.executable, "-c", code], check=False).returncode == 0
+
+
+def test_publish_refuses_an_unknown_web_server(
+    runner: CliRunner, project: Path, run: Recorder
+) -> None:
+    result = _invoke(runner, "publish", "apache")
+    assert result.exit_code != 0
+    assert isinstance(result.exception, CliError) and result.exception.code == "C106"
+    assert "caddy, nginx" in str(result.exception)
+    assert not run.calls

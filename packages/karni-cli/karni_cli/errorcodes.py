@@ -1661,6 +1661,24 @@ CODES: Final[tuple[CliCode, ...]] = (
         "Pass one of the declared roles the error lists, or declare the role in KARNI_ROLES "
         "(config/settings.py) first.",
     ),
+    # C900-C909 one server without Docker (karni make deploy systemd-nginx)
+    _c(
+        "C900",
+        "A server file was changed by hand, and the deploy would undo it",
+        "deploy/deploy.sh (karni make deploy systemd-nginx): a deploy, --rollback and --check",
+        "deploy.sh keeps a copy of each systemd unit and nginx vhost it installs, in "
+        "<root>/shared/installed/. A file on the server that differs both from that copy and "
+        "from what deploy/ writes now was changed on the server since, by hand (a www. "
+        "redirect added to the vhost, a timeout raised in a unit). Writing over it would lose "
+        "that change without a word, so the deploy stops before it changes anything and shows "
+        "the change as a diff. Before the first copy exists, the running release's deploy/ "
+        "files stand for what the last deploy installed.",
+        "Put the change into the file in deploy/ (the + lines of the diff, with @DOMAIN@, "
+        "@ROOT@ and the like in place of the server's values), commit it and deploy again. Or "
+        "run `sudo deploy/deploy.sh --force`, which replaces the server's file and keeps its "
+        "copy in <root>/shared/installed/ as <name>.by-hand.<time>. `deploy/deploy.sh --check` "
+        "lists every file's state and changes nothing.",
+    ),
     # C860-C869 agent files
     _c(
         "C860",

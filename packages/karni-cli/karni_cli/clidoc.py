@@ -42,6 +42,7 @@ SECTIONS: tuple[tuple[str, tuple[str, ...]], ...] = (
             "schedule",
             "seed",
             "load",
+            "publish",
             "sync-roles",
             "createsuperuser",
             "manage",

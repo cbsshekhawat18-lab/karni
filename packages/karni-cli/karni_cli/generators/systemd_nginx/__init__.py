@@ -13,18 +13,27 @@ It writes a ``deploy/`` folder:
   its own paths and never writes over the ``.env`` on the server.
 * ``web.service`` (gunicorn), and with Celery ``worker.service`` and ``beat.service``:
   systemd units, installed as ``<app>-web.service`` and so on.
-* ``nginx.conf``: the vhost, TLS for the domain, ``/static/`` and ``/media/`` from
-  disk, everything else proxied to gunicorn's socket. A project with games
-  (``game/<slug>/``) gets ``/play/<slug>/`` from disk too: each release builds the
-  games (npm, unless a game's ``dist/`` came with the source) and publishes the
-  builds into ``<root>/shared/web/play/`` with ``manage.py karni_publish_web
-  --front``, and a game-first project's ``/`` goes to its game.
+* ``nginx.conf``: the vhost, TLS for the domain (and ``www.<domain>`` sent there),
+  ``/static/`` and ``/media/`` from disk, everything else proxied to gunicorn's
+  socket. Each release publishes into ``<root>/shared/web/`` with ``manage.py
+  karni_publish_web --server nginx`` (``karni publish nginx``): the security headers
+  Django sends, as ``karni-headers.conf``, which each location that serves files
+  includes, the built staff app (``frontend/``, at ``/app/``) and the games' builds. A
+  project with games (``game/<slug>/``) gets ``/play/<slug>/``: each release builds
+  the games and the staff app (npm, unless a ``dist/`` came with the source), and a
+  game-first project's ``/`` goes to its game.
 * ``env.example``: every production value for this server. The first run copies it
   to ``<root>/shared/.env`` and stops, so the values are filled in on the server.
 * ``README.md``: preparing the server, the first deploy, updates, rollback, logs.
 
 The units and the vhost hold ``@APP@``, ``@ROOT@`` and the like, which ``deploy.sh``
 fills in from the values at its top, so those values live in one place.
+
+``deploy.sh`` keeps a copy of each file it installs (``<root>/shared/installed/``). A
+file changed on the server by hand since (a ``www.`` redirect added in the vhost, say)
+stops the deploy with the diff (``C900``), instead of being written over: the change
+goes into ``deploy/`` or ``deploy.sh --force`` replaces it, keeping the server's copy.
+``deploy.sh --check`` reports the same without changing anything.
 
 Override / escape hatch: every file is the project's to edit, ``--force`` writes them
 again, and each value at the top of ``deploy.sh`` can be given for one run as
@@ -76,6 +85,14 @@ class Options:
     games: tuple[str, ...] = ()
     #: The game ``/`` goes to: a game-first project's one game.
     front_door: str | None = None
+    #: The staff app (``frontend/``), built for ``/app/`` and served there.
+    app: bool = False
+    #: ``www.<domain>`` answers too, with a redirect to the domain.
+    www: bool = False
+
+    @property
+    def www_name(self) -> str:
+        return f"www.{self.domain}" if self.www else ""
 
     @property
     def app_root(self) -> str:
@@ -144,19 +161,6 @@ build_games() {
   done
 }
 
-# publish_games <release dir>: the release's game builds into $ROOT/shared/web/play/<slug>/,
-# where nginx serves /play/<slug>/. A build's earlier files stay a week, for open pages.
-publish_games() {
-  local dir slug
-  for dir in "$1"/game/*/; do
-    [ -f "${dir}dist/index.html" ] || continue
-    slug="$(basename "$dir")"
-    manage "$1" karni_publish_web --root "$ROOT/shared/web" --caddyfile "" --app "" \\
-      --front "play/$slug=game/$slug/dist" >/dev/null
-    echo "   game $slug: published to $ROOT/shared/web/play/$slug/"
-  done
-}
-
 """
 
 _GAME_LOCATIONS = """\
@@ -166,9 +170,69 @@ _GAME_LOCATIONS = """\
     # game's source. A build's assets carry their content's hash in their names.
     location /play/ {{
         alias @ROOT@/shared/web/play/;
+        include @ROOT@/shared/web/karni-headers.conf;
         add_header Cache-Control $@APP_ID@_play_cache;
-        add_header X-Content-Type-Options "nosniff" always;
     }}
+"""
+
+_APP_FUNCTIONS = """\
+# build_app <release dir>: npm builds the staff app (frontend/) for /app/, unless its dist/
+# came with the source. It needs Node.js 20.19 or later and npm on this server.
+build_app() {
+  local dir="$1/frontend/"
+  [ -f "${dir}package.json" ] || return 0
+  if [ -f "${dir}dist/index.html" ]; then
+    echo "   staff app: its dist/ came with the source"
+    return 0
+  fi
+  need npm "the staff app (frontend/) is built with npm: install Node.js 20.19 or later, or run npm run build -- --base=/app/ in frontend/ before deploy.sh copies the project."
+  if grep -q '"node_modules/@karni/ui"' "${dir}package-lock.json" 2>/dev/null; then
+    (cd "$dir" && npm ci --no-audit --no-fund)
+  else
+    (cd "$dir" && npm install --no-audit --no-fund)
+  fi
+  (cd "$dir" && npm run build -- --base=/app/)
+  echo "   staff app: built for /app/"
+}
+
+"""
+
+_APP_LOCATIONS = """\
+
+    # The staff app (frontend/), built for /app/. Every release publishes its build to
+    # @ROOT@/shared/web/app/. A route of the app (a reload, a link) answers with its
+    # index.html, which is never cached. Its assets carry their content's hash: a year.
+    location = /app {
+        return 301 /app/;
+    }
+    location /app/ {
+        alias @ROOT@/shared/web/app/;
+        try_files $uri $uri/ /app/index.html;
+        include @ROOT@/shared/web/karni-headers.conf;
+        add_header Cache-Control "no-cache" always;
+    }
+    location /app/assets/ {
+        alias @ROOT@/shared/web/app/assets/;
+        include @ROOT@/shared/web/karni-headers.conf;
+        add_header Cache-Control "public, max-age=31536000, immutable" always;
+        access_log off;
+    }
+"""
+
+_WWW_SERVER = """\
+
+# www.@DOMAIN@ goes to the domain itself, one address for every page. The certificate
+# names both (certbot certonly --nginx -d @DOMAIN@ -d @WWW@).
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    server_name @WWW@;
+
+    ssl_certificate     @CERT@;
+    ssl_certificate_key @CERT_KEY@;
+
+    return 301 https://@DOMAIN@$request_uri;
+}
 """
 
 _GAME_MAP = """\
@@ -179,6 +243,51 @@ map $uri $@APP_ID@_play_cache {
     default "no-cache";
 }
 """
+
+
+def _publish_web(options: Options) -> str:
+    """deploy.sh's ``publish_web``: the headers snippet, the staff app and the games' builds."""
+    builds = []
+    if options.app:
+        builds.append("the staff app")
+    if options.games:
+        builds.append("the games")
+    lines = [
+        "# publish_web <release dir>: what nginx serves from $ROOT/shared/web/, from that release:",
+        "# karni-headers.conf, the security headers Django sends, from the release's settings"
+        + (f", and {' and '.join(builds)}'s build" if builds else "")
+        + ".",
+        "# manage.py karni_publish_web --server nginx (karni publish nginx) writes them. An",
+        "# earlier build's files stay a week, for pages still open.",
+        "publish_web() {",
+    ]
+    if options.games:
+        lines += ['  local dir="$1" game slug']
+    else:
+        lines += ['  local dir="$1"']
+    lines += ['  local args=(--server nginx --root "$ROOT/shared/web" --app "")']
+    if options.app:
+        lines += [
+            '  if [ -f "$dir/frontend/dist/index.html" ]; then',
+            '    args=(--server nginx --root "$ROOT/shared/web" --app frontend/dist)',
+            "  fi",
+        ]
+    if options.games:
+        lines += [
+            '  for game in "$dir"/game/*/; do',
+            '    [ -f "${game}dist/index.html" ] || continue',
+            '    slug="$(basename "$game")"',
+            '    args+=(--front "play/$slug=game/$slug/dist")',
+            "  done",
+        ]
+    lines += [
+        '  manage "$dir" karni_publish_web "${args[@]}" >/dev/null || return 1',
+        '  echo "   published to $ROOT/shared/web/"',
+        "}",
+        "",
+        "",
+    ]
+    return "\n".join(lines)
 
 
 def _fill(name: str, options: Options) -> str:
@@ -218,9 +327,17 @@ def _fill(name: str, options: Options) -> str:
             if options.site
             else ""
         ),
-        "games_step": ('  build_games "$rel"\n  publish_games "$rel"\n' if options.games else ""),
-        "games_rollback": ('  publish_games "$ROOT/releases/$target"\n' if options.games else ""),
-        "games_functions": _GAME_FUNCTIONS if options.games else "",
+        "games_step": (
+            ('  build_games "$rel"\n' if options.games else "")
+            + ('  build_app "$rel"\n' if options.app else "")
+        ),
+        "games_functions": (_GAME_FUNCTIONS if options.games else "")
+        + (_APP_FUNCTIONS if options.app else ""),
+        "app_locations": _APP_LOCATIONS if options.app else "",
+        "publish_web": _publish_web(options),
+        "www_name": " @WWW@" if options.www else "",
+        "www_server": _WWW_SERVER if options.www else "",
+        "www": options.www_name,
         "games_map": _GAME_MAP if options.games else "",
         "games_locations": (
             _GAME_LOCATIONS.format(games=", ".join(options.games)) if options.games else ""
@@ -231,16 +348,21 @@ def _fill(name: str, options: Options) -> str:
             if options.front_door is not None and options.front_door in options.games
             else ""
         ),
-        "web_dir": ' "$ROOT/shared/web"' if options.games else "",
     }
     for key, value in values.items():
         text = text.replace("{{" + key + "}}", value)
     return text
 
 
-def env_example(options: Options, email: list[str], static: list[str] | None = None) -> str:
+def env_example(
+    options: Options,
+    email: list[str],
+    static: list[str] | None = None,
+    app: list[str] | None = None,
+) -> str:
     """The text of ``deploy/env.example``. ``email`` holds the sections shared with compose:
-    the email, and the public site's for a project with karni-site."""
+    the email, and the public site's for a project with karni-site. ``app`` holds the staff
+    app's address."""
     root = options.app_root
     static = static or []
     out = [
@@ -262,6 +384,7 @@ def env_example(options: Options, email: list[str], static: list[str] | None = N
         "#   python3 -c \"import secrets; print('staff-' + secrets.token_hex(4) + '/')\"",
         "KARNI_ADMIN_PATH=",
         f"KARNI_AUTH_MODE={options.auth_mode}",
+        *(app or []),
         "# The proxies in front of Django, for the client's address in rate limits: nginx.",
         "# Behind a CDN or a load balancer as well, 2.",
         "KARNI_NUM_PROXIES=1",
@@ -339,9 +462,31 @@ def _games_readme(options: Options) -> list[str]:
     ]
 
 
+def _app_readme(options: Options) -> list[str]:
+    if not options.app:
+        return []
+    return [
+        "## The staff app",
+        "",
+        "Each release builds the staff app (`frontend/`) for `/app/` with npm (`npm ci`,",
+        "then `npm run build -- --base=/app/`) and publishes the build to",
+        f"`{options.app_root}/shared/web/app/`, which nginx serves at `/app/`. So the server",
+        "needs Node.js 20.19 or later and npm. On a small server, build it where you deploy",
+        "from instead (`npm run build -- --base=/app/` in `frontend/`): a `frontend/dist/`",
+        "that comes with the project is not built again.",
+        "",
+    ]
+
+
 def readme(options: Options) -> str:
     """The text of ``deploy/README.md``."""
     slug, root, domain = options.slug, options.app_root, options.domain
+    names = f"-d {domain} -d {options.www_name}" if options.www else f"-d {domain}"
+    vhost = (
+        f"The vhost, as `/etc/nginx/sites-available/{slug}.conf`"
+        + (f", with `{options.www_name}` sent to `{domain}`" if options.www else "")
+        + "."
+    )
     units = ", ".join(f"`{slug}-{unit}`" for unit in options.units)
     redis = "" if options.single_process else " redis-server"
     packages = f"python3 python3-venv nginx postgresql{redis} curl certbot python3-certbot-nginx"
@@ -370,7 +515,7 @@ def readme(options: Options) -> str:
             "|---|---|",
             "| `deploy.sh` | The deploy, run on the server: a new release, its checks and migrations, the switch, the units, nginx. `--rollback` and `--list` too. |",
             *unit_rows,
-            f"| `nginx.conf` | The vhost, as `/etc/nginx/sites-available/{slug}.conf`. |",
+            f"| `nginx.conf` | {vhost} |",
             f"| `env.example` | Every production value. The first deploy copies it to `{root}/shared/.env`. |",
             "",
             "The units and the vhost hold `@APP@`, `@ROOT@` and the like. `deploy.sh` fills",
@@ -381,8 +526,10 @@ def readme(options: Options) -> str:
             "## What deploy.sh touches",
             "",
             f"- `{root}/`: `releases/<id>/` (one folder per deploy), `current` (a link to the",
-            "  running release), `shared/.env`, `shared/media/` (uploads) and `shared/static/`",
-            "  (collectstatic).",
+            "  running release), `shared/.env`, `shared/media/` (uploads), `shared/static/`",
+            "  (collectstatic), `shared/web/` (the security headers for nginx and the built",
+            "  front ends, from `manage.py karni_publish_web --server nginx`) and",
+            "  `shared/installed/` (a copy of each unit and vhost it installed).",
             f"- `/etc/systemd/system/{slug}-*.service`.",
             f"- `/etc/nginx/sites-available/{slug}.conf` and its link in `sites-enabled/`.",
             "",
@@ -391,13 +538,27 @@ def readme(options: Options) -> str:
             "previous vhost back, or removes its link when there was none, and stops without",
             "reloading nginx. It writes `shared/.env` once and never writes over it.",
             "",
+            "## Changes made on the server",
+            "",
+            "A unit or the vhost changed on the server by hand (a redirect added to the",
+            "vhost, say) is not written over: the next deploy stops before it changes",
+            "anything, shows the change as a diff and names `C900`. Put the change into the",
+            "file in `deploy/` (the values deploy.sh fills in are `@DOMAIN@`, `@ROOT@` and the",
+            "like), commit it, and deploy again. `--force` replaces the server's file instead,",
+            "and keeps its copy in `shared/installed/`.",
+            "",
+            "```sh",
+            "deploy/deploy.sh --check                  # compare the server's files with deploy/",
+            "sudo deploy/deploy.sh --force             # deploy over a change made by hand",
+            "```",
+            "",
             "## Prepare the server, once",
             "",
             "```sh",
             f"sudo apt install {packages}",
             f"sudo -u postgres createuser --pwprompt {slug}     # the password goes in DATABASE_URL",
             f"sudo -u postgres createdb --owner {slug} {slug}",
-            f"sudo certbot certonly --nginx -d {domain}        # or set CERT and CERT_KEY in deploy.sh",
+            f"sudo certbot certonly --nginx {names}   # or set CERT and CERT_KEY in deploy.sh",
             "```",
             "",
             f"The units run as `{options.user}`. With `www-data`, the user nginx runs as on",
@@ -414,6 +575,7 @@ def readme(options: Options) -> str:
             "sudo deploy/deploy.sh                     # the release, the units, nginx",
             "```",
             "",
+            *_app_readme(options),
             *_games_readme(options),
             "## Updates",
             "",
@@ -448,23 +610,33 @@ def readme(options: Options) -> str:
     )
 
 
-def files(options: Options, email: list[str], static: list[str] | None = None) -> dict[str, str]:
+def files(
+    options: Options,
+    email: list[str],
+    static: list[str] | None = None,
+    app: list[str] | None = None,
+) -> dict[str, str]:
     """Every file of ``deploy/`` by its path in the project."""
     found = {
         SCRIPT: _fill("deploy.sh", options),
         **{f"{FOLDER}/{unit}.service": _fill(f"{unit}.service", options) for unit in options.units},
         f"{FOLDER}/nginx.conf": _fill("nginx.conf", options),
-        f"{FOLDER}/env.example": env_example(options, email, static),
+        f"{FOLDER}/env.example": env_example(options, email, static, app),
         f"{FOLDER}/README.md": readme(options),
     }
     return found
 
 
 def plan(
-    ws: Workspace, options: Options, email: list[str], static: list[str] | None = None
+    ws: Workspace,
+    options: Options,
+    email: list[str],
+    static: list[str] | None = None,
+    app: list[str] | None = None,
 ) -> None:
-    """Plan the ``deploy/`` folder into ``ws``. ``email`` and ``static`` are shared sections."""
-    for path, text in files(validate(options), email, static).items():
+    """Plan the ``deploy/`` folder into ``ws``. ``email``, ``static`` and ``app`` are sections
+    of the environment file shared with compose."""
+    for path, text in files(validate(options), email, static, app).items():
         ws.create(path, text)
 
 

@@ -794,6 +794,31 @@ karni load [OPTIONS] [ARGS...]
 | `--docker/--no-docker` |  |  |
 | `--service` TEXT | `django` | Env: `KARNI_COMPOSE_SERVICE`. |
 
+#### `karni publish`
+
+Publish the web server's files: `manage.py karni_publish_web --server SERVER`.
+
+It writes, into --root, the security headers Django sends as a snippet for the web server, computed from this project's settings, and copies the built staff app (frontend/dist) and any other built front end (--front). So the files the web server serves itself get the same policy as a Django page.
+
+`caddy` writes karni-headers.caddy and copies the Caddyfile: the compose stack's release step runs it. `nginx` writes karni-headers.conf, add_header lines the vhost of `karni make deploy systemd-nginx` includes in each location it serves from disk: deploy/deploy.sh runs it for each release.
+
+Example:
+
+```sh
+karni publish nginx --root /srv/shop/shared/web
+```
+
+```
+karni publish [OPTIONS] SERVER [ARGS...]
+```
+
+| Argument / option | Default | Description |
+| --- | --- | --- |
+| `SERVER` (required) |  | The web server: caddy or nginx. |
+| `ARGS...` |  | Passed to manage.py karni_publish_web: --root DIR, --app DIR ("" for none), --caddyfile FILE, --front PATH=DIR, --keep-days N. |
+| `--docker/--no-docker` |  |  |
+| `--service` TEXT | `django` | Env: `KARNI_COMPOSE_SERVICE`. |
+
 #### `karni sync-roles`
 
 Create or update the roles KARNI_ROLES declares.
@@ -1341,7 +1366,7 @@ Write the production setup: the Docker Compose stack, or one server with systemd
 
 `compose` writes docker-compose.prod.yml, the Caddyfile and .env.prod.example, and one command starts it on a server: `docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build`.
 
-`systemd-nginx` writes deploy/: a deploy script (releases, migrations, a health check, `nginx -t` before every reload, --rollback), the systemd units, the nginx vhost and the server's .env example. On the server: `sudo deploy/deploy.sh`.
+`systemd-nginx` writes deploy/: a deploy script (releases, migrations, a health check, `nginx -t` before every reload, --rollback, --check for changes made on the server by hand), the systemd units, the nginx vhost (with the security headers `karni publish nginx` writes, and the staff app at /app/) and the server's .env example. On the server: `sudo deploy/deploy.sh`.
 
 Every file is the project's to edit. docs/deploy.md is the walk-through.
 
@@ -1355,7 +1380,8 @@ karni make deploy [OPTIONS] TARGET
 | `--domain` TEXT |  | The site's host for .env.prod.example (default: DOMAIN in .env.example). |
 | `--app-path` TEXT | `/app/` | Path the staff app (frontend/) is served under, e.g. /app/ or /, on the site's host. |
 | `--app-domain` TEXT |  | Serve the staff app on its own host instead, e.g. app.example.com. |
-| `--app/--no-app` | on | Serve the staff app at all. |
+| `--app/--no-app` | on | Serve the staff app at all (systemd-nginx: at /app/, when frontend/ exists). |
+| `--www/--no-www` |  | systemd-nginx: www.&lt;domain&gt; answers too, sent to the domain (default: for a domain of two labels, such as example.org). |
 | `--celery/--no-celery` | on | Celery worker and beat services. |
 | `--backups/--no-backups` | on | The backup service. |
 | `--db/--no-db` | on | A PostgreSQL service (--no-db: a managed one). |
@@ -2832,6 +2858,7 @@ Every code Karni, its modules, the CLI, the agent rules and the ESLint plugin ca
 | [`W510`](errors.md#w510) | warning | DEBUG is on in a deployment |
 | [`E511`](errors.md#e511) | exception | A front end cannot be published at that path |
 | [`W511`](errors.md#w511) | warning | SECRET_KEY is weak or a development key |
+| [`E512`](errors.md#e512) | exception | The security headers cannot be published for that web server |
 | [`W512`](errors.md#w512) | warning | ALLOWED_HOSTS is empty or allows every host |
 | [`W513`](errors.md#w513) | warning | CSRF_TRUSTED_ORIGINS is missing, a wildcard or plain http |
 | [`W514`](errors.md#w514) | warning | HSTS is off |
@@ -3299,6 +3326,7 @@ Every code Karni, its modules, the CLI, the agent rules and the ESLint plugin ca
 | [`C841`](errors.md#c841) | cli | A feature's extra is in pyproject.toml but not installed |
 | [`C840`](errors.md#c840) | cli | karni add was given a name that is not a module |
 | [`C830`](errors.md#c830) | cli | karni make test --role names a role the project does not declare |
+| [`C900`](errors.md#c900) | cli | A server file was changed by hand, and the deploy would undo it |
 | [`C860`](errors.md#c860) | cli | Tool-specific agent files are deprecated |
 
 ### Agent rules (`K`)

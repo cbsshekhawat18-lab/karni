@@ -21,9 +21,16 @@ rollback changes the Caddyfile, the staff app and the headers together:
   a game the project serves at ``/play/sky-dash/``), copied the same way. Only the
   build is published, never the folder around it.
 
+On a server with nginx instead of Caddy (``--server nginx``, the systemd-nginx
+deploy), the same call writes ``<root>/karni-headers.conf``: the same headers,
+from the same :func:`security_headers`, as nginx ``add_header`` lines that the
+vhost includes in each location nginx serves from disk. There is no Caddyfile
+then, and the staff app and the other front ends are copied the same way.
+
 Override / escape hatch: every path is an argument (and a command option),
-and :func:`caddy_headers` is a plain function a project may call to write its
-own snippet. A project without a staff app or a Caddyfile skips that part.
+and :func:`caddy_headers` and :func:`nginx_headers` are plain functions a
+project may call to write its own snippet. A project without a staff app or a
+Caddyfile skips that part.
 """
 
 from __future__ import annotations
@@ -40,20 +47,27 @@ from karni.exceptions import KarniValueError
 
 __all__ = [
     "HEADERS_FILE",
+    "NGINX_HEADERS_FILE",
+    "SERVERS",
     "Published",
     "caddy_headers",
     "front_path",
+    "nginx_headers",
     "publish",
     "security_headers",
 ]
 
 HEADERS_FILE = "karni-headers.caddy"
+#: The nginx snippet: ``add_header`` lines the vhost includes (``--server nginx``).
+NGINX_HEADERS_FILE = "karni-headers.conf"
+#: The web servers ``publish`` writes for.
+SERVERS = ("caddy", "nginx")
 APP_DIR = "app"
 SEEN_FILE = ".karni-app-files.json"
 SNIPPET = "karni_headers"
 _FRONT_PATH = re.compile(r"^[A-Za-z0-9_-]+(/[A-Za-z0-9_-]+)*$")
 #: Paths of the web root a front end may not take: the staff app's and the published files'.
-_TAKEN = frozenset({APP_DIR, "Caddyfile", HEADERS_FILE})
+_TAKEN = frozenset({APP_DIR, "Caddyfile", HEADERS_FILE, NGINX_HEADERS_FILE})
 
 
 def security_headers() -> dict[str, str]:
@@ -117,6 +131,40 @@ def caddy_headers(headers: dict[str, str]) -> str:
     return "\n".join(lines) + "\n"
 
 
+def _nginx_quoted(name: str, value: str) -> str:
+    if "$" in value:
+        # nginx reads $name in any string as a variable, and has no escape for it.
+        raise KarniValueError(
+            f"The {name} header holds a $ ({value!r}), which nginx reads as a variable. "
+            "Take the $ out of the setting that makes the header (KARNI_CSP for the "
+            "Content-Security-Policy), or write the snippet yourself.",
+            code="E512",
+        )
+    return _quoted(value)
+
+
+def nginx_headers(headers: dict[str, str]) -> str:
+    """Experimental. An nginx snippet of ``add_header`` lines that set ``headers`` on a response.
+
+    nginx drops a server's ``add_header`` lines in a location that has its own, so
+    the vhost includes this file in each location that serves files from disk.
+
+    :raises KarniValueError: ``E512`` for a value with a ``$``, which nginx would read
+        as a variable.
+    """
+    lines = [
+        "# Written by `manage.py karni_publish_web --server nginx` from this project's",
+        "# settings: the security headers Django sends, for the files nginx serves itself.",
+        "# The vhost includes it in each such location. It is rewritten on every release,",
+        "# so change the settings (KARNI_CSP, ...), not this file.",
+        *(
+            f"add_header {name} {_nginx_quoted(name, value)} always;"
+            for name, value in headers.items()
+        ),
+    ]
+    return "\n".join(lines) + "\n"
+
+
 @dataclass
 class Published:
     """What :func:`publish` wrote, and what it skipped (for the command's output)."""
@@ -153,6 +201,13 @@ def _copy_app(source: Path, target: Path, keep_days: float, now: float) -> int:
     return len(files)
 
 
+def _write(path: Path, text: str) -> None:
+    """``text`` into ``path`` in one step: the web server never reads half a snippet."""
+    staged = path.with_name(f".{path.name}.new")
+    staged.write_text(text)
+    staged.replace(path)
+
+
 def front_path(path: str) -> str:
     """``path`` as a folder of the web root (``"/play/sky-dash/"`` is ``"play/sky-dash"``).
 
@@ -179,23 +234,36 @@ def publish(
     keep_days: float = 7.0,
     now: float | None = None,
     fronts: Sequence[tuple[str, Path]] = (),
+    server: str = "caddy",
 ) -> Published:
     """Write the Caddyfile, the headers snippet, the staff app and ``fronts`` under ``root``.
 
     ``fronts`` are ``(path, build)`` pairs: the build folder of another front
-    end, published at ``root/<path>/`` (:func:`front_path`).
+    end, published at ``root/<path>/`` (:func:`front_path`). ``server="nginx"``
+    writes the nginx snippet (:func:`nginx_headers`) instead of the Caddy one,
+    and no Caddyfile.
     """
+    if server not in SERVERS:
+        raise KarniValueError(
+            f"{server!r} is not a web server Karni publishes for: {', '.join(SERVERS)}.",
+            code="E512",
+        )
     targets = [(front_path(path), build) for path, build in fronts]
     result = Published()
     moment = time.time() if now is None else now
     root.mkdir(parents=True, exist_ok=True)
-    snippet = root / HEADERS_FILE
-    snippet.write_text(caddy_headers(security_headers() if headers is None else headers))
+    values = security_headers() if headers is None else headers
+    if server == "nginx":
+        snippet = root / NGINX_HEADERS_FILE
+        _write(snippet, nginx_headers(values))
+    else:
+        snippet = root / HEADERS_FILE
+        _write(snippet, caddy_headers(values))
     result.written.append(str(snippet))
-    if caddyfile is not None and caddyfile.is_file():
+    if server == "caddy" and caddyfile is not None and caddyfile.is_file():
         shutil.copyfile(caddyfile, root / "Caddyfile")
         result.written.append(str(root / "Caddyfile"))
-    else:
+    elif server == "caddy":
         result.skipped.append(f"no Caddyfile at {caddyfile}")
     if app is not None and (app / "index.html").is_file():
         count = _copy_app(app, root / APP_DIR, keep_days, moment)

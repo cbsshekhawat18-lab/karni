@@ -235,6 +235,14 @@ marks = [
 ]
 
 [[feature]]
+name = "The security headers and the staff app on nginx"
+docs = [
+    "docs/deploy.md#the-security-headers-and-the-staff-app-experimental",
+    "docs/deploy.md#changes-made-on-the-server-experimental",
+]
+marks = ["packages/karni/karni/deploy/web.py::nginx_headers"]
+
+[[feature]]
 name = "karni-ai for jobs other than extraction"
 docs = [
     "docs/ai-extraction.md#jobs-other-than-extraction",

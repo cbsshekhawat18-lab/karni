@@ -2414,6 +2414,20 @@ CODES: Final[tuple[ErrorCode, ...]] = (
         "Give --front play/<slug>=game/<slug>/dist, as the release step does for each game. The "
         "message names the paths that are taken.",
     ),
+    _e(
+        "E512",
+        "The security headers cannot be published for that web server",
+        "exception",
+        "karni.deploy.web.nginx_headers; manage.py karni_publish_web --server",
+        "karni_publish_web writes the security headers Django sends as a snippet for the web "
+        "server, so the files it serves itself get the same policy: Caddy's karni-headers.caddy "
+        "or, with --server nginx, nginx's karni-headers.conf of add_header lines. nginx reads "
+        "$name in any string as a variable and has no escape for it, so a header value with a $ "
+        "cannot be written as an nginx line. --server takes caddy or nginx only.",
+        "Take the $ out of the setting the message names (KARNI_CSP for the "
+        "Content-Security-Policy), or write the snippet yourself with "
+        "karni.deploy.web.security_headers(). Give --server caddy or --server nginx.",
+    ),
     # W51x and W520 deploy checks (manage.py check --deploy, karni check --deploy)
     _e(
         "E508",

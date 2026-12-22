@@ -283,6 +283,7 @@ if [ "$1" = "-m" ] && [ "$2" = "venv" ]; then mkdir -p "$3/bin"; cp "$0" "$3/bin
 if [ "$1" = "-m" ] && [ "$2" = "pip" ]; then echo "pip $*" >> "$FAKE_LOG"; exit 0; fi
 if [ "$1" = "manage.py" ]; then
   echo "manage $2 in $(basename "$(pwd)")" >> "$FAKE_LOG"
+  [ "$2" = karni_publish_web ] && echo "publish $*" >> "$FAKE_LOG"
   [ "$2" = "${FAKE_MANAGE_FAIL:-}" ] && exit 1
   exit 0
 fi
@@ -361,7 +362,11 @@ def test_a_deploy_installs_the_release_the_units_and_the_vhost(server: Server) -
         f"manage migrate in {release}",
         f"manage collectstatic in {release}",
         f"manage karni_site_seed in {release}",
+        f"manage karni_publish_web in {release}",
     ]
+    published = [call for call in calls if call.startswith("publish ")]
+    expected = f"publish manage.py karni_publish_web --server nginx --root {server.root}/shared/web"
+    assert published == [f"{expected} --app "], "nginx's headers, and no staff app to publish"
     assert "systemctl daemon-reload" in calls
     assert "systemctl restart clinic_hours-web.service" in calls
     assert any("--unix-socket /run/clinic_hours/gunicorn.sock" in call for call in calls)
@@ -402,7 +407,10 @@ def test_rollback_switches_back_and_runs_no_migration(server: Server) -> None:
     assert back.returncode == 0, back.stderr
     assert server.current() == older
     managed = [call for call in server.calls() if call.startswith("manage ")]
-    assert managed == [f"manage collectstatic in {older}"]
+    assert managed == [
+        f"manage collectstatic in {older}",
+        f"manage karni_publish_web in {older}",
+    ], "no migration, and the release's own headers for nginx"
     assert "systemctl restart clinic_hours-web.service" in server.calls()
     listed = server.run("--list").stdout
     assert f"* {older} (current)" in listed
@@ -533,9 +541,10 @@ def test_a_project_with_a_game_serves_its_build_at_play(project: Path) -> None:
     assert "    location = / {\n        return 302 /play/sky-dash/;\n    }\n" in vhost
     assert vhost.count("{") == vhost.count("}")
     script = (folder / "deploy.sh").read_text()
-    assert "build_games() {" in script and "publish_games() {" in script
-    assert '  build_games "$rel"\n  publish_games "$rel"\n  touch "$rel/.built"' in script
-    assert '  publish_games "$ROOT/releases/$target"\n  activate "$target"' in script
+    assert "build_games() {" in script and "publish_web() {" in script
+    assert '  build_games "$rel"\n  publish_web "$rel"\n  touch "$rel/.built"' in script
+    assert 'if ! publish_web "$ROOT/releases/$target"; then' in script
+    assert 'args+=(--front "play/$slug=game/$slug/dist")' in script
     for path in folder.iterdir():
         assert "{{" not in path.read_text(), f"{path.name} keeps a generator token"
     assert "## The games" in (folder / "README.md").read_text()
@@ -635,3 +644,203 @@ def test_shellcheck_passes_with_a_game(project: Path) -> None:
         check=False,
     )
     assert result.returncode == 0, result.stdout
+
+
+# the security headers, www. and the staff app (karni publish nginx)
+
+GOLDEN = Path(__file__).parent / "fixtures" / "deploy"
+
+
+def _golden(name: str, text: str) -> None:
+    """``text`` equals the golden file ``name``; KARNI_UPDATE_GOLDEN=1 writes it instead."""
+    path = GOLDEN / name
+    if os.environ.get("KARNI_UPDATE_GOLDEN") == "1":
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+    assert text == path.read_text(), f"{name} differs from its golden file"
+
+
+def _with_a_staff_app(project: Path) -> None:
+    (project / "frontend").mkdir()
+    (project / "frontend" / "package.json").write_text('{"name": "staff", "private": true}\n')
+
+
+def test_files_nginx_serves_get_the_headers_django_sends(project: Path) -> None:
+    assert make("--domain", "clinic.example.com").exit_code == 0
+    vhost = (project / "deploy" / "nginx.conf").read_text()
+    include = "include @ROOT@/shared/web/karni-headers.conf;"
+    static = vhost.split("location /static/ {", 1)[1].split("}", 1)[0]
+    assert include in static
+    assert "X-Content-Type-Options" not in static, "the snippet sends it, once"
+    media = vhost.split("location /media/ {", 1)[1].split("}", 1)[0]
+    assert include not in media and "script-src 'none'" in media, "uploads as in the Caddyfile"
+    proxied = vhost.split("    location / {", 1)[1].split("}", 1)[0]
+    assert include not in proxied, "Django sends its own"
+    script = (project / "deploy" / "deploy.sh").read_text()
+    assert (
+        'local args=(--server nginx --root "$ROOT/shared/web" --app "")\n'
+        '  manage "$dir" karni_publish_web "${args[@]}" >/dev/null || return 1\n'
+    ) in script
+
+
+def test_a_domain_of_two_labels_gets_its_www_name_sent_to_it(project: Path) -> None:
+    assert make("--domain", "clinic.example.com").exit_code == 0
+    assert "@WWW@" not in (project / "deploy" / "nginx.conf").read_text(), "a subdomain: no www."
+    assert make("--domain", "example.org", "--force").exit_code == 0
+    folder = project / "deploy"
+    vhost = (folder / "nginx.conf").read_text()
+    assert "    server_name @DOMAIN@ @WWW@;\n    return 301 https://@DOMAIN@$request_uri;" in vhost
+    www = vhost.split("    server_name @WWW@;", 1)[1].split("}", 1)[0]
+    assert "return 301 https://@DOMAIN@$request_uri;" in www
+    assert 'WWW="${DEPLOY_WWW:-www.example.org}"' in (folder / "deploy.sh").read_text()
+    assert (
+        "certonly --nginx -d example.org -d www.example.org" in (folder / "README.md").read_text()
+    )
+    assert make("--domain", "example.org", "--no-www", "--force").exit_code == 0
+    assert "@WWW@" not in (folder / "nginx.conf").read_text()
+    assert make("--domain", "clinic.example.com", "--www", "--force").exit_code == 0
+    assert "server_name @WWW@;" in (folder / "nginx.conf").read_text()
+
+
+def test_the_vhost_and_the_unit_match_their_golden_files(project: Path) -> None:
+    """A site with a staff app on a domain with www.: the files deploy.sh installs."""
+    _with_a_staff_app(project)
+    assert make("--domain", "example.org").exit_code == 0
+    _golden("nginx-site-app-www.conf", (project / "deploy" / "nginx.conf").read_text())
+    _golden("web.service", (project / "deploy" / "web.service").read_text())
+
+
+def test_a_staff_app_is_built_for_app_and_served_there(server: Server) -> None:
+    _with_a_staff_app(server.project)
+    result = make("--domain", "clinic.example.com", "--force")
+    assert result.exit_code == 0, said(result)
+    assert "serves no staff app" not in said(result)
+    folder = server.project / "deploy"
+    vhost = (folder / "nginx.conf").read_text()
+    assert "    location /app/ {\n        alias @ROOT@/shared/web/app/;\n" in vhost
+    assert "try_files $uri $uri/ /app/index.html;" in vhost
+    assert (
+        "KARNI_FRONTEND_URL=https://clinic.example.com/app\n"
+        in (folder / "env.example").read_text()
+    )
+    assert "## The staff app" in (folder / "README.md").read_text()
+    npm = Path(server.env["PATH"].split(os.pathsep)[0]) / "npm"
+    npm.write_text(_NPM)
+    npm.chmod(0o755)
+    first_deploy(server)
+    release = server.current()
+    calls = server.calls()
+    assert "npm run build -- --base=/app/ in frontend" in calls
+    assert (
+        "publish manage.py karni_publish_web --server nginx "
+        f"--root {server.root}/shared/web --app frontend/dist"
+    ) in calls
+    assert (server.root / "releases" / release / "frontend" / "dist" / "index.html").is_file()
+    # --no-app leaves it out.
+    assert make("--domain", "clinic.example.com", "--no-app", "--force").exit_code == 0
+    assert "/app/" not in (folder / "nginx.conf").read_text()
+
+
+# changes made on the server by hand (C900)
+
+_BY_HAND = """
+# added by hand on the server
+server {
+    listen 443 ssl;
+    server_name www.clinic.example.com;
+    return 301 https://clinic.example.com$request_uri;
+}
+"""
+
+
+def test_a_change_made_by_hand_stops_the_deploy_before_anything_changes(server: Server) -> None:
+    first_deploy(server)
+    before = server.releases()
+    vhost = server.nginx / "sites-available" / "clinic_hours.conf"
+    vhost.write_text(vhost.read_text() + _BY_HAND)
+    server.clear()
+    result = server.run()
+    assert result.returncode == 1
+    assert "C900" in result.stderr
+    assert f"changed on this server by hand: {vhost}" in result.stderr
+    assert "+    server_name www.clinic.example.com;" in result.stderr, "the diff shows it"
+    assert vhost.read_text().endswith(_BY_HAND), "the server's change is still there"
+    assert server.releases() == before, "no release was built"
+    calls = server.calls()
+    assert not [call for call in calls if call.startswith(("manage ", "systemctl restart"))]
+    assert "systemctl reload nginx" not in calls
+    # --check reports it, changes nothing, and exits 1.
+    checked = server.run("--check")
+    assert checked.returncode == 1
+    assert f"changed on this server by hand: {vhost}" in checked.stdout
+    assert f"unchanged: {server.systemd}/clinic_hours-web.service" in checked.stdout
+    assert "C900" in checked.stderr
+    assert vhost.read_text().endswith(_BY_HAND)
+
+
+def test_a_change_made_by_hand_and_put_into_the_recipe_deploys(server: Server) -> None:
+    first_deploy(server)
+    vhost = server.nginx / "sites-available" / "clinic_hours.conf"
+    vhost.write_text(vhost.read_text() + _BY_HAND)
+    recipe = server.project / "deploy" / "nginx.conf"
+    recipe.write_text(recipe.read_text() + _BY_HAND)
+    assert "unchanged: " + str(vhost) in server.run("--check").stdout
+    deployed = server.run()
+    assert deployed.returncode == 0, deployed.stderr
+    assert vhost.read_text().endswith(_BY_HAND)
+    record = server.root / "shared" / "installed" / "clinic_hours.conf"
+    assert record.read_text() == vhost.read_text()
+
+
+def test_force_replaces_a_change_made_by_hand_and_keeps_the_server_copy(server: Server) -> None:
+    first_deploy(server)
+    unit = server.systemd / "clinic_hours-web.service"
+    unit.write_text(unit.read_text().replace("--timeout 60", "--timeout 120"))
+    stopped = server.run()
+    assert stopped.returncode == 1 and "C900" in stopped.stderr
+    assert "+    --graceful-timeout 30 --timeout 120" in stopped.stderr
+    forced = server.run("--force")
+    assert forced.returncode == 0, forced.stderr
+    assert "--timeout 60" in unit.read_text()
+    kept = list((server.root / "shared" / "installed").glob("clinic_hours-web.service.by-hand.*"))
+    assert len(kept) == 1 and "--timeout 120" in kept[0].read_text()
+    assert server.run().returncode == 0, "the next deploy goes through"
+
+
+def test_a_change_to_the_recipe_is_no_change_by_hand(server: Server) -> None:
+    first_deploy(server)
+    recipe = server.project / "deploy" / "nginx.conf"
+    recipe.write_text(recipe.read_text() + "# a note\n")
+    vhost = server.nginx / "sites-available" / "clinic_hours.conf"
+    assert f"to update: {vhost} (deploy/nginx.conf changed)" in server.run("--check").stdout
+    deployed = server.run()
+    assert deployed.returncode == 0, deployed.stderr
+    assert vhost.read_text().endswith("# a note\n")
+
+
+def test_without_its_records_the_current_release_stands_for_the_last_deploy(
+    server: Server,
+) -> None:
+    """A server deployed before the records existed: the running release's files count."""
+    first_deploy(server)
+    shutil.rmtree(server.root / "shared" / "installed")
+    recipe = server.project / "deploy" / "nginx.conf"
+    recipe.write_text(recipe.read_text() + "# a note\n")
+    deployed = server.run()
+    assert deployed.returncode == 0, deployed.stderr
+    shutil.rmtree(server.root / "shared" / "installed")
+    vhost = server.nginx / "sites-available" / "clinic_hours.conf"
+    vhost.write_text(vhost.read_text() + _BY_HAND)
+    stopped = server.run()
+    assert stopped.returncode == 1 and "C900" in stopped.stderr
+
+
+def test_a_rollback_stops_at_a_change_made_by_hand(server: Server) -> None:
+    first_deploy(server)
+    assert server.run().returncode == 0
+    newer = server.current()
+    vhost = server.nginx / "sites-available" / "clinic_hours.conf"
+    vhost.write_text(vhost.read_text() + _BY_HAND)
+    result = server.run("--rollback")
+    assert result.returncode == 1 and "C900" in result.stderr
+    assert server.current() == newer

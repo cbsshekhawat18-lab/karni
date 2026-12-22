@@ -945,9 +945,16 @@ def _host(value: str, option: str) -> str:
     return host
 
 
+def default_www(domain: str) -> bool:
+    """Whether ``www.<domain>`` answers too: for a domain of two labels (example.org)."""
+    return domain.count(".") == 1
+
+
 def _systemd_nginx(
     *,
     domain: str | None,
+    www: bool | None,
+    app: bool,
     root: str | None,
     user: str | None,
     keep: int | None,
@@ -961,9 +968,12 @@ def _systemd_nginx(
     """``karni make deploy systemd-nginx``: the ``deploy/`` folder."""
     ws = project_workspace(force or dry_run)
     base = defaults(ws, domain=_host(domain, "--domain") if domain else None)
+    staff_app = app and (ws.root / "frontend" / "package.json").is_file()
     options = systemd_nginx.Options(
         slug=base.slug,
         domain=base.domain,
+        app=staff_app,
+        www=default_www(base.domain) if www is None else www,
         root=(root or "").rstrip("/") or (root or ""),
         user=user or systemd_nginx.DEFAULT_USER,
         keep=systemd_nginx.DEFAULT_KEEP if keep is None else keep,
@@ -986,6 +996,13 @@ def _systemd_nginx(
             *(["", *game_lines()] if options.games else []),
         ],
         static_lines(options.site),
+        [
+            "# The staff app's address: account emails link to it, and in session mode its",
+            "# origin is trusted for CSRF.",
+            f"KARNI_FRONTEND_URL=https://{options.domain}/app",
+        ]
+        if staff_app
+        else [],
     )
     unused = [
         f"{systemd_nginx.FOLDER}/{unit}.service"
@@ -996,11 +1013,6 @@ def _systemd_nginx(
         ws.note(
             f"note: {' and '.join(unused)} are not used any more (deploy.sh installs "
             f"{', '.join(options.units)}): delete them."
-        )
-    if (ws.root / "frontend" / "package.json").is_file():
-        ws.note(
-            "note: this target serves no staff app (frontend/). Serve its build with a "
-            "location of your own in deploy/nginx.conf, or use the compose target."
         )
     ws.note(
         f"next: on the server, sudo {systemd_nginx.SCRIPT} (it writes "
@@ -1035,7 +1047,18 @@ def command(
         "--app-domain",
         help="Serve the staff app on its own host instead, e.g. app.example.com.",
     ),
-    app: bool = typer.Option(True, "--app/--no-app", help="Serve the staff app at all."),
+    app: bool = typer.Option(
+        True,
+        "--app/--no-app",
+        help="Serve the staff app at all (systemd-nginx: at /app/, when frontend/ exists).",
+    ),
+    www: bool | None = typer.Option(
+        None,
+        "--www/--no-www",
+        help="systemd-nginx: www.<domain> answers too, sent to the domain (default: for a "
+        "domain of two labels, such as example.org).",
+        show_default=False,
+    ),
     celery: bool = typer.Option(
         True, "--celery/--no-celery", help="Celery worker and beat services."
     ),
@@ -1093,8 +1116,10 @@ def command(
     `docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build`.
 
     `systemd-nginx` writes deploy/: a deploy script (releases, migrations, a health
-    check, `nginx -t` before every reload, --rollback), the systemd units, the nginx
-    vhost and the server's .env example. On the server: `sudo deploy/deploy.sh`.
+    check, `nginx -t` before every reload, --rollback, --check for changes made on the
+    server by hand), the systemd units, the nginx vhost (with the security headers
+    `karni publish nginx` writes, and the staff app at /app/) and the server's .env
+    example. On the server: `sudo deploy/deploy.sh`.
 
     Every file is the project's to edit. docs/deploy.md is the walk-through.
     """
@@ -1113,6 +1138,7 @@ def command(
             ("--cert", cert is not None),
             ("--cert-key", cert_key is not None),
             ("--single-process", single_process),
+            ("--www/--no-www", www is not None),
         )
         if given
     ]
@@ -1128,7 +1154,6 @@ def command(
             for flag, given in (
                 ("--app-path", app_path != DEFAULT_APP_PATH),
                 ("--app-domain", app_domain is not None),
-                ("--no-app", not app),
                 ("--no-backups", not backups),
                 ("--no-db", not db),
                 ("--no-redis", not redis),
@@ -1138,12 +1163,14 @@ def command(
         if compose_only:
             raise CliError(
                 f"{', '.join(compose_only)} belong{'s' if len(compose_only) == 1 else ''} to "
-                "the compose target. systemd-nginx serves no staff app, and the database and "
-                "Redis are the server's (DATABASE_URL and REDIS_URL in its .env).",
+                "the compose target. systemd-nginx serves the staff app at /app/, and the "
+                "database and Redis are the server's (DATABASE_URL and REDIS_URL in its .env).",
                 code="C106",
             )
         _systemd_nginx(
             domain=domain,
+            www=www,
+            app=app,
             root=root,
             user=user,
             keep=keep,
