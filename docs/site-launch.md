@@ -40,7 +40,7 @@ line with its code, and `karni explain <code>` says why and how to fix it.
 | `check_hosts` | C892 | `ALLOWED_HOSTS` names the domain, `CSRF_TRUSTED_ORIGINS` names `https://<domain>`, and the domain and its www name resolve. |
 | `check_certificate` | C893 | The certificate each name shows verifies, covers the name, and has 14 days or more left. |
 | `check_live_files` | C894 | `https://<domain>/robots.txt` and `/sitemap.xml` answer 200. |
-| `check_overrides` | C895 | No line in `config/settings*.py` sets what the launch writes, and no web server file (Caddyfile, `deploy/*.conf`, `deploy/*.nginx`) adds `X-Robots-Tag: noindex` or a short `Strict-Transport-Security` of its own. |
+| `check_overrides` | C895 | No line in `config/settings*.py` sets what the launch writes without reading the environment, and no web server file (Caddyfile, `deploy/*.conf`, `deploy/*.nginx`) adds `X-Robots-Tag: noindex` or a short `Strict-Transport-Security` of its own. |
 | `check_deploy` | C897 | `karni check --deploy` passes with the file's values and the launch's: a mail server for the forms (`SITE050`), real captcha keys (`SITE052`), the secret key, the hosts, the cookies. |
 | `check_site` | SITE055 to SITE058 | `manage.py karni_site_launch --domain <domain>`, with indexing allowed and `KARNI_SITE_URL` at the domain: see below. |
 
@@ -88,8 +88,9 @@ KARNI_SITE_URL=https://example.org
 It writes the environment file and not `config/settings.py`. The values
 differ between the server and a staging copy, `config/settings.py` is shared
 by both, and Karni reads all three from the environment. The values the file
-held before go to `.karni/local/launch.json` (never committed), and
-`karni launch --undo` puts them back: a line the launch added is removed, a
+held before go to `.karni/local/launch.json` (never committed), or beside the
+file when it lives outside the project, as the `shared/.env` of
+systemd-nginx does. `karni launch --undo` puts them back: a line the launch added is removed, a
 line it changed gets its old value, and a line someone changed since is left
 as it is and named.
 

@@ -17,6 +17,7 @@ import pytest
 from typer.testing import CliRunner, Result
 
 from karni_cli import launch
+from karni_cli import project as project_mod
 from karni_cli.commands import launch as command
 from karni_cli.main import app
 from karni_cli.project import CliError
@@ -148,8 +149,7 @@ def test_a_ready_site_is_launched_and_the_file_keeps_its_other_lines(
 
 def test_undo_puts_the_file_back_as_it_was(project: Path, network: FakeNetwork) -> None:
     go(project, network, FakeManage())
-    path, restored, kept = launch.undo(project)
-    assert path == (project / ".env.prod").resolve()
+    restored, kept = launch.undo(project, project / ".env.prod")
     assert restored == {
         "KARNI_SITE_ALLOW_INDEXING": "False",
         "SECURE_HSTS_SECONDS": "3600",
@@ -158,13 +158,13 @@ def test_undo_puts_the_file_back_as_it_was(project: Path, network: FakeNetwork) 
     assert kept == []
     assert (project / ".env.prod").read_text(encoding="utf-8") == ENV
     with pytest.raises(LookupError):
-        launch.undo(project)
+        launch.undo(project, project / ".env.prod")
 
 
 def test_undo_leaves_a_value_changed_since(project: Path, network: FakeNetwork) -> None:
     go(project, network, FakeManage())
     launch.set_values(project / ".env.prod", {"KARNI_SITE_URL": "https://www.riverside.test"})
-    _, restored, kept = launch.undo(project)
+    restored, kept = launch.undo(project, project / ".env.prod")
     assert kept == ["KARNI_SITE_URL"] and "KARNI_SITE_URL" not in restored
     assert "KARNI_SITE_URL=https://www.riverside.test" in (project / ".env.prod").read_text()
 
@@ -205,7 +205,7 @@ def test_a_dry_run_lists_what_is_missing_and_changes_nothing(
     assert "Caddyfile:2 adds X-Robots-Tag noindex" in lines[4]
     assert "fails with the values the launch writes (karni.W501). Run it" in lines[5]
     assert (project / ".env.prod").read_text(encoding="utf-8") == ENV
-    assert not launch.state_path(project).exists()
+    assert not launch.state_path(project, project / ".env.prod").exists()
 
 
 def test_a_missing_thing_changes_nothing_either(project: Path, network: FakeNetwork) -> None:
@@ -264,12 +264,41 @@ def test_a_site_command_that_does_not_run_is_said(project: Path, network: FakeNe
     assert found.code == "C897" and "Unknown command" in found.message
 
 
-def test_set_values_edits_in_place_and_removes(tmp_path: Path) -> None:
+def test_set_values_edits_the_line_in_use_and_gives_back_its_text(tmp_path: Path) -> None:
     path = tmp_path / ".env"
-    path.write_text("A=1\n# B=old\nexport B=2\nB=3\nC=4\n", encoding="utf-8")
-    before = launch.set_values(path, {"B": "9", "A": None, "D": "new"})
-    assert before == {"B": "3", "A": "1", "D": None}
-    assert path.read_text(encoding="utf-8") == "# B=old\nB=9\nC=4\nD=new\n"
+    text = "A=1\n# B=old\nB=2\nexport B='3'\nC=4\n"
+    path.write_text(text, encoding="utf-8")
+    before = launch.set_values(path, {"B": "9", "D": "new"})
+    assert before == {"B": "'3'", "D": None}
+    assert path.read_text(encoding="utf-8") == "A=1\n# B=old\nB=2\nexport B=9\nC=4\nD=new\n"
+    launch.set_values(path, before)
+    assert path.read_text(encoding="utf-8") == text
+
+
+def test_a_setting_that_reads_the_environment_is_no_override(
+    project: Path, network: FakeNetwork
+) -> None:
+    (project / "config" / "settings.py").write_text(
+        'SECURE_HSTS_SECONDS = env.int("SECURE_HSTS_SECONDS", default=60)\n'
+        'KARNI_SITE_URL = os.environ["KARNI_SITE_URL"]\n',
+        encoding="utf-8",
+    )
+    assert go(project, network, FakeManage(), dry_run=True).missing == []
+
+
+def test_a_file_outside_the_project_keeps_its_undo_beside_it(
+    project: Path, network: FakeNetwork, tmp_path_factory: pytest.TempPathFactory
+) -> None:
+    shared = tmp_path_factory.mktemp("shared") / ".env"
+    shared.write_text(ENV, encoding="utf-8")
+    (project / ".env").symlink_to(shared)
+    launch.run(project, DOMAIN, env_file=project / ".env", network=network, manage=FakeManage())
+    assert "SECURE_HSTS_SECONDS=31536000" in shared.read_text(encoding="utf-8")
+    assert (project / ".env").is_symlink()
+    assert (shared.parent / ".env.karni-launch.json").is_file()
+    launch.undo(project, project / ".env")
+    assert shared.read_text(encoding="utf-8") == ENV
+    assert [p.name for p in shared.parent.iterdir()] == [".env"]
 
 
 def _code(result: Result) -> str | None:
@@ -337,3 +366,23 @@ def test_a_file_the_user_may_not_write_is_said(project: Path, cli: FakeManage) -
         (project / ".env.prod").chmod(0o644)
     assert result.exit_code == 1 and _code(result) == "C891"
     assert (project / ".env.prod").read_text(encoding="utf-8") == ENV
+
+
+def test_a_container_gets_the_launch_values_and_no_other(
+    project: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ran: list[list[str]] = []
+
+    def run_process(cmd: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+        ran.append(cmd)
+        assert "env" not in kwargs
+        return subprocess.CompletedProcess(cmd, 0, "", "")
+
+    monkeypatch.setattr(project_mod, "compose_service_running", lambda *a: True)
+    monkeypatch.setattr(project_mod, "run_process", run_process)
+    values = {**launch.writes(DOMAIN), "SECRET_KEY": "not-on-the-command-line"}
+    command._manage(project, True, "django")(["karni_check"], values)
+    (cmd,) = ran
+    assert cmd[:3] == ["docker", "compose", "exec"]
+    assert "KARNI_SITE_ALLOW_INDEXING=True" in cmd and "not-on-the-command-line" not in str(cmd)
+    assert cmd[-2:] == ["manage.py", "karni_check"]

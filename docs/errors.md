@@ -6759,9 +6759,9 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 
 *karni command* · from `karni launch (karni_cli.launch)`
 
-**Why Karni objects.** karni launch --undo puts back the values the last launch changed, from .karni/local/launch.json. That file is written by a launch that changed the environment file, and removed by the undo.
+**Why Karni objects.** karni launch --undo puts back the values the last launch changed, from .karni/local/launch.json, or from &lt;file>.karni-launch.json beside an environment file outside the project. A launch that changed the environment file writes it, and the undo removes it.
 
-**Fix.** Nothing to do when no launch ran here. Otherwise edit the environment file by hand: KARNI_SITE_ALLOW_INDEXING, SECURE_HSTS_SECONDS and KARNI_SITE_URL.
+**Fix.** Nothing to do when no launch ran here. A launch that named --env-file needs the same --env-file to undo it. Otherwise edit the environment file by hand: KARNI_SITE_ALLOW_INDEXING, SECURE_HSTS_SECONDS and KARNI_SITE_URL.
 
 <a id="c897"></a>
 

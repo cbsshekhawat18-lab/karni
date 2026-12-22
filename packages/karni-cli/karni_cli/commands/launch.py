@@ -1,6 +1,6 @@
 """``karni launch --domain example.org``: run the site launch checklist, then open the site.
 
-Experimental. :mod:`karni_cli.launch` holds the checks and the file changes.
+:mod:`karni_cli.launch` holds the checks and the file changes.
 """
 
 from __future__ import annotations
@@ -31,8 +31,13 @@ def _manage(project: Path, docker: bool | None, service: str) -> launch_mod.Mana
         cmd = project_mod.python_command(
             project, ["manage.py", *args], docker=mode == "docker", service=service
         )
-        # A container has the server's environment already; a local run gets the file's.
-        env = None if mode == "docker" else {**os.environ, **values}
+        if mode == "docker":
+            # The container has the server's environment. Only what the launch writes is
+            # added, so no secret of the file shows in the process list.
+            at = cmd.index("exec") + 1
+            added = [part for key in launch_mod.WRITES for part in ("-e", f"{key}={values[key]}")]
+            return project_mod.run_process(cmd[:at] + added + cmd[at:], cwd=project, capture=True)
+        env = {**os.environ, **values}
         return project_mod.run_process(cmd, cwd=project, capture=True, env=env)
 
     return manage
@@ -63,9 +68,10 @@ def launch(
     restarts or deploys anything. --undo puts the previous values back.
     """
     project = require_project()
+    path = (env_file if env_file is not None else launch_mod.default_env_file(project)).resolve()
     if undo:
         try:
-            path, restored, kept = launch_mod.undo(project)
+            restored, kept = launch_mod.undo(project, path)
         except LookupError as exc:
             raise CliError(str(exc).capitalize(), code="C896") from exc
         for key, value in restored.items():
@@ -77,7 +83,6 @@ def launch(
     if not domain:
         raise CliError("karni launch needs --domain example.org.", code="C891")
     name = _domain(domain)
-    path = (env_file if env_file is not None else launch_mod.default_env_file(project)).resolve()
     try:
         outcome = launch_mod.run(
             project,

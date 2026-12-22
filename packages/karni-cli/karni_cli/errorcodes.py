@@ -1746,9 +1746,11 @@ CODES: Final[tuple[CliCode, ...]] = (
         "No launch to undo",
         "karni launch (karni_cli.launch)",
         "karni launch --undo puts back the values the last launch changed, from "
-        ".karni/local/launch.json. That file is written by a launch that changed the "
-        "environment file, and removed by the undo.",
-        "Nothing to do when no launch ran here. Otherwise edit the environment file by hand: "
+        ".karni/local/launch.json, or from <file>.karni-launch.json beside an environment "
+        "file outside the project. A launch that changed the environment file writes it, and "
+        "the undo removes it.",
+        "Nothing to do when no launch ran here. A launch that named --env-file needs the same "
+        "--env-file to undo it. Otherwise edit the environment file by hand: "
         "KARNI_SITE_ALLOW_INDEXING, SECURE_HSTS_SECONDS and KARNI_SITE_URL.",
     ),
     _c(

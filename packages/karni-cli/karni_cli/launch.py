@@ -21,7 +21,8 @@ When nothing is missing, it writes three lines in the environment file:
 ``KARNI_SITE_ALLOW_INDEXING=True`` (robots.txt, the X-Robots-Tag header and the
 robots meta tag then let search engines in), ``SECURE_HSTS_SECONDS=31536000`` (one
 year) and ``KARNI_SITE_URL=https://<domain>``. The values the file held before go to
-``.karni/local/launch.json``, and ``karni launch --undo`` puts them back. The settings
+``.karni/local/launch.json`` (beside the file when it lives outside the project), and
+``karni launch --undo`` puts them back. The settings
 are written in the environment file only: they differ between a server and a staging
 copy, config/settings.py is shared by both, and Karni reads all three from the
 environment. It never restarts or deploys anything.
@@ -324,7 +325,7 @@ def check_live_files(launch: Launch) -> list[Missing]:
 SERVER_FILES = ("Caddyfile", "deploy/*.conf", "deploy/*.nginx", "deploy/Caddyfile", "nginx/*.conf")
 _NOINDEX = re.compile(r"X-Robots-Tag\b[^\n]*noindex", re.IGNORECASE)
 _HSTS = re.compile(r"Strict-Transport-Security\b[^\n]*max-age=(\d+)", re.IGNORECASE)
-_ASSIGNED = re.compile(r"^\s*(" + "|".join(WRITES) + r")\s*=", re.MULTILINE)
+_ASSIGNED = re.compile(r"^\s*(" + "|".join(WRITES) + r")\s*=(?!=)(.*)", re.MULTILINE)
 
 
 def check_overrides(launch: Launch) -> list[Missing]:
@@ -333,6 +334,8 @@ def check_overrides(launch: Launch) -> list[Missing]:
     for path in sorted((launch.project / "config").glob("settings*.py")):
         text = path.read_text(encoding="utf-8", errors="replace")
         for match in _ASSIGNED.finditer(text):
+            if re.search(r"\benv\b|\benviron\b|\bgetenv\b", match.group(2)):
+                continue  # it reads the environment, so the file still decides
             number = text.count("\n", 0, match.start()) + 1
             out.append(
                 Missing(
@@ -443,28 +446,39 @@ def _key_line(key: str) -> re.Pattern[str]:
 def set_values(path: Path, values: Mapping[str, str | None]) -> dict[str, str | None]:
     """Write ``values`` in the environment file at ``path``; ``None`` removes the key.
 
-    A key already there keeps its line, with the new value. A new key goes at the end.
-    Comments and every other line stay as they are. Returns what each key held before
-    (``None`` when the file did not set it).
+    The last line that sets a key is the one a project reads, so that line gets the new
+    value and earlier ones stay. A new key goes at the end. Comments and every other line
+    stay as they are. Returns what each key held before, as written after the ``=``
+    (quotes included), so that writing it back restores the line, or ``None`` when the
+    file did not set it.
     """
-    text = path.read_text(encoding="utf-8") if path.exists() else ""
-    lines = text.splitlines()
-    before = envfile.parse(text)
+    lines = path.read_text(encoding="utf-8").splitlines()
+    before: dict[str, str | None] = {}
     for key, value in values.items():
         matcher = _key_line(key)
         places = [i for i, line in enumerate(lines) if matcher.match(line)]
-        if value is not None and places:
-            lines[places[-1]] = f"{key}={value}"
-            places = places[:-1]
-        elif value is not None:
+        head, _, held = lines[places[-1]].partition("=") if places else (key, "", "")
+        before[key] = held if places else None
+        if value is None:
+            lines = [line for i, line in enumerate(lines) if i not in places]
+        elif places:
+            lines[places[-1]] = f"{head}={value}"
+        else:
             lines.append(f"{key}={value}")
-        lines = [line for i, line in enumerate(lines) if i not in places]
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    return {key: before.get(key) for key in values}
+    return before
 
 
-def state_path(project: Path) -> Path:
-    return project / local_state.LOCAL_DIR / STATE_FILE
+def state_path(project: Path, env_file: Path) -> Path:
+    """Where the values before the launch are kept: ``.karni/local/launch.json``.
+
+    An environment file outside the project (systemd-nginx links ``shared/.env`` into each
+    release) outlives the project folder, so its state is kept beside it.
+    """
+    file = env_file.resolve()
+    if file.is_relative_to(project.resolve()):
+        return project / local_state.LOCAL_DIR / STATE_FILE
+    return file.with_name(f"{file.name}.karni-launch.json")
 
 
 @dataclass
@@ -499,33 +513,36 @@ def run(
     changes = {k: v for k, v in wanted.items() if values.get(k) != v}
     if missing or dry_run:
         return Outcome(missing, changes)
-    previous = set_values(env_file, changes) if changes else {}
-    if changes:
-        directory = local_state.ensure_dir(project)
-        if directory is not None:
-            state = {
-                "domain": domain,
-                "env_file": str(env_file.resolve()),
-                "written": changes,
-                "previous": previous,
-                "at": datetime.now(UTC).isoformat(timespec="seconds"),
-            }
-            state_path(project).write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
+    if not changes:
+        return Outcome([])
+    state_file = state_path(project, env_file)
+    if state_file.is_relative_to(project):
+        local_state.ensure_dir(project)
+    state_file.touch()  # before the file changes: a launch that cannot be undone is not made
+    previous = set_values(env_file, changes)
+    state = {
+        "domain": domain,
+        "written": changes,
+        "previous": previous,
+        "at": datetime.now(UTC).isoformat(timespec="seconds"),
+    }
+    state_file.write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
     return Outcome([], changes, previous)
 
 
-def undo(project: Path) -> tuple[Path, dict[str, str | None], list[str]]:
-    """Put back what the last launch changed. Returns the file, what was restored and the
-    keys left alone because they changed since. Raises ``LookupError`` (C896) with nothing to undo.
+def undo(project: Path, env_file: Path) -> tuple[dict[str, str | None], list[str]]:
+    """Put back what the last launch changed in ``env_file``.
+
+    Returns what was restored and the keys left alone because they changed since. Raises
+    ``LookupError`` (C896) with nothing to undo.
     """
-    path = state_path(project)
+    path = state_path(project, env_file)
     try:
         state = json.loads(path.read_text(encoding="utf-8"))
-        env_file = Path(state["env_file"])
         written: dict[str, str] = dict(state["written"])
         previous: dict[str, str | None] = dict(state["previous"])
     except (OSError, ValueError, KeyError, TypeError) as exc:
-        raise LookupError("no launch to undo: karni launch has not changed a file here.") from exc
+        raise LookupError(f"no launch to undo: karni launch has not changed {env_file}.") from exc
     if not env_file.is_file():
         raise LookupError(f"{env_file} is gone, so nothing is put back.")
     now = envfile.parse(env_file.read_text(encoding="utf-8"))
@@ -534,7 +551,7 @@ def undo(project: Path) -> tuple[Path, dict[str, str | None], list[str]]:
     if restored:
         set_values(env_file, restored)
     path.unlink()
-    return env_file, restored, kept
+    return restored, kept
 
 
 def default_env_file(project: Path) -> Path:

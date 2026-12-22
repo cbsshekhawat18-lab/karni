@@ -1,6 +1,6 @@
 """``manage.py karni_site_launch --domain example.org``: what the site lacks before launch.
 
-Experimental. It runs :func:`karni_site.launch.run` with the settings the launch writes
+It runs :func:`karni_site.launch.run` with the settings the launch writes
 and lists each finding (SITE055 to SITE058). Nothing changes: the form email check
 opens a connection to the mail server and sends nothing. ``--json`` prints the findings
 for ``karni launch``, which adds the checks from outside and changes the environment file.
@@ -14,7 +14,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from django.core.management.base import BaseCommand, CommandParser
+from django.core.management.base import BaseCommand, CommandError, CommandParser
 
 
 class Command(BaseCommand):
@@ -32,11 +32,10 @@ class Command(BaseCommand):
 
         domain = str(options["domain"]).strip().lower().rstrip("/")
         if not apps.is_installed("karni_site"):
-            found: list[dict[str, str]] = []
-        else:
-            from karni_site.launch import run
+            raise CommandError("karni_site is not in INSTALLED_APPS: no public site to launch.")
+        from karni_site.launch import run
 
-            found = [finding.as_dict() for finding in run(domain)]
+        found = [finding.as_dict() for finding in run(domain)]
         if options["json"]:
             self.stdout.write(json.dumps({"domain": domain, "findings": found}))
             return
