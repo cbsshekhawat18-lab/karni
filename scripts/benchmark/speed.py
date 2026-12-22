@@ -27,7 +27,8 @@ Each time is the median of ``--runs`` runs (the quick steps) or of
 ``--build-runs`` runs (the from-scratch builds, which take a minute each).
 The frontend is left out: npm and the frontend tools are stubbed as the test
 suite does, so the run needs no Node. Every project uses SQLite in its own
-folder and an in-process cache, so it needs no service.
+folder and an in-process cache, so it needs no service. ``karni new`` runs with
+``--no-venv``: making the project's .venv is a download, not Karni's time.
 
 Override / escape hatch: every number is an option, ``--keep`` leaves the
 projects for a look, and :func:`compare` and :func:`median` are importable.
@@ -174,7 +175,7 @@ def new_recipe(parent: Path, name: str) -> tuple[Path, float, dict[str, float]]:
         with _in_process(root):
             started = time.perf_counter()
             result = CliRunner().invoke(
-                app, ["new", f"Demo {name}", "--recipe", name, "-o", str(parent)]
+                app, ["new", f"Demo {name}", "--recipe", name, "--no-venv", "-o", str(parent)]
             )
             seconds = time.perf_counter() - started
     finally:
@@ -199,7 +200,7 @@ def new_app_flow(parent: Path) -> tuple[float, dict[str, float]]:
     root = parent / "reading_log"
     with _in_process(root):
         started = time.perf_counter()
-        created = CliRunner().invoke(app, ["new", "Reading Log", "-o", str(parent)])
+        created = CliRunner().invoke(app, ["new", "Reading Log", "--no-venv", "-o", str(parent)])
         if created.exit_code != 0:
             raise SystemExit(f"karni new failed:\n{created.output[-4000:]}")
         saved_override = mcp_server._project_override

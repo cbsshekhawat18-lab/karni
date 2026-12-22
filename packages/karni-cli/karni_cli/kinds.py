@@ -308,7 +308,7 @@ class ProjectKind:
         """The paragraph AGENTS.md and the other adapters open with: the kind and its stack."""
         recorded = self._recorded_text()
         stack = (
-            "The stack is set, so never ask which technology to use: Python 3.12, Django 5.2, "
+            "The stack is set, so never ask which technology to use: Python 3.12+, Django 5.2, "
             "PostgreSQL, Redis and Celery"
         )
         site = (

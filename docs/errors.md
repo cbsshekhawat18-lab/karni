@@ -6553,6 +6553,16 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 
 **Fix.** Add the page's route to frontend/src/routes.tsx (karni make page &lt;name> --kind blank starts one), then run karni build again. The routes are in the message.
 
+<a id="c852"></a>
+
+### C852: karni new could not make the project's .venv
+
+*karni command* · from `karni new (karni_cli.venv)`
+
+**Why Karni objects.** karni new ends by making the project's .venv and installing the project, its dev group and karni-cli into it, from the package index (or from the Karni checkout karni-cli runs from). Without a network, without the index, or without the interpreter --python names, that step fails. The half-made .venv is removed, so no command runs in a broken interpreter. The project itself is complete.
+
+**Fix.** Run the commands the message prints in the project once the network is back (they are the step karni new tried), or make the venv your own way (README.md, "Using a local Karni checkout"). karni new --no-venv, or KARNI_NEW_VENV=0, skips the step.
+
 <a id="c841"></a>
 
 ### C841: A feature's extra is in pyproject.toml but not installed
@@ -6675,7 +6685,7 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 
 *agent rule, should* · enforced by `review`
 
-**Rule.** Use the project commands (`karni --help` lists them all). `make up` starts the stack. `make migrate` runs makemigrations + migrate. `karni types` regenerates TS types + typed hooks from the API schema. `karni check` runs architecture and system checks. `karni context` prints the inventory. <code>karni make &lt;type&gt;</code> scaffolds. Runners like `karni test`, `karni shell`, `karni routes`, `karni worker`, `karni schedule list` wrap manage.py/celery/pytest.
+**Rule.** Use the project commands (`karni --help` lists them all). `make up` starts the stack. `make migrate` runs makemigrations + migrate. `karni types` regenerates TS types + typed hooks from the API schema. `karni check` runs architecture and system checks. `karni context` prints the inventory. <code>karni make &lt;type&gt;</code> scaffolds. Runners like `karni test`, `karni shell`, `karni routes`, `karni worker`, `karni schedule list` wrap manage.py/celery/pytest. When `karni` is not on PATH, the project's own is `.venv/bin/karni`.
 
 **Why Karni objects.** They run inside the right interpreter (project .venv or compose service).
 

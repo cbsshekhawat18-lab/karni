@@ -254,6 +254,26 @@ apply codemods and list the manual steps. This file is the human summary.
 - **Fixed: the browser tests of `@karni/game` keep their screenshots in the package's
   own cache folder** (`node_modules/.cache/shots`, or `KARNI_SHOTS`), not in a folder
   under the home directory.
+- **Added (experimental): `karni new` makes the project's own `.venv`.** It installs
+  the project, its dev group and karni-cli in it, with uv when uv is on PATH and with
+  `python -m venv` and pip otherwise. Run from a Karni checkout, it installs Karni's
+  packages from that checkout. So `.venv/bin/karni` works in a new project without
+  another step. `--no-venv` or `KARNI_NEW_VENV=0` skips it. When the install fails,
+  for example with no network, the project is still complete and `karni new` prints
+  `karni.C852` with the commands to run later. See
+  [quickstart](docs/quickstart.md#the-projects-venv-experimental).
+- **Added: `karni new --python 3.14`.** It picks the Python of the `.venv` (with uv, a
+  version uv can fetch, otherwise a `python3.14` on PATH, else `karni.C106`). The
+  version also goes into the project's Dockerfile.
+- **Changed: the project's Dockerfile takes `ARG PYTHON_VERSION`.** `karni new` sets
+  it to the version of the `.venv` (`--python`, else the Python that runs karni).
+  Both stages use `python:${PYTHON_VERSION}-slim`.
+- **Changed: the AGENTS.md rule "if karni is unavailable, stop" looks in
+  `.venv/bin/karni` first.** Run `karni rules sync` to update a project's AGENTS.md.
+- **Changed: the stack line of each kind says "Python 3.12+",** and CI runs the
+  quickstart on Python 3.14 too. The karni CLI image sets `KARNI_NEW_VENV=0`, since
+  the image is its own environment. CI sets it too, except in the quickstart job,
+  which runs the page as a user does. The benchmark scripts pass `--no-venv`.
 
 ## 0.7.0 (2026-11-26)
 

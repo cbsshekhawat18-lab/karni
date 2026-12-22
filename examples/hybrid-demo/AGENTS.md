@@ -5,7 +5,7 @@ This is a Karni project. Karni already implements everything generic, so you wri
 only domain code.
 
 An app with a game in it (kind `app+game` in pyproject.toml). The stack is set, so never
-ask which technology to use: Python 3.12, Django 5.2, PostgreSQL, Redis and Celery, a
+ask which technology to use: Python 3.12+, Django 5.2, PostgreSQL, Redis and Celery, a
 REST API on Django REST framework, and a React 18 + TypeScript app in `frontend/` on
 @karni/ui whose pages host the game, its code in `frontend/src/game/` on the @karni/game
 client. The server side is the karni-game module: players (guests first), saves, scores,
@@ -40,7 +40,8 @@ While you work:
 - To build an app from a one-line request (`/new-app <the request>`), follow the `new-app` procedure: karni.yaml first, then `karni build` (rule K311).
 - Run `karni check` before committing. Every enforced rule fails the build.
 
-If the `karni` command is unavailable, say so and stop. Do not guess the conventions.
+If `karni` is not on PATH, run the project's own: `.venv/bin/karni` (karni new makes
+the .venv). If that is missing too, say so and stop. Do not guess the conventions.
 
 ## Module guidance
 

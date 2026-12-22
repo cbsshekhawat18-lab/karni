@@ -366,6 +366,10 @@ Experimental now:
   `AICall.kind` and `AICall.unit`, the `unit` of a `KARNI_AI_PRICES` entry,
   `spent(unit=)` and `log_call(kind=)`. No project uses a provider for another
   job yet.
+- [The project's .venv from `karni new`](quickstart.md#the-projects-venv-experimental):
+  `--venv/--no-venv`, `--python`, `KARNI_NEW_VENV`, the Dockerfile's
+  `PYTHON_VERSION` and `karni_cli.venv`. New in 0.8.0, and no project has
+  used it yet.
 
 Stable since 0.8.0. These were experimental and are now used for real, so the
 promise above covers them:

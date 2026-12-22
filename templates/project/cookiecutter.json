@@ -7,5 +7,6 @@
     "karni_baseline": "0.0.0",
     "karni_range": "",
     "kind": "app",
-    "staff_app": "yes"
+    "staff_app": "yes",
+    "python_version": "3.12"
 }

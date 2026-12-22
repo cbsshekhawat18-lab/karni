@@ -52,11 +52,18 @@ needs none of it.
 editor files (:data:`HERE_ALLOWED`): a folder made for the project, or one
 just cloned from an empty repository.
 
-Last, the project becomes a git repository with one commit of everything
+Then the project becomes a git repository with one commit of everything
 ``karni new`` wrote (:func:`init_repository`), so the procedures' "commit
 content/" and ``karni upgrade``'s clean-tree rule work from the start.
 ``--no-git`` skips it, and a project made inside an existing repository is
 left to that repository, as before.
+
+Last, ``karni new`` makes the project's ``.venv`` and installs the project into
+it (:mod:`karni_cli.venv`), with the interpreter ``--python`` names, so
+``karni`` and ``.venv/bin/karni`` work in the project at once. The Dockerfile's
+``PYTHON_VERSION`` is that interpreter's version. ``--no-venv`` (or
+``KARNI_NEW_VENV=0``) skips the step, and a step that fails leaves no
+``.venv`` and says what to run once the network is back.
 """
 
 from __future__ import annotations
@@ -72,6 +79,7 @@ from typing import TYPE_CHECKING
 import typer
 
 from karni_cli import agent_data, kinds, scaffold, starters
+from karni_cli import venv as venv_mod
 from karni_cli.adapters import MODULES_DIR, sync
 from karni_cli.brand import print_mark
 from karni_cli.generators import deploy
@@ -434,9 +442,13 @@ def _setup_lines(
     *,
     here: bool = False,
     game_first: bool = False,
+    venv_ready: bool = False,
 ) -> list[str]:
     without_docker = (
-        '  # Without Docker: README.md, "Using a local Karni checkout" (a virtualenv with '
+        '  # Without Docker: .venv is ready, see README.md, "Using a local Karni checkout" '
+        "(`karni doctor` for the database)"
+        if venv_ready
+        else '  # Without Docker: README.md, "Using a local Karni checkout" (a virtualenv with '
         "`pip install -e . pytest pytest-django`, and `karni doctor` for the database)"
     )
     lines = [
@@ -802,6 +814,26 @@ def new(
         ),
         show_default=False,
     ),
+    venv: bool | None = typer.Option(
+        None,
+        "--venv/--no-venv",
+        help=(
+            "Make the project's .venv and install the project, its dev group and karni-cli "
+            "into it (uv when it is on PATH, else venv and pip), so karni and .venv/bin/karni "
+            "work in it. On unless --no-venv or KARNI_NEW_VENV=0."
+        ),
+        show_default=False,
+    ),
+    python: str | None = typer.Option(
+        None,
+        "--python",
+        help=(
+            "The interpreter of the .venv and the Dockerfile's PYTHON_VERSION: a path, or a "
+            "version such as 3.14 (python3.14 on PATH, or uv finds it). Default: the Python "
+            "running karni."
+        ),
+        show_default=False,
+    ),
 ) -> None:
     """Create a project: a public website, an app, both, or a game.
 
@@ -837,6 +869,8 @@ def new(
     Example: karni new "Studio" --recipe booking --recipe crm
 
     Example: mkdir crumb && cd crumb && karni new "Crumb Bakery" --kind site --here
+
+    Example: karni new "Crumb Bakery" --kind site --python 3.14
     """
     from cookiecutter.main import cookiecutter  # lazy: heavy import
 
@@ -858,6 +892,9 @@ def new(
             code="C850",
         )
     require_snake(site_app, "Site app name")
+    make_venv = venv_mod.enabled() if venv is None else venv
+    uv = shutil.which("uv")
+    interpreter = venv_mod.interpreter(python, uv=uv)
     chosen_recipes = list(recipe or [])
     picked, recipe_kind = choose_recipe(
         chosen_recipes[0] if chosen_recipes else None,
@@ -892,6 +929,7 @@ def new(
             "karni_range": _karni_range(),
             "kind": chosen,
             "staff_app": "yes" if with_staff_app else "no",
+            "python_version": venv_mod.python_version(interpreter) or venv_mod.DEFAULT_PYTHON,
         },
         output_dir=str(output_dir),
     )
@@ -916,6 +954,13 @@ def new(
     )
     if git:
         typer.echo(init_repository(project))
+    venv_ready = False
+    if make_venv:
+        outcome = venv_mod.make_venv(
+            project, python=interpreter, uv=uv, checkout=venv_mod.checkout_root()
+        )
+        venv_ready = outcome.ok
+        typer.echo(outcome.message)
     for line in game_lines:
         typer.echo(line)
     if not with_staff_app:
@@ -943,11 +988,21 @@ def new(
             except typer.Exit:
                 typer.echo(f"The project is in {project}: run karni build there again.")
                 raise
-        _recipe_next(picked, blocker, _setup_lines(slug, project, with_staff_app, site, here=here))
+        _recipe_next(
+            picked,
+            blocker,
+            _setup_lines(slug, project, with_staff_app, site, here=here, venv_ready=venv_ready),
+        )
         return
     typer.echo("Next steps:")
     setup = _setup_lines(
-        slug, project, with_staff_app, site, here=here, game_first=chosen == "game"
+        slug,
+        project,
+        with_staff_app,
+        site,
+        here=here,
+        game_first=chosen == "game",
+        venv_ready=venv_ready,
     )
     for line in setup:
         typer.echo(line)

@@ -22,8 +22,11 @@ LABEL org.opencontainers.image.title="karni" \
       org.opencontainers.image.version="${KARNI_VERSION}"
 
 # Any uid can run it (`-u "$(id -u):$(id -g)"` keeps generated files yours):
-# HOME is writable for every user.
+# HOME is writable for every user. KARNI_NEW_VENV=0: a .venv made in here would
+# point at this image's Python, which the host does not have, so `karni new`
+# makes none (the project runs from its own docker-compose.yml).
 ENV HOME=/tmp \
+    KARNI_NEW_VENV=0 \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 USER 1000:1000

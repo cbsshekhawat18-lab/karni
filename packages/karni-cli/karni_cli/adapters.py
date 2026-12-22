@@ -252,7 +252,8 @@ def instructions_body(
     lines += [
         "- Run `karni check` before committing. Every enforced rule fails the build.",
         "",
-        "If the `karni` command is unavailable, say so and stop. Do not guess the conventions.",
+        "If `karni` is not on PATH, run the project's own: `.venv/bin/karni` (karni new makes",
+        "the .venv). If that is missing too, say so and stop. Do not guess the conventions.",
     ]
     if note:
         lines += ["", note]
