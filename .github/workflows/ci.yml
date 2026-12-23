@@ -29,6 +29,9 @@ jobs:
   python:
     name: Python ${{ matrix.python }} / Django ${{ matrix.django }}
     runs-on: ubuntu-latest
+    # A passing run takes up to ~110 minutes; a stuck test must not hold the
+    # job for the 6-hour default.
+    timeout-minutes: 150
     strategy:
       fail-fast: false
       matrix:
@@ -55,6 +58,9 @@ jobs:
     env:
       PYTHON: python
       PIP_DISABLE_PIP_VERSION_CHECK: "1"
+      # A test still running after 10 minutes prints every thread's stack, so
+      # a hang names its test in the log (the run goes on).
+      PYTEST_ADDOPTS: "-o faulthandler_timeout=600"
 
     steps:
       - uses: actions/checkout@v7
@@ -252,9 +258,11 @@ jobs:
   python-core:
     name: Python core only (no modules)
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     env:
       PYTHON: python
       PIP_DISABLE_PIP_VERSION_CHECK: "1"
+      PYTEST_ADDOPTS: "-o faulthandler_timeout=600"
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7

@@ -803,6 +803,15 @@ apply codemods and list the manual steps. This file is the human summary.
   the browser with the fallback off). `@karni/ai-ui` now has `zod` as a peer dependency,
   as `@karni/ui` does. The fallback sends the user's text to the project's provider: see
   [Browser AI](docs/browser-ai.md).
+- **Security: the npm lockfiles carry the fixed releases of `vite`, `dompurify`,
+  `cross-spawn`, `minimatch` and `glob`.** Every lockfile in the repository (`@karni/ui`,
+  the module UIs, the examples and the scaffold's frontend) was updated within its
+  declared ranges; no `package.json` range changed. A new project made with `karni new`
+  starts from the updated scaffold lockfile; an existing project updates its own with
+  `npm update vite dompurify cross-spawn minimatch glob`.
+- **Changed: CI stops a Python job after 150 minutes** (45 for the core-only job)
+  instead of GitHub's 6-hour default, and a test still running after 10 minutes prints
+  every thread's stack, so a hang names its test.
 
 ## 0.7.0 (2026-11-26)
 
