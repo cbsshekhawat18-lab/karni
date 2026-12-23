@@ -625,7 +625,10 @@ apply codemods and list the manual steps. This file is the human summary.
   `deploy.sh --backup` and `--restore-check` do the same. A restore with a `pg_restore`
   of a newer major version than the server (17 into 16) failed at its first line, `SET
   transaction_timeout`: it now leaves out the session settings the server does not
-  have, and says which.
+  have, and says which. A `KARNI_RESTORE_CHECK_DATABASE_URL` that names the live
+  database is refused before anything runs, so neither of the check's drops can reach
+  it, and the PostgreSQL tools get no input: one that wants a password it was not
+  given fails at once instead of waiting for one.
 - **New: several sites on one server, `karni deploy vps` and `karni deploy move`
   (experimental).** A second site on a server shared nothing safely: each deploy
   needed its own port-80 setup, a certificate got by hand, a database created by hand,
@@ -811,7 +814,9 @@ apply codemods and list the manual steps. This file is the human summary.
   `npm update vite dompurify cross-spawn minimatch glob`.
 - **Changed: CI stops a Python job after 150 minutes** (45 for the core-only job)
   instead of GitHub's 6-hour default, and a test still running after 10 minutes prints
-  every thread's stack, so a hang names its test.
+  every thread's stack, so a hang names its test. The production-stack job tries
+  starting the stack up to three times when port 80 or 443 is still held on the
+  runner, and logs what holds it.
 
 ## 0.7.0 (2026-11-26)
 

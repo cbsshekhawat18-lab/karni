@@ -1157,7 +1157,17 @@ jobs:
 
       - name: Start the stack
         working-directory: ${{ env.PROJECT }}
-        run: $COMPOSE up -d --no-build
+        # Now and then the runner still holds port 80 or 443 for a moment ("address
+        # already in use" when Caddy starts): log what holds them, wait, try again.
+        run: |
+          set -uo pipefail
+          for attempt in 1 2 3; do
+            $COMPOSE up -d --no-build && exit 0
+            echo "::warning::Starting the stack failed (attempt $attempt of 3)."
+            sudo ss -ltnp '( sport = :80 or sport = :443 )' || true
+            sleep 20
+          done
+          exit 1
 
       - name: The release step exited 0 and every service is healthy
         working-directory: ${{ env.PROJECT }}

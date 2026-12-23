@@ -200,17 +200,21 @@ def run(
     values = dict(env if env is not None else environ())
     config = config or backup.Config.from_env(values)
     checked = Checked()
-    folder = Path(tempfile.mkdtemp(prefix="karni-restore-check-"))
     scratch = restored or values.get("KARNI_RESTORE_CHECK_DATABASE_URL", "").strip()
     if not scratch:
         live = backup.connection(config.database_url)
         scratch = backup.with_database(config.database_url, f"{live.database}{SUFFIX}")
+    # Refused before anything runs: the scratch database is dropped before the restore
+    # and again at the end, so it must never be the live one.
+    if restored is None and _same_database(scratch, config.database_url):
+        raise KarniCommandError(
+            "The restore failed: KARNI_RESTORE_CHECK_DATABASE_URL names the live database: "
+            "give a scratch one.",
+            code=CODE,
+        )
+    folder = Path(tempfile.mkdtemp(prefix="karni-restore-check-"))
     try:
         if restored is None:
-            if _same_database(scratch, config.database_url):
-                raise backup.BackupError(
-                    "KARNI_RESTORE_CHECK_DATABASE_URL names the live database: give a scratch one."
-                )
             found = backup.find_backup(config, name)
             checked.backup = found.name
             media_root = folder / "media"

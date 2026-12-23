@@ -203,6 +203,46 @@ def test_a_restore_check_refuses_the_live_database(
     assert "live database" in caught.value.message
 
 
+def test_a_refused_live_database_is_never_dropped(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The scratch database is dropped before the restore and again at the end: a scratch
+    # URL that names the live database must stop the check before either drop.
+    calls: list[str] = []
+
+    def record(name: str) -> object:
+        def step(*args: object, **kwargs: object) -> None:
+            calls.append(name)
+
+        return step
+
+    for name in ("drop_database", "find_backup", "restore", "row_counts"):
+        monkeypatch.setattr(backup, name, record(name))
+    env = {
+        "DATABASE_URL": "postgres://shop@db.invalid:5432/shop",
+        "KARNI_BACKUP_DIR": str(tmp_path),
+        "KARNI_RESTORE_CHECK_DATABASE_URL": "postgres://other:pw@db.invalid:5432/shop",
+    }
+    with pytest.raises(KarniCommandError, match="live database"):
+        restore_check.run(env=env)
+    assert calls == []
+
+
+def test_the_postgres_tools_get_no_input(monkeypatch: pytest.MonkeyPatch) -> None:
+    # A tool that asks for a password must fail at once, not wait on the caller's input.
+    seen: dict[str, object] = {}
+
+    def fake_run(argv: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+        seen.update(kwargs)
+        return subprocess.CompletedProcess(argv, 0, "", "")
+
+    monkeypatch.setattr(backup.subprocess, "run", fake_run)
+    config = backup.Config.from_env({"DATABASE_URL": "postgres://shop@db.invalid/shop"})
+    conn = backup.connection("postgres://shop@db.invalid/shop")
+    backup._postgres(config, conn, ["psql", "--version"], "psql")
+    assert seen["stdin"] is subprocess.DEVNULL
+
+
 # the round trip, on PostgreSQL
 
 

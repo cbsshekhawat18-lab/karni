@@ -300,7 +300,16 @@ def _tool(config: Config, name: str) -> str:
 
 def _postgres(config: Config, conn: Connection, argv: Sequence[str], what: str) -> str:
     env = {**os.environ, **conn.env}
-    result = subprocess.run(list(argv), env=env, capture_output=True, text=True, check=False)
+    # No input: a tool that wants a password it was not given fails instead of
+    # waiting for one forever.
+    result = subprocess.run(
+        list(argv),
+        env=env,
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
     if result.returncode != 0:
         detail = (result.stderr or result.stdout).strip() or f"exit status {result.returncode}"
         if "unrecognized configuration parameter" in detail:
