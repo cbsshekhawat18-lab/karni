@@ -21,17 +21,27 @@ driver or an unreachable database is a coded error with the fix
 ([C012](errors.md#c012), [C013](errors.md#c013)) instead of Django's
 traceback. `KARNI_DB_CHECK=false` skips the check.
 
+## Global options
+
+They go before the command: `karni --quiet import design ../design`. [Short output](agents.md#short-output-quiet-and-json) describes `--quiet` and `--json`.
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `--version`, `-V` |  | Print the karni-cli version and exit (the project's karni: karni doctor). |
+| `--quiet`, `-q` |  | One line per step, with every warning and error and its code. Before the command: karni --quiet import design ../design. |
+| `--json` |  | One JSON object for the command: {command, ok, exit_code, codes, data or lines}. Before the command: karni --json check. |
+
 ## Contents
 
 - **Project**: [new](#karni-new), [add](#karni-add), [remove](#karni-remove), [modules](#karni-modules), [upgrade](#karni-upgrade), [doctor](#karni-doctor), [config](#karni-config)
 - **Frontend**: [ui](#karni-ui)
 - **Agents and checks**: [context](#karni-context), [rules](#karni-rules), [check](#karni-check), [suggest](#karni-suggest), [explain](#karni-explain), [types](#karni-types), [mcp](#karni-mcp)
 - **Debugging**: [queries](#karni-queries)
-- **Runners**: [serve](#karni-serve), [migrate](#karni-migrate), [test](#karni-test), [shell](#karni-shell), [routes](#karni-routes), [schema](#karni-schema), [worker](#karni-worker), [beat](#karni-beat), [schedule](#karni-schedule), [seed](#karni-seed), [load](#karni-load), [sync-roles](#karni-sync-roles), [createsuperuser](#karni-createsuperuser), [manage](#karni-manage)
+- **Runners**: [serve](#karni-serve), [migrate](#karni-migrate), [test](#karni-test), [shell](#karni-shell), [routes](#karni-routes), [schema](#karni-schema), [worker](#karni-worker), [beat](#karni-beat), [schedule](#karni-schedule), [seed](#karni-seed), [load](#karni-load), [content](#karni-content), [publish](#karni-publish), [backup](#karni-backup), [restore](#karni-restore), [deploy](#karni-deploy), [sync-roles](#karni-sync-roles), [createsuperuser](#karni-createsuperuser), [manage](#karni-manage)
 - **Debugging**: [why](#karni-why), [why-empty](#karni-why-empty)
 - **Generators**: [make](#karni-make), [import](#karni-import), [design](#karni-design), [spec](#karni-spec), [plan](#karni-plan), [build](#karni-build)
 - **Debugging**: [trace](#karni-trace), [replay](#karni-replay)
-- **Other**: [recipes](#karni-recipes), [starters](#karni-starters)
+- **Other**: [launch](#karni-launch), [recipes](#karni-recipes), [starters](#karni-starters), [seo](#karni-seo), [mail](#karni-mail)
 
 ## Project
 
@@ -41,11 +51,11 @@ Create a project: a public website, an app, both, or a game.
 
 Every kind has the API, the admin, PostgreSQL, Redis, Celery, the security defaults and the production stack. A site (--kind site) also has a site app at / on the karni-site module, where the client edits every text, image, menu and page title in the admin, registration off and the roles staff and editor. An app (--kind app) has the React app in frontend/. A site+app has both.
 
-A game (--kind game, experimental) is the game first: the game in game/&lt;slug&gt;/ on @karni/game, served at /play/&lt;slug&gt;/, its server on karni-game, and no staff app unless --staff-app. An app+game (--kind app+game) is an app with the game on one of its pages.
+A game (--kind game) is the game first: the game in game/&lt;slug&gt;/ on @karni/game, served at /play/&lt;slug&gt;/, its server on karni-game, and no staff app unless --staff-app. An app+game (--kind app+game) is an app with the game on one of its pages.
 
-With --design, the site is built from a designer's pages, and the next steps say what is left: the models, the real content and the loops (karni rules --procedure site-from-design).
+With --design, the site is built from a designer's pages, and the next steps say what is left: the models, the real content and the loops (karni rules --procedure site-from-design). The design is copied into the project's design/ folder first, and the project records design, so a re-import runs from the copy (--no-copy-design keeps it where it is).
 
-With --recipe (experimental), the app starts from a recipe's karni.yaml, and karni build makes it: the models and the API, the recipe's own domain code, seeds and tests, the migrations, demo data, the tests and karni check.
+With --recipe, the app starts from a recipe's karni.yaml, and karni build makes it: the models and the API, the recipe's own domain code, seeds and tests, the migrations, demo data, the tests and karni check.
 
 Example:
 
@@ -83,6 +93,12 @@ Example:
 mkdir crumb && cd crumb && karni new "Crumb Bakery" --kind site --here
 ```
 
+Example:
+
+```sh
+karni new "Crumb Bakery" --kind site --python 3.14
+```
+
 ```
 karni new [OPTIONS] NAME
 ```
@@ -92,14 +108,17 @@ karni new [OPTIONS] NAME
 | `NAME` (required) |  | Project name (slug is derived from it) |
 | `--output-dir`, `-o` PATH | `.` |  |
 | `--domain` TEXT | `example.com` | Production domain for Caddy |
-| `--kind` TEXT |  | What the project is: site (a public website the client edits in the admin), app (an API and a React app for signed-in users), site+app, game (experimental: a game first, in game/&lt;slug&gt;/ and served at /play/&lt;slug&gt;/, on karni-game and @karni/game, with the admin and no staff app), or app+game (experimental: an app with a game on one of its pages). Asked when run in a terminal, else app (site with --design). |
-| `--design` PATH |  | A designer's folder of static pages (index.html, css/, img/): the site is built from it (karni design analyze, karni import design --editable), and the next steps are the rest of the site-from-design procedure. Implies a kind with a site. |
+| `--kind` TEXT |  | What the project is: site (a public website the client edits in the admin), app (an API and a React app for signed-in users), site+app, game (a game first, in game/&lt;slug&gt;/ and served at /play/&lt;slug&gt;/, on karni-game and @karni/game, with the admin and no staff app), or app+game (an app with a game on one of its pages). Asked when run in a terminal, else app (site with --design). |
+| `--design` PATH |  | A designer's folder of static pages (index.html, css/, img/), or a single-file design (pages switched by #hash, split into the project's design/ first): the site is built from it (karni design analyze, karni import design --editable), and the next steps are the rest of the site-from-design procedure. Implies a kind with a site. |
+| `--copy-design/--no-copy-design` | on | With --design: copy the design into the project's design/ folder and record design, so the project keeps it (no .git, node_modules or file over 20 MB). --no-copy-design leaves it where it is and records its absolute path. |
 | `--staff-app/--no-staff-app` |  | The React staff app in frontend/. An app always has it. A site has it unless --no-staff-app, and then staff work in the admin. A game has it only with --staff-app. |
 | `--site-app` TEXT | `website` | The label of the site app a kind with a site gets. |
 | `--here` |  | Write the project into the current folder, which must be empty (version control and editor files may be there), instead of a new folder under it. |
 | `--git/--no-git` | on | Make the project a git repository with a first commit of what karni new wrote. Skipped inside an existing repository and when git is not installed. |
-| `--genre` TEXT |  | Experimental, with --kind game: start the game from a starter (karni starters list): runner, a one-tap endless runner with a daily run, a cosmetics shop and an ad continue, from karni-game. blank (the default) is the small game --kind game writes on its own. |
-| `--recipe` TEXT (repeatable) |  | Experimental. Start the app from a recipe (karni recipes list, or blank): its karni.yaml with this name, then karni build, which also writes the recipe's own domain code, seeds and tests and runs the tests and karni check. Repeat it for several recipes in one project (--recipe booking --recipe crm): each one after the first is merged as karni recipes add does. Without the project's interpreter or database it stops after karni.yaml: run karni build next. |
+| `--genre` TEXT |  | With --kind game: start the game from a starter (karni starters list): runner, a one-tap endless runner with a daily run, a cosmetics shop and an ad continue, from karni-game. blank (the default) is the small game --kind game writes on its own. |
+| `--recipe` TEXT (repeatable) |  | Start the app from a recipe (karni recipes list, or blank): its karni.yaml with this name, then karni build, which also writes the recipe's own domain code, seeds and tests and runs the tests and karni check. Repeat it for several recipes in one project (--recipe booking --recipe crm): each one after the first is merged as karni recipes add does. Without the project's interpreter or database it stops after karni.yaml: run karni build next. |
+| `--venv/--no-venv` |  | Make the project's .venv and install the project, its dev group and karni-cli into it (uv when it is on PATH, else venv and pip), so karni and .venv/bin/karni work in it. On unless --no-venv or KARNI_NEW_VENV=0. |
+| `--python` TEXT |  | The interpreter of the .venv and the Dockerfile's PYTHON_VERSION: a path, or a version such as 3.14 (python3.14 on PATH, or uv finds it). Default: the Python running karni. |
 
 ### `karni add`
 
@@ -111,7 +130,7 @@ karni add MODULE
 
 | Argument / option | Default | Description |
 | --- | --- | --- |
-| `MODULE` (required) |  | Module short name, e.g. "payments" (karni modules list). An unknown name is C840. |
+| `MODULE` (required) |  | Module short name, e.g. "payments" (karni modules list), "admin-simple" for the simple admin's settings, or "staff-app" for the staff app (frontend/) of a project made without one. An unknown name is C840. |
 
 ### `karni remove`
 
@@ -123,13 +142,13 @@ karni remove [OPTIONS] MODULE
 
 | Argument / option | Default | Description |
 | --- | --- | --- |
-| `MODULE` (required) |  | Module short name, e.g. "payments" |
+| `MODULE` (required) |  | Module short name, e.g. "payments", or "admin-simple" for its settings |
 | `--dry-run` |  | Print every change and each table's rows. Write nothing. |
 | `--keep-tables` |  | Take the module out although its tables exist: they stay in the database. |
 
 ### `karni modules`
 
-The module catalog (experimental): every module and built-in feature, added or not, with what it provides and the questions to ask (list, show).
+The module catalog: every module and built-in feature, added or not, with what it provides and the questions to ask (list, show).
 
 ```
 karni modules COMMAND [ARGS]...
@@ -137,7 +156,7 @@ karni modules COMMAND [ARGS]...
 
 #### `karni modules list`
 
-Experimental. Every module and built-in feature: kind, status, state, purpose, questions.
+Every module and built-in feature: kind, status, state, purpose, questions.
 
 Modules first, then features. A module is added (in the # karni:apps block), installed (the project's interpreter has it) or available. Each question names the setting its answer goes to.
 
@@ -151,7 +170,7 @@ karni modules list [OPTIONS]
 
 #### `karni modules show`
 
-Experimental. One module or feature: what it provides, the questions, the wiring.
+One module or feature: what it provides, the questions, the wiring.
 
 For a module: what karni add writes (apps, middleware, context processors, the kind) and prints (the URL include, extras), which karni remove takes out again. For a feature: the setting that turns it on and the extra it needs.
 
@@ -304,10 +323,10 @@ karni context [OPTIONS] [PATH]
 | `--docker/--no-docker` |  |  |
 | `--service` TEXT | `django` | Env: `KARNI_COMPOSE_SERVICE`. |
 | `--manifest` PATH |  | Explicit manifest.json path |
-| `--app` TEXT (repeatable) |  | Only this app, in full: every model with its fields, the relations in and out, its viewsets with route and access, its roles and pages (repeatable). Experimental. |
-| `--model` TEXT (repeatable) |  | One model in depth: Name or app_label.Name. Every field, the relations that point at it, its viewsets and pages (repeatable). Experimental. |
-| `--summary` |  | One line per app: its models, viewsets and pages, with their counts. Experimental. |
-| `--max-tokens` INT RANGE |  | Cut the output at whole sections to about N tokens (4 characters each). The last line names what was left out and the command that prints it. Experimental. |
+| `--app` TEXT (repeatable) |  | Only this app, in full: every model with its fields, the relations in and out, its viewsets with route and access, its roles and pages (repeatable). |
+| `--model` TEXT (repeatable) |  | One model in depth: Name or app_label.Name. Every field, the relations that point at it, its viewsets and pages (repeatable). |
+| `--summary` |  | One line per app: its models, viewsets and pages, with their counts. |
+| `--max-tokens` INT RANGE |  | Cut the output at whole sections to about N tokens (4 characters each). The last line names what was left out and the command that prints it. |
 
 ### `karni rules`
 
@@ -363,8 +382,8 @@ karni check [OPTIONS] [REF]
 | `--verbose`, `-v` |  | Print the frontend tools' own output (ESLint, jscpd's report) when they pass too. By default only a failure prints their output. |
 | `--deploy` |  | Also run the deploy checks (DEBUG, SECRET_KEY, hosts, HSTS, cookies, admin path, CORS, CSP) and fail on warnings. Run it with the production environment. |
 | `--seo` |  | Also run the SEO checks: every page of the public site rendered, and missing or shared titles and descriptions, images without alt, size or smaller copies, broken links and pages missing from the sitemap reported (karni-site, SITE010 to SITE018). |
-| `--changed` |  | Only the files git reports as changed: the working tree and the index against HEAD (or REF), and untracked files. The checks that read the whole project still run. Experimental. |
-| `--no-cache` |  | Check every file again: do not read or write the check cache (.karni/local/check-cache.json) or ESLint's. Experimental. |
+| `--changed` |  | Only the files git reports as changed: the working tree and the index against HEAD (or REF), and untracked files. The checks that read the whole project still run. |
+| `--no-cache` |  | Check every file again: do not read or write the check cache (.karni/local/check-cache.json) or ESLint's. |
 
 ### `karni suggest`
 
@@ -629,7 +648,7 @@ Values come from field names and types (an `email` gets an email, `price` money,
 
 It first prints the models it will write to, and refuses when one of their tables already holds rows (users aside), because demo rows would mix with real content. Pass --reset to wipe the tables first or --force to add rows on top. Real content belongs in `karni load`.
 
---volume N (experimental) writes N rows per model in bulk, for performance work: relation targets first, foreign keys drawn from existing rows, in batches (--batch-size), with the rows and the time per model. It refuses when a table holds rows no seed run left there, unless --reset or --force. A model whose seed count reaches KARNI_SEED_BULK_THRESHOLD takes the bulk path in a plain run too.
+--volume N writes N rows per model in bulk, for performance work: relation targets first, foreign keys drawn from existing rows, in batches (--batch-size), with the rows and the time per model. It refuses when a table holds rows no seed run left there, unless --reset or --force. A model whose seed count reaches KARNI_SEED_BULK_THRESHOLD takes the bulk path in a plain run too.
 
 Example:
 
@@ -668,6 +687,196 @@ karni load [OPTIONS] [ARGS...]
 | `ARGS...` |  | The content file, then options passed to manage.py karni_load: --dry-run, --refresh-files, --prune, --as USER, --json. |
 | `--docker/--no-docker` |  |  |
 | `--service` TEXT | `django` | Env: `KARNI_COMPOSE_SERVICE`. |
+
+### `karni content`
+
+The site's text and pictures out to a document a client edits, and back as changes.
+
+```
+karni content COMMAND [ARGS]...
+```
+
+#### `karni content export`
+
+Write every editable text and picture of every page to a file a client edits.
+
+It wraps `manage.py karni_site_content_export`. Page by page, in the order the pages were first rendered, each block in the order its page shows it: a text as its words (bold, italic and links kept, the highlight as its marker), a picture as its file name and alt text. In the .docx each block is a locked box whose hidden tag is its key, with the key in grey above it, so editing the text cannot break the key. The file also records the text each block was given, so the import tells the reviewer's changes from edits made on the site since.
+
+Example:
+
+```sh
+karni content export --docx -o review.docx
+```
+
+```
+karni content export [OPTIONS]
+```
+
+| Argument / option | Default | Description |
+| --- | --- | --- |
+| `--docx` |  | A Word document (the default). |
+| `--md` |  | Markdown. |
+| `--output`, `-o` TEXT |  | The file to write (default: content-review-DATE.docx). |
+| `--pages` TEXT |  | Only these pages: home,about. |
+| `--force` |  | Replace a file that is there. |
+| `--docker/--no-docker` |  |  |
+| `--service` TEXT | `django` | Env: `KARNI_COMPOSE_SERVICE`. |
+
+#### `karni content import`
+
+Read a reviewed file back: a change per block, applied without --dry-run.
+
+It wraps `manage.py karni_site_content_import FILE`. It prints each block the reviewer changed with the words that differ ([-old-]{+new+}), keys the site does not have (SITE041), blocks changed on the site since the export (SITE042, left alone unless --force) and notes for a person: a note in a picture's box, a comment, text outside the boxes (SITE043). Formatting is reduced to what a block keeps and the HTML is cleaned. A picture pasted into a picture's box becomes its new image. Without --dry-run the changes are written in one transaction, one history entry per block, and each page's cache is cleared.
+
+Example:
+
+```sh
+karni content import review.docx --dry-run
+```
+
+```
+karni content import [OPTIONS] FILE
+```
+
+| Argument / option | Default | Description |
+| --- | --- | --- |
+| `FILE` (required) |  | The reviewed .docx or .md file. |
+| `--dry-run` |  | Print the changes, write nothing. |
+| `--force` |  | Take the file's text even where the site changed since the export. |
+| `--as` TEXT |  | Record this user (email, username or pk) as the author. |
+| `--json` |  | Print the plan as JSON. |
+| `--docker/--no-docker` |  |  |
+| `--service` TEXT | `django` | Env: `KARNI_COMPOSE_SERVICE`. |
+
+### `karni publish`
+
+Publish the web server's files: `manage.py karni_publish_web --server SERVER`.
+
+It writes, into --root, the security headers Django sends as a snippet for the web server, computed from this project's settings, and copies the built staff app (frontend/dist) and any other built front end (--front). So the files the web server serves itself get the same policy as a Django page.
+
+`caddy` writes karni-headers.caddy and copies the Caddyfile: the compose stack's release step runs it. `nginx` writes karni-headers.conf, add_header lines the vhost of `karni make deploy systemd-nginx` includes in each location it serves from disk: deploy/deploy.sh runs it for each release.
+
+Example:
+
+```sh
+karni publish nginx --root /srv/shop/shared/web
+```
+
+```
+karni publish [OPTIONS] SERVER [ARGS...]
+```
+
+| Argument / option | Default | Description |
+| --- | --- | --- |
+| `SERVER` (required) |  | The web server: caddy or nginx. |
+| `ARGS...` |  | Passed to manage.py karni_publish_web: --root DIR, --app DIR ("" for none), --caddyfile FILE, --front PATH=DIR, --keep-days N. |
+| `--docker/--no-docker` |  |  |
+| `--service` TEXT | `django` | Env: `KARNI_COMPOSE_SERVICE`. |
+
+### `karni backup`
+
+Back up the database and the uploads. It wraps `manage.py karni_backup [ARGS]`.
+
+A backup is a folder named by its UTC time in KARNI_BACKUP_DIR: the database (pg_dump), the media files and a manifest. The newest KARNI_BACKUP_KEEP are kept, there and off the server: in KARNI_BACKUP_S3_BUCKET, and with rsync in KARNI_BACKUP_RSYNC_TARGET (user@host:/folder/). It reads the database and the media root from the project's settings. `list` shows the backups, `check` whether the last one failed. On a server without Docker, the systemd timer of `karni make deploy systemd-nginx` runs it every night. In the compose stack the backup service runs the same code.
+
+Example:
+
+```sh
+karni backup, then karni restore --check
+```
+
+```
+karni backup [OPTIONS] [ARGS...]
+```
+
+| Argument / option | Default | Description |
+| --- | --- | --- |
+| `ARGS...` |  | run (the default), list, check, restore NAME ..., counts ...: passed to manage.py karni_backup. |
+| `--docker/--no-docker` |  |  |
+| `--service` TEXT | `django` | Env: `KARNI_COMPOSE_SERVICE`. |
+
+### `karni restore`
+
+Restore a backup. It wraps `manage.py karni_backup restore [ARGS]`.
+
+--check proves a backup can be restored, without touching the site: it restores the newest backup (or the one named) into a scratch database, &lt;database&gt;_restore_check, and its uploads into a temporary folder, then renders the site against them as the page test does: every page the sitemap lists answers 200 with a title, a description and alt text, and its links work (a project without a public site: /readyz answers 200). Then it drops the scratch database. A failure is E525.
+
+Without --check it restores over a database: name it with --database-url, or pass --clean to restore over the live one (stop what writes to it first). docs/deploy.md#11-restore has the procedure.
+
+Example:
+
+```sh
+karni restore --check
+```
+
+```
+karni restore [OPTIONS] [ARGS...]
+```
+
+| Argument / option | Default | Description |
+| --- | --- | --- |
+| `ARGS...` |  | The backup (latest by default), then options passed to manage.py karni_backup restore, or with --check to restore-check: --restored URL, --media-root DIR, --url PATH, --keep. |
+| `--check` |  | Restore into a scratch database, check the pages against it, then drop it. |
+| `--docker/--no-docker` |  |  |
+| `--service` TEXT | `django` | Env: `KARNI_COMPOSE_SERVICE`. |
+
+### `karni deploy`
+
+Run the project on a server over ssh, with deploy/ (karni make deploy systemd-nginx).
+
+```
+karni deploy COMMAND [ARGS]...
+```
+
+#### `karni deploy vps`
+
+Deploy this project to a server over ssh, beside any other sites there.
+
+It copies the project to the server (without .git, virtual environments, local data or .env files) and runs deploy/deploy.sh there as root: a new release, the site's own database, units and nginx vhost, and the certificates from Let's Encrypt. Until the domain points to the server, the site answers at https://&lt;address&gt;:&lt;port&gt;/, each site on its own port. Run it again once the domain points there, and the domain is served, with www. sent to it. The user must be root, or may run sudo without a password. Run `karni make deploy systemd-nginx` first.
+
+Example:
+
+```sh
+karni deploy vps root@203.0.113.10
+```
+
+```
+karni deploy vps [OPTIONS] HOST
+```
+
+| Argument / option | Default | Description |
+| --- | --- | --- |
+| `HOST` (required) |  | The server: user@host, such as root@203.0.113.10. |
+| `--ip` TEXT |  | The server's public IPv4 address (default: HOST's, when an address). |
+| `--ip-port` INTEGER |  | The site's port on that address (default: the one it had, else the first free one from 8441). |
+| `--key` TEXT |  | The ssh key (ssh -i). |
+| `--check` |  | Compare the server's files with deploy/ only (deploy.sh --check). |
+| `--print` |  | Print each command instead of running it. |
+
+#### `karni deploy move`
+
+Move this site to another server with its database, uploads and .env.
+
+It backs the site up on SOURCE (deploy.sh --backup), copies that backup and the site's .env to TARGET, so the secret key, the admin path and the database password stay, deploys there with karni deploy vps, and restores the backup over the new database and uploads (deploy.sh --restore). Until the domain points to TARGET, the site there answers at its address on its own port. SOURCE is not changed and keeps running.
+
+Example:
+
+```sh
+karni deploy move root@203.0.113.10 root@198.51.100.20
+```
+
+```
+karni deploy move [OPTIONS] SOURCE TARGET
+```
+
+| Argument / option | Default | Description |
+| --- | --- | --- |
+| `SOURCE` (required) |  | The server the site runs on now: user@host. |
+| `TARGET` (required) |  | The server it moves to: user@host. |
+| `--ip` TEXT |  | The new server's public IPv4 address (default: TARGET's). |
+| `--ip-port` INTEGER |  | The site's port on the new server's address. |
+| `--key` TEXT |  | The ssh key for both servers. |
+| `--print` |  | Print each command instead of running it. |
 
 ### `karni sync-roles`
 
@@ -844,9 +1053,10 @@ Field DSL for `karni make model NAME [FIELD...]`:
 | `meta:json[:queried]` | JSONField(default=dict), and queried adds a GIN index |
 | `tags:array:str[:len]` | ArrayField(models.CharField(...)) with a GIN index, PostgreSQL only |
 | `doc:file / photo:image` | FileField / ImageField with `upload_to="<app>/<model>/"`. An image field makes pyproject.toml depend on `karni[images]` (Pillow) |
-| `doc:file:protected / photo:image:protected` | ProtectedFileField / ProtectedImageField (karni-storage, experimental): stored privately, downloaded only through the row's viewset. Needs `karni add storage` |
+| `doc:file:protected / photo:image:protected` | ProtectedFileField / ProtectedImageField (karni-storage): stored privately, downloaded only through the row's viewset. Needs `karni add storage` |
 | `ref:uuid` | UUIDField(default=uuid.uuid4) |
 | `status:choice:draft\|live` | a TextChoices class + CharField(choices=..., default=first) |
+| `kind:choice:event=Event Support\|other` | the same, with a label for a value (`value=Label`, split on `\|`): the label a form shows |
 | `status:state:draft,confirmed,cancelled` | StateField(states=[...], transitions={...}): each state moves to the next (edit the dict), or declare the moves with &gt;: 'status:state:draft&gt;confirmed\|draft&gt;cancelled' |
 | `during:datetimerange / nights:daterange` | DateTimeRangeField() / DateRangeField() (PostgreSQL range columns, karni.fields) |
 | `remaining:capacity:quantity` | CapacityField(total="quantity"), consumed with karni.capacity.reserve(). Without :total, CapacityField(default=0) |
@@ -881,7 +1091,7 @@ Example:
 karni make model Event title:str:200 starts_at:datetime "status:choice:draft|live" organizer:fk:User 'venue:fk:Venue?' -a --access owned:organizer
 ```
 
-Experimental: karni make model Sale --external --table reporting.sales [--database warehouse] [--writable] writes a plain models.Model over that existing table or view from its columns (Meta.managed = False, class Karni: external = True), and its viewset. The database must be reachable.
+karni make model Sale --external --table reporting.sales [--database warehouse] [--writable] writes a plain models.Model over that existing table or view from its columns (Meta.managed = False, class Karni: external = True), and its viewset. The database must be reachable.
 
 ```
 karni make model [OPTIONS] NAME [FIELDS...]
@@ -895,14 +1105,16 @@ karni make model [OPTIONS] NAME [FIELDS...]
 | `--all`, `-a` |  | Also generate the viewset, the pages and the API test. |
 | `--access` TEXT |  | With viewset: granted\|authenticated\|public-read[:&lt;role&gt;]\|public-create[:&lt;role&gt;]\|owned:&lt;field&gt;\|staff\|role:&lt;name&gt;. public-read: anyone reads, only role 'staff' (or :&lt;role&gt;) writes. public-create: anyone creates (a public form), only that role reads and writes. |
 | `--search` TEXT (repeatable) |  | With viewset: search_fields (comma-separated). |
-| `--external` |  | Experimental. A model over a table or view another system owns, written from the columns of --table (Meta.managed = False, class Karni: external = True), with its viewset. It reads the database, which must be reachable. |
+| `--external` |  | A model over a table or view another system owns, written from the columns of --table (Meta.managed = False, class Karni: external = True), with its viewset. It reads the database, which must be reachable. |
 | `--table` TEXT |  | With --external: the table or view, e.g. sales or reporting.sales. |
 | `--database` TEXT |  | With --external: the DATABASES alias the table lives in (class Karni: database). |
 | `--writable` |  | With --external: let the API and the admin write it (class Karni: writable). |
 | `--migrate` |  | Run `karni make migration` for the app afterwards. |
 | `--order` TEXT |  | Order rows by this field (Meta.ordering), e.g. position or -created_at. |
-| `--key` TEXT |  | The field karni load and imports match rows on (Karni.import_key). Rows nested under a parent are matched on the parent plus this field, e.g. position. |
-| `--pk` TEXT |  | The primary key: uuid (BaseModel) or bigint (BigIntBaseModel, experimental). Default: KARNI_PK in config/settings.py, else uuid. |
+| `--key` TEXT |  | The field karni load and imports match rows on (Karni.import_key). Rows nested under a parent are matched on the parent plus this field, e.g. position. With --order on the same integer field and one required fk (the parent), the model also gets a unique (parent, field) among live rows. |
+| `--natural-key` TEXT |  | The field that names a row (Karni.natural_key): karni load, imports and exports match and refer to rows by it, e.g. year. |
+| `--admin` TEXT |  | The admin's style: simple = plain names and help texts, a position the team sorts by dragging (new rows last), no date drill-down, no import or export. |
+| `--pk` TEXT |  | The primary key: uuid (BaseModel) or bigint (BigIntBaseModel). Default: KARNI_PK in config/settings.py, else uuid. |
 | `--app` TEXT |  | Target app label (default: the project's only local app). |
 | `--force` |  | Overwrite / replace existing targets. |
 | `--dry-run` |  | Print the files and diff it would write, but write nothing. |
@@ -1147,11 +1359,11 @@ karni make page [OPTIONS] NAME
 | --- | --- | --- |
 | `NAME` (required) |  | Page file name, kebab-case (e.g. events). |
 | `--resource` TEXT |  | API resource (router prefix, e.g. events). |
-| `--kind` TEXT |  | With --resource: list (default), detail or form. A login page needs no resource, a dashboard (experimental) counts resources (--count), and blank is the bare page. |
+| `--kind` TEXT |  | With --resource: list (default), detail or form. A login page needs no resource, a dashboard counts resources (--count), and blank is the bare page. |
 | `--path` TEXT |  | Route path. For resource pages it is the base (default `/<resource>`). |
 | `--title` TEXT |  | Page title (default: from the name). |
-| `--related` TEXT (repeatable) |  | Experimental. With --kind detail: a related tab (deals, or deals.partner), a resource whose model has a fk to this one (C561 otherwise). Repeat it. |
-| `--count` TEXT (repeatable) |  | Experimental. With --kind dashboard: a resource to count. Repeat it (default: every resource the project routes). |
+| `--related` TEXT (repeatable) |  | With --kind detail: a related tab (deals, or deals.partner), a resource whose model has a fk to this one (C561 otherwise). Repeat it. |
+| `--count` TEXT (repeatable) |  | With --kind dashboard: a resource to count. Repeat it (default: every resource the project routes). |
 | `--no-route` |  | Do not register the route in frontend/src/routes.tsx. |
 | `--force` |  | Overwrite / replace existing targets. |
 | `--dry-run` |  | Print the files and diff it would write, but write nothing. |
@@ -1216,7 +1428,7 @@ Write the production setup: the Docker Compose stack, or one server with systemd
 
 `compose` writes docker-compose.prod.yml, the Caddyfile and .env.prod.example, and one command starts it on a server: `docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build`.
 
-`systemd-nginx` writes deploy/: a deploy script (releases, migrations, a health check, `nginx -t` before every reload, --rollback), the systemd units, the nginx vhost and the server's .env example. On the server: `sudo deploy/deploy.sh`.
+`systemd-nginx` writes deploy/: a deploy script (releases, migrations, a health check, `nginx -t` before every reload, --rollback, --check for changes made on the server by hand), the systemd units, the nginx vhost (with the security headers `karni publish nginx` writes, and the staff app at /app/) and the server's .env example. On the server: `sudo deploy/deploy.sh`.
 
 Every file is the project's to edit. docs/deploy.md is the walk-through.
 
@@ -1230,9 +1442,10 @@ karni make deploy [OPTIONS] TARGET
 | `--domain` TEXT |  | The site's host for .env.prod.example (default: DOMAIN in .env.example). |
 | `--app-path` TEXT | `/app/` | Path the staff app (frontend/) is served under, e.g. /app/ or /, on the site's host. |
 | `--app-domain` TEXT |  | Serve the staff app on its own host instead, e.g. app.example.com. |
-| `--app/--no-app` | on | Serve the staff app at all. |
+| `--app/--no-app` | on | Serve the staff app at all (systemd-nginx: at /app/, when frontend/ exists). |
+| `--www/--no-www` |  | systemd-nginx: www.&lt;domain&gt; answers too, sent to the domain (default: for a domain of two labels, such as example.org). |
 | `--celery/--no-celery` | on | Celery worker and beat services. |
-| `--backups/--no-backups` | on | The backup service. |
+| `--backups/--no-backups` | on | The backup service (systemd-nginx: a backup unit and its nightly timer). |
 | `--db/--no-db` | on | A PostgreSQL service (--no-db: a managed one). |
 | `--redis/--no-redis` | on | A Redis service (--no-redis: a managed one). |
 | `--root` TEXT |  | systemd-nginx: the folder the releases, the uploads and the .env live in (default /srv/&lt;project&gt;). |
@@ -1240,6 +1453,7 @@ karni make deploy [OPTIONS] TARGET
 | `--keep` INTEGER |  | systemd-nginx: the releases kept for a rollback (default 5). |
 | `--cert` TEXT |  | systemd-nginx: the TLS certificate (default Let's Encrypt's for the domain). |
 | `--cert-key` TEXT |  | systemd-nginx: the certificate's key (default Let's Encrypt's for the domain). |
+| `--certs` TEXT |  | systemd-nginx: certbot (deploy.sh gets Let's Encrypt's certificates for the domain and the server's address, the default) or manual (--cert and --cert-key). |
 | `--single-process` |  | systemd-nginx: one process for a small server, without Redis or Celery (KARNI_SINGLE_PROCESS, one gunicorn worker with threads, no worker or beat). |
 | `--force` |  | Overwrite / replace existing targets. |
 | `--dry-run` |  | Print the files and diff it would write, but write nothing. |
@@ -1249,6 +1463,8 @@ karni make deploy [OPTIONS] TARGET
 Add a public form NAME with FIELDS: it works with and without JavaScript, safely.
 
 Writes the model (the visitor's fields, a status lifecycle and staff-only notes, hidden from visitors through field_roles, an admin inbox), a BaseViewSet with create=Public() (Karni's rate limit and honeypot apply by themselves), the tests, the staff app's pages when there is a frontend, and with --notify a queued email to the addresses in that setting. It wires karni-site and its form view. Put {% karni_form "NAME" %} in a site template: the output names the imported design's &lt;form&gt; it replaces, with the arguments that keep its markup.
+
+A choice staff manage in the admin: area:list:VolunteerArea writes that list model (name, slug, position), a ForeignKey to it, and the imported design's own &lt;option&gt; texts as content/lists.json, which karni load puts in the list.
 
 Example:
 
@@ -1263,7 +1479,7 @@ karni make form [OPTIONS] NAME [FIELDS...]
 | Argument / option | Default | Description |
 | --- | --- | --- |
 | `NAME` (required) |  | The form's name, snake_case: contact, booking_request, newsletter. |
-| `FIELDS...` |  | The fields a visitor fills, as name:type[:arg][?] (karni make model's DSL): str text email url phone int float decimal bool date datetime choice:a\|b country file image fk:Model m2m:Model. A trailing ? makes a field optional. |
+| `FIELDS...` |  | The fields a visitor fills, as name:type[:arg][?] (karni make model's DSL): str text email url phone int float decimal bool date datetime choice:a\|b country file image fk:Model m2m:Model, and list:Model (a choice from a list staff manage: the model, its public-read viewset and the design's options as content/lists.json are written). A trailing ? makes a field optional. |
 | `--notify` TEXT |  | A Django setting (e.g. ENQUIRY_RECIPIENTS) holding the addresses each new submission is emailed to, by a queued listener. Without it nothing is sent. |
 | `--states` TEXT |  | The inbox lifecycle of the status field (default new&gt;replied\|new&gt;archived\|replied&gt;archived): a,b,c moves in order, and a&gt;b\|a&gt;c declares each move. The first state is where a submission starts. |
 | `--role` TEXT | `staff` | The role that reads, answers and deletes submissions (default staff). |
@@ -1302,11 +1518,15 @@ karni import COMMAND [ARGS]...
 
 Build the public site from a folder of static pages, keeping the design as written.
 
-Copies the CSS, JavaScript and images into APP/static/APP/ unchanged, puts the header, navigation and footer every page shares into APP/templates/APP/base.html (a block shared by some pages becomes a partial), turns each page into a template extending it with a view and a route (index.html answers "/", about.html "/about/", a folder a nested route), rewrites links to `{% url %}` and asset paths to `{% static %}` (anchors and query strings kept), turns a meta-refresh stub into a permanent redirect, marks the current menu item with `{% ifactive %}` wherever the design marked it, wraps inline scripts in `{% csp_hash %}` so they run under the Content-Security-Policy, and adds every page to the page test. base.html's title, description and share tags go inside `{% karni_seo %}`. Every image of the design gets its width and height, and, with Pillow installed, smaller WebP copies and a srcset. It reports the files it did not see used and anything it could not map. The app is created with `karni make site` when needed.
+Copies the CSS, JavaScript and images into APP/static/APP/ unchanged, puts the header, navigation and footer every page shares into APP/templates/APP/base.html (a block shared by some pages becomes a partial), turns each page into a template extending it with a view and a route (index.html answers "/", about.html "/about/", a folder a nested route), rewrites links to `{% url %}` and asset paths to `{% static %}` (anchors and query strings kept), turns a meta-refresh stub into a permanent redirect, marks the current menu item with `{% ifactive %}` wherever the design marked it, wraps inline scripts in `{% csp_hash %}` and moves inline event handlers (onclick="...") into static/APP/handlers.js with a data-on-&lt;event&gt; attribute in their place (C151 lists each), so they run under the Content-Security-Policy, and adds every page to the page test. base.html's title, description and share tags go inside `{% karni_seo %}`. Every image of the design gets its width and height, and, with Pillow installed, smaller WebP copies and a srcset. It reports the files it did not see used and anything it could not map. The app is created with `karni make site` when needed.
+
+A single HTML file whose pages are `<section class="page" id="...">` switched by the address's #hash is split first into the project's design/ folder: a file per page, #page links as links to files, its data: images as files under img/, its styles as css/site.css and its scripts as js/site.js, each page's title and description from the script's maps. The import then reads that folder.
 
 With --editable, every text becomes a block (`{% editable %}`), every image `{% editable_image %}`, each navigation a menu (`{% get_menu %}`) seeded from the design's links, and the site's name, logo, favicon, phone, email, map and social links come from the site's settings: the client changes all of it in the admin, and the templates hold the design's text as the defaults.
 
 Writes .karni/design.json. A second run with a new version of the design reports the changes and keeps every file the project edited since, and every block keeps its key.
+
+The design is copied into the project's design/ folder first (without .git, node_modules and files over 20 MB), and the record names design, so the next import runs from the copy: karni import design design. Nothing is copied when the folder is design/ already. --no-copy-design keeps the folder where it is and records its absolute path.
 
 With --map content/design-map.json (karni design analyze --map writes it), the content the map reads into rows gets no blocks: the cards, detail pages and galleries that become models are rendered from the rows, and the client edits the rows in the admin.
 
@@ -1316,13 +1536,15 @@ karni import design [OPTIONS] DIRECTORY
 
 | Argument / option | Default | Description |
 | --- | --- | --- |
-| `DIRECTORY` (required) |  | The folder with the design's HTML pages, CSS, JavaScript and images. |
+| `DIRECTORY` (required) |  | The folder with the design's HTML pages, CSS, JavaScript and images, or a single-file design (pages switched by #hash), split into design/ first. |
 | `--app` TEXT |  | Target app label (default: the project's only local app). |
 | `--diff` |  | Report what changed since the last import and write nothing. |
 | `--force` |  | Overwrite / replace existing targets. |
 | `--dry-run` |  | Print the files and diff it would write, but write nothing. |
 | `--editable/--no-editable` |  | Make every text, image, menu and contact detail editable in the admin (karni-site blocks, menus and site settings). Remembered for later imports. |
+| `--keep-handlers` |  | Keep an inline event handler the import cannot move into the site's script file as written, under {% csp_hash attribute %} (it needs 'unsafe-hashes'), instead of stopping (C152). |
 | `--map` PATH |  | The content map from karni design analyze --map: with --editable, the content it reads into rows (cards, detail pages, galleries) gets no blocks, because the templates render it from the rows. Remembered for later imports. |
+| `--copy-design/--no-copy-design` | on | Copy the design into the project's design/ folder and record that (the default), so a later import runs from the copy. --no-copy-design records the folder's absolute path instead. |
 
 ### `karni design`
 
@@ -1338,6 +1560,8 @@ Find the content that repeats in a design and propose models for it.
 
 Reads every page, sets aside what every page shares (the header, the footer), and finds the structures that repeat within and across pages: cards, list items, a gallery inside each project, a page per doctor. For each it infers the fields from the markup (a heading with its highlighted words kept as ==words==, text, an image with its alt text, a link to another page, a list of tags, a date, a price, a number) and the relations between them (a card that links to a detail page is that page's model, a list of links to other items is a relation). Names come from the design's classes, headings and pages. It prints ready-to-run `karni make model` commands, models others point at first, the decisions the markup cannot settle (a hand-picked list, or one a query derives), and the KARNI_SITE_HIGHLIGHT that renders the highlighted words with `{{ value|highlight }}`.
 
+Pages a list or a folder groups that share only a layout (a page hero, section heads) and hold different sections are named on one line: a page each on one base template, no model. A model needs rows whose element trees are alike. Each model gets a confidence from 0 to 1 with its reasons on one line (how alike its rows are, how many rows, how many fields vary). --min-confidence (default 0.5) leaves the lower ones out of the commands and the map and names them on one line.
+
 --map writes a draft content map: which structure is which model and which element is which field. Edit it, answer its decisions, then run `karni design extract`.
 
 Example:
@@ -1352,11 +1576,36 @@ karni design analyze [OPTIONS] DIRECTORY
 
 | Argument / option | Default | Description |
 | --- | --- | --- |
-| `DIRECTORY` (required) |  | The folder with the design's HTML pages. |
+| `DIRECTORY` (required) |  | The folder with the design's HTML pages, or a single-file design (pages switched by #hash), split into the project's design/ folder first. |
 | `--app` TEXT |  | The app the models go in (default: the app karni import design used, else website). |
 | `--json` |  | Print the analysis as JSON. |
 | `--map` PATH |  | Write a draft content map to this file, for karni design extract. |
 | `--force` |  | Replace a map file that is there. |
+| `--min-confidence` FLOAT RANGE | `0.5` | Leave out the models scored below this (0 to 1), named on one line instead. |
+
+#### `karni design models`
+
+Create or update the map's models from the content map, without retyping them.
+
+Prints one line per model and field change, and writes nothing. --apply writes them through the karni make model generator (a top-level model's key as Karni.natural_key, a child's as Karni.import_key with a unique parent and position), then runs karni make migration and karni migrate (--no-migrate skips both). A second run changes nothing. A field the map no longer has is removed only with --allow-remove. A statement changed by hand since it was generated (.karni/design-models.json keeps a sha256 of each) is reported and kept. A field whose decision is open in the map is left out until it is answered.
+
+Example:
+
+```sh
+karni design models --apply
+```
+
+```
+karni design models [OPTIONS]
+```
+
+| Argument / option | Default | Description |
+| --- | --- | --- |
+| `--map` PATH | `content/design-map.json` | The content map the models come from. |
+| `--apply` |  | Write the models, then make and run the migration. |
+| `--migrate/--no-migrate` | on | With --apply: make and run the migration. |
+| `--allow-remove` |  | Remove a field the map no longer has (its column and data go too). |
+| `--app` TEXT |  | The app the models go in (default: the map's app, else website). |
 
 #### `karni design extract`
 
@@ -1384,7 +1633,7 @@ karni design extract [OPTIONS] DIRECTORY
 
 ### `karni spec`
 
-The app spec, karni.yaml (experimental): check it (validate), write it from an existing project (export), or answer a question of karni plan --questions (answer).
+The app spec, karni.yaml: check it (validate), write it from an existing project (export), or answer a question of karni plan --questions (answer).
 
 ```
 karni spec COMMAND [ARGS]...
@@ -1392,7 +1641,7 @@ karni spec COMMAND [ARGS]...
 
 #### `karni spec validate`
 
-Experimental. Check a karni.yaml: every problem with its code, line and fix.
+Check a karni.yaml: every problem with its code, line and fix.
 
 It checks the YAML, every key and value (unknown keys are errors, keys that start with x- are kept and ignored), each field through karni make model's own parser, and every reference: relations, roles named in access, grants, pages, modules, field groups, keys and owners. Codes are C211 to C242 (karni explain &lt;code&gt;). Exit status 1 when there is a problem.
 
@@ -1407,7 +1656,7 @@ karni spec validate [OPTIONS]
 
 #### `karni spec export`
 
-Experimental. Write the spec of this project from its code (manage.py karni_facts).
+Write the spec of this project from its code (manage.py karni_facts).
 
 The models become entities (each field in the field syntax when its type makes the same column), the viewsets their access and search, KARNI_ROLES the roles, the settings the features, the installed modules and their changed settings the modules, frontend/src/routes.tsx the pages, and the seeders the seed counts. What the spec cannot express is listed, and kept as comments at the top of the file. The file starts with a yaml-language-server line naming the JSON Schema, for editors.
 
@@ -1424,7 +1673,7 @@ karni spec export [OPTIONS]
 
 #### `karni spec answer`
 
-Experimental. Write the answer to a question of karni plan --questions into karni.yaml.
+Write the answer to a question of karni plan --questions into karni.yaml.
 
 The answer goes to the key the question names, and every other line of the file stays as it was: comments, order and layout. The question is then settled and karni plan --questions no longer asks it. Editing the file by hand settles it the same way. An id that is not an open question (C400) and a value the question does not take (C401) are refused, and so is an answer that cannot be written without changing anything else (C402): nothing is written then.
 
@@ -1515,9 +1764,26 @@ karni replay [OPTIONS] REQUEST_ID
 
 ## Other
 
+### `karni launch`
+
+Check a public site before launch, then let search engines in
+
+```
+karni launch [OPTIONS]
+```
+
+| Argument / option | Default | Description |
+| --- | --- | --- |
+| `--domain` TEXT |  | The site's domain: example.org. |
+| `--dry-run` |  | List what is missing and what would be written. Nothing changes. |
+| `--env-file` PATH |  | The server's environment file (default .env.prod, else .env). |
+| `--undo` |  | Put back the values the last launch changed in the file. |
+| `--docker/--no-docker` |  |  |
+| `--service` TEXT | `django` | Env: `KARNI_COMPOSE_SERVICE`. |
+
 ### `karni recipes`
 
-Recipes (experimental): ready-made karni.yaml files a new app starts from, matched to a one-line request (list, show), and the parts of a project (add, remove, upgrade).
+Recipes: ready-made karni.yaml files a new app starts from, matched to a one-line request (list, show), and the parts of a project (add, remove, upgrade).
 
 ```
 karni recipes COMMAND [ARGS]...
@@ -1525,7 +1791,7 @@ karni recipes COMMAND [ARGS]...
 
 #### `karni recipes list`
 
-Experimental. Every recipe, or with --match the best few for a request, and the blank start.
+Every recipe, or with --match the best few for a request, and the blank start.
 
 --match compares the words of the request with each recipe's use_when and purpose, after lowercasing, making plurals singular and leaving out words that name no app (a, the, app, with ...). A recipe scores 2 for each word one of its use_when phrases has and 1 for each word only its purpose has. A word that is the recipe's own noun (its name, or a use_when phrase of that one word) scores 4. The recipes that score 2 or more come back, best first, at most 3. When none does, start from the blank start: karni.yaml with the version and the app's name, nothing else.
 
@@ -1540,7 +1806,7 @@ karni recipes list [OPTIONS]
 
 #### `karni recipes show`
 
-Experimental. One recipe: what it is for, what people usually change, its files and spec.
+One recipe: what it is for, what people usually change, its files and spec.
 
 blank shows the blank start: karni.yaml with the version and the app's name, nothing else, where an app starts when no recipe fits. --files prints the recipe's own model methods, actions, seeders and tests, which only karni new --recipe writes into a project.
 
@@ -1556,7 +1822,7 @@ karni recipes show [OPTIONS] NAME
 
 #### `karni recipes add`
 
-Experimental. Add a recipe to this project as a part, then karni build.
+Add a recipe to this project as a part, then karni build.
 
 The recipe's karni.yaml is merged into the project's (docs/family.md has the rules): its app under its own route, its roles named &lt;prefix&gt;-&lt;role&gt;, the family roles admin and customer adding up, what it requires switched on. A conflict stops it before anything is written (C442 to C447). The fragment is kept in .karni/recipes/&lt;name&gt;/, and karni build writes the recipe's own files by the stub rule, migrates and seeds only its new tables.
 
@@ -1571,7 +1837,7 @@ karni recipes add [OPTIONS] NAME
 
 #### `karni recipes remove`
 
-Experimental. Take a part out of this project, then karni build.
+Take a part out of this project, then karni build.
 
 Its apps, roles, pages, menu group and seed counts leave karni.yaml, and its record leaves .karni/recipes/. Dropping its tables is a risky change: pass --allow-destructive. Its files the project never changed are deleted, and the ones it changed stay on disk, each one listed.
 
@@ -1587,7 +1853,7 @@ karni recipes remove [OPTIONS] NAME
 
 #### `karni recipes upgrade`
 
-Experimental. Bring each part to the recipe karni-cli has now, then karni build.
+Bring each part to the recipe karni-cli has now, then karni build.
 
 A file of the part's the project never changed (its recorded sha256) is replaced. A file it changed is kept, and the recipe's new file is written beside it as &lt;file&gt;.recipe-&lt;version&gt;. In karni.yaml, each of the part's entities and roles the project left as added is updated, and each one it changed is reported.
 
@@ -1602,7 +1868,7 @@ karni recipes upgrade [OPTIONS] [NAME]
 
 ### `karni starters`
 
-Game starters (experimental): ready games karni new --kind game --genre &lt;genre&gt; writes, matched to a one-line request (list, show).
+Game starters: ready games karni new --kind game --genre &lt;genre&gt; writes, matched to a one-line request (list, show).
 
 ```
 karni starters COMMAND [ARGS]...
@@ -1610,7 +1876,7 @@ karni starters COMMAND [ARGS]...
 
 #### `karni starters list`
 
-Experimental. Every starter, or with --match the best few for a request, and the blank start.
+Every starter, or with --match the best few for a request, and the blank start.
 
 ```
 karni starters list [OPTIONS]
@@ -1623,7 +1889,7 @@ karni starters list [OPTIONS]
 
 #### `karni starters show`
 
-Experimental. One starter: what it is, what people usually change, and the files it writes.
+One starter: what it is, what people usually change, and the files it writes.
 
 ```
 karni starters show [OPTIONS] GENRE
@@ -1633,3 +1899,53 @@ karni starters show [OPTIONS] GENRE
 | --- | --- | --- |
 | `GENRE` (required) |  | A starter's name (karni starters list), or blank. |
 | `--json` |  | Print the starter and its files as JSON. |
+
+### `karni seo`
+
+Search-engine titles and descriptions of a public site (karni-site).
+
+```
+karni seo COMMAND [ARGS]...
+```
+
+#### `karni seo seed`
+
+Write a "Page titles and descriptions" row for every page that has none.
+
+The row comes from the title and description the page's template gives, so a client can change them in the admin. A page that has a row is never changed and a second run writes nothing. Like `karni seed` it writes unless you pass --dry-run. It wraps `manage.py karni_site_seo_seed` and needs karni-site.
+
+```
+karni seo seed [OPTIONS]
+```
+
+| Argument / option | Default | Description |
+| --- | --- | --- |
+| `--dry-run` |  | List the rows it would write and write nothing. |
+| `--docker/--no-docker` |  |  |
+| `--service` TEXT | `django` | Env: `KARNI_COMPOSE_SERVICE`. |
+
+### `karni mail`
+
+Check the project's email. It wraps `manage.py karni_mail_test`.
+
+```
+karni mail COMMAND [ARGS]...
+```
+
+#### `karni mail test`
+
+Send one test email through EMAIL_URL and say where it went, or why not (E522).
+
+Run it with the production environment to check a server before launch: `DJANGO_ENV=prod karni mail test you@example.com`. It wraps `manage.py karni_mail_test ADDRESS`.
+
+```
+karni mail test [OPTIONS] [ADDRESS]
+```
+
+| Argument / option | Default | Description |
+| --- | --- | --- |
+| `ADDRESS` |  | Who receives the test email. |
+| `--from` TEXT |  | The sender (default DEFAULT_FROM_EMAIL). |
+| `--probe` |  | Only connect to the mail server: nothing is sent. |
+| `--docker/--no-docker` |  |  |
+| `--service` TEXT | `django` | Env: `KARNI_COMPOSE_SERVICE`. |

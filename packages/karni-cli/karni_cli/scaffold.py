@@ -17,7 +17,7 @@ SLUG_RE = re.compile(r"^[a-z_][a-z0-9_]*$")
 
 UI_PACKAGE = "@karni/ui"
 #: The npm spec a project gets when no local @karni/ui is found.
-UI_REGISTRY_SPEC = "^0.7.0"
+UI_REGISTRY_SPEC = "^0.8.0"
 #: What a ``file:`` consumer needs: package.json ``exports`` point into dist/.
 UI_DIST_FILES = ("dist/index.js", "dist/styles.css", "dist/tailwind-preset.js")
 #: Sources the dist is built from (staleness check).
@@ -213,6 +213,32 @@ def run_npm(argv: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
         )
     except subprocess.TimeoutExpired:
         return subprocess.CompletedProcess(argv, 124, stdout="", stderr="timed out")
+
+
+#: What completes a new staff app's lock: npm resolves what package-lock.json leaves out
+#: (@karni/ui) and writes it in, without installing anything.
+LOCK_COMMAND = ["npm", "install", "--package-lock-only", "--no-audit", "--no-fund"]
+
+
+def lock_frontend(frontend: Path) -> str | None:
+    """Complete ``frontend``'s package-lock.json, so ``npm ci`` accepts it.
+
+    The template's lock pins every package but @karni/ui (its spec is the
+    project's), and ``npm ci`` refuses a lock that leaves out a dependency.
+    ``npm install --package-lock-only`` adds it and installs nothing.
+    Returns ``None`` when the lock is complete, else why it is not (npm
+    missing, offline), for one line of the command's report.
+    """
+    proc = run_npm(LOCK_COMMAND, frontend)
+    if proc.returncode == 0:
+        return None
+    said = [
+        line.removeprefix("npm error").strip()
+        for line in (proc.stderr + "\n" + proc.stdout).splitlines()
+        if line.strip() and "complete log" not in line and not line.startswith("npm warn")
+    ]
+    said = [line for line in said if line and not line.startswith("code ")]
+    return said[0] if said else f"exit {proc.returncode}"
 
 
 def build_ui_dist(source: Path) -> str | None:

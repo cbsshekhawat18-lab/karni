@@ -21,29 +21,29 @@ Generated from the source of this commit by `scripts/gen_reference.py`. CI regen
 
 ## Capabilities and status
 
-`stable`: public under the [stability promise](stability.md) and used by a reference application (EventHub or the social-leads example). `experimental`: public and covered by Karni's own tests, but no reference application uses it yet, so expect rough edges. A capability that also says *Experimental tier* has names that may change in a minor release without the deprecation cycle ([experimental names](stability.md#experimental-names)). Every other capability keeps the promise. `planned`: documented as coming, but not in the code.
+`stable`: under the [stability promise](stability.md) and used for real, by a real project built on Karni (recorded without its name) or by an example, a recipe, the scaffold or a module in the repository (the *Evidence* column). `tested`: under the promise and covered by Karni's own tests, but no project or example uses it yet. `experimental`: its names may change in a minor release without the deprecation cycle ([the list and why](stability.md#experimental-names)). `planned`: documented as coming, but not in the code.
 
 ### Models
 
 | Capability | Status | Evidence |
 |---|---|---|
 | `BaseModel`: UUID key, created and updated timestamps, soft delete, `created_by` and `updated_by` | `stable` | [models.py](https://github.com/cbsshekhawat18-lab/karni/blob/main/examples/eventhub/events/models.py) |
-| `BigIntBaseModel`: the same base on a 64-bit integer key, chosen per model (`karni make model --pk bigint`, `KARNI_PK`), with legacy ids in imports and `karni load`, and `karni.W530` for a public resource. Experimental tier | `experimental` | Karni's own tests |
+| `BigIntBaseModel`: the same base on a 64-bit integer key, chosen per model (`karni make model --pk bigint`, `KARNI_PK`), with legacy ids in imports and `karni load`, and `karni.W530` for a public resource | `stable` | [models.py](https://github.com/cbsshekhawat18-lab/karni/blob/main/modules/karni-ai/karni_ai/models.py) |
 | Realistic, connected seed data (`karni seed`, `<app>/seeds.py`) | `stable` | [seeds.py](https://github.com/cbsshekhawat18-lab/karni/blob/main/examples/eventhub/events/seeds.py) |
-| Real content from a JSON or YAML file, created or updated by natural key (`karni load`) | `experimental` | Karni's own tests |
-| Models and real rows from a designer's pages: the repeated content, its fields and relations (`karni design analyze`, `karni design extract`) | `experimental` | Karni's own tests |
+| Real content from a JSON or YAML file, created or updated by natural key (`karni load`) | `stable` | [game.yaml](https://github.com/cbsshekhawat18-lab/karni/blob/main/examples/hybrid-demo/content/game.yaml), a real project (private) |
+| Models and real rows from a designer's pages: the repeated content, its fields and relations (`karni design analyze`, `karni design extract`) | `tested` | Karni's own tests |
 | Model events and listeners, optionally queued to Celery (`@on_updated`) | `stable` | [listeners.py](https://github.com/cbsshekhawat18-lab/karni/blob/main/examples/eventhub/events/listeners.py) |
-| Family events with an outbox: `declare`, `publish` in the writer's transaction, `subscribe` by name, delivered after the commit with retries and a sweep (`karni.outbox`). Experimental tier | `experimental` | Karni's own tests |
+| Family events with an outbox: `declare`, `publish` in the writer's transaction, `subscribe` by name, delivered after the commit with retries and a sweep (`karni.outbox`) | `experimental` | [events.py](https://github.com/cbsshekhawat18-lab/karni/blob/main/modules/karni-commerce/karni_commerce/events.py), [events.py](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-cli/karni_cli/recipes/booking/files/bookings/events.py) |
 | Field-level change history (`class Karni: audit = True`) | `stable` | [models.py](https://github.com/cbsshekhawat18-lab/karni/blob/main/examples/social-leads/crm/models.py) |
-| Scheduled tasks (`<app>/schedules.py`, `karni schedule`) | `experimental` | Karni's own tests |
-| External tables, SQL views and a second database as models Karni reads (`class Karni: external`, `writable`, `database`, `karni make model --external`). Experimental tier | `experimental` | Karni's own tests |
-| Tree models: `TreeModel` and `OrderedTreeModel` with cycle-safe walks (`roots`, `children`, `ancestors`, `descendants`, `subtree_ids`), `move_to()` and `delete_branch()`, and the tree changelist in the admin. Experimental tier | `experimental` | Karni's own tests |
-| Taxonomy tagging: one declaration tags a model to tree models (`class Karni: taxonomies`), a generated or adopted many-to-many per key, import and export columns by natural key, and the `tree:<key>` scope. Experimental tier | `experimental` | Karni's own tests |
+| Scheduled tasks (`<app>/schedules.py`, `karni schedule`) | `stable` | [schedules.py](https://github.com/cbsshekhawat18-lab/karni/blob/main/modules/karni-impersonation/karni_impersonation/schedules.py) |
+| External tables, SQL views and a second database as models Karni reads (`class Karni: external`, `writable`, `database`, `karni make model --external`) | `experimental` | Karni's own tests |
+| Tree models: `TreeModel` and `OrderedTreeModel` with cycle-safe walks (`roots`, `children`, `ancestors`, `descendants`, `subtree_ids`), `move_to()` and `delete_branch()`, and the tree changelist in the admin | `stable` | [models.py](https://github.com/cbsshekhawat18-lab/karni/blob/main/examples/medintel/intel/karni/models.py) |
+| Taxonomy tagging: one declaration tags a model to tree models (`class Karni: taxonomies`), a generated or adopted many-to-many per key, import and export columns by natural key, and the `tree:<key>` scope | `stable` | [models.py](https://github.com/cbsshekhawat18-lab/karni/blob/main/examples/medintel/intel/karni/models.py) |
 | A tenant scope on every model (the `karni-tenancy` module) | `planned` | [documented](models.md#scopes-the-filters-every-default-manager-applies) |
-| The people contract (`karni.people`, `KARNI_PEOPLE`): one person and one organisation record for every part of a project, `people.resolve` by account or email, the account linked once its email is verified, person facts in SQL, duplicates, merge with a preview and hooks, erase on request, `/api/people/`. Experimental tier | `experimental` | Karni's own tests |
-| The timeline contract (`karni.timeline`): one stream of moments per person and per record, `timeline.record` by hand, entries from family events that declare `timeline=`, `GET /api/timeline/` with each entry checked against the row scope of every record it is about, cursor paging, retention. Experimental tier | `experimental` | Karni's own tests |
-| The preferences contract (`karni.preferences`): the business's details, one settings section per part as a Pydantic model, `preferences.value(path, default)` with a typed default, locks a deployment fixes, connections and email switches, audited changes, `/api/preferences/` behind the Settings page. Experimental tier | `experimental` | Karni's own tests |
-| The notifications contract (`karni.notify`): message kinds on `karni.mail` sent to an email, the inbox or both, `notify.send` to users, people or addresses, emails a business edits (`/api/email-templates/`), the inbox API with retention, each person's switches, unsubscribing from marketing kinds by a signed link. Experimental tier | `experimental` | Karni's own tests |
+| The people contract (`karni.people`, `KARNI_PEOPLE`): one person and one organisation record for every part of a project, `people.resolve` by account or email, the account linked once its email is verified, person facts in SQL, duplicates, merge with a preview and hooks, erase on request, `/api/people/` | `experimental` | Karni's own tests |
+| The timeline contract (`karni.timeline`): one stream of moments per person and per record, `timeline.record` by hand, entries from family events that declare `timeline=`, `GET /api/timeline/` with each entry checked against the row scope of every record it is about, cursor paging, retention | `experimental` | [events.py](https://github.com/cbsshekhawat18-lab/karni/blob/main/modules/karni-commerce/karni_commerce/events.py) |
+| The preferences contract (`karni.preferences`): the business's details, one settings section per part as a Pydantic model, `preferences.value(path, default)` with a typed default, locks a deployment fixes, connections and email switches, audited changes, `/api/preferences/` behind the Settings page | `experimental` | [preferences.py](https://github.com/cbsshekhawat18-lab/karni/blob/main/modules/karni-commerce/karni_commerce/preferences.py) |
+| The notifications contract (`karni.notify`): message kinds on `karni.mail` sent to an email, the inbox or both, `notify.send` to users, people or addresses, emails a business edits (`/api/email-templates/`), the inbox API with retention, each person's switches, unsubscribing from marketing kinds by a signed link | `experimental` | [mail.py](https://github.com/cbsshekhawat18-lab/karni/blob/main/modules/karni-commerce/karni_commerce/mail.py) |
 
 ### API
 
@@ -55,27 +55,27 @@ Generated from the source of this commit by `scripts/gen_reference.py`. CI regen
 | CSV and XLSX export of any list (`/export/?format=`) | `stable` | [test_leads.py](https://github.com/cbsshekhawat18-lab/karni/blob/main/examples/social-leads/crm/tests/test_leads.py) |
 | Import from CSV or XLSX with a mandatory preview (`/import/`) | `stable` | [leads.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/examples/social-leads/frontend/src/pages/leads.tsx) |
 | Response caching per viewset (`Cache`, `Uncached`, `KARNI_API_CACHE`): entries shared only by callers with the same access, invalidated on every write, `X-Cache` | `stable` | [viewsets.py](https://github.com/cbsshekhawat18-lab/karni/blob/main/examples/eventhub/events/viewsets.py) |
-| Rows of any resource read from text, a web page or a PDF by a language model, always through the import preview (`karni add ai`, `POST /api/ai/extract/`, usage, costs and budgets). Experimental tier | `experimental` | Karni's own tests |
-| Sign-in with a Google, Microsoft or Apple ID token in JWT and session mode (`social/<provider>/`, `KARNI_SOCIAL_TOKEN_PROVIDERS`). Experimental tier | `experimental` | Karni's own tests |
-| Sign-in with a one-time code sent by email, in JWT and session mode (`otp/send/`, `otp/verify/`, `KARNI_EMAIL_OTP`). Experimental tier | `experimental` | Karni's own tests |
-| A versioned terms acceptance gate: 403 `E245` under `/api/` until a signed-in user accepts the current version (`terms/`, `terms/accept/`, `KARNI_TERMS`). Experimental tier | `experimental` | Karni's own tests |
-| Demo mode (`karni.demo`): demo accounts with one login per role, a write rule that lets only those accounts write, a reset to a fixed seed every N hours under a lock, `manage.py karni_demo_boot` and `GET /api/demo/` (`KARNI_DEMO_MODE`, `KARNI_DEMO_ACCOUNTS`, `karni.E950` to `E954`). Experimental tier | `experimental` | Karni's own tests |
-| Tree endpoints on a tree model's viewset (`tree/`, `children/`, `ancestors/`, `move/`, `?parent=`, `?descendants_of=`, `DELETE ?branch=true`) and `x-karni-tree` in the OpenAPI document. Experimental tier | `experimental` | Karni's own tests |
-| Taxonomy filters and counts: `?<key>=` and `?<key>_descendants=` on the list, `facets/` (rows per node under the list's filters and access, rolled up on request) and a tree node's `tagged/` per tagging model. Experimental tier | `experimental` | Karni's own tests |
-| Search across models: one ranked `GET /api/search/` over every model that declares `class Karni: search`, each under its own list access, one query per model, with the trigram indexes in its migrations (`karni.W590`). Experimental tier | `experimental` | Karni's own tests |
-| PDF reports of a row (the `reports` module): a template rendered in the background with WeasyPrint, cached by template and data, served only to users who may retrieve the row (`/api/reports/<report>/<id>/`, `ReportButton`). Experimental tier | `experimental` | Karni's own tests |
-| Protected files (the `storage` module): kept in a private S3-compatible bucket or on disk, downloaded only through the row's own viewset by a signed URL, with direct uploads and thumbnails (`ProtectedFileField`, `<resource>/<id>/files/<field>/`). Experimental tier | `experimental` | Karni's own tests |
+| Rows of any resource read from text, a web page or a PDF by a language model, always through the import preview (`karni add ai`, `POST /api/ai/extract/`, usage, costs and budgets) | `stable` | a real project (private) |
+| Sign-in with a Google, Microsoft or Apple ID token in JWT and session mode (`social/<provider>/`, `KARNI_SOCIAL_TOKEN_PROVIDERS`) | `stable` | [settings.py](https://github.com/cbsshekhawat18-lab/karni/blob/main/examples/medintel/config/settings.py) |
+| Sign-in with a one-time code sent by email, in JWT and session mode (`otp/send/`, `otp/verify/`, `KARNI_EMAIL_OTP`) | `stable` | [settings.py](https://github.com/cbsshekhawat18-lab/karni/blob/main/examples/shop-demo/config/settings.py) |
+| A versioned terms acceptance gate: 403 `E245` under `/api/` until a signed-in user accepts the current version (`terms/`, `terms/accept/`, `KARNI_TERMS`) | `stable` | [settings.py](https://github.com/cbsshekhawat18-lab/karni/blob/main/examples/medintel/config/settings.py) |
+| Demo mode (`karni.demo`): demo accounts with one login per role, a write rule that lets only those accounts write, a reset to a fixed seed every N hours under a lock, `manage.py karni_demo_boot` and `GET /api/demo/` (`KARNI_DEMO_MODE`, `KARNI_DEMO_ACCOUNTS`, `karni.E950` to `E954`) | `stable` | [settings.py](https://github.com/cbsshekhawat18-lab/karni/blob/main/examples/shop-demo/config/settings.py) |
+| Tree endpoints on a tree model's viewset (`tree/`, `children/`, `ancestors/`, `move/`, `?parent=`, `?descendants_of=`, `DELETE ?branch=true`) and `x-karni-tree` in the OpenAPI document | `stable` | [CategoryTree.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/examples/medintel/frontend/src/components/CategoryTree.tsx) |
+| Taxonomy filters and counts: `?<key>=` and `?<key>_descendants=` on the list, `facets/` (rows per node under the list's filters and access, rolled up on request) and a tree node's `tagged/` per tagging model | `tested` | Karni's own tests |
+| Search across models: one ranked `GET /api/search/` over every model that declares `class Karni: search`, each under its own list access, one query per model, with the trigram indexes in its migrations (`karni.W590`) | `stable` | [karni.yaml](https://github.com/cbsshekhawat18-lab/karni/blob/main/examples/medintel/karni.yaml) |
+| PDF reports of a row (the `reports` module): a template rendered in the background with WeasyPrint, cached by template and data, served only to users who may retrieve the row (`/api/reports/<report>/<id>/`, `ReportButton`) | `stable` | [documents.py](https://github.com/cbsshekhawat18-lab/karni/blob/main/modules/karni-commerce/karni_commerce/documents.py) |
+| Protected files (the `storage` module): kept in a private S3-compatible bucket or on disk, downloaded only through the row's own viewset by a signed URL, with direct uploads and thumbnails (`ProtectedFileField`, `<resource>/<id>/files/<field>/`) | `stable` | [viewsets.py](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-cli/karni_cli/recipes/shop/files/shop/viewsets.py) |
 | TypeScript types and typed hooks from the OpenAPI document (`karni types`) | `stable` | [Makefile](https://github.com/cbsshekhawat18-lab/karni/blob/main/examples/eventhub/Makefile) |
-| Grouped counts and sums under the list's filters and access: `GET <resource>/aggregate/` from `class Karni: aggregate`, with date buckets, top N and Other, a second dimension and numbers stored as text (`TextNumber`). Experimental tier | `experimental` | Karni's own tests |
+| Grouped counts and sums under the list's filters and access: `GET <resource>/aggregate/` from `class Karni: aggregate`, with date buckets, top N and Other, a second dimension and numbers stored as text (`TextNumber`) | `stable` | [karni.yaml](https://github.com/cbsshekhawat18-lab/karni/blob/main/examples/medintel/karni.yaml) |
 
 ### Admin
 
 | Capability | Status | Evidence |
 |---|---|---|
 | Every model registered with derived columns, filters and search, with no `admin.py` | `stable` | [urls.py](https://github.com/cbsshekhawat18-lab/karni/blob/main/examples/eventhub/config/urls.py) |
-| Row scope from the roles' grants: a staff user sees and edits only the rows a grant allows | `experimental` | Karni's own tests |
-| Field visibility, change history and the import and export screens | `experimental` | Karni's own tests |
-| A permission matrix of every role against every model and action | `experimental` | Karni's own tests |
+| Row scope from the roles' grants: a staff user sees and edits only the rows a grant allows | `stable` | a real project (private) |
+| Field visibility, change history and the import and export screens | `stable` | [models.py](https://github.com/cbsshekhawat18-lab/karni/blob/main/examples/social-leads/crm/models.py), a real project (private) |
+| A permission matrix of every role against every model and action | `tested` | Karni's own tests |
 
 ### UI components and hooks
 
@@ -86,21 +86,21 @@ Generated from the source of this commit by `scripts/gen_reference.py`. CI regen
 | Data hooks with shared caching (`useResourceList`, `useResourceItem`) | `stable` | [LeadKanban.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/examples/social-leads/frontend/src/components/LeadKanban.tsx) |
 | Import screen with column mapping and preview (`ResourceImport`) | `stable` | [leads.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/examples/social-leads/frontend/src/pages/leads.tsx) |
 | Page building blocks: `Page`, `Layout`, `Stat`, `Modal`, `Toaster`, `EmptyState` | `stable` | [event-dashboard.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/examples/eventhub/frontend/src/pages/event-dashboard.tsx) |
-| `ChangeHistory`, `DataChart` and `FileUpload` | `experimental` | Karni's own tests |
-| `useAggregate` and `DataChart`'s `aggregate` and `stacked`: a resource's aggregate, read directly. Experimental tier | `experimental` | Karni's own tests |
-| `SocialButton` and `useSocialLogin`: sign-in with an ID token from the provider's own SDK. Experimental tier | `experimental` | Karni's own tests |
-| `OtpLoginForm` and `useOtpLogin`: sign-in with a code sent by email, also as `LoginForm`'s `codeSignIn` switch. Experimental tier | `experimental` | Karni's own tests |
-| `GlobalSearch` and `useGlobalSearch`: a Cmd or Ctrl+K command palette over search across models, grouped per resource, each hit linking to its ResourceDetail page (`<Layout search>`). Experimental tier | `experimental` | Karni's own tests |
-| `TermsGate` and `useAuth()`'s `termsRequired` and `acceptTerms`: the app renders once the user accepts the current terms. Experimental tier | `experimental` | Karni's own tests |
-| `DemoNotice`, `DemoSignInPrompt` and `useDemo`: the demo accounts of a demo-mode server above the sign-in form (`GET /api/demo/`). Experimental tier | `experimental` | Karni's own tests |
-| `TreeView`, `TreeSelect` (used by `ResourceForm` for a relation to a tree) and `TreeBreadcrumb` (on `ResourceDetail` of a tree), with `useResourceTree`. Experimental tier | `experimental` | Karni's own tests |
-| `Layout`'s server menu (`navSource="server"`, `useNavigation`): collapsible groups, icons by name and the current page marked. Experimental tier | `experimental` | Karni's own tests |
-| `FacetPanel` and `ResourceTable`'s `facets`: rows per node of a taxonomy, and choosing nodes filters the table, with `useResourceFacets`. Experimental tier | `experimental` | Karni's own tests |
-| `karni ui detect`: the project's shadcn/ui, Tailwind, Material UI, Chakra UI or Mantine theme, or any stylesheet (`--css`), as Karni's tokens, and shadcn/ui components as Karni's primitives | `experimental` | Karni's own tests |
-| `Dashboard` (the staff app's home page from `Karni.dashboard`) and `ResourceDetail`'s buttons for a `StateField`'s transitions | `experimental` | Karni's own tests |
-| Page blocks beyond CRUD: `DashboardGrid`, `ChartCard`, `DataTable` (computed rows: sorting, a sticky header and first column, CSV and XLSX export, only the rows in view rendered), `ComparisonTable`, `Accordion`, `MarkdownView` (sanitized, loaded on first use) and `useResourceCounts`. Experimental tier | `experimental` | Karni's own tests |
-| `ResourceDetail`'s related tabs (`related`): a table per reverse relation, from the `x-karni-related` extension of the OpenAPI schema. Experimental tier | `experimental` | Karni's own tests |
-| Wide models: `MarkdownField` (edited with a preview, shown sanitized), `class Karni: field_groups` (form and detail sections or tabs, admin fieldsets) and `column_sets` (table presets kept per user), with `karni.E550` to `E553`. Experimental tier | `experimental` | Karni's own tests |
+| `ChangeHistory`, `DataChart` and `FileUpload` | `stable` | [StaffOrderPage.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/modules/karni-commerce/ui/src/StaffOrderPage.tsx), [SavedChart.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/modules/karni-charts/ui/src/SavedChart.tsx), [ProtectedFileInput.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/modules/karni-storage/ui/src/ProtectedFileInput.tsx) |
+| `useAggregate` and `DataChart`'s `aggregate` and `stacked`: a resource's aggregate, read directly | `stable` | [insights.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/examples/medintel/frontend/src/pages/insights.tsx) |
+| `SocialButton` and `useSocialLogin`: sign-in with an ID token from the provider's own SDK | `stable` | [login.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/examples/medintel/frontend/src/pages/login.tsx) |
+| `OtpLoginForm` and `useOtpLogin`: sign-in with a code sent by email, also as `LoginForm`'s `codeSignIn` switch | `stable` | [login.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/examples/medintel/frontend/src/pages/login.tsx) |
+| `GlobalSearch` and `useGlobalSearch`: a Cmd or Ctrl+K command palette over search across models, grouped per resource, each hit linking to its ResourceDetail page (`<Layout search>`) | `stable` | [search.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/examples/medintel/frontend/src/pages/search.tsx) |
+| `TermsGate` and `useAuth()`'s `termsRequired` and `acceptTerms`: the app renders once the user accepts the current terms | `stable` | [App.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/examples/medintel/frontend/src/App.tsx) |
+| `DemoNotice`, `DemoSignInPrompt` and `useDemo`: the demo accounts of a demo-mode server above the sign-in form (`GET /api/demo/`) | `stable` | [layout.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/examples/shop-demo/frontend/src/layout.tsx) |
+| `TreeView`, `TreeSelect` (used by `ResourceForm` for a relation to a tree) and `TreeBreadcrumb` (on `ResourceDetail` of a tree), with `useResourceTree` | `stable` | [CategoryTree.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/examples/medintel/frontend/src/components/CategoryTree.tsx) |
+| `Layout`'s server menu (`navSource="server"`, `useNavigation`): collapsible groups, icons by name and the current page marked | `stable` | [layout.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/examples/medintel/frontend/src/layout.tsx) |
+| `FacetPanel` and `ResourceTable`'s `facets`: rows per node of a taxonomy, and choosing nodes filters the table, with `useResourceFacets` | `tested` | Karni's own tests |
+| `karni ui detect`: the project's shadcn/ui, Tailwind, Material UI, Chakra UI or Mantine theme, or any stylesheet (`--css`), as Karni's tokens, and shadcn/ui components as Karni's primitives | `stable` | [index.css](https://github.com/cbsshekhawat18-lab/karni/blob/main/examples/medintel/frontend/src/index.css) |
+| `Dashboard` (the staff app's home page from `Karni.dashboard`) and `ResourceDetail`'s buttons for a `StateField`'s transitions | `stable` | [models.py](https://github.com/cbsshekhawat18-lab/karni/blob/main/examples/eventhub/events/models.py) |
+| Page blocks beyond CRUD: `DashboardGrid`, `ChartCard`, `DataTable` (computed rows: sorting, a sticky header and first column, CSV and XLSX export, only the rows in view rendered), `ComparisonTable`, `Accordion`, `MarkdownView` (sanitized, loaded on first use) and `useResourceCounts` | `stable` | [venue-overview.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/examples/eventhub/frontend/src/pages/venue-overview.tsx) |
+| `ResourceDetail`'s related tabs (`related`): a table per reverse relation, from the `x-karni-related` extension of the OpenAPI schema | `stable` | [company-detail.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/examples/medintel/frontend/src/pages/karni/company-detail.tsx) |
+| Wide models: `MarkdownField` (edited with a preview, shown sanitized), `class Karni: field_groups` (form and detail sections or tabs, admin fieldsets) and `column_sets` (table presets kept per user), with `karni.E550` to `E553` | `stable` | [models.py](https://github.com/cbsshekhawat18-lab/karni/blob/main/examples/medintel/intel/karni/models.py), a real project (private) |
 
 ### Permissions
 
@@ -108,17 +108,17 @@ Generated from the source of this commit by `scripts/gen_reference.py`. CI regen
 |---|---|---|
 | One `access` declaration per viewset: 404 outside the read scope, 403 for read-but-not-write | `stable` | [viewsets.py](https://github.com/cbsshekhawat18-lab/karni/blob/main/examples/eventhub/events/viewsets.py) |
 | Roles as data (`KARNI_ROLES`) with the `all` and `own` scopes | `stable` | [settings.py](https://github.com/cbsshekhawat18-lab/karni/blob/main/examples/social-leads/config/settings.py) |
-| The `related:<key>` scope (`class Karni: scope_paths`) and `custom:` scopes | `experimental` | Karni's own tests |
+| The `related:<key>` scope (`class Karni: scope_paths`) and `custom:` scopes | `tested` | Karni's own tests |
 | Membership through a path: `owner_field = "workspace__members"` | `stable` | [models.py](https://github.com/cbsshekhawat18-lab/karni/blob/main/examples/social-leads/crm/models.py) |
 | Scope paths that do not resolve fail `karni check` (`E214`) instead of answering 500 | `stable` | [models.py](https://github.com/cbsshekhawat18-lab/karni/blob/main/examples/social-leads/crm/models.py) |
-| Per-user grants next to the role grants: a pattern and a scope for one user, with targets and an expiry, in the admin and an API (`UserGrant`, `KARNI_USER_GRANTS`). Experimental tier | `experimental` | Karni's own tests |
-| The tree scope: a grant on a node of a tree reaches every row under it (`tree:<path>` in `KARNI_ROLES` and user grants, one subtree subquery, the `access/` forest, `TreeView`'s `access`). Experimental tier | `experimental` | Karni's own tests |
-| Navigation from data: each user's menu from `KARNI_NAVIGATION` or a `NavItem` tree edited in the admin, opened by the same role and per-user grants as the API (`GET /api/navigation/`). Experimental tier | `experimental` | Karni's own tests |
-| Field visibility per role (`class Karni: field_roles`) | `experimental` | Karni's own tests |
-| Row scope in the admin, from the same grants as the API | `experimental` | Karni's own tests |
+| Per-user grants next to the role grants: a pattern and a scope for one user, with targets and an expiry, in the admin and an API (`UserGrant`, `KARNI_USER_GRANTS`) | `stable` | [settings.py](https://github.com/cbsshekhawat18-lab/karni/blob/main/examples/medintel/config/settings.py) |
+| The tree scope: a grant on a node of a tree reaches every row under it (`tree:<path>` in `KARNI_ROLES` and user grants, one subtree subquery, the `access/` forest, `TreeView`'s `access`) | `stable` | [seeds.py](https://github.com/cbsshekhawat18-lab/karni/blob/main/examples/medintel/intel/seeds.py) |
+| Navigation from data: each user's menu from `KARNI_NAVIGATION` or a `NavItem` tree edited in the admin, opened by the same role and per-user grants as the API (`GET /api/navigation/`) | `stable` | [settings.py](https://github.com/cbsshekhawat18-lab/karni/blob/main/examples/medintel/config/settings.py) |
+| Field visibility per role (`class Karni: field_roles`) | `stable` | [access.py](https://github.com/cbsshekhawat18-lab/karni/blob/main/modules/karni-storage/karni_storage/access.py), a real project (private) |
+| Row scope in the admin, from the same grants as the API | `stable` | a real project (private) |
 | Change history: who changed which field, when, from what to what | `stable` | [models.py](https://github.com/cbsshekhawat18-lab/karni/blob/main/examples/social-leads/crm/models.py) |
-| Sensitive fields recorded in the history without their values | `experimental` | Karni's own tests |
-| Maker-checker approvals and safe impersonation (the `approvals` and `impersonation` modules) | `experimental` | Karni's own tests |
+| Sensitive fields recorded in the history without their values | `tested` | Karni's own tests |
+| Maker-checker approvals and safe impersonation (the `approvals` and `impersonation` modules) | `tested` | Karni's own tests |
 | Tenancy: a tenant scope applied to every model | `planned` | [documented](models.md#scopes-the-filters-every-default-manager-applies) |
 
 ### Agent integration
@@ -128,17 +128,18 @@ Generated from the source of this commit by `scripts/gen_reference.py`. CI regen
 | `karni context`, `karni rules` and `karni check` in the project workflow | `stable` | [Makefile](https://github.com/cbsshekhawat18-lab/karni/blob/main/examples/eventhub/Makefile), [Makefile](https://github.com/cbsshekhawat18-lab/karni/blob/main/examples/eventhub/Makefile) |
 | AGENTS.md, the one agent file, generated from the rule set (`karni rules sync`) | `stable` | [AGENTS.md](https://github.com/cbsshekhawat18-lab/karni/blob/main/examples/eventhub/AGENTS.md), [AGENTS.md](https://github.com/cbsshekhawat18-lab/karni/blob/main/examples/eventhub/AGENTS.md) |
 | Procedures for the routine tasks (`new-model`, `new-page`, …), listed in AGENTS.md: `karni rules --procedure <name>`, or `/<name>` in a request | `stable` | [AGENTS.md](https://github.com/cbsshekhawat18-lab/karni/blob/main/examples/eventhub/AGENTS.md) |
-| `karni explain <code>`: why an error happens and the fix, offline | `experimental` | Karni's own tests |
-| The app spec, `karni.yaml`, with a published JSON Schema: `karni spec validate` (every problem with its code and line), `karni spec export` (the spec of an existing project) and `karni plan` (what `karni build` would change, risky changes with their row counts). Experimental tier | `experimental` | Karni's own tests |
-| Clarifying questions: `karni plan --questions` lists the few gaps of `karni.yaml` worth asking the user (owners, access, the sign-up role, the kind, each module's and feature's asks), chosen by fixed rules, and `karni spec answer` writes an answer keeping the file's comments. Experimental tier | `experimental` | Karni's own tests |
-| `karni build`: the spec applied in one command, idempotently. Karni's code in files of its own (`<app>/karni/`), the project's created once and never rewritten, a hand edit found by its sha256 (`.karni/build.json`), then migrations, seed, types, tests and `karni check`. Experimental tier | `experimental` | Karni's own tests |
-| Spec pages beyond CRUD: a detail page's related tabs and dashboard pages of charts, in `karni plan`, `karni build`, `karni spec export` and `karni make page`. Experimental tier | `experimental` | Karni's own tests |
-| The module catalog: a manifest per module and built-in feature, `karni modules list` and `show`, a `CATALOG:` line per entry in `karni context`, `karni add` wiring from the manifest and `karni remove`, which never drops data. Experimental tier | `experimental` | Karni's own tests |
-| The `/new-app` flow, from a one-line request to a running app: recipes (`karni recipes list --match`, `show`, the `karni.recipes` entry points, the blank start), the `new-app` procedure and rule K311 in AGENTS.md, and the MCP tools `recipes`, `spec_validate`, `questions`, `answer`, `plan`, `build` and `modules`, each returning JSON with a published schema. Experimental tier | `experimental` | Karni's own tests |
-| Six recipes, `shop`, `booking`, `crm`, `lms`, `marketplace` and `data-portal`, and `karni new "<Name>" --recipe <name>`: the recipe's karni.yaml, then `karni build`, which writes the recipe's domain code, seeds and tests over its own stubs, never over the project's code, and runs the tests and `karni check`. Each is built from scratch in CI. Experimental tier | `experimental` | Karni's own tests |
-| `karni why` / `karni why-empty`: why a row, field or action is refused or missing for a user, from the code that decides it | `experimental` | Karni's own tests |
-| MCP server exposing `context`, `rules`, `check`, `why` and `why_empty` as tools | `experimental` | Karni's own tests |
-| Large projects, one area at a time: `karni context --summary`, `--app`, `--model` and `--max-tokens`, and a `karni check` that skips unchanged files (a cache per check and file, `--changed [REF]` for the files git reports). Experimental tier | `experimental` | Karni's own tests |
+| `karni explain <code>`: why an error happens and the fix, offline | `tested` | Karni's own tests |
+| The app spec, `karni.yaml`, with a published JSON Schema: `karni spec validate` (every problem with its code and line), `karni spec export` (the spec of an existing project) and `karni plan` (what `karni build` would change, risky changes with their row counts) | `stable` | [karni.yaml](https://github.com/cbsshekhawat18-lab/karni/blob/main/examples/medintel/karni.yaml), [karni.yaml](https://github.com/cbsshekhawat18-lab/karni/blob/main/examples/shop-demo/karni.yaml) |
+| Clarifying questions: `karni plan --questions` lists the few gaps of `karni.yaml` worth asking the user (owners, access, the sign-up role, the kind, each module's and feature's asks), chosen by fixed rules, and `karni spec answer` writes an answer keeping the file's comments | `experimental` | Karni's own tests |
+| `karni build`: the spec applied in one command, idempotently. Karni's code in files of its own (`<app>/karni/`), the project's created once and never rewritten, a hand edit found by its sha256 (`.karni/build.json`), then migrations, seed, types, tests and `karni check` | `stable` | [settings.py](https://github.com/cbsshekhawat18-lab/karni/blob/main/examples/medintel/config/settings.py), [settings.py](https://github.com/cbsshekhawat18-lab/karni/blob/main/examples/shop-demo/config/settings.py) |
+| Spec pages beyond CRUD: a detail page's related tabs and dashboard pages of charts, in `karni plan`, `karni build`, `karni spec export` and `karni make page` | `stable` | [karni.yaml](https://github.com/cbsshekhawat18-lab/karni/blob/main/examples/medintel/karni.yaml) |
+| The module catalog: a manifest per module and built-in feature, `karni modules list` and `show`, a `CATALOG:` line per entry in `karni context`, `karni add` wiring from the manifest | `stable` | [karni.module.toml](https://github.com/cbsshekhawat18-lab/karni/blob/main/modules/karni-site/karni_site/karni.module.toml), [compose.py](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-cli/karni_cli/recipes/compose.py) |
+| `karni remove`: a module taken out of a project, its wiring undone, never its data | `experimental` | Karni's own tests |
+| The `/new-app` flow, from a one-line request to a running app: recipes (`karni recipes list --match`, `show`, the `karni.recipes` entry points, the blank start), the `new-app` procedure and rule K311 in AGENTS.md, and the MCP tools `recipes`, `spec_validate`, `questions`, `answer`, `plan`, `build` and `modules`, each returning JSON with a published schema | `experimental` | Karni's own tests |
+| Six recipes, `shop`, `booking`, `crm`, `lms`, `marketplace` and `data-portal`, and `karni new "<Name>" --recipe <name>`: the recipe's karni.yaml, then `karni build`, which writes the recipe's domain code, seeds and tests over its own stubs, never over the project's code, and runs the tests and `karni check`. Each is built from scratch in CI | `experimental` | Karni's own tests |
+| `karni why` / `karni why-empty`: why a row, field or action is refused or missing for a user, from the code that decides it | `tested` | Karni's own tests |
+| MCP server exposing `context`, `rules`, `check`, `why` and `why_empty` as tools | `tested` | Karni's own tests |
+| Large projects, one area at a time: `karni context --summary`, `--app`, `--model` and `--max-tokens`, and a `karni check` that skips unchanged files (a cache per check and file, `--changed [REF]` for the files git reports) | `stable` | [large_project.py](https://github.com/cbsshekhawat18-lab/karni/blob/main/scripts/benchmark/large_project.py), [large_project.py](https://github.com/cbsshekhawat18-lab/karni/blob/main/scripts/benchmark/large_project.py) |
 
 ### Testing
 
@@ -148,9 +149,9 @@ Generated from the source of this commit by `scripts/gen_reference.py`. CI regen
 | Generated tests from `karni make model … --with test` | `stable` | [test_lead.py](https://github.com/cbsshekhawat18-lab/karni/blob/main/examples/social-leads/crm/tests/test_lead.py) |
 | OpenAPI snapshot test (`assert_schema_snapshot`) | `stable` | [test_api_schema.py](https://github.com/cbsshekhawat18-lab/karni/blob/main/examples/eventhub/tests/test_api_schema.py) |
 | Clients per role (`client_as`) | `stable` | [test_booking_flow.py](https://github.com/cbsshekhawat18-lab/karni/blob/main/examples/eventhub/events/tests/test_booking_flow.py) |
-| `query_budget` and `user_with_roles` helpers | `experimental` | Karni's own tests |
-| Performance at volume: `karni seed --volume` (bulk rows that keep their relations), scaling row counts and a time budget per viewset (`Scaling`), `karni queries --explain` with the index a sequential scan wants (PostgreSQL), and a CI benchmark on 100 models. Experimental tier | `experimental` | Karni's own tests |
-| `assert_pages`: a public site's pages, their title, description, alt text and links, in one call | `experimental` | Karni's own tests |
+| `query_budget` and `user_with_roles` helpers | `stable` | [viewsets.py](https://github.com/cbsshekhawat18-lab/karni/blob/main/examples/social-leads/crm/viewsets.py), a real project (private) |
+| Performance at volume: `karni seed --volume` (bulk rows that keep their relations), scaling row counts and a time budget per viewset (`Scaling`), `karni queries --explain` with the index a sequential scan wants (PostgreSQL), and a CI benchmark on 100 models | `experimental` | Karni's own tests |
+| `assert_pages`: a public site's pages, their title, description, alt text and links, in one call | `stable` | a real project (private) |
 | Architecture rules that fail the build (`karni check`, the ESLint preset) | `stable` | [Makefile](https://github.com/cbsshekhawat18-lab/karni/blob/main/examples/eventhub/Makefile) |
 
 ## Commands
@@ -165,11 +166,11 @@ Create a project: a public website, an app, both, or a game.
 
 Every kind has the API, the admin, PostgreSQL, Redis, Celery, the security defaults and the production stack. A site (--kind site) also has a site app at / on the karni-site module, where the client edits every text, image, menu and page title in the admin, registration off and the roles staff and editor. An app (--kind app) has the React app in frontend/. A site+app has both.
 
-A game (--kind game, experimental) is the game first: the game in game/&lt;slug&gt;/ on @karni/game, served at /play/&lt;slug&gt;/, its server on karni-game, and no staff app unless --staff-app. An app+game (--kind app+game) is an app with the game on one of its pages.
+A game (--kind game) is the game first: the game in game/&lt;slug&gt;/ on @karni/game, served at /play/&lt;slug&gt;/, its server on karni-game, and no staff app unless --staff-app. An app+game (--kind app+game) is an app with the game on one of its pages.
 
-With --design, the site is built from a designer's pages, and the next steps say what is left: the models, the real content and the loops (karni rules --procedure site-from-design).
+With --design, the site is built from a designer's pages, and the next steps say what is left: the models, the real content and the loops (karni rules --procedure site-from-design). The design is copied into the project's design/ folder first, and the project records design, so a re-import runs from the copy (--no-copy-design keeps it where it is).
 
-With --recipe (experimental), the app starts from a recipe's karni.yaml, and karni build makes it: the models and the API, the recipe's own domain code, seeds and tests, the migrations, demo data, the tests and karni check.
+With --recipe, the app starts from a recipe's karni.yaml, and karni build makes it: the models and the API, the recipe's own domain code, seeds and tests, the migrations, demo data, the tests and karni check.
 
 Example:
 
@@ -207,6 +208,12 @@ Example:
 mkdir crumb && cd crumb && karni new "Crumb Bakery" --kind site --here
 ```
 
+Example:
+
+```sh
+karni new "Crumb Bakery" --kind site --python 3.14
+```
+
 ```
 karni new [OPTIONS] NAME
 ```
@@ -216,14 +223,17 @@ karni new [OPTIONS] NAME
 | `NAME` (required) |  | Project name (slug is derived from it) |
 | `--output-dir`, `-o` PATH | `.` |  |
 | `--domain` TEXT | `example.com` | Production domain for Caddy |
-| `--kind` TEXT |  | What the project is: site (a public website the client edits in the admin), app (an API and a React app for signed-in users), site+app, game (experimental: a game first, in game/&lt;slug&gt;/ and served at /play/&lt;slug&gt;/, on karni-game and @karni/game, with the admin and no staff app), or app+game (experimental: an app with a game on one of its pages). Asked when run in a terminal, else app (site with --design). |
-| `--design` PATH |  | A designer's folder of static pages (index.html, css/, img/): the site is built from it (karni design analyze, karni import design --editable), and the next steps are the rest of the site-from-design procedure. Implies a kind with a site. |
+| `--kind` TEXT |  | What the project is: site (a public website the client edits in the admin), app (an API and a React app for signed-in users), site+app, game (a game first, in game/&lt;slug&gt;/ and served at /play/&lt;slug&gt;/, on karni-game and @karni/game, with the admin and no staff app), or app+game (an app with a game on one of its pages). Asked when run in a terminal, else app (site with --design). |
+| `--design` PATH |  | A designer's folder of static pages (index.html, css/, img/), or a single-file design (pages switched by #hash, split into the project's design/ first): the site is built from it (karni design analyze, karni import design --editable), and the next steps are the rest of the site-from-design procedure. Implies a kind with a site. |
+| `--copy-design/--no-copy-design` | on | With --design: copy the design into the project's design/ folder and record design, so the project keeps it (no .git, node_modules or file over 20 MB). --no-copy-design leaves it where it is and records its absolute path. |
 | `--staff-app/--no-staff-app` |  | The React staff app in frontend/. An app always has it. A site has it unless --no-staff-app, and then staff work in the admin. A game has it only with --staff-app. |
 | `--site-app` TEXT | `website` | The label of the site app a kind with a site gets. |
 | `--here` |  | Write the project into the current folder, which must be empty (version control and editor files may be there), instead of a new folder under it. |
 | `--git/--no-git` | on | Make the project a git repository with a first commit of what karni new wrote. Skipped inside an existing repository and when git is not installed. |
-| `--genre` TEXT |  | Experimental, with --kind game: start the game from a starter (karni starters list): runner, a one-tap endless runner with a daily run, a cosmetics shop and an ad continue, from karni-game. blank (the default) is the small game --kind game writes on its own. |
-| `--recipe` TEXT (repeatable) |  | Experimental. Start the app from a recipe (karni recipes list, or blank): its karni.yaml with this name, then karni build, which also writes the recipe's own domain code, seeds and tests and runs the tests and karni check. Repeat it for several recipes in one project (--recipe booking --recipe crm): each one after the first is merged as karni recipes add does. Without the project's interpreter or database it stops after karni.yaml: run karni build next. |
+| `--genre` TEXT |  | With --kind game: start the game from a starter (karni starters list): runner, a one-tap endless runner with a daily run, a cosmetics shop and an ad continue, from karni-game. blank (the default) is the small game --kind game writes on its own. |
+| `--recipe` TEXT (repeatable) |  | Start the app from a recipe (karni recipes list, or blank): its karni.yaml with this name, then karni build, which also writes the recipe's own domain code, seeds and tests and runs the tests and karni check. Repeat it for several recipes in one project (--recipe booking --recipe crm): each one after the first is merged as karni recipes add does. Without the project's interpreter or database it stops after karni.yaml: run karni build next. |
+| `--venv/--no-venv` |  | Make the project's .venv and install the project, its dev group and karni-cli into it (uv when it is on PATH, else venv and pip), so karni and .venv/bin/karni work in it. On unless --no-venv or KARNI_NEW_VENV=0. |
+| `--python` TEXT |  | The interpreter of the .venv and the Dockerfile's PYTHON_VERSION: a path, or a version such as 3.14 (python3.14 on PATH, or uv finds it). Default: the Python running karni. |
 
 #### `karni add`
 
@@ -235,7 +245,7 @@ karni add MODULE
 
 | Argument / option | Default | Description |
 | --- | --- | --- |
-| `MODULE` (required) |  | Module short name, e.g. "payments" (karni modules list). An unknown name is C840. |
+| `MODULE` (required) |  | Module short name, e.g. "payments" (karni modules list), "admin-simple" for the simple admin's settings, or "staff-app" for the staff app (frontend/) of a project made without one. An unknown name is C840. |
 
 #### `karni remove`
 
@@ -247,13 +257,13 @@ karni remove [OPTIONS] MODULE
 
 | Argument / option | Default | Description |
 | --- | --- | --- |
-| `MODULE` (required) |  | Module short name, e.g. "payments" |
+| `MODULE` (required) |  | Module short name, e.g. "payments", or "admin-simple" for its settings |
 | `--dry-run` |  | Print every change and each table's rows. Write nothing. |
 | `--keep-tables` |  | Take the module out although its tables exist: they stay in the database. |
 
 #### `karni modules`
 
-The module catalog (experimental): every module and built-in feature, added or not, with what it provides and the questions to ask (list, show).
+The module catalog: every module and built-in feature, added or not, with what it provides and the questions to ask (list, show).
 
 ```
 karni modules COMMAND [ARGS]...
@@ -261,7 +271,7 @@ karni modules COMMAND [ARGS]...
 
 ##### `karni modules list`
 
-Experimental. Every module and built-in feature: kind, status, state, purpose, questions.
+Every module and built-in feature: kind, status, state, purpose, questions.
 
 Modules first, then features. A module is added (in the # karni:apps block), installed (the project's interpreter has it) or available. Each question names the setting its answer goes to.
 
@@ -275,7 +285,7 @@ karni modules list [OPTIONS]
 
 ##### `karni modules show`
 
-Experimental. One module or feature: what it provides, the questions, the wiring.
+One module or feature: what it provides, the questions, the wiring.
 
 For a module: what karni add writes (apps, middleware, context processors, the kind) and prints (the URL include, extras), which karni remove takes out again. For a feature: the setting that turns it on and the extra it needs.
 
@@ -428,10 +438,10 @@ karni context [OPTIONS] [PATH]
 | `--docker/--no-docker` |  |  |
 | `--service` TEXT | `django` | Env: `KARNI_COMPOSE_SERVICE`. |
 | `--manifest` PATH |  | Explicit manifest.json path |
-| `--app` TEXT (repeatable) |  | Only this app, in full: every model with its fields, the relations in and out, its viewsets with route and access, its roles and pages (repeatable). Experimental. |
-| `--model` TEXT (repeatable) |  | One model in depth: Name or app_label.Name. Every field, the relations that point at it, its viewsets and pages (repeatable). Experimental. |
-| `--summary` |  | One line per app: its models, viewsets and pages, with their counts. Experimental. |
-| `--max-tokens` INT RANGE |  | Cut the output at whole sections to about N tokens (4 characters each). The last line names what was left out and the command that prints it. Experimental. |
+| `--app` TEXT (repeatable) |  | Only this app, in full: every model with its fields, the relations in and out, its viewsets with route and access, its roles and pages (repeatable). |
+| `--model` TEXT (repeatable) |  | One model in depth: Name or app_label.Name. Every field, the relations that point at it, its viewsets and pages (repeatable). |
+| `--summary` |  | One line per app: its models, viewsets and pages, with their counts. |
+| `--max-tokens` INT RANGE |  | Cut the output at whole sections to about N tokens (4 characters each). The last line names what was left out and the command that prints it. |
 
 #### `karni rules`
 
@@ -487,8 +497,8 @@ karni check [OPTIONS] [REF]
 | `--verbose`, `-v` |  | Print the frontend tools' own output (ESLint, jscpd's report) when they pass too. By default only a failure prints their output. |
 | `--deploy` |  | Also run the deploy checks (DEBUG, SECRET_KEY, hosts, HSTS, cookies, admin path, CORS, CSP) and fail on warnings. Run it with the production environment. |
 | `--seo` |  | Also run the SEO checks: every page of the public site rendered, and missing or shared titles and descriptions, images without alt, size or smaller copies, broken links and pages missing from the sitemap reported (karni-site, SITE010 to SITE018). |
-| `--changed` |  | Only the files git reports as changed: the working tree and the index against HEAD (or REF), and untracked files. The checks that read the whole project still run. Experimental. |
-| `--no-cache` |  | Check every file again: do not read or write the check cache (.karni/local/check-cache.json) or ESLint's. Experimental. |
+| `--changed` |  | Only the files git reports as changed: the working tree and the index against HEAD (or REF), and untracked files. The checks that read the whole project still run. |
+| `--no-cache` |  | Check every file again: do not read or write the check cache (.karni/local/check-cache.json) or ESLint's. |
 
 #### `karni suggest`
 
@@ -753,7 +763,7 @@ Values come from field names and types (an `email` gets an email, `price` money,
 
 It first prints the models it will write to, and refuses when one of their tables already holds rows (users aside), because demo rows would mix with real content. Pass --reset to wipe the tables first or --force to add rows on top. Real content belongs in `karni load`.
 
---volume N (experimental) writes N rows per model in bulk, for performance work: relation targets first, foreign keys drawn from existing rows, in batches (--batch-size), with the rows and the time per model. It refuses when a table holds rows no seed run left there, unless --reset or --force. A model whose seed count reaches KARNI_SEED_BULK_THRESHOLD takes the bulk path in a plain run too.
+--volume N writes N rows per model in bulk, for performance work: relation targets first, foreign keys drawn from existing rows, in batches (--batch-size), with the rows and the time per model. It refuses when a table holds rows no seed run left there, unless --reset or --force. A model whose seed count reaches KARNI_SEED_BULK_THRESHOLD takes the bulk path in a plain run too.
 
 Example:
 
@@ -792,6 +802,196 @@ karni load [OPTIONS] [ARGS...]
 | `ARGS...` |  | The content file, then options passed to manage.py karni_load: --dry-run, --refresh-files, --prune, --as USER, --json. |
 | `--docker/--no-docker` |  |  |
 | `--service` TEXT | `django` | Env: `KARNI_COMPOSE_SERVICE`. |
+
+#### `karni content`
+
+The site's text and pictures out to a document a client edits, and back as changes.
+
+```
+karni content COMMAND [ARGS]...
+```
+
+##### `karni content export`
+
+Write every editable text and picture of every page to a file a client edits.
+
+It wraps `manage.py karni_site_content_export`. Page by page, in the order the pages were first rendered, each block in the order its page shows it: a text as its words (bold, italic and links kept, the highlight as its marker), a picture as its file name and alt text. In the .docx each block is a locked box whose hidden tag is its key, with the key in grey above it, so editing the text cannot break the key. The file also records the text each block was given, so the import tells the reviewer's changes from edits made on the site since.
+
+Example:
+
+```sh
+karni content export --docx -o review.docx
+```
+
+```
+karni content export [OPTIONS]
+```
+
+| Argument / option | Default | Description |
+| --- | --- | --- |
+| `--docx` |  | A Word document (the default). |
+| `--md` |  | Markdown. |
+| `--output`, `-o` TEXT |  | The file to write (default: content-review-DATE.docx). |
+| `--pages` TEXT |  | Only these pages: home,about. |
+| `--force` |  | Replace a file that is there. |
+| `--docker/--no-docker` |  |  |
+| `--service` TEXT | `django` | Env: `KARNI_COMPOSE_SERVICE`. |
+
+##### `karni content import`
+
+Read a reviewed file back: a change per block, applied without --dry-run.
+
+It wraps `manage.py karni_site_content_import FILE`. It prints each block the reviewer changed with the words that differ ([-old-]{+new+}), keys the site does not have (SITE041), blocks changed on the site since the export (SITE042, left alone unless --force) and notes for a person: a note in a picture's box, a comment, text outside the boxes (SITE043). Formatting is reduced to what a block keeps and the HTML is cleaned. A picture pasted into a picture's box becomes its new image. Without --dry-run the changes are written in one transaction, one history entry per block, and each page's cache is cleared.
+
+Example:
+
+```sh
+karni content import review.docx --dry-run
+```
+
+```
+karni content import [OPTIONS] FILE
+```
+
+| Argument / option | Default | Description |
+| --- | --- | --- |
+| `FILE` (required) |  | The reviewed .docx or .md file. |
+| `--dry-run` |  | Print the changes, write nothing. |
+| `--force` |  | Take the file's text even where the site changed since the export. |
+| `--as` TEXT |  | Record this user (email, username or pk) as the author. |
+| `--json` |  | Print the plan as JSON. |
+| `--docker/--no-docker` |  |  |
+| `--service` TEXT | `django` | Env: `KARNI_COMPOSE_SERVICE`. |
+
+#### `karni publish`
+
+Publish the web server's files: `manage.py karni_publish_web --server SERVER`.
+
+It writes, into --root, the security headers Django sends as a snippet for the web server, computed from this project's settings, and copies the built staff app (frontend/dist) and any other built front end (--front). So the files the web server serves itself get the same policy as a Django page.
+
+`caddy` writes karni-headers.caddy and copies the Caddyfile: the compose stack's release step runs it. `nginx` writes karni-headers.conf, add_header lines the vhost of `karni make deploy systemd-nginx` includes in each location it serves from disk: deploy/deploy.sh runs it for each release.
+
+Example:
+
+```sh
+karni publish nginx --root /srv/shop/shared/web
+```
+
+```
+karni publish [OPTIONS] SERVER [ARGS...]
+```
+
+| Argument / option | Default | Description |
+| --- | --- | --- |
+| `SERVER` (required) |  | The web server: caddy or nginx. |
+| `ARGS...` |  | Passed to manage.py karni_publish_web: --root DIR, --app DIR ("" for none), --caddyfile FILE, --front PATH=DIR, --keep-days N. |
+| `--docker/--no-docker` |  |  |
+| `--service` TEXT | `django` | Env: `KARNI_COMPOSE_SERVICE`. |
+
+#### `karni backup`
+
+Back up the database and the uploads. It wraps `manage.py karni_backup [ARGS]`.
+
+A backup is a folder named by its UTC time in KARNI_BACKUP_DIR: the database (pg_dump), the media files and a manifest. The newest KARNI_BACKUP_KEEP are kept, there and off the server: in KARNI_BACKUP_S3_BUCKET, and with rsync in KARNI_BACKUP_RSYNC_TARGET (user@host:/folder/). It reads the database and the media root from the project's settings. `list` shows the backups, `check` whether the last one failed. On a server without Docker, the systemd timer of `karni make deploy systemd-nginx` runs it every night. In the compose stack the backup service runs the same code.
+
+Example:
+
+```sh
+karni backup, then karni restore --check
+```
+
+```
+karni backup [OPTIONS] [ARGS...]
+```
+
+| Argument / option | Default | Description |
+| --- | --- | --- |
+| `ARGS...` |  | run (the default), list, check, restore NAME ..., counts ...: passed to manage.py karni_backup. |
+| `--docker/--no-docker` |  |  |
+| `--service` TEXT | `django` | Env: `KARNI_COMPOSE_SERVICE`. |
+
+#### `karni restore`
+
+Restore a backup. It wraps `manage.py karni_backup restore [ARGS]`.
+
+--check proves a backup can be restored, without touching the site: it restores the newest backup (or the one named) into a scratch database, &lt;database&gt;_restore_check, and its uploads into a temporary folder, then renders the site against them as the page test does: every page the sitemap lists answers 200 with a title, a description and alt text, and its links work (a project without a public site: /readyz answers 200). Then it drops the scratch database. A failure is E525.
+
+Without --check it restores over a database: name it with --database-url, or pass --clean to restore over the live one (stop what writes to it first). docs/deploy.md#11-restore has the procedure.
+
+Example:
+
+```sh
+karni restore --check
+```
+
+```
+karni restore [OPTIONS] [ARGS...]
+```
+
+| Argument / option | Default | Description |
+| --- | --- | --- |
+| `ARGS...` |  | The backup (latest by default), then options passed to manage.py karni_backup restore, or with --check to restore-check: --restored URL, --media-root DIR, --url PATH, --keep. |
+| `--check` |  | Restore into a scratch database, check the pages against it, then drop it. |
+| `--docker/--no-docker` |  |  |
+| `--service` TEXT | `django` | Env: `KARNI_COMPOSE_SERVICE`. |
+
+#### `karni deploy`
+
+Run the project on a server over ssh, with deploy/ (karni make deploy systemd-nginx).
+
+```
+karni deploy COMMAND [ARGS]...
+```
+
+##### `karni deploy vps`
+
+Deploy this project to a server over ssh, beside any other sites there.
+
+It copies the project to the server (without .git, virtual environments, local data or .env files) and runs deploy/deploy.sh there as root: a new release, the site's own database, units and nginx vhost, and the certificates from Let's Encrypt. Until the domain points to the server, the site answers at https://&lt;address&gt;:&lt;port&gt;/, each site on its own port. Run it again once the domain points there, and the domain is served, with www. sent to it. The user must be root, or may run sudo without a password. Run `karni make deploy systemd-nginx` first.
+
+Example:
+
+```sh
+karni deploy vps root@203.0.113.10
+```
+
+```
+karni deploy vps [OPTIONS] HOST
+```
+
+| Argument / option | Default | Description |
+| --- | --- | --- |
+| `HOST` (required) |  | The server: user@host, such as root@203.0.113.10. |
+| `--ip` TEXT |  | The server's public IPv4 address (default: HOST's, when an address). |
+| `--ip-port` INTEGER |  | The site's port on that address (default: the one it had, else the first free one from 8441). |
+| `--key` TEXT |  | The ssh key (ssh -i). |
+| `--check` |  | Compare the server's files with deploy/ only (deploy.sh --check). |
+| `--print` |  | Print each command instead of running it. |
+
+##### `karni deploy move`
+
+Move this site to another server with its database, uploads and .env.
+
+It backs the site up on SOURCE (deploy.sh --backup), copies that backup and the site's .env to TARGET, so the secret key, the admin path and the database password stay, deploys there with karni deploy vps, and restores the backup over the new database and uploads (deploy.sh --restore). Until the domain points to TARGET, the site there answers at its address on its own port. SOURCE is not changed and keeps running.
+
+Example:
+
+```sh
+karni deploy move root@203.0.113.10 root@198.51.100.20
+```
+
+```
+karni deploy move [OPTIONS] SOURCE TARGET
+```
+
+| Argument / option | Default | Description |
+| --- | --- | --- |
+| `SOURCE` (required) |  | The server the site runs on now: user@host. |
+| `TARGET` (required) |  | The server it moves to: user@host. |
+| `--ip` TEXT |  | The new server's public IPv4 address (default: TARGET's). |
+| `--ip-port` INTEGER |  | The site's port on the new server's address. |
+| `--key` TEXT |  | The ssh key for both servers. |
+| `--print` |  | Print each command instead of running it. |
 
 #### `karni sync-roles`
 
@@ -968,9 +1168,10 @@ Field DSL for `karni make model NAME [FIELD...]`:
 | `meta:json[:queried]` | JSONField(default=dict), and queried adds a GIN index |
 | `tags:array:str[:len]` | ArrayField(models.CharField(...)) with a GIN index, PostgreSQL only |
 | `doc:file / photo:image` | FileField / ImageField with `upload_to="<app>/<model>/"`. An image field makes pyproject.toml depend on `karni[images]` (Pillow) |
-| `doc:file:protected / photo:image:protected` | ProtectedFileField / ProtectedImageField (karni-storage, experimental): stored privately, downloaded only through the row's viewset. Needs `karni add storage` |
+| `doc:file:protected / photo:image:protected` | ProtectedFileField / ProtectedImageField (karni-storage): stored privately, downloaded only through the row's viewset. Needs `karni add storage` |
 | `ref:uuid` | UUIDField(default=uuid.uuid4) |
 | `status:choice:draft\|live` | a TextChoices class + CharField(choices=..., default=first) |
+| `kind:choice:event=Event Support\|other` | the same, with a label for a value (`value=Label`, split on `\|`): the label a form shows |
 | `status:state:draft,confirmed,cancelled` | StateField(states=[...], transitions={...}): each state moves to the next (edit the dict), or declare the moves with &gt;: 'status:state:draft&gt;confirmed\|draft&gt;cancelled' |
 | `during:datetimerange / nights:daterange` | DateTimeRangeField() / DateRangeField() (PostgreSQL range columns, karni.fields) |
 | `remaining:capacity:quantity` | CapacityField(total="quantity"), consumed with karni.capacity.reserve(). Without :total, CapacityField(default=0) |
@@ -1005,7 +1206,7 @@ Example:
 karni make model Event title:str:200 starts_at:datetime "status:choice:draft|live" organizer:fk:User 'venue:fk:Venue?' -a --access owned:organizer
 ```
 
-Experimental: karni make model Sale --external --table reporting.sales [--database warehouse] [--writable] writes a plain models.Model over that existing table or view from its columns (Meta.managed = False, class Karni: external = True), and its viewset. The database must be reachable.
+karni make model Sale --external --table reporting.sales [--database warehouse] [--writable] writes a plain models.Model over that existing table or view from its columns (Meta.managed = False, class Karni: external = True), and its viewset. The database must be reachable.
 
 ```
 karni make model [OPTIONS] NAME [FIELDS...]
@@ -1019,14 +1220,16 @@ karni make model [OPTIONS] NAME [FIELDS...]
 | `--all`, `-a` |  | Also generate the viewset, the pages and the API test. |
 | `--access` TEXT |  | With viewset: granted\|authenticated\|public-read[:&lt;role&gt;]\|public-create[:&lt;role&gt;]\|owned:&lt;field&gt;\|staff\|role:&lt;name&gt;. public-read: anyone reads, only role 'staff' (or :&lt;role&gt;) writes. public-create: anyone creates (a public form), only that role reads and writes. |
 | `--search` TEXT (repeatable) |  | With viewset: search_fields (comma-separated). |
-| `--external` |  | Experimental. A model over a table or view another system owns, written from the columns of --table (Meta.managed = False, class Karni: external = True), with its viewset. It reads the database, which must be reachable. |
+| `--external` |  | A model over a table or view another system owns, written from the columns of --table (Meta.managed = False, class Karni: external = True), with its viewset. It reads the database, which must be reachable. |
 | `--table` TEXT |  | With --external: the table or view, e.g. sales or reporting.sales. |
 | `--database` TEXT |  | With --external: the DATABASES alias the table lives in (class Karni: database). |
 | `--writable` |  | With --external: let the API and the admin write it (class Karni: writable). |
 | `--migrate` |  | Run `karni make migration` for the app afterwards. |
 | `--order` TEXT |  | Order rows by this field (Meta.ordering), e.g. position or -created_at. |
-| `--key` TEXT |  | The field karni load and imports match rows on (Karni.import_key). Rows nested under a parent are matched on the parent plus this field, e.g. position. |
-| `--pk` TEXT |  | The primary key: uuid (BaseModel) or bigint (BigIntBaseModel, experimental). Default: KARNI_PK in config/settings.py, else uuid. |
+| `--key` TEXT |  | The field karni load and imports match rows on (Karni.import_key). Rows nested under a parent are matched on the parent plus this field, e.g. position. With --order on the same integer field and one required fk (the parent), the model also gets a unique (parent, field) among live rows. |
+| `--natural-key` TEXT |  | The field that names a row (Karni.natural_key): karni load, imports and exports match and refer to rows by it, e.g. year. |
+| `--admin` TEXT |  | The admin's style: simple = plain names and help texts, a position the team sorts by dragging (new rows last), no date drill-down, no import or export. |
+| `--pk` TEXT |  | The primary key: uuid (BaseModel) or bigint (BigIntBaseModel). Default: KARNI_PK in config/settings.py, else uuid. |
 | `--app` TEXT |  | Target app label (default: the project's only local app). |
 | `--force` |  | Overwrite / replace existing targets. |
 | `--dry-run` |  | Print the files and diff it would write, but write nothing. |
@@ -1271,11 +1474,11 @@ karni make page [OPTIONS] NAME
 | --- | --- | --- |
 | `NAME` (required) |  | Page file name, kebab-case (e.g. events). |
 | `--resource` TEXT |  | API resource (router prefix, e.g. events). |
-| `--kind` TEXT |  | With --resource: list (default), detail or form. A login page needs no resource, a dashboard (experimental) counts resources (--count), and blank is the bare page. |
+| `--kind` TEXT |  | With --resource: list (default), detail or form. A login page needs no resource, a dashboard counts resources (--count), and blank is the bare page. |
 | `--path` TEXT |  | Route path. For resource pages it is the base (default `/<resource>`). |
 | `--title` TEXT |  | Page title (default: from the name). |
-| `--related` TEXT (repeatable) |  | Experimental. With --kind detail: a related tab (deals, or deals.partner), a resource whose model has a fk to this one (C561 otherwise). Repeat it. |
-| `--count` TEXT (repeatable) |  | Experimental. With --kind dashboard: a resource to count. Repeat it (default: every resource the project routes). |
+| `--related` TEXT (repeatable) |  | With --kind detail: a related tab (deals, or deals.partner), a resource whose model has a fk to this one (C561 otherwise). Repeat it. |
+| `--count` TEXT (repeatable) |  | With --kind dashboard: a resource to count. Repeat it (default: every resource the project routes). |
 | `--no-route` |  | Do not register the route in frontend/src/routes.tsx. |
 | `--force` |  | Overwrite / replace existing targets. |
 | `--dry-run` |  | Print the files and diff it would write, but write nothing. |
@@ -1340,7 +1543,7 @@ Write the production setup: the Docker Compose stack, or one server with systemd
 
 `compose` writes docker-compose.prod.yml, the Caddyfile and .env.prod.example, and one command starts it on a server: `docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build`.
 
-`systemd-nginx` writes deploy/: a deploy script (releases, migrations, a health check, `nginx -t` before every reload, --rollback), the systemd units, the nginx vhost and the server's .env example. On the server: `sudo deploy/deploy.sh`.
+`systemd-nginx` writes deploy/: a deploy script (releases, migrations, a health check, `nginx -t` before every reload, --rollback, --check for changes made on the server by hand), the systemd units, the nginx vhost (with the security headers `karni publish nginx` writes, and the staff app at /app/) and the server's .env example. On the server: `sudo deploy/deploy.sh`.
 
 Every file is the project's to edit. docs/deploy.md is the walk-through.
 
@@ -1354,9 +1557,10 @@ karni make deploy [OPTIONS] TARGET
 | `--domain` TEXT |  | The site's host for .env.prod.example (default: DOMAIN in .env.example). |
 | `--app-path` TEXT | `/app/` | Path the staff app (frontend/) is served under, e.g. /app/ or /, on the site's host. |
 | `--app-domain` TEXT |  | Serve the staff app on its own host instead, e.g. app.example.com. |
-| `--app/--no-app` | on | Serve the staff app at all. |
+| `--app/--no-app` | on | Serve the staff app at all (systemd-nginx: at /app/, when frontend/ exists). |
+| `--www/--no-www` |  | systemd-nginx: www.&lt;domain&gt; answers too, sent to the domain (default: for a domain of two labels, such as example.org). |
 | `--celery/--no-celery` | on | Celery worker and beat services. |
-| `--backups/--no-backups` | on | The backup service. |
+| `--backups/--no-backups` | on | The backup service (systemd-nginx: a backup unit and its nightly timer). |
 | `--db/--no-db` | on | A PostgreSQL service (--no-db: a managed one). |
 | `--redis/--no-redis` | on | A Redis service (--no-redis: a managed one). |
 | `--root` TEXT |  | systemd-nginx: the folder the releases, the uploads and the .env live in (default /srv/&lt;project&gt;). |
@@ -1364,6 +1568,7 @@ karni make deploy [OPTIONS] TARGET
 | `--keep` INTEGER |  | systemd-nginx: the releases kept for a rollback (default 5). |
 | `--cert` TEXT |  | systemd-nginx: the TLS certificate (default Let's Encrypt's for the domain). |
 | `--cert-key` TEXT |  | systemd-nginx: the certificate's key (default Let's Encrypt's for the domain). |
+| `--certs` TEXT |  | systemd-nginx: certbot (deploy.sh gets Let's Encrypt's certificates for the domain and the server's address, the default) or manual (--cert and --cert-key). |
 | `--single-process` |  | systemd-nginx: one process for a small server, without Redis or Celery (KARNI_SINGLE_PROCESS, one gunicorn worker with threads, no worker or beat). |
 | `--force` |  | Overwrite / replace existing targets. |
 | `--dry-run` |  | Print the files and diff it would write, but write nothing. |
@@ -1373,6 +1578,8 @@ karni make deploy [OPTIONS] TARGET
 Add a public form NAME with FIELDS: it works with and without JavaScript, safely.
 
 Writes the model (the visitor's fields, a status lifecycle and staff-only notes, hidden from visitors through field_roles, an admin inbox), a BaseViewSet with create=Public() (Karni's rate limit and honeypot apply by themselves), the tests, the staff app's pages when there is a frontend, and with --notify a queued email to the addresses in that setting. It wires karni-site and its form view. Put {% karni_form "NAME" %} in a site template: the output names the imported design's &lt;form&gt; it replaces, with the arguments that keep its markup.
+
+A choice staff manage in the admin: area:list:VolunteerArea writes that list model (name, slug, position), a ForeignKey to it, and the imported design's own &lt;option&gt; texts as content/lists.json, which karni load puts in the list.
 
 Example:
 
@@ -1387,7 +1594,7 @@ karni make form [OPTIONS] NAME [FIELDS...]
 | Argument / option | Default | Description |
 | --- | --- | --- |
 | `NAME` (required) |  | The form's name, snake_case: contact, booking_request, newsletter. |
-| `FIELDS...` |  | The fields a visitor fills, as name:type[:arg][?] (karni make model's DSL): str text email url phone int float decimal bool date datetime choice:a\|b country file image fk:Model m2m:Model. A trailing ? makes a field optional. |
+| `FIELDS...` |  | The fields a visitor fills, as name:type[:arg][?] (karni make model's DSL): str text email url phone int float decimal bool date datetime choice:a\|b country file image fk:Model m2m:Model, and list:Model (a choice from a list staff manage: the model, its public-read viewset and the design's options as content/lists.json are written). A trailing ? makes a field optional. |
 | `--notify` TEXT |  | A Django setting (e.g. ENQUIRY_RECIPIENTS) holding the addresses each new submission is emailed to, by a queued listener. Without it nothing is sent. |
 | `--states` TEXT |  | The inbox lifecycle of the status field (default new&gt;replied\|new&gt;archived\|replied&gt;archived): a,b,c moves in order, and a&gt;b\|a&gt;c declares each move. The first state is where a submission starts. |
 | `--role` TEXT | `staff` | The role that reads, answers and deletes submissions (default staff). |
@@ -1426,11 +1633,15 @@ karni import COMMAND [ARGS]...
 
 Build the public site from a folder of static pages, keeping the design as written.
 
-Copies the CSS, JavaScript and images into APP/static/APP/ unchanged, puts the header, navigation and footer every page shares into APP/templates/APP/base.html (a block shared by some pages becomes a partial), turns each page into a template extending it with a view and a route (index.html answers "/", about.html "/about/", a folder a nested route), rewrites links to `{% url %}` and asset paths to `{% static %}` (anchors and query strings kept), turns a meta-refresh stub into a permanent redirect, marks the current menu item with `{% ifactive %}` wherever the design marked it, wraps inline scripts in `{% csp_hash %}` so they run under the Content-Security-Policy, and adds every page to the page test. base.html's title, description and share tags go inside `{% karni_seo %}`. Every image of the design gets its width and height, and, with Pillow installed, smaller WebP copies and a srcset. It reports the files it did not see used and anything it could not map. The app is created with `karni make site` when needed.
+Copies the CSS, JavaScript and images into APP/static/APP/ unchanged, puts the header, navigation and footer every page shares into APP/templates/APP/base.html (a block shared by some pages becomes a partial), turns each page into a template extending it with a view and a route (index.html answers "/", about.html "/about/", a folder a nested route), rewrites links to `{% url %}` and asset paths to `{% static %}` (anchors and query strings kept), turns a meta-refresh stub into a permanent redirect, marks the current menu item with `{% ifactive %}` wherever the design marked it, wraps inline scripts in `{% csp_hash %}` and moves inline event handlers (onclick="...") into static/APP/handlers.js with a data-on-&lt;event&gt; attribute in their place (C151 lists each), so they run under the Content-Security-Policy, and adds every page to the page test. base.html's title, description and share tags go inside `{% karni_seo %}`. Every image of the design gets its width and height, and, with Pillow installed, smaller WebP copies and a srcset. It reports the files it did not see used and anything it could not map. The app is created with `karni make site` when needed.
+
+A single HTML file whose pages are `<section class="page" id="...">` switched by the address's #hash is split first into the project's design/ folder: a file per page, #page links as links to files, its data: images as files under img/, its styles as css/site.css and its scripts as js/site.js, each page's title and description from the script's maps. The import then reads that folder.
 
 With --editable, every text becomes a block (`{% editable %}`), every image `{% editable_image %}`, each navigation a menu (`{% get_menu %}`) seeded from the design's links, and the site's name, logo, favicon, phone, email, map and social links come from the site's settings: the client changes all of it in the admin, and the templates hold the design's text as the defaults.
 
 Writes .karni/design.json. A second run with a new version of the design reports the changes and keeps every file the project edited since, and every block keeps its key.
+
+The design is copied into the project's design/ folder first (without .git, node_modules and files over 20 MB), and the record names design, so the next import runs from the copy: karni import design design. Nothing is copied when the folder is design/ already. --no-copy-design keeps the folder where it is and records its absolute path.
 
 With --map content/design-map.json (karni design analyze --map writes it), the content the map reads into rows gets no blocks: the cards, detail pages and galleries that become models are rendered from the rows, and the client edits the rows in the admin.
 
@@ -1440,13 +1651,15 @@ karni import design [OPTIONS] DIRECTORY
 
 | Argument / option | Default | Description |
 | --- | --- | --- |
-| `DIRECTORY` (required) |  | The folder with the design's HTML pages, CSS, JavaScript and images. |
+| `DIRECTORY` (required) |  | The folder with the design's HTML pages, CSS, JavaScript and images, or a single-file design (pages switched by #hash), split into design/ first. |
 | `--app` TEXT |  | Target app label (default: the project's only local app). |
 | `--diff` |  | Report what changed since the last import and write nothing. |
 | `--force` |  | Overwrite / replace existing targets. |
 | `--dry-run` |  | Print the files and diff it would write, but write nothing. |
 | `--editable/--no-editable` |  | Make every text, image, menu and contact detail editable in the admin (karni-site blocks, menus and site settings). Remembered for later imports. |
+| `--keep-handlers` |  | Keep an inline event handler the import cannot move into the site's script file as written, under {% csp_hash attribute %} (it needs 'unsafe-hashes'), instead of stopping (C152). |
 | `--map` PATH |  | The content map from karni design analyze --map: with --editable, the content it reads into rows (cards, detail pages, galleries) gets no blocks, because the templates render it from the rows. Remembered for later imports. |
+| `--copy-design/--no-copy-design` | on | Copy the design into the project's design/ folder and record that (the default), so a later import runs from the copy. --no-copy-design records the folder's absolute path instead. |
 
 #### `karni design`
 
@@ -1462,6 +1675,8 @@ Find the content that repeats in a design and propose models for it.
 
 Reads every page, sets aside what every page shares (the header, the footer), and finds the structures that repeat within and across pages: cards, list items, a gallery inside each project, a page per doctor. For each it infers the fields from the markup (a heading with its highlighted words kept as ==words==, text, an image with its alt text, a link to another page, a list of tags, a date, a price, a number) and the relations between them (a card that links to a detail page is that page's model, a list of links to other items is a relation). Names come from the design's classes, headings and pages. It prints ready-to-run `karni make model` commands, models others point at first, the decisions the markup cannot settle (a hand-picked list, or one a query derives), and the KARNI_SITE_HIGHLIGHT that renders the highlighted words with `{{ value|highlight }}`.
 
+Pages a list or a folder groups that share only a layout (a page hero, section heads) and hold different sections are named on one line: a page each on one base template, no model. A model needs rows whose element trees are alike. Each model gets a confidence from 0 to 1 with its reasons on one line (how alike its rows are, how many rows, how many fields vary). --min-confidence (default 0.5) leaves the lower ones out of the commands and the map and names them on one line.
+
 --map writes a draft content map: which structure is which model and which element is which field. Edit it, answer its decisions, then run `karni design extract`.
 
 Example:
@@ -1476,11 +1691,36 @@ karni design analyze [OPTIONS] DIRECTORY
 
 | Argument / option | Default | Description |
 | --- | --- | --- |
-| `DIRECTORY` (required) |  | The folder with the design's HTML pages. |
+| `DIRECTORY` (required) |  | The folder with the design's HTML pages, or a single-file design (pages switched by #hash), split into the project's design/ folder first. |
 | `--app` TEXT |  | The app the models go in (default: the app karni import design used, else website). |
 | `--json` |  | Print the analysis as JSON. |
 | `--map` PATH |  | Write a draft content map to this file, for karni design extract. |
 | `--force` |  | Replace a map file that is there. |
+| `--min-confidence` FLOAT RANGE | `0.5` | Leave out the models scored below this (0 to 1), named on one line instead. |
+
+##### `karni design models`
+
+Create or update the map's models from the content map, without retyping them.
+
+Prints one line per model and field change, and writes nothing. --apply writes them through the karni make model generator (a top-level model's key as Karni.natural_key, a child's as Karni.import_key with a unique parent and position), then runs karni make migration and karni migrate (--no-migrate skips both). A second run changes nothing. A field the map no longer has is removed only with --allow-remove. A statement changed by hand since it was generated (.karni/design-models.json keeps a sha256 of each) is reported and kept. A field whose decision is open in the map is left out until it is answered.
+
+Example:
+
+```sh
+karni design models --apply
+```
+
+```
+karni design models [OPTIONS]
+```
+
+| Argument / option | Default | Description |
+| --- | --- | --- |
+| `--map` PATH | `content/design-map.json` | The content map the models come from. |
+| `--apply` |  | Write the models, then make and run the migration. |
+| `--migrate/--no-migrate` | on | With --apply: make and run the migration. |
+| `--allow-remove` |  | Remove a field the map no longer has (its column and data go too). |
+| `--app` TEXT |  | The app the models go in (default: the map's app, else website). |
 
 ##### `karni design extract`
 
@@ -1508,7 +1748,7 @@ karni design extract [OPTIONS] DIRECTORY
 
 #### `karni spec`
 
-The app spec, karni.yaml (experimental): check it (validate), write it from an existing project (export), or answer a question of karni plan --questions (answer).
+The app spec, karni.yaml: check it (validate), write it from an existing project (export), or answer a question of karni plan --questions (answer).
 
 ```
 karni spec COMMAND [ARGS]...
@@ -1516,7 +1756,7 @@ karni spec COMMAND [ARGS]...
 
 ##### `karni spec validate`
 
-Experimental. Check a karni.yaml: every problem with its code, line and fix.
+Check a karni.yaml: every problem with its code, line and fix.
 
 It checks the YAML, every key and value (unknown keys are errors, keys that start with x- are kept and ignored), each field through karni make model's own parser, and every reference: relations, roles named in access, grants, pages, modules, field groups, keys and owners. Codes are C211 to C242 (karni explain &lt;code&gt;). Exit status 1 when there is a problem.
 
@@ -1531,7 +1771,7 @@ karni spec validate [OPTIONS]
 
 ##### `karni spec export`
 
-Experimental. Write the spec of this project from its code (manage.py karni_facts).
+Write the spec of this project from its code (manage.py karni_facts).
 
 The models become entities (each field in the field syntax when its type makes the same column), the viewsets their access and search, KARNI_ROLES the roles, the settings the features, the installed modules and their changed settings the modules, frontend/src/routes.tsx the pages, and the seeders the seed counts. What the spec cannot express is listed, and kept as comments at the top of the file. The file starts with a yaml-language-server line naming the JSON Schema, for editors.
 
@@ -1548,7 +1788,7 @@ karni spec export [OPTIONS]
 
 ##### `karni spec answer`
 
-Experimental. Write the answer to a question of karni plan --questions into karni.yaml.
+Write the answer to a question of karni plan --questions into karni.yaml.
 
 The answer goes to the key the question names, and every other line of the file stays as it was: comments, order and layout. The question is then settled and karni plan --questions no longer asks it. Editing the file by hand settles it the same way. An id that is not an open question (C400) and a value the question does not take (C401) are refused, and so is an answer that cannot be written without changing anything else (C402): nothing is written then.
 
@@ -1639,9 +1879,26 @@ karni replay [OPTIONS] REQUEST_ID
 
 ### Other
 
+#### `karni launch`
+
+Check a public site before launch, then let search engines in
+
+```
+karni launch [OPTIONS]
+```
+
+| Argument / option | Default | Description |
+| --- | --- | --- |
+| `--domain` TEXT |  | The site's domain: example.org. |
+| `--dry-run` |  | List what is missing and what would be written. Nothing changes. |
+| `--env-file` PATH |  | The server's environment file (default .env.prod, else .env). |
+| `--undo` |  | Put back the values the last launch changed in the file. |
+| `--docker/--no-docker` |  |  |
+| `--service` TEXT | `django` | Env: `KARNI_COMPOSE_SERVICE`. |
+
 #### `karni recipes`
 
-Recipes (experimental): ready-made karni.yaml files a new app starts from, matched to a one-line request (list, show), and the parts of a project (add, remove, upgrade).
+Recipes: ready-made karni.yaml files a new app starts from, matched to a one-line request (list, show), and the parts of a project (add, remove, upgrade).
 
 ```
 karni recipes COMMAND [ARGS]...
@@ -1649,7 +1906,7 @@ karni recipes COMMAND [ARGS]...
 
 ##### `karni recipes list`
 
-Experimental. Every recipe, or with --match the best few for a request, and the blank start.
+Every recipe, or with --match the best few for a request, and the blank start.
 
 --match compares the words of the request with each recipe's use_when and purpose, after lowercasing, making plurals singular and leaving out words that name no app (a, the, app, with ...). A recipe scores 2 for each word one of its use_when phrases has and 1 for each word only its purpose has. A word that is the recipe's own noun (its name, or a use_when phrase of that one word) scores 4. The recipes that score 2 or more come back, best first, at most 3. When none does, start from the blank start: karni.yaml with the version and the app's name, nothing else.
 
@@ -1664,7 +1921,7 @@ karni recipes list [OPTIONS]
 
 ##### `karni recipes show`
 
-Experimental. One recipe: what it is for, what people usually change, its files and spec.
+One recipe: what it is for, what people usually change, its files and spec.
 
 blank shows the blank start: karni.yaml with the version and the app's name, nothing else, where an app starts when no recipe fits. --files prints the recipe's own model methods, actions, seeders and tests, which only karni new --recipe writes into a project.
 
@@ -1680,7 +1937,7 @@ karni recipes show [OPTIONS] NAME
 
 ##### `karni recipes add`
 
-Experimental. Add a recipe to this project as a part, then karni build.
+Add a recipe to this project as a part, then karni build.
 
 The recipe's karni.yaml is merged into the project's (docs/family.md has the rules): its app under its own route, its roles named &lt;prefix&gt;-&lt;role&gt;, the family roles admin and customer adding up, what it requires switched on. A conflict stops it before anything is written (C442 to C447). The fragment is kept in .karni/recipes/&lt;name&gt;/, and karni build writes the recipe's own files by the stub rule, migrates and seeds only its new tables.
 
@@ -1695,7 +1952,7 @@ karni recipes add [OPTIONS] NAME
 
 ##### `karni recipes remove`
 
-Experimental. Take a part out of this project, then karni build.
+Take a part out of this project, then karni build.
 
 Its apps, roles, pages, menu group and seed counts leave karni.yaml, and its record leaves .karni/recipes/. Dropping its tables is a risky change: pass --allow-destructive. Its files the project never changed are deleted, and the ones it changed stay on disk, each one listed.
 
@@ -1711,7 +1968,7 @@ karni recipes remove [OPTIONS] NAME
 
 ##### `karni recipes upgrade`
 
-Experimental. Bring each part to the recipe karni-cli has now, then karni build.
+Bring each part to the recipe karni-cli has now, then karni build.
 
 A file of the part's the project never changed (its recorded sha256) is replaced. A file it changed is kept, and the recipe's new file is written beside it as &lt;file&gt;.recipe-&lt;version&gt;. In karni.yaml, each of the part's entities and roles the project left as added is updated, and each one it changed is reported.
 
@@ -1726,7 +1983,7 @@ karni recipes upgrade [OPTIONS] [NAME]
 
 #### `karni starters`
 
-Game starters (experimental): ready games karni new --kind game --genre &lt;genre&gt; writes, matched to a one-line request (list, show).
+Game starters: ready games karni new --kind game --genre &lt;genre&gt; writes, matched to a one-line request (list, show).
 
 ```
 karni starters COMMAND [ARGS]...
@@ -1734,7 +1991,7 @@ karni starters COMMAND [ARGS]...
 
 ##### `karni starters list`
 
-Experimental. Every starter, or with --match the best few for a request, and the blank start.
+Every starter, or with --match the best few for a request, and the blank start.
 
 ```
 karni starters list [OPTIONS]
@@ -1747,7 +2004,7 @@ karni starters list [OPTIONS]
 
 ##### `karni starters show`
 
-Experimental. One starter: what it is, what people usually change, and the files it writes.
+One starter: what it is, what people usually change, and the files it writes.
 
 ```
 karni starters show [OPTIONS] GENRE
@@ -1757,6 +2014,56 @@ karni starters show [OPTIONS] GENRE
 | --- | --- | --- |
 | `GENRE` (required) |  | A starter's name (karni starters list), or blank. |
 | `--json` |  | Print the starter and its files as JSON. |
+
+#### `karni seo`
+
+Search-engine titles and descriptions of a public site (karni-site).
+
+```
+karni seo COMMAND [ARGS]...
+```
+
+##### `karni seo seed`
+
+Write a "Page titles and descriptions" row for every page that has none.
+
+The row comes from the title and description the page's template gives, so a client can change them in the admin. A page that has a row is never changed and a second run writes nothing. Like `karni seed` it writes unless you pass --dry-run. It wraps `manage.py karni_site_seo_seed` and needs karni-site.
+
+```
+karni seo seed [OPTIONS]
+```
+
+| Argument / option | Default | Description |
+| --- | --- | --- |
+| `--dry-run` |  | List the rows it would write and write nothing. |
+| `--docker/--no-docker` |  |  |
+| `--service` TEXT | `django` | Env: `KARNI_COMPOSE_SERVICE`. |
+
+#### `karni mail`
+
+Check the project's email. It wraps `manage.py karni_mail_test`.
+
+```
+karni mail COMMAND [ARGS]...
+```
+
+##### `karni mail test`
+
+Send one test email through EMAIL_URL and say where it went, or why not (E522).
+
+Run it with the production environment to check a server before launch: `DJANGO_ENV=prod karni mail test you@example.com`. It wraps `manage.py karni_mail_test ADDRESS`.
+
+```
+karni mail test [OPTIONS] [ADDRESS]
+```
+
+| Argument / option | Default | Description |
+| --- | --- | --- |
+| `ADDRESS` |  | Who receives the test email. |
+| `--from` TEXT |  | The sender (default DEFAULT_FROM_EMAIL). |
+| `--probe` |  | Only connect to the mail server: nothing is sent. |
+| `--docker/--no-docker` |  |  |
+| `--service` TEXT | `django` | Env: `KARNI_COMPOSE_SERVICE`. |
 
 ## Base classes
 
@@ -1768,15 +2075,16 @@ The public names of the four packages a project builds on, from their `__all__`.
 |---|---|---|---|
 | `AuditedModel` | model | `created_by` / `updated_by`, stamped from the current user on save. | fields `created_by`, `updated_by` and managers `objects` (ManagerFromAuditedQuerySet) |
 | `BaseModel` | model | The base every Karni project model inherits: all four mixins (plus `GuardedModel`). | fields `id`, `created_at`, `updated_at`, `deleted_at`, `created_by`, `updated_by` and managers `objects` (BaseManager), `all_objects` |
-| `BigIntBaseModel` | model | Experimental. `BaseModel` with a 64-bit integer key (`IntegerKeyModel`). | fields `id`, `created_at`, `updated_at`, `deleted_at`, `created_by`, `updated_by` and managers `objects` (BaseManager), `all_objects` |
+| `BigIntBaseModel` | model | `BaseModel` with a 64-bit integer key (`IntegerKeyModel`). | fields `id`, `created_at`, `updated_at`, `deleted_at`, `created_by`, `updated_by` and managers `objects` (BaseManager), `all_objects` |
 | `GuardedModel` | model | The model half of `StateField`, `CapacityField` and `no_overlap`. |  |
-| `IntegerKeyModel` | model | Experimental. A 64-bit auto-incrementing integer primary key (`BigAutoField`). | fields `id` |
-| `OrderedTreeModel` | model | Experimental. A `TreeModel` whose siblings have an order: `position`. | fields `parent`, `position` and managers `objects` (TreeManager) |
+| `IntegerKeyModel` | model | A 64-bit auto-incrementing integer primary key (`BigAutoField`). | fields `id` |
+| `OrderedModel` | model | A flat list the team orders by hand: `position`, new rows last. | fields `position` |
+| `OrderedTreeModel` | model | A `TreeModel` whose siblings have an order: `position`. | fields `parent`, `position` and managers `objects` (TreeManager) |
 | `SoftDeleteManager` | manager | Default manager of `karni.models.SoftDeleteModel`. |  |
 | `SoftDeleteModel` | model | Rows are hidden by `delete()` instead of removed. | fields `deleted_at` and managers `objects` (SoftDeleteManager), `all_objects` |
 | `SoftDeleteQuerySet` | queryset | QuerySet whose `delete()` soft-deletes by stamping `deleted_at`. | methods `delete`, `hard_delete`, `restore`, `alive`, `dead` |
 | `TimestampedModel` | model | `created_at` (indexed) and `updated_at`, maintained by Django. | fields `created_at`, `updated_at` and managers `objects` (ManagerFromTimestampedQuerySet) |
-| `TreeModel` | model | Experimental. A node of a hierarchy: `parent` points at another row of the same model. | fields `parent` and managers `objects` (TreeManager) |
+| `TreeModel` | model | A node of a hierarchy: `parent` points at another row of the same model. | fields `parent` and managers `objects` (TreeManager) |
 | `UUIDModel` | model | Random UUID primary key, safe to expose in URLs (no enumeration). | fields `id` |
 
 ### karni.api
@@ -1795,7 +2103,7 @@ The public names of the four packages a project builds on, from their `__all__`.
 | `Owned` | class | Rows whose `path` points at the requesting user. | `Owned(path: str \| None = None, *, bypass: Predicate \| None = None) -> None` |
 | `Public` | class | Everyone, anonymous included, on every row. The explicit public form. | methods `allows`, `rows`, `describe` |
 | `RowAction` | class | One row action: the states it runs from, the state it moves to, who may run it. | `RowAction(*, from_: str \| Iterable[str] \| None = None, to: str \| None = None, by: Any = None, field: str \| None = None) -> None` |
-| `Scaling` | class | Experimental. `query_scaling = Scaling(rows=(5, 500), seconds=0.3)`: a viewset's scaling. | `Scaling(*, rows: Any = None, seconds: float \| None = None) -> None` |
+| `Scaling` | class | `query_scaling = Scaling(rows=(5, 500), seconds=0.3)`: a viewset's scaling. | `Scaling(*, rows: Any = None, seconds: float \| None = None) -> None` |
 | `Throttle` | class | `throttle = Throttle(create="10/hour")`: a rate per action. | `Throttle(**rates: str \| None) -> None` |
 | `Uncached` | class | `cache = Uncached(reason="...")`: never cache this viewset's responses. | `Uncached(*, reason: str) -> None` |
 | `Unpaginated` | class | `pagination = Unpaginated(max_rows=N, reason="...")`: a viewset that returns lists. | `Unpaginated(*, max_rows: int, reason: str) -> None` |
@@ -1807,7 +2115,7 @@ The public names of the four packages a project builds on, from their `__all__`.
 | Name | Kind | Purpose | What you get |
 |---|---|---|---|
 | `DEFAULT_ADMIN_EXCLUDE` | constant | `DEFAULT_ADMIN_EXCLUDE`: `sessions`, `contenttypes`, `admin`, `auth.Permission`, `django_celery_results.ChordCounter` |  |
-| `KarniAdminMixin` | admin class | Every Karni admin behaviour, as cooperative `ModelAdmin` overrides. | overrides `get_queryset`, `has_module_permission`, `get_changelist`, `get_changelist_instance`, `get_ordering`, `has_view_permission`, `has_add_permission`, `has_change_permission`, `has_delete_permission`, `get_actions`, `response_action`, `get_list_display`, `changelist_view`, `render_change_form`, `get_list_filter`, `get_search_fields`, `get_sortable_by`, `get_fields`, `get_fieldsets`, `get_readonly_fields`, `lookup_allowed`, `history_view`, `formfield_for_manytomany`, `get_exclude`, `get_form`, `formfield_for_foreignkey`, `save_model`, `save_related`, `log_addition`, `log_change`, `delete_model`, `delete_queryset`, `response_add`, `response_change`, `response_delete` |
+| `KarniAdminMixin` | admin class | Every Karni admin behaviour, as cooperative `ModelAdmin` overrides. | overrides `get_queryset`, `has_module_permission`, `get_changelist`, `get_changelist_instance`, `get_ordering`, `has_view_permission`, `has_add_permission`, `has_change_permission`, `has_delete_permission`, `get_actions`, `response_action`, `get_list_display`, `changelist_view`, `render_change_form`, `get_list_filter`, `get_search_fields`, `get_sortable_by`, `get_fields`, `get_fieldsets`, `get_readonly_fields`, `lookup_allowed`, `history_view`, `get_urls`, `formfield_for_manytomany`, `get_exclude`, `get_form`, `formfield_for_foreignkey`, `save_model`, `save_related`, `log_addition`, `log_change`, `delete_model`, `delete_queryset`, `response_add`, `response_change`, `response_delete` |
 | `KarniInlineMixin` | admin class | An inline whose rows open for a role's grant on the inline's model. | overrides `has_view_permission`, `has_add_permission`, `has_change_permission`, `has_delete_permission` |
 | `KarniModelAdmin` | admin class | `KarniAdminMixin` (and the import/export mixin) on the `KARNI_ADMIN_BASE` class. |  |
 | `SoftDeleteAdminMixin` | admin class | Admin behaviour for soft-delete models. | overrides `get_queryset`, `get_paginator`, `get_changelist`, `get_list_filter`, `get_search_results`, `get_urls`, `get_deleted_objects`, `render_delete_form`, `delete_queryset` |
@@ -1821,16 +2129,16 @@ The public names of the four packages a project builds on, from their `__all__`.
 | `APITestCase` | class | DRF's `APITestCase` with clients per role and the one-call checks. | methods `user_as`, `client_as`, `assert_crud`, `assert_isolated`, `assert_row_hidden`, `assert_admin_row_hidden`, `assert_pages` |
 | `assert_admin_row_hidden` | function | Assert `row` behaves as "does not exist" in the admin for `client`'s staff user. | `assert_admin_row_hidden(client: Any, row: models.Model, *, visible: models.Model \| None = None, checks: Iterable[str] \| None = None, skip: Iterable[str] = (), site: Any = None, search: str \| None = None, probe: type[AdminHiddenRowProbe] \| None = None) -> HiddenRowReport` |
 | `assert_crud` | function | Assert the full CRUD surface of `resource` for `role` (see the module docstring). | `assert_crud(resource: Any, role: str \| None = None, *, user: Any = None, values: Mapping[str, Any] \| None = None, payload: Mapping[str, Any] \| None = None, expect: Mapping[str, int] \| None = None, skip: Iterable[str] = (), read_only: bool \| None = None) -> CrudReport` |
-| `assert_events_declared` | function | Experimental. Every `publish("<name>")` in the app's code names a declared event. | `assert_events_declared(app_label: str) -> list[str]` |
+| `assert_events_declared` | function | Every `publish("<name>")` in the app's code names a declared event. | `assert_events_declared(app_label: str) -> list[str]` |
 | `assert_isolated` | function | Assert `role` cannot reach another owner's (or scope's) rows of `resource`. | `assert_isolated(resource: Any, role: str \| None = None, *, by: str \| tuple[str, ...] \| None = None, owner: str \| None = None, values: Mapping[str, Any] \| None = None) -> IsolationReport` |
-| `assert_module_manifest` | function | Experimental. Check `<package>/karni.module.toml` against the module; return it. | `assert_module_manifest(package: str) -> Manifest` |
+| `assert_module_manifest` | function | Check `<package>/karni.module.toml` against the module; return it. | `assert_module_manifest(package: str) -> Manifest` |
 | `assert_pages` | function | Assert that every page in `urls` passes the page checks (see the module docstring). | `assert_pages(client: Any, urls: Iterable[str], *, follow: bool = False, check_links: bool = True, require_title: bool = True, require_description: bool = True, require_alt: bool = True, not_found_url: str \| None = '/karni-assert-pages-404/', ignore: Iterable[str \| re.Pattern[str]] = (), hosts: Iterable[str] = (), parser: type[PageParser] \| None = None) -> PagesReport` |
 | `assert_row_hidden` | function | Assert `row` is hidden from `client` on every API surface of `resource`. | `assert_row_hidden(client: Any, resource: Any, row: models.Model, *, visible: models.Model \| None = None, checks: Iterable[str] \| None = None, skip: Iterable[str] = (), search: str \| None = None, formats: Iterable[str] = ('csv', 'xlsx'), probe: type[HiddenRowProbe] \| None = None) -> HiddenRowReport` |
 | `assert_schema_snapshot` | function | Fail when the generated OpenAPI schema differs from the committed snapshot. | `assert_schema_snapshot(path: str \| Path \| None = None, *, update: bool \| None = None, urlconf: str \| None = None, hint: str = '') -> None` |
-| `capture_events` | function | Experimental. Collect every family event published inside the block. | `capture_events() -> Iterator[PublishedEvents]` |
+| `capture_events` | function | Collect every family event published inside the block. | `capture_events() -> Iterator[PublishedEvents]` |
 | `client_as` | function | A client authenticated as a new user holding `roles` (`None` alone: anonymous). | `client_as(*roles: str \| None, user: Any = None) -> KarniAPIClient` |
-| `create_external_tables` | function | Experimental. Create the missing table of each external model routed to `using`. | `create_external_tables(using: str = 'default', models: Iterable[type[Model]] \| None = None) -> list[str]` |
-| `deliver_now` | function | Experimental. Run every pending delivery now (or those of `event`), backoff ignored. | `deliver_now(*, event: Event \| str \| None = None, using: str \| None = None) -> Any` |
+| `create_external_tables` | function | Create the missing table of each external model routed to `using`. | `create_external_tables(using: str = 'default', models: Iterable[type[Model]] \| None = None) -> list[str]` |
+| `deliver_now` | function | Run every pending delivery now (or those of `event`), backoff ignored. | `deliver_now(*, event: Event \| str \| None = None, using: str \| None = None) -> Any` |
 | `load_content` | function | Load the content file at `path` into the test database and return the report. | `load_content(path: str \| Path = 'content/site.json', *, missing_ok: bool = False, **options: Any) -> Any` |
 | `query_budget` | function | Fail with the grouped duplicate report if the block runs more than `limit` queries. | `query_budget(limit: int, *, label: str = 'block', using: str \| None = None) -> Iterator[QueryRecorder]` |
 | `user_with_roles` | function | A new user (generated factory, or the explicit one) holding `roles` (Django groups). | `user_with_roles(*roles: str, **fields: Any) -> Any` |
@@ -1855,41 +2163,43 @@ class Lead(BaseModel):
 | `field_roles` | karni | `{}` | Which roles see and change a field. The API, the admin and exports hide it from the rest. | `field_roles = {"salary": {"read": ["hr", "manager"], "write": ["hr"]}}` |
 | `audit` | karni | `False` | Record field-level change history (who, when, old and new value): `True` for every field, or a list of field names. | `audit = True` |
 | `sensitive` | karni | `()` | Fields the change history records as changed but never with their values, on top of names matching `KARNI_AUDIT_REDACT`. | `sensitive = ["iban"]` |
-| `natural_key` | karni | first unique slug, char or email field, else the primary key | The field that names a row to people: imports refer to related rows by it and exports write relations with it. One field name, a string (`karni.E291`). | `natural_key = "sku"` |
-| `label_field` | karni | the first text field named `name`, `title` or `label`, else `natural_key` | Experimental. The field that shows a row to people where only its key would show otherwise: the groups of an aggregate on a relation (chart legends and axes, comparison headers). | `label_field = "display_name"` |
+| `natural_key` | karni | first unique slug, char or email field, else the one unique field of the model, else the primary key | The field that names a row to people: imports refer to related rows by it and exports write relations with it. One field name, a string (`karni.E291`). | `natural_key = "sku"` |
+| `label_field` | karni | the first text field named `name`, `title` or `label`, else `natural_key` | The field that shows a row to people where only its key would show otherwise: the groups of an aggregate on a relation (chart legends and axes, comparison headers). | `label_field = "display_name"` |
 | `help` | karni | none | One line that says what the model is for. The admin shows it at the top of the model's list and form. Without it the admin shows no line: the docstring is for developers and is never shown. | `help = "Products you sell. Prices are per unit."` |
 | `import_key` | karni | `natural_key` | The column an import matches existing rows on, so a row with a known key is updated instead of created. | `import_key = "number"` |
 | `import_lookup` | karni | `{}` | For a relation field, the field of the related model that its import column carries. | `import_lookup = {"customer": "email"}` |
 | `import_transform` | karni | `None` | A callable, or its dotted path, that rewrites each imported row before validation. | `import_transform = "shop.imports.clean_order_row"` |
 | `after_import` | karni | `None` | A callable, or its dotted path, run once an import commits, with the result. | `after_import = "shop.imports.reindex"` |
-| `label` | karni | `None` | Experimental. The field that names a row for people, where another model's relation shows it: a table cell, a detail page, a select. Published as `label` in `x-karni-relation`. Unset, @karni/ui takes the first of name, title, label and email. | `label = "number"` |
+| `label` | karni | `None` | The field that names a row for people, where another model's relation shows it: a table cell, a detail page, a select. Published as `label` in `x-karni-relation`. Unset, @karni/ui takes the first of name, title, label and email. | `label = "number"` |
 | `dashboard` | karni | `None` | Put the model on the staff app's dashboard: counts (all rows, new ones, one per state) and the newest rows. `True` for the defaults, or a dict ([API: dashboard](api.md#the-staff-dashboard)). | `dashboard = {"by": "status", "counts": {"Due today": {"due_on": "today"}}}` |
-| `aggregate` | karni | `None` | Experimental. What `GET <resource>/aggregate/` may group by and sum: the fields, relation paths and expressions in `group_by` (a date takes `:year`, `:quarter` or `:month`), the `values` a metric reads, the `metrics` allowed and named `expressions` ([aggregations](aggregations.md)). | `aggregate = {"group_by": ["region", "launched_on"], "values": ["price"]}` |
-| `search` | karni | `None` | Experimental. Put the model in cross-model search (`GET /api/search/`): the text `fields` to match, the `title` and `subtitle` a hit shows, a `weight` across models. Each field gets a GIN trigram index ([search across models](global-search.md)). | `search = {"fields": ["name", "sku"], "title": "name", "subtitle": "sku"}` |
-| `field_groups` | karni | `{}` | Experimental. Titled groups of fields: sections (or tabs) in ResourceForm and ResourceDetail, fieldsets in the admin. The fields in no group go into a last group, Other ([UI: field groups](ui.md#field-groups-and-column-sets-experimental)). | `field_groups = {"Overview": ["name", "summary"], "Financials": ["price", "cost"]}` |
-| `field_group_layout` | karni | `"sections"` | Experimental. How ResourceForm and ResourceDetail show `field_groups`: `"sections"` or `"tabs"`. | `field_group_layout = "tabs"` |
-| `column_sets` | karni | `{}` | Experimental. Named column presets of ResourceTable, with a selector that remembers each user's choice. The set named `default` is shown first, else the first set. | `column_sets = {"default": ["name", "price"], "financial": ["name", "price", "cost"]}` |
+| `aggregate` | karni | `None` | What `GET <resource>/aggregate/` may group by and sum: the fields, relation paths and expressions in `group_by` (a date takes `:year`, `:quarter` or `:month`), the `values` a metric reads, the `metrics` allowed and named `expressions` ([aggregations](aggregations.md)). | `aggregate = {"group_by": ["region", "launched_on"], "values": ["price"]}` |
+| `search` | karni | `None` | Put the model in cross-model search (`GET /api/search/`): the text `fields` to match, the `title` and `subtitle` a hit shows, a `weight` across models. Each field gets a GIN trigram index ([search across models](global-search.md)). | `search = {"fields": ["name", "sku"], "title": "name", "subtitle": "sku"}` |
+| `field_groups` | karni | `{}` | Titled groups of fields: sections (or tabs) in ResourceForm and ResourceDetail, fieldsets in the admin. The fields in no group go into a last group, Other ([UI: field groups](ui.md#field-groups-and-column-sets)). | `field_groups = {"Overview": ["name", "summary"], "Financials": ["price", "cost"]}` |
+| `field_group_layout` | karni | `"sections"` | How ResourceForm and ResourceDetail show `field_groups`: `"sections"` or `"tabs"`. | `field_group_layout = "tabs"` |
+| `column_sets` | karni | `{}` | Named column presets of ResourceTable, with a selector that remembers each user's choice. The set named `default` is shown first, else the first set. | `column_sets = {"default": ["name", "price"], "financial": ["name", "price", "cost"]}` |
 | `append_only` | karni | `False` | The table only grows: a BRIN index replaces the B-tree on its `auto_now_add` timestamps (`True`) or on the listed columns. | `append_only = True` |
 | `cascade` | karni | `{}` | Foreign keys whose `on_delete=CASCADE` is deliberate on a financial or audited model, each with the reason (silences `karni.W965` for that field). | `cascade = {"order": "a line item cannot outlive its order"}` |
 | `financial` | karni | inferred | Whether the model holds money for the CASCADE check. It is inferred from money fields and payments-like model names. | `financial = True` |
 | `not_money` | karni | `{}` | FloatFields whose money-like name is not money, each with what it is (silences `karni.E960` for that field). | `not_money = {"total_score": "a game score"}` |
 | `no_overlap` | karni | `None` | Rows that may not overlap in time per resource: a `NoOverlap(...)`, a tuple of the resource field(s) then the range, or a list of them. PostgreSQL enforces it with an `EXCLUDE` constraint the model's migration creates. Soft-deleted rows never block. | `no_overlap = NoOverlap("room", "during", ignore={"status": ["cancelled"]})` |
-| `bounds` | karni | `{}` | Experimental. The lowest and highest value of a number, date or datetime field, checked when the value is written new or changed: `{field: {min, max}}`, with `$now` and `$today` for dates (`E990`). The API schema publishes a number's limits. | `bounds = {"quantity": {"min": 1}, "expected_close": {"min": "$today"}}` |
-| `unique` | karni | `None` | Experimental. Fields whose values are unique among the live rows: a list of field lists, or `{fields, where}` with a row filter of fixed values. Each one is a partial unique index PostgreSQL and SQLite enforce (`E991`). | `unique = [["slot", "member"], {"fields": ["user"], "where": {"active": True}}]` |
-| `targets` | karni | `{}` | Experimental. The rows a foreign key may point at: `{field: <row filter>}`, with `$me`, `$now`, `$today` and `$<field of the row>` as values (`E993`). | `targets = {"listing": {"active": True, "seller__user": {"not": "$me"}}}` |
-| `frozen` | karni | `{}` | Experimental. Fields that never change after create (`True`), or not while the stored row matches a row filter (`E994`). | `frozen = {"slot": True, "value": {"stage": "won"}}` |
-| `delete` | karni | `None` | Experimental. When a row may be deleted: `when` (a row filter it must match) and `blocked_by` (related entities whose live rows keep it). A refusal is `E995` (409). | `delete = {"when": {"status": "pending"}, "blocked_by": ["Deal"]}` |
-| `moves` | karni | `{}` | Experimental. What a move into a state (or a boolean becoming true) requires, needs, stamps and who is emailed: `{state: {requires: [fields], needs: [entities], stamps: [fields], notify: <path to a user>}}` (`E996`). | `moves = {"lost": {"requires": ["lost_reason"], "stamps": ["closed_at"]}}` |
-| `external` | karni | `False` | Experimental. Another system owns the table or view: with `Meta.managed = False`, the model may inherit plain `models.Model`, Karni runs no DDL for it, the API answers its writes with 405 and the admin shows it read-only ([models: external tables](models.md#external-tables-views-and-a-second-database)). | `external = True` |
-| `writable` | karni | `False` | Experimental. Let the API and the admin write an external model's table. | `writable = True` |
-| `database` | karni | `None` (the default database) | Experimental. The `DATABASES` alias the model's reads, writes and migrations go to (`karni.db.DatabaseRouter`). | `database = "warehouse"` |
-| `taxonomies` | karni | `{}` | Experimental. Tag the model to tree models: key -&gt; tree model. Each key is a many-to-many of that name (generated, or yours adopted), the list filters `?<key>=` and `?<key>_descendants=`, the `facets/` counts and the `tree:<key>` scope ([models: taxonomies](models.md#taxonomies)). | `taxonomies = {"region": "geo.Region", "category": "catalog.Category"}` |
+| `bounds` | karni | `{}` | The lowest and highest value of a number, date or datetime field, checked when the value is written new or changed: `{field: {min, max}}`, with `$now` and `$today` for dates (`E990`). The API schema publishes a number's limits. | `bounds = {"quantity": {"min": 1}, "expected_close": {"min": "$today"}}` |
+| `unique` | karni | `None` | Fields whose values are unique among the live rows: a list of field lists, or `{fields, where}` with a row filter of fixed values. Each one is a partial unique index PostgreSQL and SQLite enforce (`E991`). | `unique = [["slot", "member"], {"fields": ["user"], "where": {"active": True}}]` |
+| `targets` | karni | `{}` | The rows a foreign key may point at: `{field: <row filter>}`, with `$me`, `$now`, `$today` and `$<field of the row>` as values (`E993`). | `targets = {"listing": {"active": True, "seller__user": {"not": "$me"}}}` |
+| `frozen` | karni | `{}` | Fields that never change after create (`True`), or not while the stored row matches a row filter (`E994`). | `frozen = {"slot": True, "value": {"stage": "won"}}` |
+| `delete` | karni | `None` | When a row may be deleted: `when` (a row filter it must match) and `blocked_by` (related entities whose live rows keep it). A refusal is `E995` (409). | `delete = {"when": {"status": "pending"}, "blocked_by": ["Deal"]}` |
+| `moves` | karni | `{}` | What a move into a state (or a boolean becoming true) requires, needs, stamps and who is emailed: `{state: {requires: [fields], needs: [entities], stamps: [fields], notify: <path to a user>}}` (`E996`). | `moves = {"lost": {"requires": ["lost_reason"], "stamps": ["closed_at"]}}` |
+| `external` | karni | `False` | Another system owns the table or view: with `Meta.managed = False`, the model may inherit plain `models.Model`, Karni runs no DDL for it, the API answers its writes with 405 and the admin shows it read-only ([models: external tables](models.md#external-tables-views-and-a-second-database)). | `external = True` |
+| `writable` | karni | `False` | Let the API and the admin write an external model's table. | `writable = True` |
+| `database` | karni | `None` (the default database) | The `DATABASES` alias the model's reads, writes and migrations go to (`karni.db.DatabaseRouter`). | `database = "warehouse"` |
+| `taxonomies` | karni | `{}` | Tag the model to tree models: key -&gt; tree model. Each key is a many-to-many of that name (generated, or yours adopted), the list filters `?<key>=` and `?<key>_descendants=`, the `facets/` counts and the `tree:<key>` scope ([models: taxonomies](models.md#taxonomies)). | `taxonomies = {"region": "geo.Region", "category": "catalog.Category"}` |
 | `requires_approval` | karni-approvals | unset: never held | Hold changes for a second person's approval: a list of guarded fields (holds an update of them, and a create that sets one away from its default, never a delete), or `True` for any change, create and delete included. | `requires_approval = ["amount", "status"]` |
 | `approvals_required` | karni-approvals | `KARNI_APPROVALS_REQUIRED` (1) | Approvals a pending change needs before it is applied. | `approvals_required = 2` |
-| `approver_roles` | karni-approvals | `KARNI_APPROVALS_APPROVER_ROLES` | Roles that may approve, on top of holding the approve permission. | `approver_roles = ["finance"]` |
+| `approver_roles` | karni-approvals | `KARNI_APPROVALS_APPROVER_ROLES` | Roles that may approve, on top of holding the approve permission. A string names a method of the row that gives the roles for that row: `(self) -> list[str]`. | `approver_roles = ["finance"]` |
 | `approval_timeout` | karni-approvals | `KARNI_APPROVALS_TIMEOUT_HOURS` (0: never) | How long a change may wait: a `timedelta`, or hours as an integer. | `approval_timeout = timedelta(hours=48)` |
 | `approval_on_timeout` | karni-approvals | `KARNI_APPROVALS_ON_TIMEOUT` (`expire`) | What a timeout does: `expire` the change, or `escalate` it to the escalation roles. | `approval_on_timeout = "escalate"` |
 | `approval_escalation_roles` | karni-approvals | `KARNI_APPROVALS_ESCALATION_ROLES` | Roles notified when a change escalates. | `approval_escalation_roles = ["cfo"]` |
+| `approval_when` | karni-approvals | unset: every guarded change | The name of a method of the row, called as `row.<name>(action)` with `create`, `update` or `delete`. A change is held only when it returns true: some rows of a model are guarded and the rest are written at once. | `approval_when = "needs_approval"` |
+| `approval_confirm` | karni-approvals | `checker` | `checker`: a second person approves (the maker never can). `maker`: the maker may also confirm their own change by typing their password again, and every holder of the approver roles is emailed when it is applied. For a team of one. | `approval_confirm = "maker"` |
 | `sitemap` | karni-site | listed when the model has `get_absolute_url()` | Which rows sitemap.xml lists: `False` for none, or a dict of `filter` and `exclude` lookups, `lastmod`, `changefreq` and `priority`. Without a filter, a `published` field (or `KARNI_SITE_PUBLISHED_FIELDS`) must be true. | `sitemap = {"filter": {"status": "live"}, "lastmod": "edited_at"}` |
 | `seo` | karni-site | `title` or `name`, `description` or `summary`, `image` or `photo` | The fields (or methods) that give a row's own page its title, description, share image and Open Graph type in `{% karni_seo %}`. | `seo = {"title": "name", "description": "intro", "image": "photo"}` |
 
@@ -1905,18 +2215,22 @@ class Lead(BaseModel):
 | `KARNI_2FA` | `KARNI_2FA` | `False` | Enable TOTP two-factor auth with `django-otp` (needs `karni[2fa]`). |
 | `KARNI_SOCIAL_AUTH` | `KARNI_SOCIAL_AUTH` | `False` | Enable social login through django-allauth (`karni[social]`, session mode only). |
 | `KARNI_SOCIAL_PROVIDERS` | `KARNI_SOCIAL_PROVIDERS` | `[]` | Comma-separated allauth providers to enable, e.g. `google,github`. |
-| `KARNI_SOCIAL_TOKEN_PROVIDERS` | `KARNI_SOCIAL_TOKEN_PROVIDERS` | `{}` | Experimental. The providers whose ID tokens sign users in, in both auth modes and without `KARNI_SOCIAL_AUTH`: `{"google": {"client_ids": [...]}, "microsoft": {"client_ids": [...], "tenants": [...], "trusted_tenants": [...]}, "apple": {"client_ids": [...]}}`, each with optional `require_nonce` and `class` (a dotted `IdTokenProvider` path). Each one mounts `social/<provider>/`. Needs `karni[social-token]`. See [sign-in with an ID token](accounts.md#sign-in-with-an-id-token-google-microsoft-apple). |
-| `KARNI_SOCIAL_TOKEN_SIGNUP` | `KARNI_SOCIAL_TOKEN_SIGNUP` | `None` | Experimental. What a token without an account does: `open` creates the account, `approval` creates it inactive until an administrator activates it, `existing` refuses (`E223`). `None` is `open` while `KARNI_ACCOUNTS_REGISTRATION` is on, else `existing`. |
-| `KARNI_SOCIAL_TOKEN_LINK_VERIFIED` | `KARNI_SOCIAL_TOKEN_LINK_VERIFIED` | `True` | Experimental. Link a token to the existing account with its email when the provider verified the address. `False` refuses an account that has a password (`E227`). |
-| `KARNI_SOCIAL_TOKEN_LEEWAY` | `KARNI_SOCIAL_TOKEN_LEEWAY` | `60` | Experimental. Seconds of clock skew allowed on a token's `exp`, `iat` and `nbf` (0 to 300). |
-| `KARNI_SOCIAL_TOKEN_JWKS_TTL` | `KARNI_SOCIAL_TOKEN_JWKS_TTL` | `21600` | Experimental. Seconds a provider's signing keys (JWKS) stay in the default cache. An unknown key id fetches them again, at most once a minute per provider. |
-| `KARNI_SOCIAL_TOKEN_JWKS_FETCHER` |  | `"karni.accounts.social_token.fetch_jwks"` | Experimental. Dotted path of the function `(url) -> dict` that fetches a key set (HTTPS, 5 second timeout by default). |
-| `KARNI_EMAIL_OTP` | `KARNI_EMAIL_OTP` | `False` | Experimental. Sign-in with a code sent by email, in both auth modes: mounts `otp/send/` and `otp/verify/`. Off, both answer 404 and are absent from the OpenAPI schema. See [sign in with a code](accounts.md#sign-in-with-a-code-sent-by-email). |
-| `KARNI_EMAIL_OTP_TTL` | `KARNI_EMAIL_OTP_TTL` | `600` | Experimental. Seconds a sign-in code lives (60 to 3600). |
-| `KARNI_EMAIL_OTP_LENGTH` | `KARNI_EMAIL_OTP_LENGTH` | `6` | Experimental. Digits in a sign-in code (4 to 10). |
-| `KARNI_EMAIL_OTP_MAX_ATTEMPTS` | `KARNI_EMAIL_OTP_MAX_ATTEMPTS` | `5` | Experimental. Guesses a sign-in code takes before it dies (1 to 10). A wrong guess that reaches the cap kills the code. |
-| `KARNI_EMAIL_OTP_SIGNUP` | `KARNI_EMAIL_OTP_SIGNUP` | `None` | Experimental. What a code for an address without an account does: `open` creates the account when the code is verified, `approval` creates it inactive until an administrator activates it (`E224`), `existing` sends no code. `None` is `open` while `KARNI_ACCOUNTS_REGISTRATION` is on, else `existing`. |
-| `KARNI_TERMS` | `KARNI_TERMS` | `None` | Experimental. A versioned terms acceptance gate, as a dict (JSON in the environment): `{"version": "2026-11", "url": "/terms/", "required": True}`, with optional `paths` (the URL prefixes it covers, default `["/api/"]`) and `exempt` (more prefixes it leaves open). Set, it mounts `terms/` and `terms/accept/` and adds `terms` to `me/`. While it requires acceptance, a signed-in user gets 403 `E245` under `paths` until they accept the current version, staff included. `None` gates nothing. See [terms acceptance](accounts.md#terms-acceptance). |
+| `KARNI_SOCIAL_TOKEN_PROVIDERS` | `KARNI_SOCIAL_TOKEN_PROVIDERS` | `{}` | The providers whose ID tokens sign users in, in both auth modes and without `KARNI_SOCIAL_AUTH`: `{"google": {"client_ids": [...]}, "microsoft": {"client_ids": [...], "tenants": [...], "trusted_tenants": [...]}, "apple": {"client_ids": [...]}}`, each with optional `require_nonce` and `class` (a dotted `IdTokenProvider` path). Each one mounts `social/<provider>/`. Needs `karni[social-token]`. See [sign-in with an ID token](accounts.md#sign-in-with-an-id-token-google-microsoft-apple). |
+| `KARNI_SOCIAL_TOKEN_SIGNUP` | `KARNI_SOCIAL_TOKEN_SIGNUP` | `None` | What a token without an account does: `open` creates the account, `approval` creates it inactive until an administrator activates it, `existing` refuses (`E223`). `None` is `open` while `KARNI_ACCOUNTS_REGISTRATION` is on, else `existing`. |
+| `KARNI_SOCIAL_TOKEN_LINK_VERIFIED` | `KARNI_SOCIAL_TOKEN_LINK_VERIFIED` | `True` | Link a token to the existing account with its email when the provider verified the address. `False` refuses an account that has a password (`E227`). |
+| `KARNI_SOCIAL_TOKEN_LEEWAY` | `KARNI_SOCIAL_TOKEN_LEEWAY` | `60` | Seconds of clock skew allowed on a token's `exp`, `iat` and `nbf` (0 to 300). |
+| `KARNI_SOCIAL_TOKEN_JWKS_TTL` | `KARNI_SOCIAL_TOKEN_JWKS_TTL` | `21600` | Seconds a provider's signing keys (JWKS) stay in the default cache. An unknown key id fetches them again, at most once a minute per provider. |
+| `KARNI_SOCIAL_TOKEN_JWKS_FETCHER` |  | `"karni.accounts.social_token.fetch_jwks"` | Dotted path of the function `(url) -> dict` that fetches a key set (HTTPS, 5 second timeout by default). |
+| `KARNI_EMAIL_OTP` | `KARNI_EMAIL_OTP` | `False` | Sign-in with a code sent by email, in both auth modes: mounts `otp/send/` and `otp/verify/`. Off, both answer 404 and are absent from the OpenAPI schema. See [sign in with a code](accounts.md#sign-in-with-a-code-sent-by-email). |
+| `KARNI_EMAIL_OTP_TTL` | `KARNI_EMAIL_OTP_TTL` | `600` | Seconds a sign-in code lives (60 to 3600). |
+| `KARNI_EMAIL_OTP_LENGTH` | `KARNI_EMAIL_OTP_LENGTH` | `6` | Digits in a sign-in code (4 to 10). |
+| `KARNI_EMAIL_OTP_MAX_ATTEMPTS` | `KARNI_EMAIL_OTP_MAX_ATTEMPTS` | `5` | Guesses a sign-in code takes before it dies (1 to 10). A wrong guess that reaches the cap kills the code. |
+| `KARNI_EMAIL_OTP_SIGNUP` | `KARNI_EMAIL_OTP_SIGNUP` | `None` | What a code for an address without an account does: `open` creates the account when the code is verified, `approval` creates it inactive until an administrator activates it (`E224`), `existing` sends no code. `None` is `open` while `KARNI_ACCOUNTS_REGISTRATION` is on, else `existing`. |
+| `KARNI_SIGNIN_LOCKOUT_ATTEMPTS` | `KARNI_SIGNIN_LOCKOUT_ATTEMPTS` | `5` | Wrong passwords for one sign-in name, inside `KARNI_SIGNIN_LOCKOUT_MINUTES`, that lock it for that long (0 to 100, `0` turns lock-out off). A locked name is refused even with the right password, a password reset by email opens it. See [sign-in safety](accounts.md#sign-in-safety). |
+| `KARNI_SIGNIN_LOCKOUT_MINUTES` | `KARNI_SIGNIN_LOCKOUT_MINUTES` | `15` | How long the count of wrong passwords lives and a lock lasts (1 to 1440). |
+| `KARNI_2FA_REQUIRED_ROLES` | `KARNI_2FA_REQUIRED_ROLES` | `[]` | Roles whose holders must sign in with a TOTP code, such as `["owner"]`. The admin sends them to set it up before any page opens, and `login/` refuses them with `E238` until they have. Needs `KARNI_2FA` (`karni.W237`). See [roles that need 2FA](accounts.md#roles-that-need-2fa). |
+| `KARNI_ADMIN_PASSWORD_RESET` | `KARNI_ADMIN_PASSWORD_RESET` | `True` | The admin's "Forgotten your password?" pages, which email a link to choose a new password. `False` leaves them out. See [the admin's sign-in pages](accounts.md#the-admins-sign-in-pages). |
+| `KARNI_TERMS` | `KARNI_TERMS` | `None` | A versioned terms acceptance gate, as a dict (JSON in the environment): `{"version": "2026-11", "url": "/terms/", "required": True}`, with optional `paths` (the URL prefixes it covers, default `["/api/"]`) and `exempt` (more prefixes it leaves open). Set, it mounts `terms/` and `terms/accept/` and adds `terms` to `me/`. While it requires acceptance, a signed-in user gets 403 `E245` under `paths` until they accept the current version, staff included. `None` gates nothing. See [terms acceptance](accounts.md#terms-acceptance). |
 | `KARNI_FRONTEND_URL` | `KARNI_FRONTEND_URL` | `"http://localhost:5173"` | The SPA's origin. It is used in account emails and, in session mode, added to `CSRF_TRUSTED_ORIGINS`, so the browser's origin must match it. |
 | `KARNI_ACCOUNTS_EMAIL_BACKEND` |  | `"karni.accounts.emails.DjangoEmailBackend"` | Dotted path of the `AccountsEmailBackend` that sends every account email: verification, password reset, email change and the sign-in code. |
 | `KARNI_ACCOUNTS_AUTO_LOGIN` |  | `False` | Sign a user in right after registration (skips email verification as a gate). |
@@ -1925,32 +2239,32 @@ class Lead(BaseModel):
 | `KARNI_ACCOUNTS_HONEYPOT_FIELD` | `KARNI_ACCOUNTS_HONEYPOT_FIELD` | `"website"` | Name of the hidden registration field no person fills in. A request that fills it is accepted (202) without creating a user. `""` turns the honeypot off. See [security](security.md#what-karni-does-by-default). |
 | `KARNI_ROLES` |  | `{ "staff": {"name": "Staff", "system": True, "grants": {"*": "all"}}, "user": {"name": "User", "grants": {"*": "own"}}, "customer": {"name": "Customer", "grants": {"*": "own"}}}` | The project's roles and grants: `{slug: {name, description, system, grants: {"app.model:action": scope}}}`. Grant patterns take `*` wildcards, and the scopes are `all` / `own` / `related:<key>` / `custom:<name>` / `tree:<path>`. See [roles](accounts.md#roles-as-data). |
 | `KARNI_ROLES_AUTOSYNC` | `KARNI_ROLES_AUTOSYNC` | `True` | Reconcile the role tables with `KARNI_ROLES` after every `migrate` (`karni sync-roles` does the same by hand). |
-| `KARNI_USER_GRANTS` | `KARNI_USER_GRANTS` | `False` | Experimental. Per-user grants: while `True`, each user's `UserGrant` rows (a pattern and a scope as in `KARNI_ROLES`, with targets and an expiry) join the grants of their roles, for one more query per request. `False` (the default) reads no row. See [per-user grants](accounts.md#per-user-grants). |
-| `KARNI_NAVIGATION` |  | `None` | Experimental. The menu `GET /api/navigation/` gives each user: a list of items (`{"label", "route", "icon", "order", "requires"}`) and groups (`{"label", "children": [...]}`), or `"db"` for the `NavItem` table edited in the admin (add `karni.navigation` to `INSTALLED_APPS`), or named menus as a mapping of a name to such a list (`{"app": [...], "public": [...], "account": [...]}`, read with `?menu=`; a list is the `app` menu). `requires` is `public`, `authenticated` (the default) or a permission pattern as in `KARNI_ROLES`, so role grants and per-user grants open an item. `None` (the default) mounts no route. See [navigation](navigation.md). |
-| `KARNI_NAVIGATION_PAGES` |  | `["frontend/src/routes.tsx"]` | Experimental. The frontend files whose `path:` entries are the app's pages. `karni check` reports a menu item whose route none of them serves (`E533`). `[]` turns that comparison off. |
-| `KARNI_PEOPLE` | `KARNI_PEOPLE` | `False` | Experimental. `True` installs the people contract, `karni.people`: one Person per human and one Organisation per company for every part of the project. Read during the call. `karni build` writes it when karni.yaml points at `people.Person`. See [people](people.md). |
-| `KARNI_PEOPLE_RESOLVER` |  | `"karni.people.services.Resolver"` | Experimental. Dotted path of the `Resolver` class (or a subclass) `people.resolve()` finds or creates people with. |
-| `KARNI_PEOPLE_LINK_ON_VERIFY` |  | `True` | Experimental. Link an account to the person with its email as soon as the email is verified (sign-up with verification, a sign-in code, a social sign-in with a verified address). `False` leaves linking to `people.link_account()`. |
-| `KARNI_PEOPLE_API` |  | `True` | Experimental. Route `/api/people/`, `/api/organisations/`, `/api/people-memberships/` and `/api/people-addresses/`. `False` leaves them out, for a project that routes its own viewsets over the people tables. |
-| `KARNI_PEOPLE_MERGE_SKIP` |  | `[]` | Experimental. Models a person or organisation merge leaves alone, as `"app_label.Model"`: their rows keep pointing at the merged record. |
-| `KARNI_PEOPLE_AUTODISCOVER` |  | `True` | Experimental. Import every installed app's `people.py` at startup, where a part registers its person facts, merge hooks and erase hooks. `False`: register them in the part's `AppConfig.ready()`. |
-| `KARNI_TIMELINE_API` |  | `True` | Experimental. Route `GET /api/timeline/`, a person's, an organisation's or a record's timeline, when `karni.timeline` is installed. `False` leaves it out, for a project that mounts its own `TimelineView`. See [timeline](timeline.md). |
-| `KARNI_TIMELINE_FROM_EVENTS` |  | `True` | Experimental. Write a timeline entry for each family event whose declaration names a timeline title (`declare(..., timeline=...)`). `False` writes entries with `timeline.record()` only. |
-| `KARNI_TIMELINE_PAGE_SIZE` |  | `25` | Experimental. Timeline entries per page of `GET /api/timeline/` when `?limit=` is not given. |
-| `KARNI_TIMELINE_MAX_PAGE_SIZE` |  | `100` | Experimental. The largest `?limit=` of `GET /api/timeline/`. |
-| `KARNI_TIMELINE_RETENTION_DAYS` |  | `None` | Experimental. Days a timeline entry is kept. `None` (the default) keeps them all and schedules no pruning. |
-| `KARNI_TIMELINE_VISIBILITY` |  | `"karni.timeline.access.Visibility"` | Experimental. Dotted path of the class (a subclass of `karni.timeline.access.Visibility`) that says which records a request may read, so which timeline entries it sees. |
-| `KARNI_PREFERENCES_LOCKED` |  | `{}` | Experimental. Values the deployment fixes, by group then name: `{"details": {"currency": "EUR"}, "bookings": {"refund_notice_hours": 48}, "connections": {"crm.deal_timeline": False}, "emails": {...}}`. Every read answers the lock, the Settings page shows it read only and a change is refused (`E324`). `karni check` refuses a name nobody declared or a value its field refuses (`E320`). See [preferences](preferences.md). |
-| `KARNI_PREFERENCES_DEFAULTS` |  | `{}` | Experimental. Values the deployment starts with, in the shape of `KARNI_PREFERENCES_LOCKED`. The business can change them in Settings. `karni build` writes the project's name here, and its currency (`app.currency`) in `KARNI_PREFERENCES_LOCKED`. |
-| `KARNI_PREFERENCES_API` |  | `True` | Experimental. Route `/api/preferences/`, the API behind the Settings page, when `karni.preferences` is installed. `False` leaves it out. |
-| `KARNI_PREFERENCES_AUTODISCOVER` |  | `True` | Experimental. Import every installed app's `preferences.py` and `connections.py` at startup, where parts declare their settings sections, connections and email kinds. |
-| `KARNI_NOTIFY_API` |  | `True` | Experimental. Route `/api/inbox/`, `/api/email-templates/` and `/api/notify/unsubscribe/` when `karni.notify` is installed. `False` leaves them out, for a project that mounts its own views. See [notifications](notify.md). |
-| `KARNI_NOTIFY_CHANNELS` |  | `["email", "inbox"]` | Experimental. The channels the project sends messages on: `"email"` and `"inbox"`. A kind declared on a channel left out here is not sent there. |
-| `KARNI_NOTIFY_PAGE_SIZE` |  | `25` | Experimental. Notifications per page of `GET /api/inbox/` when `?limit=` is not given. |
-| `KARNI_NOTIFY_MAX_PAGE_SIZE` |  | `100` | Experimental. The largest `?limit=` of `GET /api/inbox/`. |
-| `KARNI_NOTIFY_RETENTION_DAYS` |  | `180` | Experimental. Days a notification is kept in the inbox, read or not. A daily task deletes older ones. `None` keeps them all and schedules nothing. |
-| `KARNI_NOTIFY_UNSUBSCRIBE_PATH` |  | `"/api/notify/unsubscribe/?token={token}"` | Experimental. Where the unsubscribe link of a marketing email points, after `KARNI_FRONTEND_URL`: `{token}` is the signed token. The default is the API's own page, which asks before it unsubscribes. |
-| `KARNI_NOTIFY_MOVE_CHANNELS` |  | `["email", "inbox"]` | Experimental. Where the email of a move (`moves.<state>.notify` in karni.yaml) goes while `karni.notify` is installed: `["email", "inbox"]` (the default), or one of them. |
+| `KARNI_USER_GRANTS` | `KARNI_USER_GRANTS` | `False` | Per-user grants: while `True`, each user's `UserGrant` rows (a pattern and a scope as in `KARNI_ROLES`, with targets and an expiry) join the grants of their roles, for one more query per request. `False` (the default) reads no row. See [per-user grants](accounts.md#per-user-grants). |
+| `KARNI_NAVIGATION` |  | `None` | The menu `GET /api/navigation/` gives each user: a list of items (`{"label", "route", "icon", "order", "requires"}`) and groups (`{"label", "children": [...]}`), or `"db"` for the `NavItem` table edited in the admin (add `karni.navigation` to `INSTALLED_APPS`), or named menus as a mapping of a name to such a list (`{"app": [...], "public": [...], "account": [...]}`, read with `?menu=`; a list is the `app` menu). `requires` is `public`, `authenticated` (the default) or a permission pattern as in `KARNI_ROLES`, so role grants and per-user grants open an item. `None` (the default) mounts no route. See [navigation](navigation.md). |
+| `KARNI_NAVIGATION_PAGES` |  | `["frontend/src/routes.tsx"]` | The frontend files whose `path:` entries are the app's pages. `karni check` reports a menu item whose route none of them serves (`E533`). `[]` turns that comparison off. |
+| `KARNI_PEOPLE` | `KARNI_PEOPLE` | `False` | `True` installs the people contract, `karni.people`: one Person per human and one Organisation per company for every part of the project. Read during the call. `karni build` writes it when karni.yaml points at `people.Person`. See [people](people.md). |
+| `KARNI_PEOPLE_RESOLVER` |  | `"karni.people.services.Resolver"` | Dotted path of the `Resolver` class (or a subclass) `people.resolve()` finds or creates people with. |
+| `KARNI_PEOPLE_LINK_ON_VERIFY` |  | `True` | Link an account to the person with its email as soon as the email is verified (sign-up with verification, a sign-in code, a social sign-in with a verified address). `False` leaves linking to `people.link_account()`. |
+| `KARNI_PEOPLE_API` |  | `True` | Route `/api/people/`, `/api/organisations/`, `/api/people-memberships/` and `/api/people-addresses/`. `False` leaves them out, for a project that routes its own viewsets over the people tables. |
+| `KARNI_PEOPLE_MERGE_SKIP` |  | `[]` | Models a person or organisation merge leaves alone, as `"app_label.Model"`: their rows keep pointing at the merged record. |
+| `KARNI_PEOPLE_AUTODISCOVER` |  | `True` | Import every installed app's `people.py` at startup, where a part registers its person facts, merge hooks and erase hooks. `False`: register them in the part's `AppConfig.ready()`. |
+| `KARNI_TIMELINE_API` |  | `True` | Route `GET /api/timeline/`, a person's, an organisation's or a record's timeline, when `karni.timeline` is installed. `False` leaves it out, for a project that mounts its own `TimelineView`. See [timeline](timeline.md). |
+| `KARNI_TIMELINE_FROM_EVENTS` |  | `True` | Write a timeline entry for each family event whose declaration names a timeline title (`declare(..., timeline=...)`). `False` writes entries with `timeline.record()` only. |
+| `KARNI_TIMELINE_PAGE_SIZE` |  | `25` | Timeline entries per page of `GET /api/timeline/` when `?limit=` is not given. |
+| `KARNI_TIMELINE_MAX_PAGE_SIZE` |  | `100` | The largest `?limit=` of `GET /api/timeline/`. |
+| `KARNI_TIMELINE_RETENTION_DAYS` |  | `None` | Days a timeline entry is kept. `None` (the default) keeps them all and schedules no pruning. |
+| `KARNI_TIMELINE_VISIBILITY` |  | `"karni.timeline.access.Visibility"` | Dotted path of the class (a subclass of `karni.timeline.access.Visibility`) that says which records a request may read, so which timeline entries it sees. |
+| `KARNI_PREFERENCES_LOCKED` |  | `{}` | Values the deployment fixes, by group then name: `{"details": {"currency": "EUR"}, "bookings": {"refund_notice_hours": 48}, "connections": {"crm.deal_timeline": False}, "emails": {...}}`. Every read answers the lock, the Settings page shows it read only and a change is refused (`E324`). `karni check` refuses a name nobody declared or a value its field refuses (`E320`). See [preferences](preferences.md). |
+| `KARNI_PREFERENCES_DEFAULTS` |  | `{}` | Values the deployment starts with, in the shape of `KARNI_PREFERENCES_LOCKED`. The business can change them in Settings. `karni build` writes the project's name here, and its currency (`app.currency`) in `KARNI_PREFERENCES_LOCKED`. |
+| `KARNI_PREFERENCES_API` |  | `True` | Route `/api/preferences/`, the API behind the Settings page, when `karni.preferences` is installed. `False` leaves it out. |
+| `KARNI_PREFERENCES_AUTODISCOVER` |  | `True` | Import every installed app's `preferences.py` and `connections.py` at startup, where parts declare their settings sections, connections and email kinds. |
+| `KARNI_NOTIFY_API` |  | `True` | Route `/api/inbox/`, `/api/email-templates/` and `/api/notify/unsubscribe/` when `karni.notify` is installed. `False` leaves them out, for a project that mounts its own views. See [notifications](notify.md). |
+| `KARNI_NOTIFY_CHANNELS` |  | `["email", "inbox"]` | The channels the project sends messages on: `"email"` and `"inbox"`. A kind declared on a channel left out here is not sent there. |
+| `KARNI_NOTIFY_PAGE_SIZE` |  | `25` | Notifications per page of `GET /api/inbox/` when `?limit=` is not given. |
+| `KARNI_NOTIFY_MAX_PAGE_SIZE` |  | `100` | The largest `?limit=` of `GET /api/inbox/`. |
+| `KARNI_NOTIFY_RETENTION_DAYS` |  | `180` | Days a notification is kept in the inbox, read or not. A daily task deletes older ones. `None` keeps them all and schedules nothing. |
+| `KARNI_NOTIFY_UNSUBSCRIBE_PATH` |  | `"/api/notify/unsubscribe/?token={token}"` | Where the unsubscribe link of a marketing email points, after `KARNI_FRONTEND_URL`: `{token}` is the signed token. The default is the API's own page, which asks before it unsubscribes. |
+| `KARNI_NOTIFY_MOVE_CHANNELS` |  | `["email", "inbox"]` | Where the email of a move (`moves.<state>.notify` in karni.yaml) goes while `karni.notify` is installed: `["email", "inbox"]` (the default), or one of them. |
 | `KARNI_ACCOUNTS_TOKEN_TTL` |  | `{ "verify_email": 86400, "reset_password": 3600, "change_email": 86400}` | Lifetime per one-time token purpose (`verify_email`, `reset_password`, ...), as timedeltas. |
 | `KARNI_ACCOUNTS_LINKS` |  | `{ "verify_email": "{frontend}/auth/verify-email?token={token}", "reset_password": "{frontend}/auth/reset-password?token={token}", "change_email": "{frontend}/auth/confirm-email-change?token={token}"}` | Frontend URL template per token purpose, with `{frontend}` and `{token}` placeholders. |
 | `KARNI_AUTH_THROTTLE_RATES` |  | `computed (_auth_throttle_rates(env))` | Per-scope auth throttle overrides as a JSON object. `null` disables a scope. |
@@ -1966,8 +2280,8 @@ class Lead(BaseModel):
 
 | Setting | Env | Default | What it controls |
 |---|---|---|---|
-| `KARNI_MAIL_DISABLED_KINDS` | `KARNI_MAIL_DISABLED_KINDS` | `[]` | Experimental. The kinds of email karni.mail does not send, by name (commerce.new_order). A kind is the stable name a part gives each email. |
-| `KARNI_MAIL_SOURCE` | `KARNI_MAIL_SOURCE` | `"karni.notify.source.NotifySource"` | Experimental. Dotted path of the object (or class) karni.mail asks what a business changed: `template(kind)` (an email edited in the app), `enabled(kind)`, `sender()` and, optionally, `send(...)`, which takes over the delivery of every message with a kind. The default, `karni.notify.source.NotifySource`, keeps edited emails, each person's switches and unsubscribes and the inbox while `karni.notify` is installed, and reads the files and the preferences contract otherwise. Blank: `karni.mail.DefaultSource`. See [notifications](notify.md). |
+| `KARNI_MAIL_DISABLED_KINDS` | `KARNI_MAIL_DISABLED_KINDS` | `[]` | The kinds of email karni.mail does not send, by name (commerce.new_order). A kind is the stable name a part gives each email. |
+| `KARNI_MAIL_SOURCE` | `KARNI_MAIL_SOURCE` | `"karni.notify.source.NotifySource"` | Dotted path of the object (or class) karni.mail asks what a business changed: `template(kind)` (an email edited in the app), `enabled(kind)`, `sender()` and, optionally, `send(...)`, which takes over the delivery of every message with a kind. The default, `karni.notify.source.NotifySource`, keeps edited emails, each person's switches and unsubscribes and the inbox while `karni.notify` is installed, and reads the files and the preferences contract otherwise. Blank: `karni.mail.DefaultSource`. See [notifications](notify.md). |
 
 ### Files & storage
 
@@ -1982,10 +2296,10 @@ class Lead(BaseModel):
 |---|---|---|---|
 | `KARNI_SEARCH_PROVIDER` | `KARNI_SEARCH_PROVIDER` | `"karni.api.search.postgres.PostgresSearchProvider"` | Dotted path of the `SearchProvider` behind `?search=`. The PostgreSQL provider falls back to portable search on other databases. |
 | `KARNI_API_MAX_EXPAND_DEPTH` | `KARNI_API_MAX_EXPAND_DEPTH` | `2` | Deepest `?expand=` path allowed (levels of nesting). |
-| `KARNI_GLOBAL_SEARCH_MIN_LENGTH` | `KARNI_GLOBAL_SEARCH_MIN_LENGTH` | `2` | Experimental. The shortest query `GET /api/search/` searches for. A shorter one answers no groups. See [search across models](global-search.md). |
-| `KARNI_GLOBAL_SEARCH_LIMIT` | `KARNI_GLOBAL_SEARCH_LIMIT` | `5` | Experimental. Hits per model `GET /api/search/` returns when the request does not say (`?limit=`). |
-| `KARNI_GLOBAL_SEARCH_MAX_LIMIT` | `KARNI_GLOBAL_SEARCH_MAX_LIMIT` | `20` | Experimental. The most hits per model a request may ask for. A larger `?limit=` is lowered to it. |
-| `KARNI_GLOBAL_SEARCH_THRESHOLD` | `KARNI_GLOBAL_SEARCH_THRESHOLD` | `0.3` | Experimental. The trigram similarity (0 to 1) a row needs on PostgreSQL to match without containing the query. pg_trgm's own `pg_trgm.similarity_threshold` (0.3) is the floor: the index answers it first. |
+| `KARNI_GLOBAL_SEARCH_MIN_LENGTH` | `KARNI_GLOBAL_SEARCH_MIN_LENGTH` | `2` | The shortest query `GET /api/search/` searches for. A shorter one answers no groups. See [search across models](global-search.md). |
+| `KARNI_GLOBAL_SEARCH_LIMIT` | `KARNI_GLOBAL_SEARCH_LIMIT` | `5` | Hits per model `GET /api/search/` returns when the request does not say (`?limit=`). |
+| `KARNI_GLOBAL_SEARCH_MAX_LIMIT` | `KARNI_GLOBAL_SEARCH_MAX_LIMIT` | `20` | The most hits per model a request may ask for. A larger `?limit=` is lowered to it. |
+| `KARNI_GLOBAL_SEARCH_THRESHOLD` | `KARNI_GLOBAL_SEARCH_THRESHOLD` | `0.3` | The trigram similarity (0 to 1) a row needs on PostgreSQL to match without containing the query. pg_trgm's own `pg_trgm.similarity_threshold` (0.3) is the floor: the index answers it first. |
 | `KARNI_API_ROUTER` | `KARNI_API_ROUTER` | `"karni.api.routers.get_default_router"` | Zero-argument factory returning the router `karni.api.urls` exposes. |
 | `KARNI_PUBLIC_CREATE_RATE` | `KARNI_PUBLIC_CREATE_RATE` | `"10/hour"` | The limit on each caller (the user, else the client IP) of a `create` anyone may call (`create=Public()`), unless the viewset declares `throttle = Throttle(create=...)`. `None` or `""` turns this default off. See [rate limits](api.md#rate-limits). |
 | `KARNI_PUBLIC_CREATE_HONEYPOT_FIELD` | `KARNI_PUBLIC_CREATE_HONEYPOT_FIELD` | `"homepage"` | Name of the hidden form field on a public `create`. A request that fills it is answered 202 and nothing is saved. Off for a model that has a field of that name. `""` turns it off. See [rate limits](api.md#rate-limits). |
@@ -1999,24 +2313,24 @@ class Lead(BaseModel):
 | `KARNI_QUERY_BUDGET` |  | `{ "list": 8, "retrieve": 8, "create": 12, "update": 12, "partial_update": 12, "destroy": 10, "*": 15}` | Queries allowed per `BaseViewSet` action (`"*"` for any other), merged over the defaults. Set it per viewset with `query_budget = Budget(...)`. |
 | `KARNI_QUERY_BUDGET_MODE` | `KARNI_QUERY_BUDGET_MODE` | `"off"` | `off`, `warn` (log an exceeded budget) or `raise` (fail the request, which is what the pytest plugin sets). |
 | `KARNI_QUERY_LOG` | `KARNI_QUERY_LOG` | `False` | Log each request's query count, duplicates and SQL time (`QueryLogMiddleware`). |
-| `KARNI_DEMO_MODE` | `KARNI_DEMO_MODE` | `env.bool("DEMO_MODE", default=False)` | Experimental. Turns demo mode on: only the demo accounts write, the data resets every `KARNI_DEMO_RESET_HOURS` hours, the sign-in pages list the accounts (`GET /api/demo/`). Also `DEMO_MODE`. Needs `karni.demo` in `INSTALLED_APPS` and its two middlewares. See [demo mode](demo-mode.md). |
-| `KARNI_DEMO_ACCOUNTS` | `KARNI_DEMO_ACCOUNTS` | `[]` | Experimental. The demo accounts, one per role: `[{"login": "customer@example.com", "label": "Customer", "can": "Place orders.", "roles": ["customer"]}]`. Keys: `login`, `label`, `can`, `roles` (a list or `"all"`), `staff`, `superuser`, `password`. Empty: the one account `karni seed` makes. Reported by `E950`. |
-| `KARNI_DEMO_SEED` | `KARNI_DEMO_SEED` | `env.int("DEMO_SEED", default=42)` | Experimental. The fixed seed every demo reset uses, so the data is the same each time. Also `DEMO_SEED`. |
-| `KARNI_DEMO_RESET_HOURS` | `KARNI_DEMO_RESET_HOURS` | `env.int("DEMO_RESET_HOURS", default=24)` | Experimental. Hours between two demo resets, and how old data may be at boot. Also `DEMO_RESET_HOURS`. |
-| `KARNI_DEMO_RESET_CHECK_SECONDS` | `KARNI_DEMO_RESET_CHECK_SECONDS` | `60` | Experimental. How often a worker asks whether a demo reset is due. One worker resets, under a lock. |
-| `KARNI_DEMO_RESET_STAMP` | `KARNI_DEMO_RESET_STAMP` | `env("DEMO_RESET_STAMP", default="")` | Experimental. The file that records the last demo reset. Empty: next to the SQLite database, else `<BASE_DIR>/data/demo-reset.json`. Also `DEMO_RESET_STAMP`. |
-| `KARNI_DEMO_APP_INDEX` | `KARNI_DEMO_APP_INDEX` | `env("DEMO_APP_INDEX", default="")` | Experimental. The built React app's `index.html` that `karni.demo.urls.app_urls()` serves. Empty: `<BASE_DIR>/frontend/dist/index.html`. Also `DEMO_APP_INDEX`. |
-| `KARNI_DEMO_KEEP_APPS` |  | `None` | Experimental. App labels whose rows a demo reset keeps. `None`: the accounts, roles, content types, sessions, the token blacklist and the beat schedule. |
-| `KARNI_DEMO_OPEN_PATHS` |  | `[]` | Experimental. Paths anyone may write to in demo mode, besides sign-in, refresh, sign-out and accept-terms. An exact path or a prefix ending in `*`, for example `["/api/contact/*"]`. |
-| `KARNI_DEMO_LOCKED_PATHS` |  | `[]` | Experimental. Paths no demo account may write to, besides the accounts API and the admin's user and role tables. Same pattern rule as `KARNI_DEMO_OPEN_PATHS`. |
-| `KARNI_DEMO_APP_RESERVED` |  | `[]` | Experimental. First path segments the demo's React page never answers, added to `api`, `health`, the admin, static and media, for example `["payments"]`. |
-| `KARNI_DEMO_WRITE_RULE` |  | `""` | Experimental. Dotted path of `f(request) -> Refusal \| None` that replaces `karni.demo.guard.refusal`. |
-| `KARNI_DEMO_SEEDER` |  | `""` | Experimental. Dotted path of `f(seed: int) -> str` that reseeds the emptied tables on a demo reset. Empty: `karni seed --reset` with the fixed seed. |
+| `KARNI_DEMO_MODE` | `KARNI_DEMO_MODE` | `env.bool("DEMO_MODE", default=False)` | Turns demo mode on: only the demo accounts write, the data resets every `KARNI_DEMO_RESET_HOURS` hours, the sign-in pages list the accounts (`GET /api/demo/`). Also `DEMO_MODE`. Needs `karni.demo` in `INSTALLED_APPS` and its two middlewares. See [demo mode](demo-mode.md). |
+| `KARNI_DEMO_ACCOUNTS` | `KARNI_DEMO_ACCOUNTS` | `[]` | The demo accounts, one per role: `[{"login": "customer@example.com", "label": "Customer", "can": "Place orders.", "roles": ["customer"]}]`. Keys: `login`, `label`, `can`, `roles` (a list or `"all"`), `staff`, `superuser`, `password`. Empty: the one account `karni seed` makes. Reported by `E950`. |
+| `KARNI_DEMO_SEED` | `KARNI_DEMO_SEED` | `env.int("DEMO_SEED", default=42)` | The fixed seed every demo reset uses, so the data is the same each time. Also `DEMO_SEED`. |
+| `KARNI_DEMO_RESET_HOURS` | `KARNI_DEMO_RESET_HOURS` | `env.int("DEMO_RESET_HOURS", default=24)` | Hours between two demo resets, and how old data may be at boot. Also `DEMO_RESET_HOURS`. |
+| `KARNI_DEMO_RESET_CHECK_SECONDS` | `KARNI_DEMO_RESET_CHECK_SECONDS` | `60` | How often a worker asks whether a demo reset is due. One worker resets, under a lock. |
+| `KARNI_DEMO_RESET_STAMP` | `KARNI_DEMO_RESET_STAMP` | `env("DEMO_RESET_STAMP", default="")` | The file that records the last demo reset. Empty: next to the SQLite database, else `<BASE_DIR>/data/demo-reset.json`. Also `DEMO_RESET_STAMP`. |
+| `KARNI_DEMO_APP_INDEX` | `KARNI_DEMO_APP_INDEX` | `env("DEMO_APP_INDEX", default="")` | The built React app's `index.html` that `karni.demo.urls.app_urls()` serves. Empty: `<BASE_DIR>/frontend/dist/index.html`. Also `DEMO_APP_INDEX`. |
+| `KARNI_DEMO_KEEP_APPS` |  | `None` | App labels whose rows a demo reset keeps. `None`: the accounts, roles, content types, sessions, the token blacklist and the beat schedule. |
+| `KARNI_DEMO_OPEN_PATHS` |  | `[]` | Paths anyone may write to in demo mode, besides sign-in, refresh, sign-out and accept-terms. An exact path or a prefix ending in `*`, for example `["/api/contact/*"]`. |
+| `KARNI_DEMO_LOCKED_PATHS` |  | `[]` | Paths no demo account may write to, besides the accounts API and the admin's user and role tables. Same pattern rule as `KARNI_DEMO_OPEN_PATHS`. |
+| `KARNI_DEMO_APP_RESERVED` |  | `[]` | First path segments the demo's React page never answers, added to `api`, `health`, the admin, static and media, for example `["payments"]`. |
+| `KARNI_DEMO_WRITE_RULE` |  | `""` | Dotted path of `f(request) -> Refusal \| None` that replaces `karni.demo.guard.refusal`. |
+| `KARNI_DEMO_SEEDER` |  | `""` | Dotted path of `f(seed: int) -> str` that reseeds the emptied tables on a demo reset. Empty: `karni seed --reset` with the fixed seed. |
 | `KARNI_SEED_LOGINS` | `KARNI_SEED_LOGINS` | `{}` | Extra `karni seed` logins with their roles, as JSON: `{"organizer@example.com": ["organizer"]}`. |
 | `KARNI_API_CACHE` | `KARNI_API_CACHE` | `False` | Cache `BaseViewSet` list and retrieve responses, invalidated on every write. See [response caching](api.md#response-caching). |
 | `KARNI_API_CACHE_TTL` | `KARNI_API_CACHE_TTL` | `300` | Seconds a cached response lives. |
 | `KARNI_API_CACHE_ALIAS` | `KARNI_API_CACHE_ALIAS` | `"default"` | The Django cache alias responses are stored in. |
-| `KARNI_AGGREGATE_MAX_GROUPS` | `KARNI_AGGREGATE_MAX_GROUPS` | `1000` | Experimental. The most groups one `GET <resource>/aggregate/` returns. A request that makes more is refused (`E387`): send `top` or narrow it with filters. See [aggregations](aggregations.md). |
+| `KARNI_AGGREGATE_MAX_GROUPS` | `KARNI_AGGREGATE_MAX_GROUPS` | `1000` | The most groups one `GET <resource>/aggregate/` returns. A request that makes more is refused (`E387`): send `top` or narrow it with filters. See [aggregations](aggregations.md). |
 | `KARNI_API_CACHE_FLUSH` | `KARNI_API_CACHE_FLUSH` | `None` | A daily full flush of the response cache through Celery beat: `"HH:MM"`, or `"HH:MM Area/City"` for a timezone other than Celery's. `None` (the default) schedules nothing. |
 | `KARNI_API_CACHE_LEGACY_HEADER` | `KARNI_API_CACHE_LEGACY_HEADER` | `True` | Also send the deprecated `X-Karni-Cache` header, with a deprecation warning once per process. `X-Cache` replaces it. Set it to `False` once nothing reads the old header. Removed with the header in 1.0. |
 
@@ -2027,7 +2341,10 @@ class Lead(BaseModel):
 | `KARNI_ADMIN_AUTODISCOVER` | `KARNI_ADMIN_AUTODISCOVER` | `True` | Register every unregistered model in the admin at startup (`karni.admin`). |
 | `KARNI_ADMIN_GRANTS_OPEN_PAGES` | `KARNI_ADMIN_GRANTS_OPEN_PAGES` | `True` | A role's grant (`app.model:<action>`) opens that model's admin page for that action, inside the grant's scope. `False` restores the 0.4.0 rule: only Django's model permissions open pages. Signing in to the admin still needs `is_staff`. See [admin](admin.md#who-may-open-a-page). |
 | `KARNI_GENERATOR` | `KARNI_GENERATOR` | `"Karni"` | The `<meta name="generator">` value Karni's public pages carry (`{% karni_seo %}`), so tools that list a site's technologies see Karni. It names no version on purpose. `""` turns it off and keeps a design's own tag. |
-| `KARNI_ADMIN_LOGO` | `KARNI_ADMIN_LOGO` | `env("KARNI_ADMIN_LOGO", default="") or None` | Logo for the admin header and login: `karni` for Karni's mark, or `{"light": <static path>, "dark": ..., "icon": ...}`. Leaving it unset keeps the text header. See [admin](admin.md#theming). |
+| `KARNI_WHITE_LABEL` | `KARNI_WHITE_LABEL` | `False` | A site that names only itself: no generator tag, neutral form classes, ids and data attributes, the site's scripts under its own static folder, and no tool name on the admin sign-in screen. See [public site](public-site.md#white-label-experimental). |
+| `KARNI_ADMIN_LOGO` | `KARNI_ADMIN_LOGO` | `env("KARNI_ADMIN_LOGO", default="") or None` | Logo for the admin header and login: `karni` for Karni's mark, or `{"light": <static path>, "dark": ..., "icon": ...}`. Its icon is the admin's favicon. Leaving it unset keeps the text header and a neutral favicon. See [admin](admin.md#theming). |
+| `KARNI_ADMIN_MENU` |  | `None` | The admin's side menu in groups: `[{"title": ..., "icon": ..., "items": [...]}]`, each item an app label, a model label (`app_label.ModelName`) or `"@project"` (the project's own apps). Each user sees the entries they may open, and superusers the rest in a last group. `None` keeps unfold's list of every app. A site project starts with karni-site's `KARNI_SITE_ADMIN_MENU`. See [admin](admin.md#the-side-menu). |
+| `KARNI_ADMIN_SIMPLE` |  | `None` | The simple admin (`karni add admin-simple`): one dict with the side menu in plain words (`menu`, a `KARNI_ADMIN_MENU` value that replaces it), the dashboard's `jobs`, `inbox`, `welcome` and `help`, the sign-in page (`sign_in`), the add buttons' words (`add_label`) and page names (`pages`). `True` keeps every default, `None` turns it off. Colours come from `KARNI_THEME_CSS`. See [admin](admin.md#the-simple-admin). |
 | `KARNI_THEME_CSS` | `KARNI_THEME_CSS` | `"frontend/src/karni-theme.css"` | The project's `karni-theme.css` (relative to the project root, or absolute), the file `karni ui detect` writes for the staff app. The admin loads it too, so one file holds the brand. `""` turns it off. See [theming](theming.md#one-theme-for-the-staff-app-and-the-admin). |
 | `KARNI_ADMIN_PATH` | `KARNI_ADMIN_PATH` | `"admin/"` | URL path the scaffold mounts the Django admin at (trailing slash). Set it to something unguessable in production. |
 | `KARNI_ADMIN_EXCLUDE` | `KARNI_ADMIN_EXCLUDE` | `[ "sessions", "contenttypes", "admin", "auth.Permission", "django_celery_results.ChordCounter"]` | App labels or `app_label.ModelName` entries the admin leaves out. |
@@ -2056,19 +2373,19 @@ class Lead(BaseModel):
 |---|---|---|---|
 | `KARNI_HEALTH_CHECKS` | `KARNI_HEALTH_CHECKS` | `[ "karni.health.checks.check_database", "karni.health.checks.check_cache", "karni.health.checks.check_celery"]` | Dotted paths of the checks `/health/ready/` runs (database, cache, Celery by default), comma-separated in the environment. A deployment without a Celery worker leaves `karni.health.checks.check_celery` out. |
 | `KARNI_HEALTH_CELERY_TIMEOUT` |  | `1.0` | Seconds the readiness check waits for a Celery worker to answer. |
-| `KARNI_READYZ_CHECKS` | `KARNI_READYZ_CHECKS` | `[ "karni.health.checks.check_database", "karni.health.checks.check_cache", "karni.health.checks.check_broker"]` | Dotted paths of the checks `/readyz` runs: the database, the cache and the Celery broker by default, comma-separated in the environment. Experimental. See [deploy](deploy.md#12-health-checks). |
-| `KARNI_HEALTH_TIMEOUT` | `KARNI_HEALTH_TIMEOUT` | `3.0` | Seconds each readiness check may take before it counts as failed (`/readyz` and `/health/ready/`). Experimental. |
-| `KARNI_LOG_QUIET_PATHS` | `KARNI_LOG_QUIET_PATHS` | `["/healthz", "/readyz", "/health/"]` | Paths whose healthy requests the request log skips, comma-separated in the environment (`/healthz`, `/readyz` and `/health/` by default). A request that answers 400 or more is still logged. Empty logs all. Experimental. |
+| `KARNI_READYZ_CHECKS` | `KARNI_READYZ_CHECKS` | `[ "karni.health.checks.check_database", "karni.health.checks.check_cache", "karni.health.checks.check_broker"]` | Dotted paths of the checks `/readyz` runs: the database, the cache and the Celery broker by default, comma-separated in the environment. See [deploy](deploy.md#12-health-checks). |
+| `KARNI_HEALTH_TIMEOUT` | `KARNI_HEALTH_TIMEOUT` | `3.0` | Seconds each readiness check may take before it counts as failed (`/readyz` and `/health/ready/`). |
+| `KARNI_LOG_QUIET_PATHS` | `KARNI_LOG_QUIET_PATHS` | `["/healthz", "/readyz", "/health/"]` | Paths whose healthy requests the request log skips, comma-separated in the environment (`/healthz`, `/readyz` and `/health/` by default). A request that answers 400 or more is still logged. Empty logs all. |
 
-### API versions (karni.api.versions, experimental)
+### API versions (karni.api.versions)
 
 | Setting | Env | Default | What it controls |
 |---|---|---|---|
-| `KARNI_API_VERSION` | `KARNI_API_VERSION` | `""` | The current API version, such as `v1`: the API is mounted at `/api/v1/` when `config/urls.py` uses `karni.api.versions.api_urls()`. Empty (the default) leaves the API unversioned. Experimental. See [API versions](api.md#api-versions). |
-| `KARNI_API_VERSIONS` | `KARNI_API_VERSIONS` | `{}` | More versions and what to say about them, as a dict (JSON in the environment): `{"v0": {"deprecated": "2026-06-01", "sunset": "2027-01-31", "notes": "https://..."}, "v2": {"router": "myproject.api.v2_router"}}`. A deprecated version sends `Deprecation`, `Sunset` and `Link` headers. Experimental. See [API versions](api.md#api-versions). |
-| `KARNI_API_UNVERSIONED` | `KARNI_API_UNVERSIONED` | `"keep"` | What `/api/` without a version does once a version is set: `keep` (the default, it serves the current version), `redirect` (308 to the current version) or `remove` (404). Experimental. See [API versions](api.md#api-versions). |
+| `KARNI_API_VERSION` | `KARNI_API_VERSION` | `""` | The current API version, such as `v1`: the API is mounted at `/api/v1/` when `config/urls.py` uses `karni.api.versions.api_urls()`. Empty (the default) leaves the API unversioned. See [API versions](api.md#api-versions). |
+| `KARNI_API_VERSIONS` | `KARNI_API_VERSIONS` | `{}` | More versions and what to say about them, as a dict (JSON in the environment): `{"v0": {"deprecated": "2026-06-01", "sunset": "2027-01-31", "notes": "https://..."}, "v2": {"router": "myproject.api.v2_router"}}`. A deprecated version sends `Deprecation`, `Sunset` and `Link` headers. See [API versions](api.md#api-versions). |
+| `KARNI_API_UNVERSIONED` | `KARNI_API_UNVERSIONED` | `"keep"` | What `/api/` without a version does once a version is set: `keep` (the default, it serves the current version), `redirect` (308 to the current version) or `remove` (404). See [API versions](api.md#api-versions). |
 | `KARNI_THUMBNAILER` |  | `"karni.storage.thumbnails.make_thumbnail"` | Dotted path of the function `karni.storage.thumbnails` renders thumbnails with. |
-| `KARNI_VALIDATE` |  | `True` | Validate the merged settings at startup (`karni.conf.validation`). `False` skips it. |
+| `KARNI_VALIDATE` |  | `True` | Validate the merged settings at startup (`karni.conf.validation`). `False` skips it. `"checks"` validates them in the system checks only (`manage.py check`, `migrate`, `runserver`, the deploy gate), so a web worker never loads Pydantic: about 7 MB less in each. See [memory per site](memory.md). |
 | `KARNI_PHONE_COUNTRY_CODE` | `KARNI_PHONE_COUNTRY_CODE` | `None` | The country code a national phone number gets in a `PhoneField` (digits, e.g. `"44"`): `"01234 000 111"` is stored as `+441234000111`. Unset, only international numbers (`+` or `00`) are accepted. See [fields](fields.md#phonefield). |
 | `KARNI_PHONE_TRUNK_PREFIX` | `KARNI_PHONE_TRUNK_PREFIX` | `"0"` | The prefix a national number loses before the country code goes in front (`"0"`, `"1"` in North America, `"8"` in Russia, `""` where the number is dialled as written, as in Italy). |
 | `KARNI_PHONE_NORMALIZER` |  | `"karni.fields.text.default_phone_normalizer"` | Dotted path of the function a `PhoneField`, its form field and its API field clean a number with: it takes the value as typed and returns E.164, or the value unchanged to reject it. `karni.fields.to_e164` holds Karni's rules for your own function. |
@@ -2105,20 +2422,20 @@ class Lead(BaseModel):
 |---|---|---|---|
 | `KARNI_EVENTS_AUTODISCOVER` | `KARNI_EVENTS_AUTODISCOVER` | `True` | Import every app's `events.py` and `listeners.py` at startup. |
 | `KARNI_SCHEDULES_AUTODISCOVER` | `KARNI_SCHEDULES_AUTODISCOVER` | `True` | Import every app's `schedules.py` at startup. |
-| `KARNI_EVENTS_DISPATCHER` |  | `"karni.outbox.dispatch.celery"` | Experimental. Dotted path of the function that hands a committed family event to a worker: `(event_id, *, countdown=0)`. The default queues a Celery task, and the sweep sends what a down broker refused. See [family events](family-events.md). |
-| `KARNI_EVENTS_INLINE` | `KARNI_EVENTS_INLINE` | `None` | Experimental. Whether the default dispatcher delivers a committed family event in the process that committed, with no worker: `None` (the default) follows `DEBUG`, so development fills the timeline and the inbox at once, `True` for a small deployment that runs no broker, `False` keeps Celery. A `KARNI_EVENTS_DISPATCHER` of your own is used either way. See [family events](family-events.md). |
-| `KARNI_EVENTS_MAX_ATTEMPTS` | `KARNI_EVENTS_MAX_ATTEMPTS` | `8` | Experimental. Runs of one family event delivery before it is marked failed (1 to 100). Retries wait 10 seconds, then four times longer each time, at most 6 hours. |
-| `KARNI_EVENTS_RETENTION_DAYS` | `KARNI_EVENTS_RETENTION_DAYS` | `30` | Experimental. Days a delivered family event stays in the outbox. Events with a pending or failed delivery stay. `None` keeps them all and schedules no pruning. |
-| `KARNI_PK` |  | `"uuid"` | Experimental. The primary key `karni make model` writes: `uuid` (`BaseModel`) or `bigint` (`BigIntBaseModel`). The CLI reads it from a plain `KARNI_PK = "bigint"` line in `config/settings.py`, and `--pk` overrides it per model. Nothing else reads it: each model's class line decides its key. See [choosing the key type](models.md#choosing-the-key-type). |
+| `KARNI_EVENTS_DISPATCHER` |  | `"karni.outbox.dispatch.celery"` | Dotted path of the function that hands a committed family event to a worker: `(event_id, *, countdown=0)`. The default queues a Celery task, and the sweep sends what a down broker refused. See [family events](family-events.md). |
+| `KARNI_EVENTS_INLINE` | `KARNI_EVENTS_INLINE` | `None` | Whether the default dispatcher delivers a committed family event in the process that committed, with no worker: `None` (the default) follows `DEBUG`, so development fills the timeline and the inbox at once, `True` for a small deployment that runs no broker, `False` keeps Celery. A `KARNI_EVENTS_DISPATCHER` of your own is used either way. See [family events](family-events.md). |
+| `KARNI_EVENTS_MAX_ATTEMPTS` | `KARNI_EVENTS_MAX_ATTEMPTS` | `8` | Runs of one family event delivery before it is marked failed (1 to 100). Retries wait 10 seconds, then four times longer each time, at most 6 hours. |
+| `KARNI_EVENTS_RETENTION_DAYS` | `KARNI_EVENTS_RETENTION_DAYS` | `30` | Days a delivered family event stays in the outbox. Events with a pending or failed delivery stay. `None` keeps them all and schedules no pruning. |
+| `KARNI_PK` |  | `"uuid"` | The primary key `karni make model` writes: `uuid` (`BaseModel`) or `bigint` (`BigIntBaseModel`). The CLI reads it from a plain `KARNI_PK = "bigint"` line in `config/settings.py`, and `--pk` overrides it per model. Nothing else reads it: each model's class line decides its key. See [choosing the key type](models.md#choosing-the-key-type). |
 | `KARNI_ARCHITECTURE` |  | `{ "skip_apps": [], "sql_allowed": ["*/sql/*", "*/migrations/*"], "http_allowed": ["*/services/*", "*/providers/*", "*/tests/*", "conftest.py"], "dup": {"min_statements": 8, "exclude": ["*/migrations/*"]}}` | Configuration of the architecture rules: `skip_apps`, `sql_allowed`, `http_allowed`, `dup`. See [enforcement](enforcement.md). |
-| `KARNI_CHECK_CACHE` |  | `True` | Experimental. `karni check` keeps each file check's results under the file's hash in `.karni/local/check-cache.json`, so an unchanged file is not checked again. `False` turns it off, a path (relative to the project root) moves it. See [the check cache](enforcement.md#the-check-cache). |
-| `KARNI_SUGGESTIONS` |  | `True` | Experimental. `karni check` and `karni doctor` print suggestions after the errors and warnings: what Karni could do that the project does by hand, with the file, line and fix (`SUG001` to `SUG007`). They never fail a run. `False` turns them off for the project. The CLI reads a plain `KARNI_SUGGESTIONS = False` line in `config/settings.py`. See [suggestions](enforcement.md#suggestions). |
-| `KARNI_SCALING_ROWS` |  | `[2, 12]` | Experimental. The two row counts the scaling check compares, small then large. A viewset's `query_scaling = Scaling(rows=..., seconds=...)` overrides them and sets a time budget. See [the scaling check](testing.md#3-the-scaling-check). |
-| `KARNI_SEED_BULK_THRESHOLD` |  | `1000` | Experimental. Rows per model from which `karni seed` inserts in bulk (a large `seed` count of `karni.yaml`). `karni seed --volume` always does. See [volume seeding](seeding.md#volume-seeding). |
-| `KARNI_SEED_BATCH_SIZE` |  | `2000` | Experimental. Rows per bulk insert of `karni seed` (`--batch-size` overrides it). |
-| `KARNI_SEED_LEDGER` |  | `True` | Experimental. `karni seed` records the row count each table holds after a run in `.karni/local/seeded.json`, and `--volume` refuses a table holding rows no seed run left there. `False` turns it off, a path moves it. |
-| `KARNI_EXPLAIN_SEQ_SCAN_ROWS` |  | `1000` | Experimental. `karni queries --explain` flags each sequential scan on a table of this many rows or more, with the index that would serve it (PostgreSQL). |
-| `KARNI_RULES_CLOCK_SKEW` |  | `300` | Experimental. Seconds a `$now` bound of `class Karni: bounds` forgives, so a browser clock a little ahead or behind the server is not refused. See [rules](rules.md#bounds). |
+| `KARNI_CHECK_CACHE` |  | `True` | `karni check` keeps each file check's results under the file's hash in `.karni/local/check-cache.json`, so an unchanged file is not checked again. `False` turns it off, a path (relative to the project root) moves it. See [the check cache](enforcement.md#the-check-cache). |
+| `KARNI_SUGGESTIONS` |  | `True` | `karni check` and `karni doctor` print suggestions after the errors and warnings: what Karni could do that the project does by hand, with the file, line and fix (`SUG001` to `SUG007`). They never fail a run. `False` turns them off for the project. The CLI reads a plain `KARNI_SUGGESTIONS = False` line in `config/settings.py`. See [suggestions](enforcement.md#suggestions). |
+| `KARNI_SCALING_ROWS` |  | `[2, 12]` | The two row counts the scaling check compares, small then large. A viewset's `query_scaling = Scaling(rows=..., seconds=...)` overrides them and sets a time budget. See [the scaling check](testing.md#3-the-scaling-check). |
+| `KARNI_SEED_BULK_THRESHOLD` |  | `1000` | Rows per model from which `karni seed` inserts in bulk (a large `seed` count of `karni.yaml`). `karni seed --volume` always does. See [volume seeding](seeding.md#volume-seeding). |
+| `KARNI_SEED_BATCH_SIZE` |  | `2000` | Rows per bulk insert of `karni seed` (`--batch-size` overrides it). |
+| `KARNI_SEED_LEDGER` |  | `True` | `karni seed` records the row count each table holds after a run in `.karni/local/seeded.json`, and `--volume` refuses a table holding rows no seed run left there. `False` turns it off, a path moves it. |
+| `KARNI_EXPLAIN_SEQ_SCAN_ROWS` |  | `1000` | `karni queries --explain` flags each sequential scan on a table of this many rows or more, with the index that would serve it (PostgreSQL). |
+| `KARNI_RULES_CLOCK_SKEW` |  | `300` | Seconds a `$now` bound of `class Karni: bounds` forgives, so a browser clock a little ahead or behind the server is not refused. See [rules](rules.md#bounds). |
 
 ### Module: karni-ai
 
@@ -2138,6 +2455,8 @@ class Lead(BaseModel):
 | `KARNI_AI_FETCH_PORTS` | `KARNI_AI_FETCH_PORTS` | `[80, 443]` | The ports a URL may name (AI011). |
 | `KARNI_AI_FETCHER` | `KARNI_AI_FETCHER` | `"karni_ai.services.fetch.Fetcher"` | The dotted path of the class that fetches a URL (karni_ai.services.fetch.Fetcher). |
 | `KARNI_AI_EXTRACTOR` | `KARNI_AI_EXTRACTOR` | `"karni_ai.extraction.Extractor"` | The dotted path of the class that runs an extraction (karni_ai.extraction.Extractor). |
+| `KARNI_AI_PROMPT_TASKS` |  | `{}` | Prompt tasks the browser may name (POST /api/ai/prompt/), by name, over the built-in summarise, rewrite and classify: {"&lt;name&gt;": {"instructions": "...", "schema": None, "max_input_chars": 4000, "max_output_tokens": 1000}}. None removes a task. An entry that is not a valid task fails karni check (AI019). |
+| `KARNI_AI_PROMPTER` | `KARNI_AI_PROMPTER` | `"karni_ai.prompts.Prompter"` | The dotted path of the class that runs a prompt task (karni_ai.prompts.Prompter). |
 | `KARNI_AI_PRICES` |  | `{}` | Prices per million tokens, by model name: {"&lt;model&gt;": {"input": "1.00", "output": "4.00"}}. A model missing from the table logs no cost. |
 | `KARNI_AI_MONTHLY_TOKENS_PER_USER` | `KARNI_AI_MONTHLY_TOKENS_PER_USER` | `None` | Tokens one user may spend in a calendar month (None: no budget, AI013). |
 | `KARNI_AI_MONTHLY_TOKENS` | `KARNI_AI_MONTHLY_TOKENS` | `None` | Tokens the whole project may spend in a calendar month (None: no budget, AI014). |
@@ -2156,6 +2475,7 @@ class Lead(BaseModel):
 | `KARNI_APPROVALS_ON_TIMEOUT` | `KARNI_APPROVALS_ON_TIMEOUT` | `"expire"` | What a timeout does: "expire" the change, or "escalate" (notify the escalation roles and extend by the same timeout). Per model: approval_on_timeout. |
 | `KARNI_APPROVALS_ESCALATION_ROLES` | `KARNI_APPROVALS_ESCALATION_ROLES` | `[]` | Roles notified on escalation (per model: approval_escalation_roles). |
 | `KARNI_APPROVALS_NOTIFY` | `KARNI_APPROVALS_NOTIFY` | `"karni_approvals.notify.email_checkers"` | Dotted path called as fn(pending_change) from the Celery task to notify the checkers. The default emails them. "" turns notification off. |
+| `KARNI_APPROVALS_NOTIFY_APPLIED` | `KARNI_APPROVALS_NOTIFY_APPLIED` | `"karni_approvals.notify.email_applied"` | Dotted path called as fn(pending_change) once a change of a model with approval_confirm = "maker" is applied. The default emails every holder of its approver roles, the maker too. "" turns it off. |
 | `KARNI_APPROVALS_FROM_EMAIL` | `KARNI_APPROVALS_FROM_EMAIL` | `""` | Sender address for the default notifier, or "" to use DEFAULT_FROM_EMAIL. |
 
 ### Module: karni-charts
@@ -2227,7 +2547,7 @@ class Lead(BaseModel):
 | `KARNI_PAYMENTS_CHECKOUT_VALIDATOR` |  | `"karni_payments.services.default_checkout_validator"` | Dotted path called with (user=, amount=, currency=, metadata=) BEFORE a Payment is created. It is the server-side pricing authority. The default is a pass-through, and production projects should replace it (never trust client amounts). |
 | `KARNI_PAYMENTS_EVENT_HANDLER` |  | `"karni_payments.services.apply_event"` | Dotted path of the webhook state machine applied by the Celery task. |
 | `KARNI_PAYMENTS_ALLOWED_REDIRECTS` | `KARNI_PAYMENTS_ALLOWED_REDIRECTS` | `[]` | Extra URLs whose origins are allowed as checkout success/cancel redirects, on top of KARNI_FRONTEND_URL's origin. |
-| `KARNI_PAYMENTS_TEST_CHECKOUT_PAGE` |  | `None` | The test provider's checkout page (experimental): True serves it at payments/test-checkout/&lt;session&gt;/, where a person pays or declines a test payment in the browser. None (the default) serves it while DEBUG is on. False keeps the imaginary https://checkout.test/ address. |
+| `KARNI_PAYMENTS_TEST_CHECKOUT_PAGE` |  | `None` | The test provider's checkout page: True serves it at payments/test-checkout/&lt;session&gt;/, where a person pays or declines a test payment in the browser. None (the default) serves it while DEBUG is on. False keeps the imaginary https://checkout.test/ address. |
 | `STRIPE_SECRET_KEY` | `STRIPE_SECRET_KEY` | `""` | Provider credentials: blank by default, validated lazily at use. |
 | `STRIPE_WEBHOOK_SECRET` | `STRIPE_WEBHOOK_SECRET` | `""` | Provider credentials: blank by default, validated lazily at use. |
 | `RAZORPAY_KEY_ID` | `RAZORPAY_KEY_ID` | `""` | Provider credentials: blank by default, validated lazily at use. |
@@ -2249,6 +2569,8 @@ class Lead(BaseModel):
 
 | Setting | Env | Default | What it controls |
 |---|---|---|---|
+| `KARNI_SITE_ADMIN_MENU` |  | `[{"title": "Content", "icon": "article", "items": ["@project"]}, {"title": "Site", "icon": "web", "items": ["karni_site"]}, {"title": "People", "icon": "group", "items": ["karni_accounts.User", "karni_accounts.Role"]}]` | The admin's side menu a site project starts with (its settings say KARNI_ADMIN_MENU = KARNI_SITE_ADMIN_MENU): the project's own apps, then this module's pages, then the people. The rest (task results, schedules, tokens) shows to superusers only, in a last group. See Karni's docs/admin.md. |
+| `KARNI_SITE_ADMIN_SIMPLE` |  | `{"menu": [{"title": "Website", "icon": "web", "items": [{"model": "karni_site.Block", "title": "Words & pictures on pages", "icon": "edit_note"}, {"model": "karni_site.Menu", "title": "Menus", "icon": "menu"}, {"model": "karni_site.PageSeo", "title": "Page titles for Google", "icon": "travel_explore"}]}, {"title": "Inbox", "icon": "inbox", "items": ["@inbox"]}, {"title": "Content", "icon": "article", "items": ["@project"]}, {"title": "Settings", "icon": "settings", "items": [{"model": "karni_site.SiteSettings", "title": "Site details (name, logo, email)", "icon": "storefront"}, {"model": "karni_accounts.User", "title": "Logins", "icon": "manage_accounts"}]}], "jobs": [{"title": "Change words on a page", "icon": "edit_note", "model": "karni_site.Block", "query": "kind__exact=text"}, {"title": "Replace a picture on a page", "icon": "image", "model": "karni_site.Block", "query": "kind__exact=image"}, {"title": "Change the menus", "icon": "menu", "model": "karni_site.Menu"}, {"title": "Change page titles for Google", "icon": "travel_explore", "model": "karni_site.PageSeo"}, {"title": "Update name, logo or email", "icon": "storefront", "model": "karni_site.SiteSettings"}], "help": ["Change words or a picture: open Words & pictures on pages, choose the page, " "click the text, change it and press Save.", "Lists: use Add new to add one, click a row to change it.", "Messages from the website show a number in the menu. Open one and set its status " "when it is done.", "Made a mistake? In Words & pictures on pages, tick the row and choose Reset to " "the template's text or image."], "sign_in": {"text": "Sign in to manage the website."}, "pages": {"shared": "Every page (header & footer)"}}` | The simple admin a site project starts with (karni add admin-simple writes KARNI_ADMIN_SIMPLE = {**KARNI_SITE_ADMIN_SIMPLE, ...}). The website's words, pictures, menus and page titles first, then the inbox (every model with Karni.dashboard: a form's messages), the content, the settings. Karni's own technical tables stay reachable for superusers under Other. See Karni's docs/admin.md. |
 | `KARNI_SITE_IS_ACTIVE` |  | `"karni_site.navigation.is_active"` | The function {% ifactive %} asks whether a pattern names the current page: (request, pattern) -&gt; bool. A dotted path, so a project can swap the rule. |
 | `KARNI_SITE_SERVER_ERROR_TEMPLATES` |  | `["500.html", "karni_site/500.html"]` | The templates karni_site.views.server_error tries in order. The first that renders is the page. The last is this module's plain page, which needs nothing. |
 | `KARNI_SITE_NOT_FOUND_TEMPLATES` |  | `["404.html", "karni_site/404.html"]` | The same for karni_site.views.page_not_found. |
@@ -2261,23 +2583,39 @@ class Lead(BaseModel):
 | `KARNI_SITE_CACHE` |  | `"default"` | The cache alias blocks, menus, redirects, page SEO entries and the settings live in. |
 | `KARNI_SITE_CACHE_TIMEOUT` |  | `3600` | Seconds a cached entry lives. Every save clears what it changed, so this is a backstop. |
 | `KARNI_SITE_SEED_ON_RENDER` | `KARNI_SITE_SEED_ON_RENDER` | `True` | Whether the first render of a template stores its defaults (blocks, a menu's seed, the site's details). False: nothing is written while a page renders. |
+| `KARNI_SITE_CODE_BLOCKS` |  | `[]` | Block keys code of your own stores through karni_site.blocks.text() or image() (a view, a tag of your own given a variable), which no template names. Shell wildcards: "promo.*". They are never orphans (karni_site.orphans, manage.py karni_site_orphans, SITE025). |
 | `KARNI_SITE_MENU_ROWS` |  | `"karni_site.menus.menu_rows"` | The rows a menu item's "children from" model contributes: (model, item) -&gt; iterable of rows with get_absolute_url(). A dotted path. |
 | `KARNI_SITE_MENU_ROWS_LIMIT` |  | `100` | At most this many rows per "children from" item. |
 | `KARNI_SITE_MENU_SECTIONS` |  | `True` | True: a menu item is active (item.active) on every page under its own path too, so "Services" at /services/ stays marked on /services/web/. The home page (/) never is. False: an item is active on its own page and when one of its children is. |
 | `KARNI_SITE_MENU_FOLLOW_SEED` |  | `True` | True: a menu seeded from a template ({% get_menu ... seed="..." %}) follows it, as an editable block follows its text: the items nobody changed take the seed's new links. False: the seed makes the menu once and never changes it afterwards. |
 | `KARNI_SITE_REDIRECTS_BEFORE_VIEWS` |  | `False` | False: an admin redirect answers only where the site has no page (a 404), and a request for a page that exists costs nothing. True: every request is looked up before the view runs, one cache read each. |
 | `KARNI_SITE_EDITOR_ROLE` |  | `"editor"` | The slug of the content editor role this module declares (karni.roles), or None to declare none. A role of the same slug in KARNI_ROLES replaces it. |
+| `KARNI_SITE_EDITOR_GRANTS` |  | `{}` | Grants added to the editor role, merged over its own (karni_site.roles.editor_grants()): {"website.article:*": "all"}. Plain data: "app_label.model:action" ("*" for either part) -&gt; a scope ("all", "own", "related:&lt;key&gt;", "custom:&lt;name&gt;", "tree:&lt;path&gt;"), as in KARNI_ROLES. An entry the role cannot grant is left out and karni check names it (SITE026). A role of the same slug in KARNI_ROLES still replaces the whole role. |
+| `KARNI_SITE_OWNER_ROLE` |  | `"owner"` | The slug of the owner role this module declares (karni.roles): every model and action, the only role that changes a {% editable "key" role="owner" %} block, and the one that decides its pending changes. None declares none. A role of the same slug in KARNI_ROLES replaces it. |
+| `KARNI_SITE_VIEWER_ROLE` |  | `"viewer"` | The slug of the viewer role this module declares: it reads the inbox (the rows of every model a public form creates) and exports it, and changes nothing. None declares none. A role of the same slug in KARNI_ROLES replaces it. |
+| `KARNI_SITE_OWNER_CONFIRM` | `KARNI_SITE_OWNER_CONFIRM` | `"maker"` | Who confirms a change to a block only a role may change ({% editable "key" role="owner" %}), through karni-approvals: "maker" (the person who made it types their password again, or another holder of the role approves it) or "checker" (another holder of the role must approve it). Read when the models load. |
 | `KARNI_SITE_FORMS` |  | `{}` | Form name -&gt; the dotted path of the BaseViewSet that saves it, or a model label ("shop.Enquiry"). Without an entry, {% karni_form "enquiry" %} finds the model by name. |
 | `KARNI_SITE_FORM_CLASS` |  | `"karni_site.forms.SiteForm"` | The class that renders and submits a form. A dotted path to a karni_site.forms.SiteForm subclass, to change how fields are described or how a submission is saved. |
+| `KARNI_SITE_GIFT_CLASS` |  | `"karni_site.gifts.GiftForm"` | The class that renders a gift form ({% karni_gift %}) and opens its checkout. A dotted path to a karni_site.gifts.GiftForm subclass (its field names, intervals, description). |
 | `KARNI_SITE_FORM_TEMPLATE` |  | `"karni_site/forms/form.html"` | The template {% karni_form %} renders. Each field renders karni_site/forms/field.html, or karni_site/forms/&lt;form&gt;/&lt;field&gt;.html or karni_site/forms/&lt;form&gt;/field.html when one exists. |
 | `KARNI_SITE_FORM_CLASSES` |  | `{}` | Class names on the form's markup, merged over the module's plain defaults: form, row, column, field, label, input, select, check, check_input, check_label, invalid, error, help, message, success, failure, button, required. |
 | `KARNI_SITE_FORM_PRESETS` |  | `{}` | Named sets of class names a tag picks with classes="&lt;name&gt;", merged over the shipped "bootstrap" preset (Bootstrap 5). {"salon": {"field": "field", "row": "form-row"}}. |
 | `KARNI_SITE_FORM_MESSAGES` |  | `{}` | The texts a form shows, merged over the defaults: success, invalid, throttled, refused, failed, choose (a select's empty option) and button. A tag's own success="..." wins. |
 | `KARNI_SITE_FORM_REQUIRED_MARK` |  | `"*"` | The text after a required field's label. |
 | `KARNI_SITE_FORM_SCRIPT` |  | `True` | Whether {% karni_form %} adds karni_site/forms.js (submit in place, inline errors). False leaves the form working without JavaScript, and a site may load its own script. |
+| `KARNI_SITE_INSTANT_NAV` |  | `False` | Whether {% karni_seo %} adds karni_site/nav.js to every page: links to the site's own pages are fetched on pointer rest and swapped in place (karni_site.instantnav). Off: every page loads as usual. |
+| `KARNI_SITE_INSTANT_NAV_SKIP` |  | `[]` | More paths whose links load as usual with KARNI_SITE_INSTANT_NAV, from the site's root: ["/downloads/"]. The API, the staff app, static and media files always do. |
+| `KARNI_SITE_DATA_PREFIX` |  | `None` | The prefix of the data attributes the forms and the site's pages carry: data-&lt;prefix&gt;-*. None: "karni", or "form" under KARNI_WHITE_LABEL (karni_site.whitelabel). |
+| `KARNI_SITE_STATIC_DIR` |  | `"site"` | The static folder the module's scripts are served from under KARNI_WHITE_LABEL: /static/&lt;folder&gt;/forms.js, gift.js and nav.js, in place of /static/karni_site/. |
 | `KARNI_SITE_FORM_SENT_PARAM` |  | `"sent"` | The query parameter the page gets after a form was sent without JavaScript: ?sent=&lt;form&gt;. |
 | `KARNI_SITE_FORM_PAGE_TEMPLATE` |  | `"karni_site/forms/page.html"` | The page that shows a form with its errors when the page it was sent from cannot be rendered again (no page, a page that needs a POST, a page that fails). |
 | `KARNI_SITE_NOTIFY_FROM` | `KARNI_SITE_NOTIFY_FROM` | `""` | The sender of karni_site.notify emails. Empty: Django's DEFAULT_FROM_EMAIL. |
+| `KARNI_SITE_FORM_PRIVACY` | `KARNI_SITE_FORM_PRIVACY` | `True` | Whether every {% karni_form %} ends with the privacy line ("By sending this form, you agree to our privacy policy."), linked to KARNI_SITE_PRIVACY_URL. False: no form has it. A tag's privacy="off" leaves it out of that form, privacy="..." changes its text. |
+| `KARNI_SITE_PRIVACY_URL` | `KARNI_SITE_PRIVACY_URL` | `None` | The privacy page the line links to: a path ("/privacy/") or a URL name ("website:privacy"). None: the first URL named privacy, privacy_policy or privacy-policy in any namespace. With no page found, no form shows the line. |
+| `KARNI_SITE_CAPTCHA` | `KARNI_SITE_CAPTCHA` | `""` | A captcha on every {% karni_form %}: "turnstile" (Cloudflare Turnstile), "hcaptcha", a dotted path to a karni_site.captcha.Provider, or "" (none). Its keys come from the environment only, never from the repository. |
+| `KARNI_SITE_CAPTCHA_SITE_KEY` | `KARNI_SITE_CAPTCHA_SITE_KEY` | `""` | The captcha's public site key, from the provider's dashboard. |
+| `KARNI_SITE_CAPTCHA_SECRET` | `KARNI_SITE_CAPTCHA_SECRET` | `""` | The captcha's secret key, which the form view sends to the provider to check an answer. |
+| `KARNI_SITE_CAPTCHA_TIMEOUT` |  | `10` | Seconds the form view waits for the provider's answer. A provider that does not answer in time fails the submission ("failed"), and the visitor may send it again. |
 | `KARNI_SITE_URL` | `KARNI_SITE_URL` | `None` | The site's own address, "https://www.example.com". Canonical links, share tags, the sitemap and robots.txt use it. None: the address each request came to. |
 | `KARNI_SITE_ALLOW_INDEXING` | `KARNI_SITE_ALLOW_INDEXING` | `None` | Whether search engines may index the site. None: only when DJANGO_ENV is "prod", so a development or staging copy is never indexed. True or False decides for every environment. |
 | `KARNI_SITE_ROBOTS_TAG` | `KARNI_SITE_ROBOTS_TAG` | `"noindex, nofollow"` | What a closed site tells search engines on every page, while indexing is not allowed: the X-Robots-Tag header of every response (karni_site.middleware.RedirectMiddleware) and the robots meta tag of {% karni_seo %}. robots.txt alone is not enough: a proxy or CDN may rewrite it. "" sends neither, and robots.txt is then the only signal. |
@@ -2291,7 +2629,7 @@ class Lead(BaseModel):
 | `KARNI_SITE_SEO_OBJECT` |  | `"karni_site.metadata.page_object"` | The function that finds the object a page is about: (context, request) -&gt; object or None. |
 | `KARNI_SITE_TITLE_FORMAT` |  | `"{title} \| {site}"` | How a title taken from the page's object is written. {title} and {site}. |
 | `KARNI_SITE_DESCRIPTION_LENGTH` |  | `160` | The longest description taken from the page's object, in characters. |
-| `KARNI_SITE_IMAGE_WIDTHS` |  | `[320, 480, 640, 800, 960, 1280, 1600, 1920]` | The widths, in pixels, of the WebP copies made of each uploaded image (those below its own width, and its own width when it is not a WebP). [] makes none. |
+| `KARNI_SITE_IMAGE_WIDTHS` |  | `[64, 128, 320, 480, 640, 800, 960, 1280, 1600, 1920]` | The widths, in pixels, of the WebP copies made of each uploaded image (those below its own width, and its own width when it is not a WebP). [] makes none. 64 and 128 are for a logo or an icon shown small: a copy always exists near its displayed size (karni check --seo). |
 | `KARNI_SITE_IMAGE_QUALITY` |  | `80` | The WebP quality of those copies, 1 to 100. |
 | `KARNI_SITE_IMAGE_MAX_SIZE` |  | `2560` | An uploaded image wider or taller than this many pixels is scaled down to fit. None keeps it. |
 | `KARNI_SITE_QUEUE_RENDITIONS` | `KARNI_SITE_QUEUE_RENDITIONS` | `True` | Whether an upload, and the first page that shows an image without copies, queue the copies (a Celery task). False: make them yourself (karni_site.renditions.make). |
@@ -2302,6 +2640,8 @@ class Lead(BaseModel):
 | `KARNI_SITE_SEO_PIXEL_RATIO` |  | `2` | karni check --seo: an image is oversized when wider than this many times its width. |
 | `KARNI_SITE_SEO_IGNORE` |  | `[]` | karni check --seo: regular expressions of paths it never requests. |
 | `KARNI_SITE_SEO_QUIET` |  | `["django_structlog", "django.request", "django.server", "karni.queries"]` | karni check --seo: the loggers held back while it requests the pages (one or more lines per request). Their errors are counted, and the first is shown. [] keeps them. |
+| `KARNI_SITE_LAUNCH_PLACEHOLDERS` |  | `{"sample text": r"(?i)\blorem ipsum\b", "a note to finish it": r"\b(?:TODO\|TBD\|FIXME)\b", "a run of X": r"\bXXX+\b", "a bracketed blank": r"(?i)\[(?:your\|insert\|add\|enter)\b[^\]]{0,40}\]", "an unfilled template variable": r"\{\{[^}]{0,60}\}\}", "an example address": r"(?i)\b[\w.+-]+@example\.(?:com\|org\|net)\b", "details given on request": (r"(?i)\b(?:email\|e-mail\|write to\|contact\|call\|ask)\b(?:[^.?!]\|[.](?=\w)){0,80}?" r"\bfor (?:our\|the\|its) [\w -]{0,40}?details\b")}` | Text no launched page may show: a name for each regular expression, matched against the words of every page the site serves: its text, the alt, title and aria-label texts and the mailto addresses, never a field's placeholder hint. Write (?i) at the start of one that ignores case. A project's own dict replaces this one: start from karni_site.launch.PLACEHOLDERS to keep these and add or remove entries. |
+| `KARNI_SITE_LAUNCH_SETTINGS` |  | `[]` | Settings that must hold a value before launch, the project's own included: the payment details a donate page shows, a phone number, a form's recipients. ["PAYMENT_ACCOUNT_ID"]. The recipients setting of every notify_recipients() call is checked without being listed. |
 
 ### Module: karni-storage
 
@@ -2369,25 +2709,25 @@ Every value `@karni/ui` exports, read from its barrel (`src/index.ts`) with the 
 | `ResourceForm` | `resource: string` | Schema-driven create and edit form for one resource: inputs, validation and server errors derived from the OpenAPI schema. | [ResourceForm.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/resource/form/ResourceForm.tsx) |
 | `ResourceDetail` | `resource: string`, `id: string \| number` | Schema-driven read view of one row: every readable field, labelled and formatted. | [ResourceDetail.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/resource/detail/ResourceDetail.tsx) |
 | `ResourceSelect` | `resource: string`, `value: string \| number \| readonly (string \| number)[] \| null`, `onChange: (value: string \| number \| (string \| number)[] \| null) => void` | Searchable picker for a related row, querying the related resource as you type. | [ResourceSelect.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/resource/select/ResourceSelect.tsx) |
-| `TreeView` | `resource: string` | Experimental. A tree resource as an expandable, keyboard-driven tree. | [TreeView.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/resource/tree/TreeView.tsx) |
-| `TreeSelect` | `resource: string`, `value: string \| number \| readonly (string \| number)[] \| null`, `onChange: (value: string \| number \| (string \| number)[] \| null) => void` | Experimental. A picker for a relation that points at a tree resource. | [TreeSelect.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/resource/tree/TreeSelect.tsx) |
-| `TreeBreadcrumb` | `resource: string`, `id: string \| number` | Experimental. The path from the root to one node of a tree resource, as a breadcrumb (`GET /<resource>/<id>/ancestors/`). | [TreeBreadcrumb.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/resource/tree/TreeBreadcrumb.tsx) |
-| `FacetPanel` | `resource: string`, `taxonomy: string`, `value: readonly (string \| number)[]`, `onChange: (value: (string \| number)[]) => void` | Experimental. The facet filter of a list tagged to a tree: each counted node with its count, nested under its parent, and a checkbox that chooses it. | [FacetPanel.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/resource/facets/FacetPanel.tsx) |
+| `TreeView` | `resource: string` | A tree resource as an expandable, keyboard-driven tree. | [TreeView.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/resource/tree/TreeView.tsx) |
+| `TreeSelect` | `resource: string`, `value: string \| number \| readonly (string \| number)[] \| null`, `onChange: (value: string \| number \| (string \| number)[] \| null) => void` | A picker for a relation that points at a tree resource. | [TreeSelect.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/resource/tree/TreeSelect.tsx) |
+| `TreeBreadcrumb` | `resource: string`, `id: string \| number` | The path from the root to one node of a tree resource, as a breadcrumb (`GET /<resource>/<id>/ancestors/`). | [TreeBreadcrumb.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/resource/tree/TreeBreadcrumb.tsx) |
+| `FacetPanel` | `resource: string`, `taxonomy: string`, `value: readonly (string \| number)[]`, `onChange: (value: (string \| number)[]) => void` | The facet filter of a list tagged to a tree: each counted node with its count, nested under its parent, and a checkbox that chooses it. | [FacetPanel.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/resource/facets/FacetPanel.tsx) |
 | `ChangeHistory` | `resource: string`, `id: string \| number` | The field-level change history of one row: when, by whom, what changed from what to what. | [ChangeHistory.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/resource/history/ChangeHistory.tsx) |
 | `ResourceImport` | `resource: string` | Import a CSV or XLSX file into a resource: upload, map columns to fields, preview (the mandatory dry run, which shows N created / updated / skipped with every row's errors), confirm, then commit. | [ResourceImport.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/resource/import/ResourceImport.tsx) |
-| `RecordLink` | `resource: string \| undefined`, `row: unknown`, `children: React.ReactNode` | Experimental. `children` as a link to the record, when its resource has a registered link. | [record-links.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/resource/record-links.tsx) |
+| `RecordLink` | `resource: string \| undefined`, `row: unknown`, `children: React.ReactNode` | `children` as a link to the record, when its resource has a registered link. | [record-links.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/resource/record-links.tsx) |
 | `EmptyValue` |  | A field that has no value (null, "", an empty list), the same in every Karni component: ResourceTable's cells, ResourceDetail's rows and ChangeHistory's before/after values. | [empty-value.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/resource/empty-value.tsx) |
 | `KarniProvider` | `client: KarniClient` | Rendered once at the app root, it provides the Karni client and a TanStack QueryClient to everything inside it. | [provider.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/schema/provider.tsx) |
 | `AuthProvider` |  | Rendered inside `KarniProvider`, it holds the signed-in user and attaches credentials (JWT or session) to every request. | [provider.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/auth/provider.tsx) |
-| `DemoNotice` |  | Experimental. The demo accounts, or nothing when the server is not a demo. | [DemoNotice.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/demo/DemoNotice.tsx) |
-| `DemoNoticeBody` | `demo: DemoInfo` | Experimental. The default body: a sentence, then one row per account. | [DemoNotice.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/demo/DemoNotice.tsx) |
+| `DemoNotice` |  | The demo accounts, or nothing when the server is not a demo. | [DemoNotice.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/demo/DemoNotice.tsx) |
+| `DemoNoticeBody` | `demo: DemoInfo` | The default body: a sentence, then one row per account. | [DemoNotice.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/demo/DemoNotice.tsx) |
 | `AuthGuard` |  | Renders its children only for a signed-in user, optionally with one of the given roles, and otherwise says why. | [AuthGuard.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/auth/AuthGuard.tsx) |
 | `LoginForm` |  | Email and password sign-in form with inline errors and a callback for the two-factor step. | [LoginForm.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/auth/LoginForm.tsx) |
-| `SocialButton` | `provider: string`, `getIdToken: () => Promise<string \| SocialIdToken \| null>` | Experimental. A "Continue with &lt;provider&gt;" button that signs in with the provider's ID token. | [SocialButton.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/auth/SocialButton.tsx) |
-| `OtpLoginForm` |  | Experimental. Passwordless sign-in: an email step, then a code step with one input for the code. | [OtpLoginForm.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/auth/OtpLoginForm.tsx) |
-| `TermsGate` |  | Experimental. Renders its children once the signed-in user has accepted the current terms, and the terms with an accept button until then. | [TermsGate.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/auth/TermsGate.tsx) |
+| `SocialButton` | `provider: string`, `getIdToken: () => Promise<string \| SocialIdToken \| null>` | A "Continue with &lt;provider&gt;" button that signs in with the provider's ID token. | [SocialButton.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/auth/SocialButton.tsx) |
+| `OtpLoginForm` |  | Passwordless sign-in: an email step, then a code step with one input for the code. | [OtpLoginForm.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/auth/OtpLoginForm.tsx) |
+| `TermsGate` |  | Renders its children once the signed-in user has accepted the current terms, and the terms with an accept button until then. | [TermsGate.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/auth/TermsGate.tsx) |
 | `Page` | `title: React.ReactNode` | Standard page chrome: an `<h1>` title row with an actions slot, then the content. | [page.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/page/page.tsx) |
-| `GlobalSearch` |  | Experimental. A command palette over cross-model search (`GET /search/`). | [global-search.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/global-search/global-search.tsx) |
+| `GlobalSearch` |  | A command palette over cross-model search (`GET /search/`). | [global-search.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/global-search/global-search.tsx) |
 | `Layout` |  | App shell: sidebar navigation + header slot + content area. | [layout.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/layout/layout.tsx) |
 | `KarniMark` |  | The Karni mark as inline SVG, so there is no asset to load or bundle. | [karni-mark.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/brand/karni-mark.tsx) |
 | `Modal` | `title: React.ReactNode` | Themed Radix Dialog. | [modal.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/modal/modal.tsx) |
@@ -2399,36 +2739,36 @@ Every value `@karni/ui` exports, read from its barrel (`src/index.ts`) with the 
 | `FileUpload` |  | Drag-and-drop or click-to-browse file picker that shows the current file and the pending ones. | [FileUpload.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/file-upload/FileUpload.tsx) |
 | `Stat` | `label: React.ReactNode`, `value: React.ReactNode` | KPI tile: label, value, optional delta and icon. | [stat.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/stat/stat.tsx) |
 | `Dashboard` |  | The staff app's home page: a Stat per count and the newest rows of every model that opts in with `Karni.dashboard`. | [dashboard.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/dashboard/dashboard.tsx) |
-| `DashboardTiles` |  | Experimental. The home tiles of the signed-in person, in a responsive grid. | [dashboard-tiles.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/dashboard/dashboard-tiles.tsx) |
+| `DashboardTiles` |  | The home tiles of the signed-in person, in a responsive grid. | [dashboard-tiles.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/dashboard/dashboard-tiles.tsx) |
 | `DataChart` | `kind: DataChartKind`, `title: string` | Minimal line/bar chart driven by `{label, value}` points, named series, or the response of `useAggregate` (`aggregate`), with stacked bars (`stacked`). | [data-chart.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/chart/data-chart.tsx) |
-| `ResourceGrid` | `resource: string`, `renderCard: (row: T) => React.ReactNode` | Experimental. A resource's rows as cards, with search, sort, filters and paging. | [ResourceGrid.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/resource-grid/ResourceGrid.tsx) |
+| `ResourceGrid` | `resource: string`, `renderCard: (row: T) => React.ReactNode` | A resource's rows as cards, with search, sort, filters and paging. | [ResourceGrid.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/resource-grid/ResourceGrid.tsx) |
 | `AccountPage` |  |  | [AccountPage.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/account/AccountPage.tsx) |
 | `SignInPage` |  |  | [SignInPage.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/account/SignInPage.tsx) |
-| `SignUpForm` |  | Experimental. An account opened with an email and a password. | [SignUpForm.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/account/SignUpForm.tsx) |
-| `Timeline` |  | Experimental. The timeline of a person or a record, with a kind filter and paging. | [timeline.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/family/timeline.tsx) |
-| `EmailChoices` |  | Experimental. The person's own switches: which messages reach them by email and in the inbox. | [inbox.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/family/inbox.tsx) |
-| `InboxBell` |  | Experimental. The bell in the layout: the unread count, a link to the inbox. | [inbox.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/family/inbox.tsx) |
-| `InboxPage` |  | Experimental. `/inbox`: the person's notifications, with the unread filter and the read marks. | [inbox.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/family/inbox.tsx) |
-| `PeoplePage` | `navigate: (to: string) => void` | Experimental. `/people`: the people the caller may read, with the facts of every installed part. | [people.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/family/people.tsx) |
-| `PersonPage` | `id: string`, `navigate: (to: string) => void` | Experimental. `/people/<id>`: one person across every installed part. | [people.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/family/people.tsx) |
-| `SearchPage` |  | Experimental. `/search`: every part's results for one query, part by part. | [search.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/family/search.tsx) |
-| `MyAddresses` |  | Experimental. The signed-in person's addresses, to add and remove. | [addresses.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/family/addresses.tsx) |
-| `BackOffice` | `pathname: string`, `navigate: (to: string) => void`, `siteName: string`, `audience: Audience`, `inbox: boolean`, `search: boolean`, `routes: readonly string[]`, `storefront: boolean`, `children: React.ReactNode` | Experimental. The back office's frame: the app menu, search, the inbox bell and the account menu. | [family-layout.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/family/family-layout.tsx) |
-| `FamilyLayout` | `pathname: string`, `navigate: (to: string) => void` | Experimental. The app shell of a project of parts: the storefront or the back office per page. | [family-layout.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/family/family-layout.tsx) |
-| `Storefront` | `pathname: string`, `navigate: (to: string) => void`, `siteName: string`, `audience: Audience`, `inbox: boolean`, `search: boolean`, `routes: readonly string[]`, `storefront: boolean`, `children: React.ReactNode` | Experimental. The storefront's frame: the site's header (public and account menus) and footer. | [family-layout.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/family/family-layout.tsx) |
-| `FamilyEmptyHome` | `audience: Audience`, `navigate: (to: string) => void` | Experimental. The empty home: what to install, or where a role's tiles come from. | [family-home.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/family/family-home.tsx) |
-| `FamilyHome` | `navigate: (to: string) => void` | Experimental. `/`: the tiles of staff, the public home for everyone else. | [family-home.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/family/family-home.tsx) |
+| `SignUpForm` |  | An account opened with an email and a password. | [SignUpForm.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/account/SignUpForm.tsx) |
+| `Timeline` |  | The timeline of a person or a record, with a kind filter and paging. | [timeline.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/family/timeline.tsx) |
+| `EmailChoices` |  | The person's own switches: which messages reach them by email and in the inbox. | [inbox.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/family/inbox.tsx) |
+| `InboxBell` |  | The bell in the layout: the unread count, a link to the inbox. | [inbox.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/family/inbox.tsx) |
+| `InboxPage` |  | `/inbox`: the person's notifications, with the unread filter and the read marks. | [inbox.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/family/inbox.tsx) |
+| `PeoplePage` | `navigate: (to: string) => void` | `/people`: the people the caller may read, with the facts of every installed part. | [people.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/family/people.tsx) |
+| `PersonPage` | `id: string`, `navigate: (to: string) => void` | `/people/<id>`: one person across every installed part. | [people.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/family/people.tsx) |
+| `SearchPage` |  | `/search`: every part's results for one query, part by part. | [search.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/family/search.tsx) |
+| `MyAddresses` |  | The signed-in person's addresses, to add and remove. | [addresses.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/family/addresses.tsx) |
+| `BackOffice` | `pathname: string`, `navigate: (to: string) => void`, `siteName: string`, `audience: Audience`, `inbox: boolean`, `search: boolean`, `routes: readonly string[]`, `storefront: boolean`, `children: React.ReactNode` | The back office's frame: the app menu, search, the inbox bell and the account menu. | [family-layout.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/family/family-layout.tsx) |
+| `FamilyLayout` | `pathname: string`, `navigate: (to: string) => void` | The app shell of a project of parts: the storefront or the back office per page. | [family-layout.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/family/family-layout.tsx) |
+| `Storefront` | `pathname: string`, `navigate: (to: string) => void`, `siteName: string`, `audience: Audience`, `inbox: boolean`, `search: boolean`, `routes: readonly string[]`, `storefront: boolean`, `children: React.ReactNode` | The storefront's frame: the site's header (public and account menus) and footer. | [family-layout.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/family/family-layout.tsx) |
+| `FamilyEmptyHome` | `audience: Audience`, `navigate: (to: string) => void` | The empty home: what to install, or where a role's tiles come from. | [family-home.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/family/family-home.tsx) |
+| `FamilyHome` | `navigate: (to: string) => void` | `/`: the tiles of staff, the public home for everyone else. | [family-home.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/family/family-home.tsx) |
 | `SettingsPage` |  |  | [SettingsPage.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/settings/SettingsPage.tsx) |
 | `EmailTemplateEditor` | `kind: string` |  | [EmailTemplateEditor.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/settings/EmailTemplateEditor.tsx) |
-| `DashboardGrid` |  | Experimental. A responsive grid of cards (`DashboardCard`, `ChartCard`, or any element). | [dashboard-grid.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/dashboard-grid/dashboard-grid.tsx) |
-| `DashboardCard` | `title: string` | Experimental. One card of a DashboardGrid: a labelled region with a heading, optional description and actions, and loading, empty and error states. | [dashboard-grid.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/dashboard-grid/dashboard-grid.tsx) |
-| `ChartCard` | `title: string`, `kind: DataChartKind` | Experimental. A dashboard card holding one DataChart, with loading, empty and error states. | [chart-card.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/dashboard-grid/chart-card.tsx) |
-| `Accordion` | `items: readonly AccordionItem[]` | Experimental. Sections that open and close (the WAI-ARIA accordion pattern). | [accordion.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/accordion/accordion.tsx) |
-| `MarkdownView` | `source: string \| null \| undefined` | Experimental. Markdown shown as formatted, sanitized HTML (the parser loads on first use). | [markdown-view.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/markdown/markdown-view.tsx) |
-| `DataTable` | `caption: string`, `columns: readonly DataTableColumn<T>[]`, `rows: readonly T[]` | Experimental. A sortable, exportable table of rows the page computed, with a sticky header and first column, virtualized past `virtualizeAfter` rows. | [data-table.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/data-table/data-table.tsx) |
-| `ComparisonTable` | `caption: string`, `entities: readonly T[]`, `metrics: readonly ComparisonMetric<T>[]` | Experimental. Entities side by side: metrics as rows, entities as columns, the best value marked. | [comparison-table.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/comparison-table/comparison-table.tsx) |
-| `ResourceBoard` | `resource: string`, `renderCard: (row: T, context: ResourceBoardCardContext) => React.ReactNode` | Experimental. A resource's rows in columns by a state field, with legal moves by drag, keyboard or menu. | [ResourceBoard.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/resource-board/ResourceBoard.tsx) |
-| `ResourceCalendar` | `resource: string`, `startField: string` | Experimental. A resource's rows on a day, week or month calendar, with free and full slots, moves and resizes. | [ResourceCalendar.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/resource-calendar/ResourceCalendar.tsx) |
+| `DashboardGrid` |  | A responsive grid of cards (`DashboardCard`, `ChartCard`, or any element). | [dashboard-grid.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/dashboard-grid/dashboard-grid.tsx) |
+| `DashboardCard` | `title: string` | One card of a DashboardGrid: a labelled region with a heading, optional description and actions, and loading, empty and error states. | [dashboard-grid.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/dashboard-grid/dashboard-grid.tsx) |
+| `ChartCard` | `title: string`, `kind: DataChartKind` | A dashboard card holding one DataChart, with loading, empty and error states. | [chart-card.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/dashboard-grid/chart-card.tsx) |
+| `Accordion` | `items: readonly AccordionItem[]` | Sections that open and close (the WAI-ARIA accordion pattern). | [accordion.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/accordion/accordion.tsx) |
+| `MarkdownView` | `source: string \| null \| undefined` | Markdown shown as formatted, sanitized HTML (the parser loads on first use). | [markdown-view.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/markdown/markdown-view.tsx) |
+| `DataTable` | `caption: string`, `columns: readonly DataTableColumn<T>[]`, `rows: readonly T[]` | A sortable, exportable table of rows the page computed, with a sticky header and first column, virtualized past `virtualizeAfter` rows. | [data-table.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/data-table/data-table.tsx) |
+| `ComparisonTable` | `caption: string`, `entities: readonly T[]`, `metrics: readonly ComparisonMetric<T>[]` | Entities side by side: metrics as rows, entities as columns, the best value marked. | [comparison-table.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/comparison-table/comparison-table.tsx) |
+| `ResourceBoard` | `resource: string`, `renderCard: (row: T, context: ResourceBoardCardContext) => React.ReactNode` | A resource's rows in columns by a state field, with legal moves by drag, keyboard or menu. | [ResourceBoard.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/resource-board/ResourceBoard.tsx) |
+| `ResourceCalendar` | `resource: string`, `startField: string` | A resource's rows on a day, week or month calendar, with free and full slots, moves and resizes. | [ResourceCalendar.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/resource-calendar/ResourceCalendar.tsx) |
 
 ### Hooks
 
@@ -2439,12 +2779,12 @@ Every value `@karni/ui` exports, read from its barrel (`src/index.ts`) with the 
 | `useTheme` |  | Returns the theme choice and a setter, and throws a descriptive error outside ThemeProvider. | [theme.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/theme/theme.tsx) |
 | `useKarniPrimitives` |  | The registered primitives in scope (the roles the project replaced). | [registry.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/primitives/registry.tsx) |
 | `useUnsavedChangesGuard` | `options?: UseUnsavedChangesGuardOptions` | Tracks unsaved changes, warns on reload or close, and gives a router blocker what it needs. | [useUnsavedChangesGuard.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/hooks/useUnsavedChangesGuard.ts) |
-| `useResourceTree` | `resource: string`, `params?: ResourceTreeParams \| undefined`, `options?: Omit<UseQueryOptions<TreeResponse<T>, Error, TreeResponse<T>, readonly unknown[]>, "queryKey" \| "queryFn"> \| undefined` | Experimental. The nested nodes of a tree resource (`GET /<resource>/tree/`), under `root` or from the roots. | [useResourceTree.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/hooks/useResourceTree.ts) |
-| `useResourceChildren` | `resource: string`, `id: string \| number`, `params?: ResourceChildrenParams \| undefined`, `options?: Omit<UseQueryOptions<Paginated<TreeNode<T>>, Error, Paginated<TreeNode<T>>, readonly unknown[]>, "queryKey" \| "queryFn"> \| undefined` | Experimental. One page of a node's children (`GET /<resource>/<id>/children/`). | [useResourceTree.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/hooks/useResourceTree.ts) |
-| `useResourceAncestors` | `resource: string`, `id: string \| number`, `options?: Omit<UseQueryOptions<TreeNode<T>[], Error, TreeNode<T>[], readonly unknown[]>, "queryKey" \| "queryFn"> \| undefined` | Experimental. The nodes above one node, root first (`GET /<resource>/<id>/ancestors/`). | [useResourceTree.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/hooks/useResourceTree.ts) |
-| `useResourceAccessForest` | `resource: string`, `params?: AccessForestParams \| undefined`, `options?: Omit<UseQueryOptions<AccessForest, Error, AccessForest, readonly unknown[]>, "queryKey" \| "queryFn"> \| undefined` | Experimental. The requester's access forest of a tree resource (`GET /<resource>/access/`): the nodes their `tree:<path>` grants name, the ancestors of each and every other root. | [useResourceTree.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/hooks/useResourceTree.ts) |
-| `useTreeMutations` | `resource: string` | Experimental. Move a node or delete a branch. | [useResourceTree.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/hooks/useResourceTree.ts) |
-| `useResourceFacets` | `resource: string`, `params?: ResourceFacetsParams \| undefined`, `options?: Omit<UseQueryOptions<FacetsResponse, Error, FacetsResponse, readonly unknown[]>, "queryKey" \| "queryFn"> \| undefined` | Experimental. Rows per node of one taxonomy, under the list's filters (`GET /<resource>/facets/`). | [useResourceFacets.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/hooks/useResourceFacets.ts) |
+| `useResourceTree` | `resource: string`, `params?: ResourceTreeParams \| undefined`, `options?: Omit<UseQueryOptions<TreeResponse<T>, Error, TreeResponse<T>, readonly unknown[]>, "queryKey" \| "queryFn"> \| undefined` | The nested nodes of a tree resource (`GET /<resource>/tree/`), under `root` or from the roots. | [useResourceTree.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/hooks/useResourceTree.ts) |
+| `useResourceChildren` | `resource: string`, `id: string \| number`, `params?: ResourceChildrenParams \| undefined`, `options?: Omit<UseQueryOptions<Paginated<TreeNode<T>>, Error, Paginated<TreeNode<T>>, readonly unknown[]>, "queryKey" \| "queryFn"> \| undefined` | One page of a node's children (`GET /<resource>/<id>/children/`). | [useResourceTree.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/hooks/useResourceTree.ts) |
+| `useResourceAncestors` | `resource: string`, `id: string \| number`, `options?: Omit<UseQueryOptions<TreeNode<T>[], Error, TreeNode<T>[], readonly unknown[]>, "queryKey" \| "queryFn"> \| undefined` | The nodes above one node, root first (`GET /<resource>/<id>/ancestors/`). | [useResourceTree.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/hooks/useResourceTree.ts) |
+| `useResourceAccessForest` | `resource: string`, `params?: AccessForestParams \| undefined`, `options?: Omit<UseQueryOptions<AccessForest, Error, AccessForest, readonly unknown[]>, "queryKey" \| "queryFn"> \| undefined` | The requester's access forest of a tree resource (`GET /<resource>/access/`): the nodes their `tree:<path>` grants name, the ancestors of each and every other root. | [useResourceTree.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/hooks/useResourceTree.ts) |
+| `useTreeMutations` | `resource: string` | Move a node or delete a branch. | [useResourceTree.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/hooks/useResourceTree.ts) |
+| `useResourceFacets` | `resource: string`, `params?: ResourceFacetsParams \| undefined`, `options?: Omit<UseQueryOptions<FacetsResponse, Error, FacetsResponse, readonly unknown[]>, "queryKey" \| "queryFn"> \| undefined` | Rows per node of one taxonomy, under the list's filters (`GET /<resource>/facets/`). | [useResourceFacets.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/hooks/useResourceFacets.ts) |
 | `useChangeHistory` | `resource: string`, `id: string \| number`, `params?: ChangeHistoryParams \| undefined`, `options?: Omit<UseQueryOptions<ChangeHistoryPage, Error, ChangeHistoryPage, readonly unknown[]>, "queryKey" \| "queryFn"> \| undefined` | Fetches one row's field-level change history (`GET /<resource>/<id>/history/`) for models with `audit = True`. | [useChangeHistory.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/hooks/useChangeHistory.ts) |
 | `useImportDescribe` | `resource: string`, `options?: Omit<UseQueryOptions<ImportDescription, Error, ImportDescription, readonly unknown[]>, "queryKey" \| "queryFn"> \| undefined` | Fetches what a resource's import accepts: its columns, required fields and allowed values. | [useResourceImport.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/hooks/useResourceImport.ts) |
 | `useImportJob` | `resource: string`, `jobId: string \| undefined`, `options?: UseImportJobOptions \| undefined` | Fetches one import job and polls it while it runs. | [useResourceImport.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/hooks/useResourceImport.ts) |
@@ -2452,28 +2792,30 @@ Every value `@karni/ui` exports, read from its barrel (`src/index.ts`) with the 
 | `useResourceList` | `resource: string`, `params?: ResourceListParams \| undefined`, `options?: Omit<UseQueryOptions<Paginated<T>, Error, Paginated<T>, readonly unknown[]>, "queryKey" \| "queryFn"> \| undefined` | Fetches one page of a resource's list (`GET /<resource>/`) with filters, search, ordering and `?expand=`. | [useResourceList.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/hooks/useResourceList.ts) |
 | `useResourceItem` | `resource: string`, `id: string \| number`, `params?: ResourceItemParams \| undefined`, `options?: Omit<UseQueryOptions<T, Error, T, readonly unknown[]>, "queryKey" \| "queryFn"> \| undefined` | Fetches one row of a resource (`GET /<resource>/<id>/`), optionally expanded. | [useResourceItem.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/hooks/useResourceItem.ts) |
 | `useResourceMutations` | `resource: string`, `options?: ResourceMutationsOptions \| undefined` | Create, update and remove mutations for a resource that refresh the resource's cached lists and items on each success. | [useResourceMutations.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/hooks/useResourceMutations.ts) |
-| `useResourceCounts` | `targets: readonly (string \| ResourceCountTarget)[]` | Experimental. The row count of each resource (`page_size=1` list requests), as chart points. | [useResourceCounts.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/hooks/useResourceCounts.ts) |
-| `useAggregate` | `resource: string`, `params: AggregateParams`, `options?: Omit<UseQueryOptions<AggregateResult, Error, AggregateResult, readonly unknown[]>, "queryKey" \| "queryFn"> \| undefined` | Experimental. Fetches grouped counts and sums of a resource (`GET /<resource>/aggregate/`). | [useAggregate.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/hooks/useAggregate.ts) |
-| `useGlobalSearch` | `params: GlobalSearchParams<R>`, `options?: UseGlobalSearchOptions<R> \| undefined` | Experimental. Searches every model that opts in (`GET /search/?q=`), grouped per resource. | [useGlobalSearch.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/hooks/useGlobalSearch.ts) |
+| `useResourceCounts` | `targets: readonly (string \| ResourceCountTarget)[]` | The row count of each resource (`page_size=1` list requests), as chart points. | [useResourceCounts.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/hooks/useResourceCounts.ts) |
+| `useAggregate` | `resource: string`, `params: AggregateParams`, `options?: Omit<UseQueryOptions<AggregateResult, Error, AggregateResult, readonly unknown[]>, "queryKey" \| "queryFn"> \| undefined` | Fetches grouped counts and sums of a resource (`GET /<resource>/aggregate/`). | [useAggregate.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/hooks/useAggregate.ts) |
+| `useGlobalSearch` | `params: GlobalSearchParams<R>`, `options?: UseGlobalSearchOptions<R> \| undefined` | Searches every model that opts in (`GET /search/?q=`), grouped per resource. | [useGlobalSearch.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/hooks/useGlobalSearch.ts) |
 | `useKarniClient` |  |  | [provider.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/schema/provider.tsx) |
-| `useResourceSchemaIfKnown` | `resource: string` | Experimental. One resource's parsed schema when it is known, else `undefined`: never throws, and outside a &lt;KarniProvider&gt; it reads nothing. | [useSchema.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/schema/useSchema.ts) |
+| `useParsedSchemaIfKnown` |  | The whole parsed registry when it has loaded, else `undefined`: never throws, and outside a &lt;KarniProvider&gt; it reads nothing. | [useSchema.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/schema/useSchema.ts) |
+| `useResourceSchemaIfKnown` | `resource: string` | One resource's parsed schema when it is known, else `undefined`: never throws, and outside a &lt;KarniProvider&gt; it reads nothing. | [useSchema.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/schema/useSchema.ts) |
 | `useSchema` | `resource: string` | Returns one resource's parsed schema (fields, types, relations, operations) from the backend's OpenAPI document, fetched once per app. | [useSchema.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/schema/useSchema.ts) |
 | `useAuth` |  | Returns the signed-in user, auth status, `login` and `logout`, and throws a descriptive error outside `AuthProvider`. | [provider.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/auth/provider.tsx) |
-| `useDemo` | `options?: Omit<UseQueryOptions<DemoInfo, Error, DemoInfo, readonly unknown[]>, "queryKey" \| "queryFn"> \| undefined` | Experimental. The demo accounts of the server (`GET /demo/`), cached for five minutes. | [useDemo.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/demo/useDemo.ts) |
+| `useDemo` | `options?: Omit<UseQueryOptions<DemoInfo, Error, DemoInfo, readonly unknown[]>, "queryKey" \| "queryFn"> \| undefined` | The demo accounts of the server (`GET /demo/`), cached for five minutes. | [useDemo.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/demo/useDemo.ts) |
 | `usePermission` |  | `isAuthenticated` and `hasRole(...names)` for the signed-in user. | [usePermission.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/auth/usePermission.ts) |
-| `useSocialLogin` | `provider: string` | Experimental. Sign in with a provider's ID token: `{ signIn, status, error, reset }`. | [useSocialLogin.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/auth/useSocialLogin.ts) |
-| `useOtpLogin` | `options?: UseOtpLoginOptions` | Experimental. Sign in with a code sent by email: `{ step, send, verify, resend, back, status }`. | [useOtpLogin.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/auth/useOtpLogin.ts) |
-| `useNavigation` | `options?: UseNavigationOptions \| undefined` | Experimental. The menu for the signed-in user (`GET /navigation/`), cached per user. | [useNavigation.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/hooks/useNavigation.ts) |
+| `useSocialLogin` | `provider: string` | Sign in with a provider's ID token: `{ signIn, status, error, reset }`. | [useSocialLogin.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/auth/useSocialLogin.ts) |
+| `useOtpLogin` | `options?: UseOtpLoginOptions` | Sign in with a code sent by email: `{ step, send, verify, resend, back, status }`. | [useOtpLogin.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/auth/useOtpLogin.ts) |
+| `useRouteLabel` | `fallback?: (path: string) => string` | The menu text for a route: its resource's label, else {@link routeLabel}. | [use-route-label.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/layout/use-route-label.ts) |
+| `useNavigation` | `options?: UseNavigationOptions \| undefined` | The menu for the signed-in user (`GET /navigation/`), cached per user. | [useNavigation.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/hooks/useNavigation.ts) |
 | `useToast` |  | Imperative toast API + the live toast list. | [use-toast.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/toast/use-toast.ts) |
-| `useDashboardTiles` |  | Experimental. The home tiles of the signed-in person (`GET /dashboard/`), cached per user. | [dashboard-tiles.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/dashboard/dashboard-tiles.tsx) |
-| `usePageMeta` | `__0: PageMeta` | Experimental. Sets `document.title` and the description meta tag while the caller is mounted. | [usePageMeta.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/hooks/usePageMeta.ts) |
-| `useAudience` | `customerRoles?: readonly string[]` | Experimental. The audience of the signed-in person (`visitor` outside `AuthProvider`). | [audience.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/family/audience.ts) |
-| `useBusiness` |  | Experimental. The business's public details (karni.preferences), read once and kept for 5 minutes. | [audience.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/family/audience.ts) |
-| `useSiteName` | `fallback?: string \| undefined` | Experimental. The business's name as Settings, Details has it, else `fallback`, else the page's title when the app started (the project's name, which `karni new` writes into index.html). | [audience.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/family/audience.ts) |
-| `useTimeline` | `params: TimelineParams` | Experimental. One timeline, a page at a time (`GET /timeline/`, cursor paging). | [timeline.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/family/timeline.tsx) |
-| `useInboxUnread` | `pollMs?: number` | Experimental. How many notifications the signed-in person has not read (null: unknown or off). | [inbox.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/family/inbox.tsx) |
-| `usePersonFacts` |  | Experimental. The person facts the installed parts contribute. | [people.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/family/people.tsx) |
-| `useMenu` | `menu: string` | Experimental. The entries of a named menu the signed-in person sees (empty while loading). | [family-layout.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/family/family-layout.tsx) |
+| `useDashboardTiles` |  | The home tiles of the signed-in person (`GET /dashboard/`), cached per user. | [dashboard-tiles.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/dashboard/dashboard-tiles.tsx) |
+| `usePageMeta` | `__0: PageMeta` | Sets `document.title` and the description meta tag while the caller is mounted. | [usePageMeta.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/hooks/usePageMeta.ts) |
+| `useAudience` | `customerRoles?: readonly string[]` | The audience of the signed-in person (`visitor` outside `AuthProvider`). | [audience.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/family/audience.ts) |
+| `useBusiness` |  | The business's public details (karni.preferences), read once and kept for 5 minutes. | [audience.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/family/audience.ts) |
+| `useSiteName` | `fallback?: string \| undefined` | The business's name as Settings, Details has it, else `fallback`, else the page's title when the app started (the project's name, which `karni new` writes into index.html). | [audience.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/family/audience.ts) |
+| `useTimeline` | `params: TimelineParams` | One timeline, a page at a time (`GET /timeline/`, cursor paging). | [timeline.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/family/timeline.tsx) |
+| `useInboxUnread` | `pollMs?: number` | How many notifications the signed-in person has not read (null: unknown or off). | [inbox.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/family/inbox.tsx) |
+| `usePersonFacts` |  | The person facts the installed parts contribute. | [people.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/family/people.tsx) |
+| `useMenu` | `menu: string` | The entries of a named menu the signed-in person sees (empty while loading). | [family-layout.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/family/family-layout.tsx) |
 
 ### Functions and constants
 
@@ -2491,21 +2833,21 @@ Every value `@karni/ui` exports, read from its barrel (`src/index.ts`) with the 
 | `buttonVariants` | function | Exported for composition (escape hatch): render any element as a button lookalike with `className={buttonVariants({ variant: "outline" })}`. | [button.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/primitives/button.tsx) |
 | `KARNI_SELECT_EMPTY` | constant | The value that stands for "nothing selected" inside Radix Select, which reserves the empty string. | [select.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/primitives/select.tsx) |
 | `protectedFileLinkFor` | function | The registered component for `field`, or null when the field is not protected or none is registered. | [protected-file.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/resource/protected-file.tsx) |
-| `registerProtectedFileLink` | function | Experimental. Sets the component that shows a protected file field. | [protected-file.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/resource/protected-file.tsx) |
+| `registerProtectedFileLink` | function | Sets the component that shows a protected file field. | [protected-file.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/resource/protected-file.tsx) |
 | `createHistoryStateStore` | function | The default store: the browser's URL through `window.history` (`pushState` / `replaceState`, `popstate` for Back and Forward). | [url-state.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/resource/table/url-state.ts) |
 | `defaultResourceTableSlots` | constant |  | [slots.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/resource/table/slots.ts) |
-| `parseRowActions` | function | Experimental. The `x-karni-actions` extension of a list operation: each declared row action's `from`, `to`, `field`, `by` and `requires`. | [parse.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/schema/parse.ts) |
-| `rowActionOpen` | function | Experimental. Whether the declared row action `name` may run on `row` now: `true` or `false` from its `from` states, `undefined` when the schema declares no such action (the caller then falls back on its own rule). | [parse.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/schema/parse.ts) |
+| `parseRowActions` | function | The `x-karni-actions` extension of a list operation: each declared row action's `from`, `to`, `field`, `by` and `requires`. | [parse.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/schema/parse.ts) |
+| `rowActionOpen` | function | Whether the declared row action `name` may run on `row` now: `true` or `false` from its `from` states, `undefined` when the schema declares no such action (the caller then falls back on its own rule). | [parse.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/schema/parse.ts) |
 | `defaultResourceFormSlots` | constant | ResourceForm's own slot components, for wrapping rather than rewriting. | [ResourceForm.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/resource/form/ResourceForm.tsx) |
 | `UNSAVED_CHANGES_MESSAGE` | constant | What the leave warning says. | [useUnsavedChangesGuard.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/hooks/useUnsavedChangesGuard.ts) |
 | `defaultResourceDetailSlots` | constant | Karni's own slots, exported so a project can wrap one instead of rewriting it. | [ResourceDetail.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/resource/detail/ResourceDetail.tsx) |
 | `defaultResourceSelectSlots` | constant | ResourceSelect's own slot components, for wrapping rather than rewriting. | [select-states.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/resource/select/select-states.tsx) |
-| `defaultTreeViewSlots` | constant | Experimental. TreeView's own slot components, for wrapping rather than rewriting. | [tree-states.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/resource/tree/tree-states.tsx) |
-| `defaultFacetPanelSlots` | constant | Experimental. FacetPanel's own slot components, for wrapping rather than rewriting. | [FacetPanel.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/resource/facets/FacetPanel.tsx) |
+| `defaultTreeViewSlots` | constant | TreeView's own slot components, for wrapping rather than rewriting. | [tree-states.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/resource/tree/tree-states.tsx) |
+| `defaultFacetPanelSlots` | constant | FacetPanel's own slot components, for wrapping rather than rewriting. | [FacetPanel.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/resource/facets/FacetPanel.tsx) |
 | `defaultChangeHistorySlots` | constant | Karni's own slots, exported so a project can wrap one instead of rewriting it. | [ChangeHistory.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/resource/history/ChangeHistory.tsx) |
 | `historyFieldLabel` | function | A field's name in words: its schema label, else the name humanized ("amount_refunded" reads "Amount refunded"). | [ChangeHistory.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/resource/history/ChangeHistory.tsx) |
-| `historyHeadline` | function | Experimental. What an entry says happened, in words: "Created", "Changed", and for a move along a state field "Status changed from Paid to Part refunded". | [ChangeHistory.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/resource/history/ChangeHistory.tsx) |
-| `historyValueText` | function | Experimental. One value of a history entry as people read it: money in its currency (`$52.00`), a state or a choice by its label ("Part refunded"), yes or no, a date in the browser's words. | [ChangeHistory.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/resource/history/ChangeHistory.tsx) |
+| `historyHeadline` | function | What an entry says happened, in words: "Created", "Changed", and for a move along a state field "Status changed from Paid to Part refunded". | [ChangeHistory.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/resource/history/ChangeHistory.tsx) |
+| `historyValueText` | function | One value of a history entry as people read it: money in its currency (`$52.00`), a state or a choice by its label ("Part refunded"), yes or no, a date in the browser's words. | [ChangeHistory.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/resource/history/ChangeHistory.tsx) |
 | `changeHistoryKey` | function | The query key of one row's change history. | [useChangeHistory.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/hooks/useChangeHistory.ts) |
 | `defaultResourceImportSlots` | constant | Karni's own slots, exported so a project can wrap one instead of rewriting it. | [ResourceImport.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/resource/import/ResourceImport.tsx) |
 | `downloadResourceExport` | function | Fetches `GET /<resource>/export/?format=…` with the list's query and saves it through a temporary object URL. | [useResourceImport.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/hooks/useResourceImport.ts) |
@@ -2514,48 +2856,49 @@ Every value `@karni/ui` exports, read from its barrel (`src/index.ts`) with the 
 | `importJobKey` | function | The query key of one import job. | [useResourceImport.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/hooks/useResourceImport.ts) |
 | `isImportInFlight` | function | True while an import job is previewing or committing (the states worth polling). | [useResourceImport.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/hooks/useResourceImport.ts) |
 | `displayLabel` | function | Returns the first non-empty string among the `name` → `title` → `label` → `email` → `str` keys, falling back to `String(id)` and finally "". | [displayLabel.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/resource/displayLabel.ts) |
-| `personName` | function | Experimental. A person's name, from an expanded user: "First Last", else their `name` or email, else the id. | [displayLabel.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/resource/displayLabel.ts) |
-| `relationLabel` | function | Experimental. How a related row is named where a relation shows it: the field its model names its rows by (`class Karni: label`, published in `x-karni-relation`), a person's name, else displayLabel's guess. | [displayLabel.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/resource/displayLabel.ts) |
-| `recordHref` | function | Experimental. The address of `row` of `resource`, when the app registered one. | [record-links.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/resource/record-links.tsx) |
-| `registerRecordLink` | function | Experimental. Records of `resource` link to `href(row)` wherever a relation shows them. | [record-links.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/resource/record-links.tsx) |
-| `setRecordNavigate` | function | Experimental. How a record link opens: the app's router (`null`: the browser's own). | [record-links.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/resource/record-links.tsx) |
-| `unregisterRecordLink` | function | Experimental. Forget the link of `resource` (tests, an app that replaces it). | [record-links.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/resource/record-links.tsx) |
+| `personName` | function | A person's name, from an expanded user: "First Last", else their `name` or email, else the id. | [displayLabel.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/resource/displayLabel.ts) |
+| `relationLabel` | function | How a related row is named where a relation shows it: the field its model names its rows by (`class Karni: label`, published in `x-karni-relation`), a person's name, else displayLabel's guess. | [displayLabel.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/resource/displayLabel.ts) |
+| `recordHref` | function | The address of `row` of `resource`, when the app registered one. | [record-links.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/resource/record-links.tsx) |
+| `registerRecordLink` | function | Records of `resource` link to `href(row)` wherever a relation shows them. | [record-links.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/resource/record-links.tsx) |
+| `setRecordNavigate` | function | How a record link opens: the app's router (`null`: the browser's own). | [record-links.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/resource/record-links.tsx) |
+| `unregisterRecordLink` | function | Forget the link of `resource` (tests, an app that replaces it). | [record-links.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/resource/record-links.tsx) |
 | `EMPTY_VALUE_LABEL` | constant | What a screen reader says for a field that has no value. | [empty-value.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/resource/empty-value.tsx) |
 | `AUDIT_FIELDS` | constant | The audit field names (`created_at`, `created_by`, …) that tables hide and detail views group last. | [audit-fields.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/resource/audit-fields.ts) |
 | `karniKeys` | constant | TanStack Query keys for the schema, a resource, its lists and its items (invalidate `karniKeys.resource(name)` to refresh every view of a resource). | [keys.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/hooks/keys.ts) |
-| `aggregateKey` | function | Experimental. The query key of one aggregate (under the resource's invalidation root). | [useAggregate.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/hooks/useAggregate.ts) |
-| `buildAggregateQuery` | function | Experimental. `params` as the query string the aggregate action reads. | [useAggregate.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/hooks/useAggregate.ts) |
-| `globalSearchQuery` | function | Experimental. The query string `GET /search/` is sent. | [useGlobalSearch.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/hooks/useGlobalSearch.ts) |
-| `GLOBAL_SEARCH_PATH` | constant | Experimental. The search path, relative to the client's base URL. | [useGlobalSearch.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/hooks/useGlobalSearch.ts) |
+| `aggregateKey` | function | The query key of one aggregate (under the resource's invalidation root). | [useAggregate.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/hooks/useAggregate.ts) |
+| `buildAggregateQuery` | function | `params` as the query string the aggregate action reads. | [useAggregate.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/hooks/useAggregate.ts) |
+| `globalSearchQuery` | function | The query string `GET /search/` is sent. | [useGlobalSearch.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/hooks/useGlobalSearch.ts) |
+| `GLOBAL_SEARCH_PATH` | constant | The search path, relative to the client's base URL. | [useGlobalSearch.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/hooks/useGlobalSearch.ts) |
 | `createKarniClient` | function | Creates the fetch client every hook in this package uses: base URL, JSON and multipart bodies, DRF errors as `KarniApiError`, and auth hooks. | [client.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/schema/client.ts) |
 | `KarniApiError` | class | Thrown for non-2xx responses, with the parsed DRF error body in `data`. | [client.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/schema/client.ts) |
 | `zodFor` | function | Builds a Zod validator for a resource's create or update payload from its schema. | [zod.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/schema/zod.ts) |
-| `DEMO_PATH` | constant | Experimental. Where the demo's description comes from, relative to the client's `baseUrl`. | [useDemo.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/demo/useDemo.ts) |
-| `DemoSignInPrompt` | constant | Experimental. DemoNotice above Karni's sign-in prompt, as AuthGuard's `Anonymous` slot. | [DemoNotice.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/demo/DemoNotice.tsx) |
-| `createDemoSignInPrompt` | function | Experimental. An `Anonymous` slot for AuthGuard: DemoNotice above Karni's sign-in prompt. | [DemoNotice.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/demo/DemoNotice.tsx) |
+| `DEMO_PATH` | constant | Where the demo's description comes from, relative to the client's `baseUrl`. | [useDemo.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/demo/useDemo.ts) |
+| `DemoSignInPrompt` | constant | DemoNotice above Karni's sign-in prompt, as AuthGuard's `Anonymous` slot. | [DemoNotice.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/demo/DemoNotice.tsx) |
+| `createDemoSignInPrompt` | function | An `Anonymous` slot for AuthGuard: DemoNotice above Karni's sign-in prompt. | [DemoNotice.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/demo/DemoNotice.tsx) |
 | `defaultAuthGuardSlots` | constant | Karni's own slots, exported so a project can wrap one instead of rewriting it. | [AuthGuard.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/auth/AuthGuard.tsx) |
 | `defaultLoginFormSlots` | constant | Karni's own slots, exported so a project can wrap one instead of rewriting it. | [LoginForm.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/auth/LoginForm.tsx) |
 | `createLocalStorageTokenStorage` | function | The default storage, which keeps the refresh token in localStorage. | [storage.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/auth/storage.ts) |
 | `createMemoryTokenStorage` | function | In-memory adapter: most secure (nothing persisted anywhere), but a page reload logs the user out. | [storage.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/auth/storage.ts) |
-| `defaultSocialButtonSlots` | constant | Experimental. Karni's own slots, exported so a project can wrap one instead of rewriting it. | [SocialButton.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/auth/SocialButton.tsx) |
-| `describeSocialError` | function | Experimental. A SocialButton failure in plain words, from the Karni code of the refusal (E215 to E227), never a status code. | [SocialButton.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/auth/SocialButton.tsx) |
-| `defaultOtpLoginFormSlots` | constant | Experimental. Karni's own slots, exported so a project can wrap one instead of rewriting it. | [OtpLoginForm.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/auth/OtpLoginForm.tsx) |
-| `describeOtpError` | function | Experimental. A sign-in-by-code failure in plain words, from the Karni code of the refusal (E235, E226, E236), never a status code. | [OtpLoginForm.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/auth/OtpLoginForm.tsx) |
-| `defaultTermsGateSlots` | constant | Experimental. Karni's own slots, exported so a project can wrap one instead of rewriting it. | [TermsGate.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/auth/TermsGate.tsx) |
+| `defaultSocialButtonSlots` | constant | Karni's own slots, exported so a project can wrap one instead of rewriting it. | [SocialButton.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/auth/SocialButton.tsx) |
+| `describeSocialError` | function | A SocialButton failure in plain words, from the Karni code of the refusal (E215 to E227), never a status code. | [SocialButton.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/auth/SocialButton.tsx) |
+| `defaultOtpLoginFormSlots` | constant | Karni's own slots, exported so a project can wrap one instead of rewriting it. | [OtpLoginForm.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/auth/OtpLoginForm.tsx) |
+| `describeOtpError` | function | A sign-in-by-code failure in plain words, from the Karni code of the refusal (E235, E226, E236), never a status code. | [OtpLoginForm.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/auth/OtpLoginForm.tsx) |
+| `defaultTermsGateSlots` | constant | Karni's own slots, exported so a project can wrap one instead of rewriting it. | [TermsGate.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/auth/TermsGate.tsx) |
 | `defaultPageSlots` | constant | The default pieces of the page chrome, for wrapping one. | [page.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/page/page.tsx) |
-| `defaultGlobalSearchSlots` | constant | Experimental. The default pieces of the palette, for wrapping one. | [global-search.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/global-search/global-search.tsx) |
-| `defaultHitHref` | function | Experimental. The default link of a hit: `/<resource>/<id>`. | [global-search.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/global-search/global-search.tsx) |
-| `groupByPart` | function | Experimental. The groups of a search, part by part: each part where its best group came, its groups in the server's order (best hit first). | [global-search.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/global-search/global-search.tsx) |
+| `defaultGlobalSearchSlots` | constant | The default pieces of the palette, for wrapping one. | [global-search.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/global-search/global-search.tsx) |
+| `defaultHitHref` | function | The default link of a hit: `/<resource>/<id>`. | [global-search.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/global-search/global-search.tsx) |
+| `groupByPart` | function | The groups of a search, part by part: each part where its best group came, its groups in the server's order (best hit first). | [global-search.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/global-search/global-search.tsx) |
 | `defaultLayoutSlots` | constant | The default pieces of the shell, which you spread to wrap one (`{ ...defaultLayoutSlots }`). | [layout.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/layout/layout.tsx) |
-| `isNavGroup` | function | Experimental. Whether a nav entry is a group (it has `children`). | [layout.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/layout/layout.tsx) |
+| `isNavGroup` | function | Whether a nav entry is a group (it has `children`). | [layout.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/layout/layout.tsx) |
 | `isSignInRoute` | function | A sign-in page: a path whose last segment is `login` or `sign-in` (`/login`, `/staff/login`). | [route-nav.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/layout/route-nav.ts) |
+| `resourceRouteLabel` | function | Route labels from the API's schema: a route whose last segment is a resource (`/faqs`, `/staff/faqs`) is called what the model calls its rows, its `verbose_name_plural` ("Questions (FAQ)"). | [route-nav.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/layout/route-nav.ts) |
 | `routeLabel` | function | `/orders/line-items` → "Line items", `/` → "Home". | [route-nav.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/layout/route-nav.ts) |
 | `routeNavItems` | function | Layout `navItems` for a router's route paths (TanStack Router: `Object.keys(router.routesByPath)`), with the active one marked. | [route-nav.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/layout/route-nav.ts) |
-| `activeRoute` | function | Experimental. The route of the current page among `items`, or null: exact first, then the longest prefix. | [navigation.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/layout/navigation.ts) |
-| `navigationEntries` | function | Experimental. Layout entries for the server's menu, with the current page marked. | [navigation.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/layout/navigation.ts) |
-| `defaultNavIcons` | constant | Experimental. The icons Layout knows by name. | [nav-icons.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/layout/nav-icons.tsx) |
-| `navIcon` | function | Experimental. The icon for `name`: from `icons`, else `defaultNavIcons`, else none. | [nav-icons.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/layout/nav-icons.tsx) |
-| `NAVIGATION_PATH` | constant | Experimental. Where the menu comes from, relative to the client's `baseUrl`. | [useNavigation.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/hooks/useNavigation.ts) |
+| `activeRoute` | function | The route of the current page among `items`, or null: exact first, then the longest prefix. | [navigation.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/layout/navigation.ts) |
+| `navigationEntries` | function | Layout entries for the server's menu, with the current page marked. | [navigation.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/layout/navigation.ts) |
+| `defaultNavIcons` | constant | The icons Layout knows by name. | [nav-icons.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/layout/nav-icons.tsx) |
+| `navIcon` | function | The icon for `name`: from `icons`, else `defaultNavIcons`, else none. | [nav-icons.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/layout/nav-icons.tsx) |
+| `NAVIGATION_PATH` | constant | Where the menu comes from, relative to the client's `baseUrl`. | [useNavigation.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/hooks/useNavigation.ts) |
 | `defaultModalSlots` | constant | The default pieces of the dialog, for wrapping one. | [modal.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/modal/modal.tsx) |
 | `toastVariants` | function | Per-variant toast styling, with colors that resolve through --karni-* tokens only (success leans on primary, error on destructive, info on muted). | [toaster.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/toast/toaster.tsx) |
 | `defaultToasterSlots` | constant | The default pieces of a toast, for wrapping one. | [toaster.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/toast/toaster.tsx) |
@@ -2566,48 +2909,48 @@ Every value `@karni/ui` exports, read from its barrel (`src/index.ts`) with the 
 | `resolveRelativeDate` | function | A declared filter value: `"today"`, `"today-7"` and `"today+1"` become the date they name (local time, `YYYY-MM-DD`). | [dashboard.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/dashboard/dashboard.tsx) |
 | `resolveSection` | function | The counts and table of one resource, from its declaration (exported for tests and overrides). | [dashboard.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/dashboard/dashboard.tsx) |
 | `DASHBOARD_PATH` | constant |  | [dashboard-tiles.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/dashboard/dashboard-tiles.tsx) |
-| `registerTile` | function | Experimental. Draw the tile `key` with `Component` (a `custom` tile, or any tile your way). | [dashboard-tiles.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/dashboard/dashboard-tiles.tsx) |
-| `registerTileKind` | function | Experimental. Draw every tile of `kind` with `Component` (a chart library of your own). | [dashboard-tiles.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/dashboard/dashboard-tiles.tsx) |
-| `unregisterTile` | function | Experimental. Forget what `registerTile` or `registerTileKind` set (tests). | [dashboard-tiles.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/dashboard/dashboard-tiles.tsx) |
-| `aggregateSeries` | function | Experimental. An aggregate response as DataChart series: one per series of the response, a point per category. | [data-chart.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/chart/data-chart.tsx) |
+| `registerTile` | function | Draw the tile `key` with `Component` (a `custom` tile, or any tile your way). | [dashboard-tiles.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/dashboard/dashboard-tiles.tsx) |
+| `registerTileKind` | function | Draw every tile of `kind` with `Component` (a chart library of your own). | [dashboard-tiles.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/dashboard/dashboard-tiles.tsx) |
+| `unregisterTile` | function | Forget what `registerTile` or `registerTileKind` set (tests). | [dashboard-tiles.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/dashboard/dashboard-tiles.tsx) |
+| `aggregateSeries` | function | An aggregate response as DataChart series: one per series of the response, a point per category. | [data-chart.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/chart/data-chart.tsx) |
 | `defaultDataChartSlots` | constant | The default pieces of the chart, for wrapping one. | [data-chart.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/chart/data-chart.tsx) |
-| `xLabelStep` | function | Experimental. Every how many categories an x-axis label is drawn so the labels never run into each other: 1 draws every label, 2 every other one, and so on. | [data-chart.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/chart/data-chart.tsx) |
-| `defaultResourceGridSlots` | constant | Experimental. Karni's own slots, to wrap one instead of rewriting it. | [ResourceGrid.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/resource-grid/ResourceGrid.tsx) |
-| `formatMoney` | function | Experimental. `formatMoney("1234.5000", "USD")` is `$1,234.50`: an amount as people read it. | [money.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/lib/money.ts) |
-| `accountSections` | function | Experimental. The registered sections, in their order. | [sections.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/account/sections.ts) |
-| `registerAccountSection` | function | Experimental. Add (or replace) a section of the account page. | [sections.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/account/sections.ts) |
-| `unregisterAccountSection` | function | Experimental. Take a section out (a project that shows something else there). | [sections.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/account/sections.ts) |
+| `xLabelStep` | function | Every how many categories an x-axis label is drawn so the labels never run into each other: 1 draws every label, 2 every other one, and so on. | [data-chart.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/chart/data-chart.tsx) |
+| `defaultResourceGridSlots` | constant | Karni's own slots, to wrap one instead of rewriting it. | [ResourceGrid.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/resource-grid/ResourceGrid.tsx) |
+| `formatMoney` | function | `formatMoney("1234.5000", "USD")` is `$1,234.50`: an amount as people read it. | [money.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/lib/money.ts) |
+| `accountSections` | function | The registered sections, in their order. | [sections.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/account/sections.ts) |
+| `registerAccountSection` | function | Add (or replace) a section of the account page. | [sections.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/account/sections.ts) |
+| `unregisterAccountSection` | function | Take a section out (a project that shows something else there). | [sections.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/account/sections.ts) |
 | `safeNext` | function | `next` when it is a path of this app, else `fallback` (never another site). | [SignInPage.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/account/SignInPage.tsx) |
-| `BUSINESS_QUERY_KEY` | constant | Experimental. The cache key of the business's public details. | [audience.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/family/audience.ts) |
-| `CUSTOMER_ROLES` | constant | Experimental. The roles that keep a signed-in person a customer: the family's `customer`. | [audience.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/family/audience.ts) |
-| `audienceOf` | function | Experimental. The audience of a session: `staff` once a role beyond `customerRoles` is held. | [audience.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/family/audience.ts) |
-| `personTabs` | function | Experimental. The registered person tabs, in order. | [registry.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/family/registry.ts) |
-| `publicHome` | function | Experimental. The public home `/` shows (the lowest `order`), or undefined when no part has one. | [registry.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/family/registry.ts) |
-| `registerPersonTab` | function | Experimental. Add (or replace) a tab of the person page. | [registry.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/family/registry.ts) |
-| `registerPublicHome` | function | Experimental. Add (or replace) a public home. | [registry.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/family/registry.ts) |
-| `registerTimelineKind` | function | Experimental. Say how `<Timeline>` shows entries of `kind` (`commerce.order.paid`). | [registry.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/family/registry.ts) |
-| `timelineKind` | function | Experimental. How `kind` is shown (`undefined`: the default). | [registry.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/family/registry.ts) |
-| `timelineKindLabel` | function | Experimental. `commerce.order.paid` in words: "Order paid", unless the kind registered a label. | [registry.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/family/registry.ts) |
-| `unregisterPersonTab` | function | Experimental. Take a tab of the person page out. | [registry.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/family/registry.ts) |
-| `unregisterPublicHome` | function | Experimental. Take a public home out. | [registry.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/family/registry.ts) |
-| `unregisterTimelineKind` | function | Experimental. Forget how a kind is shown. | [registry.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/family/registry.ts) |
-| `timelineKey` | function | Experimental. The cache key of one timeline. | [timeline.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/family/timeline.tsx) |
-| `timelineMoneyText` | function | Experimental. `text` with each amount the server wrote as plain money ("127.54 USD", kept in the entry's `data["$money"]`) shown as the project's money ("$127.54"). | [timeline.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/family/timeline.tsx) |
-| `factText` | function | Experimental. A fact's value in words, by its kind (money in the business's currency). | [people.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/family/people.tsx) |
-| `routeHref` | function | Experimental. Where a record of `resource` opens: its record link (`registerRecordLink`, which gets `row`), else the app's route that ends with `/<resource>/$id`, else `null`. | [search.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/family/search.tsx) |
-| `searchHitHref` | function | Experimental. Where a search hit opens: its record link, a route of the app, or `/<resource>/<id>`. | [search.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/family/search.tsx) |
-| `registerFamily` | function | Experimental. Register the account sections of the contracts the project holds. | [register.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/family/register.ts) |
+| `BUSINESS_QUERY_KEY` | constant | The cache key of the business's public details. | [audience.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/family/audience.ts) |
+| `CUSTOMER_ROLES` | constant | The roles that keep a signed-in person a customer: the family's `customer`. | [audience.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/family/audience.ts) |
+| `audienceOf` | function | The audience of a session: `staff` once a role beyond `customerRoles` is held. | [audience.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/family/audience.ts) |
+| `personTabs` | function | The registered person tabs, in order. | [registry.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/family/registry.ts) |
+| `publicHome` | function | The public home `/` shows (the lowest `order`), or undefined when no part has one. | [registry.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/family/registry.ts) |
+| `registerPersonTab` | function | Add (or replace) a tab of the person page. | [registry.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/family/registry.ts) |
+| `registerPublicHome` | function | Add (or replace) a public home. | [registry.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/family/registry.ts) |
+| `registerTimelineKind` | function | Say how `<Timeline>` shows entries of `kind` (`commerce.order.paid`). | [registry.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/family/registry.ts) |
+| `timelineKind` | function | How `kind` is shown (`undefined`: the default). | [registry.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/family/registry.ts) |
+| `timelineKindLabel` | function | `commerce.order.paid` in words: "Order paid", unless the kind registered a label. | [registry.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/family/registry.ts) |
+| `unregisterPersonTab` | function | Take a tab of the person page out. | [registry.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/family/registry.ts) |
+| `unregisterPublicHome` | function | Take a public home out. | [registry.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/family/registry.ts) |
+| `unregisterTimelineKind` | function | Forget how a kind is shown. | [registry.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/family/registry.ts) |
+| `timelineKey` | function | The cache key of one timeline. | [timeline.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/family/timeline.tsx) |
+| `timelineMoneyText` | function | `text` with each amount the server wrote as plain money ("127.54 USD", kept in the entry's `data["$money"]`) shown as the project's money ("$127.54"). | [timeline.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/family/timeline.tsx) |
+| `factText` | function | A fact's value in words, by its kind (money in the business's currency). | [people.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/family/people.tsx) |
+| `routeHref` | function | Where a record of `resource` opens: its record link (`registerRecordLink`, which gets `row`), else the app's route that ends with `/<resource>/$id`, else `null`. | [search.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/family/search.tsx) |
+| `searchHitHref` | function | Where a search hit opens: its record link, a route of the app, or `/<resource>/<id>`. | [search.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/family/search.tsx) |
+| `registerFamily` | function | Register the account sections of the contracts the project holds. | [register.ts](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/family/register.ts) |
 | `defaultDashboardCardSlots` | constant | The card's default states, exported so a project can wrap one. | [dashboard-grid.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/dashboard-grid/dashboard-grid.tsx) |
 | `defaultAccordionSlots` | constant | The accordion's default slots, exported so a project can wrap one. | [accordion.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/accordion/accordion.tsx) |
 | `toggleAccordion` | function | The ids open after `id` was toggled, by the accordion's rules. | [accordion.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/accordion/accordion.tsx) |
 | `defaultMarkdownViewSlots` | constant | MarkdownView's default slots, exported so a project can wrap one. | [markdown-view.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/markdown/markdown-view.tsx) |
-| `preloadMarkdown` | function | Experimental. Loads MarkdownView's renderer ahead of time (on hover of a link to a page that shows markdown, say). | [markdown-view.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/markdown/markdown-view.tsx) |
+| `preloadMarkdown` | function | Loads MarkdownView's renderer ahead of time (on hover of a link to a page that shows markdown, say). | [markdown-view.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/markdown/markdown-view.tsx) |
 | `defaultDataTableSlots` | constant | DataTable's default states, exported so a project can wrap one. | [data-table.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/data-table/data-table.tsx) |
 | `compareValues` | function | Ascending order of two values: empty values last, numbers and dates by size, text naturally. | [data-table.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/data-table/data-table.tsx) |
 | `sortRows` | function | The rows in `sort`'s order (a stable sort: equal rows keep their order). | [data-table.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/data-table/data-table.tsx) |
 | `defaultComparisonTableSlots` | constant | ComparisonTable's default states, exported so a project can wrap one. | [comparison-table.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/comparison-table/comparison-table.tsx) |
-| `defaultResourceBoardSlots` | constant | Experimental. Karni's own slots, to wrap one instead of rewriting it. | [ResourceBoard.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/resource-board/ResourceBoard.tsx) |
-| `defaultResourceCalendarSlots` | constant | Experimental. Karni's own slots, to wrap one instead of rewriting it. | [ResourceCalendar.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/resource-calendar/ResourceCalendar.tsx) |
+| `defaultResourceBoardSlots` | constant | Karni's own slots, to wrap one instead of rewriting it. | [ResourceBoard.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/resource-board/ResourceBoard.tsx) |
+| `defaultResourceCalendarSlots` | constant | Karni's own slots, to wrap one instead of rewriting it. | [ResourceCalendar.tsx](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/src/components/resource-calendar/ResourceCalendar.tsx) |
 
 ## Modules
 
@@ -2615,17 +2958,17 @@ Optional apps for anything with a RAM cost or a separate service. `karni add <na
 
 | Module | Status | Install | UI package | Scope |
 |---|---|---|---|---|
-| [`karni-ai`](https://github.com/cbsshekhawat18-lab/karni/tree/main/modules/karni-ai) | experimental | `karni add ai` | `@karni/ai-ui` | Rows for any resource read from text, a web page or a PDF by a language model, always through the import preview. |
-| [`karni-approvals`](https://github.com/cbsshekhawat18-lab/karni/tree/main/modules/karni-approvals) | experimental | `karni add approvals` | `@karni/approvals-ui` | A second person approves high-value changes before they are written, with a queue, an API and an audit trail. |
-| [`karni-charts`](https://github.com/cbsshekhawat18-lab/karni/tree/main/modules/karni-charts) | experimental | `karni add charts` | `@karni/charts-ui` | Charts defined and previewed in the admin, served through each resource's aggregate action under its access. |
-| [`karni-commerce`](https://github.com/cbsshekhawat18-lab/karni/tree/main/modules/karni-commerce) | experimental | `karni add commerce` | `@karni/commerce-ui` | One cart, checkout, orders, order numbers, payment settlement and refunds for anything a project sells, through a sellable adapter per kind. |
-| [`karni-game`](https://github.com/cbsshekhawat18-lab/karni/tree/main/modules/karni-game) | experimental | `karni add game` | `@karni/game` | Guest players, cloud saves, leaderboards, a soft-currency wallet, daily content and achievements, with a realtime server contract. |
-| [`karni-impersonation`](https://github.com/cbsshekhawat18-lab/karni/tree/main/modules/karni-impersonation) | experimental | `karni add impersonation` | `@karni/impersonation-ui` | Safe 'log in as user' for Karni support staff: an explicit permission, no privilege escalation, a banner, a time limit, both identities in the audit trail. |
-| [`karni-payments`](https://github.com/cbsshekhawat18-lab/karni/tree/main/modules/karni-payments) | stable | `karni add payments` | `@karni/payments-ui` | Hosted checkout, refunds and signature-verified webhooks for Stripe and Razorpay, with a test provider for CI. |
-| [`karni-reports`](https://github.com/cbsshekhawat18-lab/karni/tree/main/modules/karni-reports) | experimental | `karni add reports` | `@karni/reports-ui` | A row printed to PDF from an HTML template in the background, cached by template and data, served only to users who may see the row. |
-| [`karni-site`](https://github.com/cbsshekhawat18-lab/karni/tree/main/modules/karni-site) | experimental | `karni add site` | — | Every text, image and menu editable in the admin, public forms, redirects, and error pages that cannot fail. |
-| [`karni-storage`](https://github.com/cbsshekhawat18-lab/karni/tree/main/modules/karni-storage) | experimental | `karni add storage` | `@karni/storage-ui` | Files a row owns, in S3 or an S3-compatible service, served only to whoever may read that row, with direct uploads and thumbnails. |
-| `karni-tenancy` | planned |  |  | [documented](models.md#scopes-the-filters-every-default-manager-applies) |
+| [`karni-ai`](https://github.com/cbsshekhawat18-lab/karni/tree/main/modules/karni-ai) | `stable` | `karni add ai` | `@karni/ai-ui` | Rows for any resource read from text, a web page or a PDF by a language model, always through the import preview. |
+| [`karni-approvals`](https://github.com/cbsshekhawat18-lab/karni/tree/main/modules/karni-approvals) | `tested` | `karni add approvals` | `@karni/approvals-ui` | A second person approves high-value changes before they are written, with a queue, an API and an audit trail. |
+| [`karni-charts`](https://github.com/cbsshekhawat18-lab/karni/tree/main/modules/karni-charts) | `stable` | `karni add charts` | `@karni/charts-ui` | Charts defined and previewed in the admin, served through each resource's aggregate action under its access. |
+| [`karni-commerce`](https://github.com/cbsshekhawat18-lab/karni/tree/main/modules/karni-commerce) | `experimental` | `karni add commerce` | `@karni/commerce-ui` | One cart, checkout, orders, order numbers, payment settlement and refunds for anything a project sells, through a sellable adapter per kind. |
+| [`karni-game`](https://github.com/cbsshekhawat18-lab/karni/tree/main/modules/karni-game) | `experimental` | `karni add game` | `@karni/game` | Guest players, cloud saves, leaderboards, a soft-currency wallet, daily content and achievements, with a realtime server contract. |
+| [`karni-impersonation`](https://github.com/cbsshekhawat18-lab/karni/tree/main/modules/karni-impersonation) | `tested` | `karni add impersonation` | `@karni/impersonation-ui` | Safe 'log in as user' for Karni support staff: an explicit permission, no privilege escalation, a banner, a time limit, both identities in the audit trail. |
+| [`karni-payments`](https://github.com/cbsshekhawat18-lab/karni/tree/main/modules/karni-payments) | `stable` | `karni add payments` | `@karni/payments-ui` | Hosted checkout, refunds and signature-verified webhooks for Stripe and Razorpay, with a test provider for CI. |
+| [`karni-reports`](https://github.com/cbsshekhawat18-lab/karni/tree/main/modules/karni-reports) | `stable` | `karni add reports` | `@karni/reports-ui` | A row printed to PDF from an HTML template in the background, cached by template and data, served only to users who may see the row. |
+| [`karni-site`](https://github.com/cbsshekhawat18-lab/karni/tree/main/modules/karni-site) | `stable` | `karni add site` | — | Every text, image and menu editable in the admin, public forms, redirects, and error pages that cannot fail. |
+| [`karni-storage`](https://github.com/cbsshekhawat18-lab/karni/tree/main/modules/karni-storage) | `stable` | `karni add storage` | `@karni/storage-ui` | Files a row owns, in S3 or an S3-compatible service, served only to whoever may read that row, with direct uploads and thumbnails. |
+| `karni-tenancy` | `planned` |  |  | [documented](models.md#scopes-the-filters-every-default-manager-applies) |
 
 ## Error codes
 
@@ -2711,6 +3054,10 @@ Every code Karni, its modules, the CLI, the agent rules and the ESLint plugin ca
 | [`E227`](errors.md#e227) | api | An account with this email exists and is not linked |
 | [`E235`](errors.md#e235) | api | The sign-in code is wrong or has expired |
 | [`E236`](errors.md#e236) | api | Sign-in with a code is turned off |
+| [`E237`](errors.md#e237) | api | The account is locked after too many wrong passwords |
+| [`W237`](errors.md#w237) | warning | Roles need two-factor sign-in, but two-factor sign-in is off |
+| [`E238`](errors.md#e238) | api | The role needs two-factor sign-in, and it is not set up |
+| [`W238`](errors.md#w238) | warning | Sign-in lock-out is on, but no backend enforces it |
 | [`E245`](errors.md#e245) | api | The signed-in user has not accepted the current terms |
 | [`E246`](errors.md#e246) | api | The accepted terms version is not the current one |
 | [`E247`](errors.md#e247) | exception | A terms acceptance is a permanent record |
@@ -2738,10 +3085,15 @@ Every code Karni, its modules, the CLI, the agent rules and the ESLint plugin ca
 | [`E290`](errors.md#e290) | check | Karni.explicit_actions names an action the model does not have |
 | [`E291`](errors.md#e291) | check | Karni.natural_key or import_key is not one field of the model |
 | [`E301`](errors.md#e301) | exception | KARNI_ADMIN_BASE is not a ModelAdmin class |
+| [`W301`](errors.md#w301) | warning | KARNI_ADMIN_MENU names something that is not installed |
 | [`E302`](errors.md#e302) | exception | AdminMeta.inline_on is invalid |
+| [`W302`](errors.md#w302) | warning | KARNI_ADMIN_MENU is set, but UNFOLD['SIDEBAR'] replaces it |
 | [`E303`](errors.md#e303) | exception | KARNI_ADMIN_LOGO is not a logo declaration |
+| [`W303`](errors.md#w303) | warning | KARNI_ADMIN_SIMPLE names a model that is not installed |
 | [`E304`](errors.md#e304) | exception | karni_makemigrations --renames is not a rename list |
+| [`W304`](errors.md#w304) | warning | A KARNI_ADMIN_SIMPLE inbox filter does not fit its model |
 | [`E305`](errors.md#e305) | exception | An app has more than one latest migration, so the renames have no place |
+| [`E306`](errors.md#e306) | exception | AdminMeta.mixins names something that is not a usable class |
 | [`E310`](errors.md#e310) | test | A module's manifest does not match the module |
 | [`E320`](errors.md#e320) | check | A preferences lock or default names nothing, or a value its field refuses |
 | [`E321`](errors.md#e321) | exception | A settings section cannot be registered |
@@ -2824,6 +3176,7 @@ Every code Karni, its modules, the CLI, the agent rules and the ESLint plugin ca
 | [`W510`](errors.md#w510) | warning | DEBUG is on in a deployment |
 | [`E511`](errors.md#e511) | exception | A front end cannot be published at that path |
 | [`W511`](errors.md#w511) | warning | SECRET_KEY is weak or a development key |
+| [`E512`](errors.md#e512) | exception | The security headers cannot be published for that web server |
 | [`W512`](errors.md#w512) | warning | ALLOWED_HOSTS is empty or allows every host |
 | [`W513`](errors.md#w513) | warning | CSRF_TRUSTED_ORIGINS is missing, a wildcard or plain http |
 | [`W514`](errors.md#w514) | warning | HSTS is off |
@@ -2835,6 +3188,9 @@ Every code Karni, its modules, the CLI, the agent rules and the ESLint plugin ca
 | [`W520`](errors.md#w520) | warning | Production email is not set up |
 | [`E520`](errors.md#e520) | exception | The deploy checks failed when the container started |
 | [`E521`](errors.md#e521) | exception | A backup failed |
+| [`W521`](errors.md#w521) | warning | karni, karni-cli and the modules are not on one version line |
+| [`E522`](errors.md#e522) | exception | The test email was not delivered |
+| [`E525`](errors.md#e525) | exception | The restore check failed |
 | [`W530`](errors.md#w530) | warning | Anyone may read a resource whose ids can be guessed |
 | [`E530`](errors.md#e530) | exception | KARNI_NAVIGATION is not valid |
 | [`E531`](errors.md#e531) | exception | KARNI_NAVIGATION = 'db' without the karni.navigation app |
@@ -2931,6 +3287,8 @@ Every code Karni, its modules, the CLI, the agent rules and the ESLint plugin ca
 | [`E968`](errors.md#e968) | check | LiveUniqueConstraint on a model without soft delete |
 | [`E969`](errors.md#e969) | exception | karni schema was given an unknown app or model |
 | [`E970`](errors.md#e970) | check | A field-layer Karni option is malformed |
+| [`E971`](errors.md#e971) | check | LANGUAGES names a language Django has no LANG_INFO entry for |
+| [`W971`](errors.md#w971) | warning | LANGUAGES names a language Django has no LANG_INFO entry for, and there is no admin |
 | [`E980`](errors.md#e980) | exception | A StateField change the declared lifecycle does not allow |
 | [`W980`](errors.md#w980) | warning | no_overlap is not enforced on this database |
 | [`E981`](errors.md#e981) | exception | The row's state changed since it was loaded |
@@ -2976,7 +3334,11 @@ Every code Karni, its modules, the CLI, the agent rules and the ESLint plugin ca
 | [`AI013`](errors.md#ai013) | api | Your monthly token budget is spent |
 | [`AI014`](errors.md#ai014) | api | The project's monthly token budget is spent |
 | [`AI015`](errors.md#ai015) | api | The resource has no field extraction can fill |
-| [`AI016`](errors.md#ai016) | exception | KARNI_AI_EXTRACTOR or KARNI_AI_FETCHER cannot be loaded |
+| [`AI016`](errors.md#ai016) | exception | KARNI_AI_EXTRACTOR, KARNI_AI_FETCHER or KARNI_AI_PROMPTER cannot be loaded |
+| [`AI017`](errors.md#ai017) | api | No prompt task has this name |
+| [`AI018`](errors.md#ai018) | api | The prompt's input or schema is refused |
+| [`AI019`](errors.md#ai019) | check | A KARNI_AI_PROMPT_TASKS entry is not a valid task |
+| [`AI020`](errors.md#ai020) | exception | No model may answer the prompt in this browser |
 | [`APR001`](errors.md#apr001) | api | The change was sent for approval instead of being written |
 | [`APR002`](errors.md#apr002) | api | The maker cannot be the checker |
 | [`APR003`](errors.md#apr003) | api | This user may not decide this pending change |
@@ -2984,6 +3346,7 @@ Every code Karni, its modules, the CLI, the agent rules and the ESLint plugin ca
 | [`APR005`](errors.md#apr005) | api | The pending change is no longer pending |
 | [`APR006`](errors.md#apr006) | api | The change could not be applied: the row changed since it was proposed |
 | [`APR007`](errors.md#apr007) | check | The model's approval policy is malformed |
+| [`APR008`](errors.md#apr008) | api | The password typed to confirm a change is not the maker's |
 | [`CHART001`](errors.md#chart001) | exception | The chart's source is not a resource with an aggregation |
 | [`CHART002`](errors.md#chart002) | api | A filter the chart does not allow |
 | [`CHART003`](errors.md#chart003) | exception | The chart's filters are not valid |
@@ -3046,6 +3409,7 @@ Every code Karni, its modules, the CLI, the agent rules and the ESLint plugin ca
 | [`PAY007`](errors.md#pay007) | exception | The currency or amount cannot be charged exactly |
 | [`PAY008`](errors.md#pay008) | api | A checkout redirect URL points at an origin that is not allowed |
 | [`PAY009`](errors.md#pay009) | exception | A webhook event matches no local payment |
+| [`PAY010`](errors.md#pay010) | exception | The payment provider cannot charge a payment again every interval |
 | [`REPORT001`](errors.md#report001) | exception | No report has that name |
 | [`REPORT002`](errors.md#report002) | exception | A report declaration is incomplete |
 | [`REPORT003`](errors.md#report003) | exception | Two reports have the same name |
@@ -3081,6 +3445,33 @@ Every code Karni, its modules, the CLI, the agent rules and the ESLint plugin ca
 | [`SITE022`](errors.md#site022) | exception | The form view is not routed |
 | [`SITE023`](errors.md#site023) | exception | A notification does not say who to email |
 | [`SITE024`](errors.md#site024) | exception | A page fails while karni_site_seed renders it |
+| [`SITE025`](errors.md#site025) | warning | Blocks no template shows any more |
+| [`SITE026`](errors.md#site026) | check | KARNI_SITE_EDITOR_GRANTS adds a grant the editor role cannot give |
+| [`SITE027`](errors.md#site027) | warning | A migration or seed creates a menu item its seed template has |
+| [`SITE031`](errors.md#site031) | warning | {% karni_form %} gives a placeholder to a field that has none |
+| [`SITE040`](errors.md#site040) | exception | A review file cannot be written or read |
+| [`SITE041`](errors.md#site041) | warning | The review file and the site have different blocks |
+| [`SITE042`](errors.md#site042) | warning | A block changed in the review file and on the site since the export |
+| [`SITE043`](errors.md#site043) | warning | The review file has notes for a person |
+| [`SITE044`](errors.md#site044) | warning | The review file lost the record of the export |
+| [`SITE045`](errors.md#site045) | warning | The design has newer text than a staff edit |
+| [`SITE046`](errors.md#site046) | warning | A reviewed block loses markup the review file cannot carry |
+| [`SITE050`](errors.md#site050) | warning | A form emails staff, but production has no mail server |
+| [`SITE051`](errors.md#site051) | check | The form captcha is set up wrongly |
+| [`SITE052`](errors.md#site052) | warning | The form captcha uses the provider's test keys in production |
+| [`SITE053`](errors.md#site053) | exception | The form captcha's provider did not answer |
+| [`SITE054`](errors.md#site054) | check | The forms' privacy line has no page to link, or a form has two |
+| [`SITE055`](errors.md#site055) | check | Before launch: nobody would receive the form email |
+| [`SITE056`](errors.md#site056) | check | Before launch: robots.txt or the sitemap is not what search engines need |
+| [`SITE057`](errors.md#site057) | check | Before launch: a page still shows placeholder text |
+| [`SITE058`](errors.md#site058) | check | Before launch: the site's details or a setting it needs are empty |
+| [`SITE060`](errors.md#site060) | api | Only the role a template keeps a block for changes it |
+| [`SITE061`](errors.md#site061) | warning | Blocks are kept for a role, but karni-approvals is not installed |
+| [`SITE062`](errors.md#site062) | check | A block is kept for a role nobody declared |
+| [`SITE063`](errors.md#site063) | check | KARNI_SITE_OWNER_CONFIRM is not 'maker' or 'checker' |
+| [`SITE064`](errors.md#site064) | warning | The owner role cannot see fields of a form's inbox |
+| [`SITE070`](errors.md#site070) | exception | {% karni_gift %} names a form that cannot take a gift |
+| [`SITE080`](errors.md#site080) | check | KARNI_SITE_INSTANT_NAV_SKIP holds something that is not a path from the root |
 | [`STORE001`](errors.md#store001) | check | KARNI_STORAGE_PROVIDER names no preset |
 | [`STORE002`](errors.md#store002) | check | The storage provider has no credentials |
 | [`STORE003`](errors.md#store003) | check | The storage preset needs a value it does not have |
@@ -3116,6 +3507,7 @@ Every code Karni, its modules, the CLI, the agent rules and the ESLint plugin ca
 | [`C011`](errors.md#c011) | cli | pytest is not installed in the project interpreter |
 | [`C012`](errors.md#c012) | cli | The project's database driver is not installed |
 | [`C013`](errors.md#c013) | cli | The project's database cannot be reached |
+| [`C014`](errors.md#c014) | cli | --json cannot run a command that runs until stopped or asks questions |
 | [`C101`](errors.md#c101) | cli | The file karni make would write already exists |
 | [`C102`](errors.md#c102) | cli | Which app? (none, unknown, or several) |
 | [`C103`](errors.md#c103) | cli | The name is not valid here |
@@ -3135,6 +3527,10 @@ Every code Karni, its modules, the CLI, the agent rules and the ESLint plugin ca
 | [`C141`](errors.md#c141) | cli | The table or view is not in the database |
 | [`C142`](errors.md#c142) | cli | These options do not go with --external |
 | [`C124`](errors.md#c124) | cli | A content map option has a value extract does not know |
+| [`C150`](errors.md#c150) | cli | The single-file design cannot be split |
+| [`C151`](errors.md#c151) | cli | An inline event handler moved into the site's script file |
+| [`C152`](errors.md#c152) | cli | An inline event handler cannot move into the site's script file |
+| [`C153`](errors.md#c153) | cli | An attribute repeats a text the admin can change |
 | [`C199`](errors.md#c199) | cli | Internal error in karni |
 | [`C201`](errors.md#c201) | cli | karni upgrade needs a clean git work tree |
 | [`C202`](errors.md#c202) | cli | karni upgrade does not downgrade |
@@ -3283,10 +3679,31 @@ Every code Karni, its modules, the CLI, the agent rules and the ESLint plugin ca
 | [`C781`](errors.md#c781) | cli | manage.py karni_suggest failed |
 | [`C850`](errors.md#c850) | cli | The project folder already exists |
 | [`C851`](errors.md#c851) | cli | The menu links to a page that is not written yet |
+| [`C852`](errors.md#c852) | cli | karni new could not make the project's .venv |
 | [`C841`](errors.md#c841) | cli | A feature's extra is in pyproject.toml but not installed |
 | [`C840`](errors.md#c840) | cli | karni add was given a name that is not a module |
 | [`C830`](errors.md#c830) | cli | karni make test --role names a role the project does not declare |
+| [`C900`](errors.md#c900) | cli | A server file was changed by hand, and the deploy would undo it |
+| [`C910`](errors.md#c910) | cli | Port 80 has another default server, so Let's Encrypt cannot reach this one |
+| [`C911`](errors.md#c911) | cli | That port on the server's address is another site's |
+| [`C912`](errors.md#c912) | cli | There is no certificate for the domain, and no server address to serve the site at |
+| [`C913`](errors.md#c913) | cli | Let's Encrypt gave no certificate for the server's address |
+| [`C914`](errors.md#c914) | cli | Two sites on the server would share one Redis database |
+| [`C915`](errors.md#c915) | cli | PostgreSQL did not create the site's role and database |
+| [`C916`](errors.md#c916) | cli | The project has no deploy/ folder for a server |
+| [`C917`](errors.md#c917) | cli | A step on the server over ssh failed |
+| [`C918`](errors.md#c918) | cli | The old server made no backup to move |
+| [`C919`](errors.md#c919) | cli | The new server runs this site already |
+| [`C920`](errors.md#c920) | cli | karni add staff-app found a frontend/ folder that is not a staff app |
 | [`C860`](errors.md#c860) | cli | Tool-specific agent files are deprecated |
+| [`C890`](errors.md#c890) | cli | Something is missing before launch |
+| [`C891`](errors.md#c891) | cli | The environment file is missing or not production's |
+| [`C892`](errors.md#c892) | cli | The hosts settings or DNS leave the domain out |
+| [`C893`](errors.md#c893) | cli | The certificate of the domain or its www name is not valid |
+| [`C894`](errors.md#c894) | cli | The live robots.txt or sitemap.xml does not answer |
+| [`C895`](errors.md#c895) | cli | A setting or a web server file overrides what karni launch writes |
+| [`C896`](errors.md#c896) | cli | No launch to undo |
+| [`C897`](errors.md#c897) | cli | The deploy checks or the site's own checks fail with the launch's values |
 
 ### Agent rules (`K`)
 

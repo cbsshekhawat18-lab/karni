@@ -72,6 +72,7 @@ from karni_cli.design import compare, hours, rewrite
 from karni_cli.design.parse import Node, Token, attributes, collapse
 
 __all__ = [
+    "REPEATED_CODE",
     "Editable",
     "Overlay",
     "detect_highlight",
@@ -94,8 +95,6 @@ SKIP: Final = frozenset(
         "video",
         "audio",
         "canvas",
-        "select",
-        "option",
         "textarea",
         "title",
         "head",
@@ -299,6 +298,8 @@ class _Item:
     key: str = ""
     #: The source the item holds: two detail pages share a key for the same text.
     text: str = ""
+    #: What else takes the key once it is chosen: an attribute derived from the block.
+    then: list[Callable[[str], None]] = field(default_factory=list)
 
 
 @dataclass
@@ -306,10 +307,17 @@ class _Menu:
     page: Any
     node: Node
     name: str
-    kind: str  # "list" or "flat"
+    kind: str  # "list", "flat" or "run" (links among other children of a <nav>)
     items: list[Node]
     nested: dict[int, Node]  # li start -> its nested list
     group: Any = None  # the shared group it is rendered from, if any
+
+    @property
+    def span(self) -> tuple[int, int]:
+        """What the menu replaces: its element, or for a run its first to last link."""
+        if self.kind == "run":
+            return self.items[0].start, self.items[-1].end
+        return self.node.start, self.node.end
 
 
 @dataclass
@@ -342,9 +350,7 @@ class Editable:
         self.detail_rows: dict[str, tuple[str, str]] = dict(detail_rows or {})
         #: Page path → the key prefix of a model's detail pages (``course``), which
         #: share their blocks' keys (:func:`karni_cli.design.regions.detail_pages`).
-        self.shared: dict[str, str] = {
-            page: key_part(model, "page") for page, model in (shared or {}).items()
-        }
+        self.shared: dict[str, str] = _detail_families(shared or {})
         #: Page path → starts of the elements a content map reads into rows
         #: (:mod:`karni_cli.design.regions`): rendered from the rows, so never a block.
         self.rows: dict[str, set[int]] = {page: set(s) for page, s in (rows or {}).items()}
@@ -354,6 +360,8 @@ class Editable:
         self.highlight = highlight
         record = dict((previous or {}).get("editable") or {})
         self.previous: dict[str, str] = dict(record.get("keys") or {})
+        #: The menus the last import made: a menu that had a name keeps it.
+        self.previous_menus: set[str] = set(record.get("menus") or {})
         self.items: list[_Item] = []
         self.menus: list[_Menu] = []
         self.defaults: dict[str, str] = {}
@@ -362,7 +370,14 @@ class Editable:
         self.report = Report()
         self.markers: set[str] = set()
         self.logo_src: str | None = None
+        #: Whether the logo is also outside the footer (the footer's copy is then its own block).
+        self.logo_in_header = False
+        #: Files this import writes besides the design's own (design path → content): an
+        #: inline SVG logo kept as ``img/logo.svg``.
+        self.generated: dict[str, bytes] = {}
         self.menu_names: set[str] = set()
+        #: (page, element start, attribute) already reported as repeating a block's text.
+        self.repeated: set[tuple[str, int, str]] = set()
         self.keys: dict[str, str] = {}
         #: Page path → starts of the elements a loop over site.hours replaced (never walked).
         self.hours_parts: dict[str, set[int]] = {}
@@ -456,10 +471,10 @@ class Editable:
                         group, {k: renderer.by_key[k].text for k in group.instances}
                     )
                     root = group.instances[group.reference].node
-                    markup = _slice_rendered(renderer, menu.page, root, menu.node, variations)
+                    markup = _slice_rendered(renderer, menu.page, root, menu.span, variations)
                 else:
                     menu.page.overlay = None
-                    markup = renderer.span(menu.page, menu.node.start, menu.node.end)
+                    markup = renderer.span(menu.page, *menu.span)
             finally:
                 menu.page.overlay = original
             markup = _mark_rows(markup, menu, self._row_lists(menu))
@@ -485,7 +500,11 @@ class Editable:
         page = menu.page
         lists: list[tuple[Node, list[Node]]] = []
         if not menu.nested:
-            anchors = menu.items if menu.kind == "flat" else [li.elements()[0] for li in menu.items]
+            anchors = (
+                menu.items
+                if menu.kind in ("flat", "run")
+                else [li.elements()[0] for li in menu.items]
+            )
             lists.append((menu.node, anchors))
         else:
             for sub in menu.nested.values():
@@ -774,6 +793,7 @@ class Editable:
 
     def _find_logo(self, shared: list[compare.Group], by_key: Mapping[str, Any]) -> None:
         found: Counter[str] = Counter()
+        outside = False
         for group in shared:
             page = by_key[group.reference]
             for node in group.instances[group.reference].node.iter_elements():
@@ -786,9 +806,98 @@ class Editable:
                 named = "logo" in posixpath.basename(ref.path).lower()
                 if named or self._links_home(node, page):
                     found[ref.path] += 1
+                    outside = outside or not _inside(node, "footer")
+        self.logo_in_header = outside
         if found:
             self.logo_src = found.most_common(1)[0][0]
             self.defaults.setdefault("logo", f"{self.app}/{self.logo_src}")
+        else:
+            self._find_svg_logo(shared, by_key)
+
+    def _find_svg_logo(self, shared: list[compare.Group], by_key: Mapping[str, Any]) -> None:
+        """An inline ``<svg>`` logo of the header or footer, kept as ``img/logo.svg``.
+
+        It is the ``<svg>`` inside the link home, or named like a logo or a brand. The file is
+        written, ``{% site_image "logo" %}`` wraps an ``<img>`` of it in the header, and the
+        footer's copy is an ``{% editable_image %}``, so the client replaces them in the admin.
+        """
+        found: list[tuple[Any, Node, Any, str]] = []
+        for group in shared:
+            page = by_key[group.reference]
+            root = group.instances[group.reference].node
+            for node in root.iter_elements():
+                if node.tag == "svg" and self._svg_is_logo(node, page):
+                    found.append((page, node, group, collapse(page.text[node.start : node.end])))
+        if not found:
+            return
+        chosen = Counter(markup for *_rest, markup in found).most_common(1)[0][0]
+        path = "img/logo.svg"
+        while path in self.mapped.files:
+            path = path.replace("logo", "site-logo")
+        first = next(entry for entry in found if entry[3] == chosen)
+        self.generated[path] = _svg_file(first[0].text[first[1].start : first[1].end])
+        self.logo_src = path
+        self.defaults.setdefault("logo", f"{self.app}/{path}")
+        self.logo_in_header = any(not _inside(node, "footer") for _, node, *_rest in found)
+        for page, node, group, markup in found:
+            if markup != chosen:
+                continue
+            image = _svg_image(page.text, node, self.app, path, self.site_name)
+            overlay: Overlay = page.overlay
+            if not _inside(node, "footer") or not self.logo_in_header:
+                overlay.replace[node.start] = (
+                    node.end,
+                    '{% site_image "logo" %}' + image + "{% endsite_image %}",
+                )
+                continue
+            self._footer_logo(page, node, group, image, chosen)
+        self.report.notes.append(
+            f"logo: the inline <svg> logo is written as {self.app}/{path} (static) and shown "
+            "as an <img>, so the client can replace it in the admin (Site details, logo). Its "
+            "colours cannot follow the page's CSS any more (currentColor), and a style rule "
+            "that selects `svg` needs `img`."
+        )
+
+    def _footer_logo(self, page: Any, node: Node, group: Any, image: str, text: str) -> None:
+        """The footer's inline logo as an ``{% editable_image %}`` of its own."""
+        overlay: Overlay = page.overlay
+
+        def apply(key: str) -> None:
+            overlay.replace[node.start] = (
+                node.end,
+                '{% editable_image "' + key + '" %}' + image + "{% endeditable_image %}",
+            )
+
+        root = group.instances[group.reference].node
+        self.items.append(
+            _Item(
+                page,
+                f"shared:{group.name}|{_path(root, node)}#svg",
+                "shared",
+                key_part(group.name),
+                "logo",
+                apply,
+                text=text,
+            )
+        )
+        self.report.images += 1
+
+    def _svg_is_logo(self, node: Node, page: Any) -> bool:
+        parent = node.parent
+        while parent is not None and parent.kind == "element":
+            if parent.tag == "a":
+                ref = self.mapped.resolve(parent.attr(page.text, "href") or "", page.dir)
+                if ref.kind == "page" and self.mapped.pages.get(ref.path) == "home":
+                    return True
+            parent = parent.parent
+        named = " ".join(
+            [
+                *node.classes(page.text),
+                node.attr(page.text, "id") or "",
+                node.attr(page.text, "aria-label") or "",
+            ]
+        ).lower()
+        return "logo" in named or "brand" in named
 
     def _links_home(self, node: Node, page: Any) -> bool:
         parent = node.parent
@@ -873,8 +982,9 @@ class Editable:
             self.left_out[page.path] = self.left_out.get(page.path, 0) + 1
             return
         menu = self._menu(page, node, prefix, section, root, in_layout, group)
-        if menu is not None:
+        if menu is not None and menu.kind != "run":
             return
+        in_menu = {a.start for a in menu.items} if menu is not None else set()
         if node.tag in ("img", "picture"):
             self._image(page, node, prefix, section, region, root, in_layout)
             return
@@ -893,13 +1003,26 @@ class Editable:
             nonlocal index
             if run:
                 self._text_run(
-                    page, list(run), prefix, section, f"{region}|{_path(root, node)}#{index}"
+                    page,
+                    list(run),
+                    prefix,
+                    section,
+                    f"{region}|{_path(root, node)}#{index}",
+                    root,
                 )
                 index += 1
                 run.clear()
 
         for child in node.children:
-            if child.kind == "text" or (child.kind == "element" and self._inline(child, page)):
+            if child.start in in_menu:
+                flush()
+                continue
+            # A link straight inside a <nav> is an item of it: its text is a block of its
+            # own, never part of one block that holds the links.
+            loose_link = node.tag == "nav" and child.kind == "element" and child.tag == "a"
+            if child.kind == "text" or (
+                child.kind == "element" and not loose_link and self._inline(child, page)
+            ):
                 run.append(child)
                 continue
             flush()
@@ -907,7 +1030,15 @@ class Editable:
                 self._walk(page, child, prefix, section, region, root, in_layout, group)
         flush()
 
-    def _text_run(self, page: Any, nodes: list[Node], prefix: str, section: str, path: str) -> None:
+    def _text_run(
+        self,
+        page: Any,
+        nodes: list[Node],
+        prefix: str,
+        section: str,
+        path: str,
+        root: Node | None = None,
+    ) -> None:
         text = page.text
         raw = text[nodes[0].start : nodes[-1].end]
         plain = collapse(unescape(re.sub(r"<[^>]*>", " ", raw)))
@@ -940,10 +1071,54 @@ class Editable:
             for offset in literal:  # the design's own "==", kept as text (karni_site: \\==)
                 overlay.text_replace[offset] = (offset + len(MARKER), "\\" + MARKER)
 
-        self.items.append(
-            _Item(page, path, prefix, section, short_name(plain, "text"), apply, text=raw)
-        )
+        item = _Item(page, path, prefix, section, short_name(plain, "text"), apply, text=raw)
+        self.items.append(item)
         self.report.blocks += 1
+        self._repeated(page, nodes, plain, text[start:end], root, item)
+
+    def _repeated(
+        self, page: Any, nodes: list[Node], plain: str, raw: str, root: Node | None, item: _Item
+    ) -> None:
+        """Report (C153) a data attribute beside the block that repeats its text.
+
+        ``data-amount="25"`` on the button that shows ``$25``, or ``data-copy`` on the
+        Copy button beside the number: after an edit in the admin the page would show
+        one value and use the other. When the attribute is outside the block and the
+        block is plain text, the template derives it from the block (its text, less
+        the characters the attribute leaves out).
+        """
+        holder = nodes[0].parent
+        if holder is None or holder.kind != "element":
+            return
+        scope = holder
+        if holder is not root and holder.parent is not None and holder.parent.kind == "element":
+            scope = holder.parent  # the block's element and its siblings
+        plain_text = all(node.kind == "text" for node in nodes) and not _TEMPLATE.search(raw)
+        for element in scope.iter_elements():
+            for attr in attributes(element.tag_text(page.text)):
+                name, value = attr.name, collapse(unescape(attr.value or ""))
+                if not name.startswith("data-") or name.startswith(("data-on-", "data-karni")):
+                    continue
+                cuts = _derived(plain, value)
+                spot = (page.path, element.start, name)
+                if cuts is None or spot in self.repeated:
+                    continue
+                self.repeated.add(spot)
+                inside = any(_descends(element, node) for node in nodes)
+                where = f"{page.path}:{page.line(element.start)}"
+                shown = f'{REPEATED_CODE} {where}: <{element.tag} {name}="{value}"> repeats '
+                if plain_text and not inside and set(cuts) <= _CUTTABLE:
+                    item.then.append(_derive(page, element, name, raw, cuts))
+                    self.report.notes.append(
+                        shown + f"the text block {plain!r}: the template derives it from the "
+                        "block, so an edit in the admin changes both"
+                    )
+                else:
+                    self.report.notes.append(
+                        shown + f"the text block {plain!r}, which the admin can change: "
+                        "derive the attribute from the block in the template, or read the "
+                        "text in the script"
+                    )
 
     def _image(
         self,
@@ -962,7 +1137,10 @@ class Editable:
         src = attrs.get("src") or ""
         ref = self.mapped.resolve(src, page.dir)
         overlay: Overlay = page.overlay
-        if ref.kind == "asset" and self.logo_src is not None and ref.path == self.logo_src:
+        header_logo = self.logo_src is not None and ref.path == self.logo_src
+        if header_logo and _inside(node, "footer") and self.logo_in_header:
+            header_logo = False  # the footer's copy is its own block: an {% editable_image %}
+        if ref.kind == "asset" and header_logo:
             overlay.wrap(node.start, node.end, '{% site_image "logo" %}', "{% endsite_image %}")
             alt = collapse(attrs.get("alt") or "")
             if self.site_name and alt == self.site_name:
@@ -1158,21 +1336,69 @@ class Editable:
         if not in_layout and node.tag != "nav" and not _inside(node, "nav"):
             return None
         shape = self._menu_shape(page, node)
+        differ = shape is not None and not self._uniform(page, *shape)
+        legacy = shape is not None and not differ
+        if shape is None or differ:
+            run = self._link_run(page, node) if node.tag == "nav" else None
+            shape = ("run", run, {}) if run is not None else None
+        where = f"{page.path}:{page.line(node.start)}"
         if shape is None:
+            if differ:
+                self.report.notes.append(
+                    f"{where}: a navigation whose links differ in markup stays as written, "
+                    "its link texts are blocks"
+                )
             return None
         kind, items, nested = shape
-        if not self._uniform(page, kind, items, nested):
+        if differ:
             self.report.notes.append(
-                f"{page.path}:{page.line(node.start)}: a navigation whose links differ in "
-                "markup stays as written, its link texts are blocks"
+                f"{where}: the navigation's links that differ in markup from its menu stay "
+                "as written beside it, their texts are blocks"
             )
-            return None
-        name = self._menu_name(page, node, prefix, section, in_layout)
+        name = self._menu_name(page, node, prefix, section, in_layout, legacy)
         menu = _Menu(page, node, name, kind, items, nested, group)
         self.menus.append(menu)
         self.report.menus.append(name)
-        page.overlay.replace[node.start] = (node.end, _menu_renderer(self, menu))
+        start, end = menu.span
+        page.overlay.replace[start] = (end, _menu_renderer(self, menu))
         return menu
+
+    def _link_run(self, page: Any, node: Node) -> list[Node] | None:
+        """The longest run of alike links among a ``<nav>``'s children, two or more.
+
+        A design writes its main links straight inside ``<nav>`` beside a button and a
+        dropdown, or after a heading. The links follow one another (spaces between
+        them only) and share their markup but for ``href`` and the current page's mark.
+        """
+        text = page.text
+        runs: list[list[Node]] = []
+        current: list[Node] = []
+        for child in node.children:
+            if child.kind == "text" and not child.text(text).strip():
+                continue
+            link = (
+                child.kind == "element"
+                and child.tag == "a"
+                and child.attr(text, "href") is not None
+                and self._link_ok(page, child)
+            )
+            if link and current:
+                alike = self._signature(page, current[0], ("href",)) == self._signature(
+                    page, child, ("href",)
+                )
+                if not alike:
+                    runs.append(current)
+                    current = []
+            if link:
+                current.append(child)
+                continue
+            if current:
+                runs.append(current)
+                current = []
+        if current:
+            runs.append(current)
+        best = max(runs, key=len, default=[])
+        return best if len(best) >= 2 else None
 
     def _menu_shape(self, page: Any, node: Node) -> tuple[str, list[Node], dict[int, Node]] | None:
         text = page.text
@@ -1254,7 +1480,14 @@ class Editable:
                 return False
         return True
 
-    def _menu_name(self, page: Any, node: Node, prefix: str, section: str, in_layout: bool) -> str:
+    def _menu_name(
+        self, page: Any, node: Node, prefix: str, section: str, in_layout: bool, legacy: bool
+    ) -> str:
+        """The menu's name: from its navigation's ``aria-label`` or ``id`` when it has one.
+
+        A menu an earlier import named by where it is (``header``) keeps that name,
+        so the menu the client edited stays the one the site shows.
+        """
         if in_layout and prefix == "shared":
             base = section
             heading = _heading_before(node, page.text)
@@ -1263,6 +1496,17 @@ class Editable:
         else:
             base = f"{prefix}-{section}".replace("_", "-")
         base = base.replace("_", "-").strip("-") or "menu"
+        old = base
+        if old in self.menu_names:
+            counter = 2
+            while f"{base}-{counter}" in self.menu_names:
+                counter += 1
+            old = f"{base}-{counter}"
+        labelled = _label_name(page, node)
+        if legacy and old in self.previous_menus:
+            base = old
+        elif labelled:
+            base = labelled
         name, counter = base, 2
         while name in self.menu_names:
             name = f"{base}-{counter}"
@@ -1313,6 +1557,8 @@ class Editable:
             item.key = chosen[index]
             self.keys[item.path] = item.key
             item.apply(item.key)
+            for then in item.then:
+                then(item.key)
 
 
 # rendering a menu
@@ -1359,6 +1605,9 @@ def _mark_rows(markup: str, menu: _Menu, rows: Mapping[int, str]) -> str:
     inserts: list[tuple[int, str]] = []
     for start, model in rows.items():
         attribute = f' data-karni-children-from="{model}"'
+        if start == menu.node.start and menu.kind == "run":
+            markup = f"<div{attribute}>{markup}</div>"
+            continue
         if start == menu.node.start:
             match = _START_TAG.search(markup)
         else:
@@ -1434,16 +1683,23 @@ def _menu_markup(
     esc = rewrite.escape_template_syntax
     var = "menu_" + menu.name.replace("-", "_")
     container = menu.node
-    out = [
-        '{% get_menu "'
-        + menu.name
-        + '" seed="'
-        + editable._seed(menu.name)
-        + '" as '
-        + var
-        + " %}",
-        _generalized(page, container, variations, span_start, renderer.patterns),
-    ]
+    get_menu = (
+        '{% get_menu "' + menu.name + '" seed="' + editable._seed(menu.name) + '" as ' + var + " %}"
+    )
+    if menu.kind == "run":
+        pattern = _pattern_item(menu.items, page, variations, span_start)
+        between = esc(text[menu.items[0].end : menu.items[1].start])
+        return (
+            get_menu
+            + "{% for item in "
+            + var
+            + " %}"
+            + _link(page, pattern, variations, span_start, "item")
+            + "{% if not forloop.last %}"
+            + between
+            + "{% endif %}{% endfor %}"
+        )
+    out = [get_menu, _generalized(page, container, variations, span_start, renderer.patterns)]
     first, last = menu.items[0], menu.items[-1]
     inner_start, inner_end = container.inner
     lead = esc(text[inner_start : first.start])
@@ -1544,16 +1800,18 @@ def _list_item(
     return "".join(out)
 
 
-def _slice_rendered(renderer: Any, page: Any, root: Node, node: Node, variations: Any) -> str:
-    """The rendered markup of ``node``, a part of the shared block ``root``.
+def _slice_rendered(
+    renderer: Any, page: Any, root: Node, span: tuple[int, int], variations: Any
+) -> str:
+    """The rendered markup of ``span``, a part of the shared block ``root``.
 
     The variations index the block's elements from its own first element, so
     the whole block is rendered, with markers around the node to cut it out.
     """
     marker_open, marker_close = "\x00karni-seed\x00", "\x01karni-seed\x01"
     overlay = Overlay()
-    overlay.opens[node.start] = [marker_open]
-    overlay.closes[node.end] = [marker_close]
+    overlay.opens[span[0]] = [marker_open]
+    overlay.closes[span[1]] = [marker_close]
     page.overlay = overlay
     markup = renderer.span(page, root.start, root.end, variations)
     return markup.split(marker_open, 1)[1].split(marker_close, 1)[0]
@@ -1573,6 +1831,100 @@ def _path(root: Node, node: Node) -> str:
         parts.append(str(parent.elements().index(current)) if current.kind == "element" else "t")
         current = parent
     return "/".join(reversed(parts))
+
+
+#: Words a navigation's label or id adds that say nothing of which menu it is.
+_MENU_WORDS: Final = frozenset(
+    {"nav", "navigation", "navbar", "menu", "menus", "links", "link", "list", "drop", "dropdown"}
+)
+
+
+def _label_name(page: Any, node: Node) -> str:
+    """A name from the ``aria-label`` or ``id`` of ``node`` or of the ``<nav>`` it is in.
+
+    ``"Main navigation"`` is ``main``, ``givingdrop`` is ``giving``, ``mainNav`` is
+    ``main``. ``""`` when neither says more than that it is a navigation.
+    """
+    current: Node | None = node
+    while current is not None and current.kind == "element":
+        for attribute in ("aria-label", "id"):
+            name = _label_words(current.attr(page.text, attribute) or "")
+            if name:
+                return name
+        if current.tag == "nav":
+            break
+        current = current.parent
+    return ""
+
+
+def _label_words(value: str) -> str:
+    spaced = re.sub(r"([a-z0-9])([A-Z])", r"\1 \2", value)
+    kept: list[str] = []
+    for word in re.split(r"[^a-z0-9]+", spaced.lower()):
+        if not word:
+            continue
+        for word_end in sorted(_MENU_WORDS, key=len, reverse=True):
+            if word != word_end and word.endswith(word_end) and len(word) - len(word_end) >= 3:
+                word = word[: -len(word_end)]
+                break
+        if word not in _MENU_WORDS:
+            kept.append(word)
+    return "-".join(kept)[:40].strip("-")
+
+
+def _detail_families(pages: Mapping[str, str]) -> dict[str, str]:
+    """Page path → its model's key prefix, for the detail pages that share one folder.
+
+    A model's detail pages in one folder (``courses/pottery.html``,
+    ``courses/drawing.html``) share their blocks' keys under the model's name. Pages
+    the map names elsewhere (two pages at the top) keep their own names: a key's
+    prefix is a page the client knows, never a name only the map has.
+    """
+    folders: dict[str, set[str]] = {}
+    for page, model in pages.items():
+        folders.setdefault(model, set()).add(posixpath.dirname(page))
+    return {
+        page: key_part(model, "page")
+        for page, model in pages.items()
+        if len(folders[model]) == 1 and "" not in folders[model]
+    }
+
+
+#: The report's code for an attribute that repeats an editable text.
+REPEATED_CODE: Final = "C153"
+#: Characters a derived attribute may leave out of the block's text: a currency, a
+#: separator, a sign. Never one a template filter's argument cannot hold.
+_CUTTABLE: Final = frozenset("$€£¥₹ ,.+-()/#")
+
+
+def _derived(shown: str, value: str) -> str | None:
+    """The characters ``value`` leaves out of ``shown``, or ``None`` when it is not its text.
+
+    ``("$25", "25")`` is ``"$"``, ``("111 900 659", "111900659")`` is ``" "``, and an
+    attribute equal to the text leaves out nothing.
+    """
+    if not value or not any(c.isalnum() for c in value):
+        return None
+    if shown == value:
+        return ""
+    cuts = "".join(sorted({c for c in shown if c not in value}))
+    if not cuts or any(c.isalnum() for c in cuts):
+        return None
+    return cuts if "".join(c for c in shown if c not in cuts) == value else None
+
+
+def _derive(page: Any, element: Node, name: str, raw: str, cuts: str) -> Callable[[str], None]:
+    """Write the attribute ``name`` of ``element`` from the block whose key it is given."""
+
+    def apply(key: str) -> None:
+        filters = "".join(f"|cut:'{c}'" for c in cuts)
+        value = (
+            "{% filter striptags" + filters + "|force_escape %}"
+            '{% editable "' + key + '" %}' + raw + "{% endeditable %}{% endfilter %}"
+        )
+        page.overlay.tag_transform(element.start, lambda text: _set_attribute(text, name, value))
+
+    return apply
 
 
 def _inside(node: Node, tag: str) -> bool:
@@ -1612,6 +1964,33 @@ def _same_number(shown: str, number: str) -> bool:
 _NEWLINE: Final = "\\n"
 #: An address part: a few words with a letter, at most 60 characters.
 _ADDRESS_PART = re.compile(r"^[^\W_][\w\s.'#/&-]{1,59}$")
+_MONTHS: Final = (
+    "january|february|march|april|may|june|july|august|september|october|november|december"
+    "|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec"
+)
+#: A date (``December 6``, ``6 December``) or a part that is a year alone.
+_DATE: Final = re.compile(
+    rf"\b(?:{_MONTHS})\.?\s+\d{{1,2}}(?:st|nd|rd|th)?\b"
+    rf"|\b\d{{1,2}}(?:st|nd|rd|th)?\s+(?:of\s+)?(?:{_MONTHS})\b|^(?:1[89]|20)\d\d$",
+    re.IGNORECASE,
+)
+#: A street: a house number before a name (``12 Harbour Street``, ``221B Baker``), a
+#: street word with a number (``Rue de Rivoli 10``, ``Calle Mayor 5``), or a box,
+#: flat or unit.
+_STREET: Final = re.compile(
+    r"^\d+[A-Za-z]?,?\s+[^\W\d_]{2,}"
+    r"|\b(?:street|st|road|rd|avenue|ave|lane|ln|drive|dr|way|boulevard|blvd|court|ct|place"
+    r"|square|sq|terrace|close|crescent|highway|hwy|parkway|row|walk|marg|nagar|rue|calle|via"
+    r"|strasse|straße|str|weg|gasse|plaza|plein|carrer|rua|ulica|avenida)\b.*\d"
+    r"|\b(?:p\.?\s?o\.?\s+box|box|suite|unit|flat|apt|apartment|floor)\s+\d",
+    re.IGNORECASE,
+)
+#: A postcode: US (``78701``, ``78701-1234``), UK (``NW1 6XE``), Canadian (``K1A 0B1``),
+#: or four to six digits beside a place name (``75001 Paris``, ``Pune 411001``).
+_POSTCODE: Final = re.compile(
+    r"\b\d{5}(?:-\d{4})?\b|\b[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}\b|\b[A-Z]\d[A-Z]\s?\d[A-Z]\d\b"
+    r"|^\d{4,6}\s+[^\W\d_]{2,}|[^\W\d_]{2,}\s+\d{3}\s?\d{3}$|[^\W\d_]{2,}\s+\d{4,6}$"
+)
 #: Elements an address is written in.
 _ADDRESS_TAGS: Final = frozenset({"address", "p", "div", "span", "li", "dd", "td", "small"})
 
@@ -1666,6 +2045,10 @@ def _address_parts(node: Node, source: str) -> list[str] | None:
         return None  # a sentence
     if not all(_ADDRESS_PART.match(part) for part in parts):
         return None
+    if any(_DATE.search(part) for part in parts):
+        return None  # "Effective December 6, 2026": a date, never an address
+    if not any(_STREET.search(part) or _POSTCODE.search(part) for part in parts):
+        return None  # a number and words, but no street and no postcode
     return parts
 
 
@@ -1678,6 +2061,59 @@ def _attribute_span(text: str, name: str) -> tuple[int, int, str] | None:
         if attr.name == name and attr.value_start is not None and attr.value_end is not None:
             return attr.value_start, attr.value_end, attr.quote
     return None
+
+
+_SVG_NUMBER = re.compile(r"^\s*([0-9.]+)\s*(?:px)?\s*$")
+
+
+def _svg_file(markup: str) -> bytes:
+    """The inline ``<svg>`` as a file: a namespace is needed once it is not inside HTML."""
+    head = re.match(r"<svg\b[^>]*>", markup, re.IGNORECASE)
+    if head is not None and "xmlns=" not in head.group(0).lower():
+        markup = markup.replace("<svg", '<svg xmlns="http://www.w3.org/2000/svg"', 1)
+    return (collapse_markup(markup) + "\n").encode("utf-8")
+
+
+def collapse_markup(markup: str) -> str:
+    return re.sub(r">\s+<", "><", markup.strip())
+
+
+def _svg_image(source: str, node: Node, app: str, path: str, site_name: str) -> str:
+    """The ``<img>`` that shows the logo file where the inline ``<svg>`` was."""
+    attrs = node.attrs(source)
+    parts = [f"src=\"{{% static '{app}/{path}' %}}\""]
+    label = collapse(unescape(attrs.get("aria-label") or ""))
+    hidden = attrs.get("aria-hidden") == "true"
+    alt = "" if hidden else "{{ site.name }}" if site_name else _escape_attr(label)
+    parts.append(f'alt="{alt}"')
+    width, height = _svg_size(attrs)
+    if width and height:
+        parts += [f'width="{width}"', f'height="{height}"']
+    css = " ".join(node.classes(source))
+    if css:
+        parts.append(f'class="{css}"')
+    return "<img " + " ".join(parts) + ">"
+
+
+def _escape_attr(text: str) -> str:
+    return text.replace("&", "&amp;").replace('"', "&quot;").replace("<", "&lt;")
+
+
+def _svg_size(attrs: Mapping[str, str | None]) -> tuple[str, str]:
+    """The ``<svg>``'s width and height, from its attributes or its viewBox."""
+    values = []
+    for name in ("width", "height"):
+        found = _SVG_NUMBER.match(attrs.get(name) or "")
+        values.append(found.group(1) if found else "")
+    if all(values):
+        return values[0], values[1]
+    box = re.split(r"[\s,]+", (attrs.get("viewbox") or "").strip())
+    if len(box) == 4:
+        try:
+            return str(round(float(box[2]))), str(round(float(box[3])))
+        except ValueError:
+            return "", ""
+    return "", ""
 
 
 def _set_attribute(text: str, name: str, value: str) -> str:

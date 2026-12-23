@@ -8,26 +8,28 @@ Apps and games are two peers on one base. The app side is `karni`, `@karni/ui` a
 
 ## Start here
 
-- [Quickstart](https://cbsshekhawat18-lab.github.io/karni/quickstart/): install `karni` and `karni-cli`, run `karni new`, add a model and see the API, admin and UI appear.
+- [Quickstart](https://cbsshekhawat18-lab.github.io/karni/quickstart/): install `karni` and `karni-cli`, run `karni new` (it makes the project's own `.venv`), add a model and see the API, admin and UI appear.
 - [Tutorial: build EventHub](https://cbsshekhawat18-lab.github.io/karni/tutorial/): the reference application (ticketing, payments, Celery, four roles) in 617 lines of project code.
 - [Building with an AI agent](https://cbsshekhawat18-lab.github.io/karni/guide/with-ai/): how a coding agent drives a Karni project through the generated AGENTS.md, `karni context`, `karni rules` and `karni explain`.
 - [Building without an AI agent](https://cbsshekhawat18-lab.github.io/karni/guide/without-ai/): the same workflow by hand, command by command.
-- [Recipes](https://cbsshekhawat18-lab.github.io/karni/recipes/): six ready apps (shop, booking, crm, lms, marketplace, data-portal), each built by `karni new "<Name>" --recipe <name>` with its domain code, demo data and tests.
+- [Recipes](https://cbsshekhawat18-lab.github.io/karni/recipes/): seven ready apps (shop, booking, crm, lms, marketplace, data-portal, donation), each built by `karni new "<Name>" --recipe <name>` with its domain code, demo data and tests.
 - [The /new-app flow](https://cbsshekhawat18-lab.github.io/karni/agents/#agents-the-new-app-flow): from a one-line request to a running app through `karni.yaml`, `karni plan` and `karni build`.
 - [Every feature](https://cbsshekhawat18-lab.github.io/karni/features/): every feature grouped by what you need, with its page and its status.
 - [Apps and games](https://cbsshekhawat18-lab.github.io/karni/apps-and-games/): the kinds `karni new` makes (app, game, app+game, site), what each installs and the base an app and a game share.
+- [What changed in 0.8.0](https://cbsshekhawat18-lab.github.io/karni/migrations/0.8/): what an upgrading project sees and does. The next game milestones and translated content are [planned for 0.9.0](https://cbsshekhawat18-lab.github.io/karni/roadmap/games-and-languages/).
 
 ## Main concepts
 
 - [Models](https://cbsshekhawat18-lab.github.io/karni/models/): `BaseModel` (UUID keys, timestamps, audit fields, soft delete) and scopes.
 - [The API](https://cbsshekhawat18-lab.github.io/karni/api/): `BaseViewSet` plus the `access` declaration. One predicate is compiled into both the request gate and the row filter. Also filtering, search, pagination, `?expand=`, an N+1-free query plan and the OpenAPI document.
 - [Permissions at the queryset](https://cbsshekhawat18-lab.github.io/karni/concepts/queryset-permissions/): why a row outside the scope is a 404, never a 403.
-- [Accounts](https://cbsshekhawat18-lab.github.io/karni/accounts/): email login, JWT or sessions, one-time tokens, 2FA, social login, roles as data (`KARNI_ROLES`, `user.can()`, `Can("app.model:action")`).
-- [Admin](https://cbsshekhawat18-lab.github.io/karni/admin/): every model gets a derived django-unfold admin.
+- [Accounts](https://cbsshekhawat18-lab.github.io/karni/accounts/): email login, JWT or sessions, one-time tokens, 2FA, social login, roles as data (`KARNI_ROLES`, `user.can()`, `Can("app.model:action")`), and a sign-in lock-out after wrong passwords.
+- [Admin](https://cbsshekhawat18-lab.github.io/karni/admin/): every model gets a derived django-unfold admin, with a side menu in groups (`KARNI_ADMIN_MENU`) and a simple admin for the people who run a site (`karni add admin-simple`).
+- [Public site](https://cbsshekhawat18-lab.github.io/karni/public-site/): server-rendered pages with every text and image editable in the admin, imported from a designer's pages (`karni import design`), public forms that deliver, gift forms (`{% karni_gift %}`), owner, editor and viewer roles, instant navigation and a white label (karni-site).
 - [@karni/ui](https://cbsshekhawat18-lab.github.io/karni/ui/): schema-driven React components: ResourceTable, ResourceForm, ResourceDetail, auth and Layout.
 - [Theming](https://cbsshekhawat18-lab.github.io/karni/theming/): `karni ui detect` maps a project's shadcn/ui, Tailwind, Material UI, Chakra UI or Mantine theme onto @karni/ui's `--karni-*` tokens, and registers shadcn components as Karni's primitives.
 - [Testing](https://cbsshekhawat18-lab.github.io/karni/testing/): `assert_crud` and `assert_isolated` prove a resource's whole surface and its isolation in two lines. `assert_row_hidden` proves that one row outside a client's scope stays hidden on every surface. `assert_pages` checks a public site's pages: status, title, description, alt text and links. Query budgets fail tests on N+1.
-- [Aggregations](https://cbsshekhawat18-lab.github.io/karni/aggregations/): grouped counts and sums a resource declares (`class Karni: aggregate`), at `GET <resource>/aggregate/` under the list's filters and access, read by `useAggregate` and `DataChart`. [Saved charts](https://cbsshekhawat18-lab.github.io/karni/charts/) (the karni-charts module) are charts defined in the admin on top of it. Experimental.
+- [Aggregations](https://cbsshekhawat18-lab.github.io/karni/aggregations/): grouped counts and sums a resource declares (`class Karni: aggregate`), at `GET <resource>/aggregate/` under the list's filters and access, read by `useAggregate` and `DataChart`. [Saved charts](https://cbsshekhawat18-lab.github.io/karni/charts/) (the karni-charts module) are charts defined in the admin on top of it.
 - [Events and listeners](https://cbsshekhawat18-lab.github.io/karni/events/), [Scheduling](https://cbsshekhawat18-lab.github.io/karni/scheduling/), [Seeding](https://cbsshekhawat18-lab.github.io/karni/seeding/).
 - [Enforcement](https://cbsshekhawat18-lab.github.io/karni/enforcement/): `karni check`, the ESLint preset and the architecture tests that keep generic code out of projects.
 - [Karni for AI agents](https://cbsshekhawat18-lab.github.io/karni/agents/): the generated AGENTS.md, the procedures for routine tasks and the MCP server.
@@ -40,8 +42,10 @@ Apps and games are two peers on one base. The app side is `karni`, `@karni/ui` a
 - [Settings](https://cbsshekhawat18-lab.github.io/karni/settings/)
 - [Error codes](https://cbsshekhawat18-lab.github.io/karni/errors/): every error names its fix, and `karni explain <code>` prints it.
 - [Modules](https://cbsshekhawat18-lab.github.io/karni/modules/): the module contract and karni-payments.
+- [Deploying](https://cbsshekhawat18-lab.github.io/karni/deploy/): the Docker Compose stack, or a plain server with systemd and nginx (`karni publish nginx`, `karni backup`, `karni restore --check`), and [launching a site](https://cbsshekhawat18-lab.github.io/karni/site-launch/) with `karni launch --domain`. [Memory per site](https://cbsshekhawat18-lab.github.io/karni/memory/) has the measured numbers.
+- [Browser AI](https://cbsshekhawat18-lab.github.io/karni/browser-ai/): `useAIPrompt()` runs small tasks on the browser's on-device model, with the server as the fallback (karni-ai).
 - [Stability promise](https://cbsshekhawat18-lab.github.io/karni/stability/) and [Security](https://cbsshekhawat18-lab.github.io/karni/security/).
 
 ## Packages
 
-- PyPI: `karni`, `karni-cli`, `karni-payments`. npm: `@karni/ui`, `@karni/payments-ui`. All released at one version.
+- PyPI: `karni`, `karni-cli` and the modules `karni-payments`, `karni-approvals`, `karni-impersonation`, `karni-site`, `karni-charts`, `karni-reports`, `karni-ai`, `karni-storage`, `karni-commerce` and `karni-game`. npm: `@karni/ui`, `@karni/game` and each module's UI package. All released at one version.

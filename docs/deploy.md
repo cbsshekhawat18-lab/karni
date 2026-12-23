@@ -181,7 +181,11 @@ containers refuse to start without them (`karni.W520`):
   `noreply@example.com`. The mail server must accept it as a sender.
 
 A project that sends no email at all adds `"karni.W520"` to
-`SILENCED_SYSTEM_CHECKS` in `config/settings.py` instead.
+`SILENCED_SYSTEM_CHECKS` in `config/settings.py` instead. A site whose forms
+email staff (`karni make form --notify`) fails the check without `EMAIL_URL`
+too (`karni.SITE050`). `karni mail test you@example.com`, run with the
+production environment, sends one message through these settings and prints
+where it went, or the server's reason (`E522`).
 
 Copy any other setting the project changed in `.env` (registration, roles,
 `KARNI_CSP` for a font host, `KARNI_PHONE_COUNTRY_CODE`, Sentry). Avoid `$` in values: Compose reads
@@ -404,8 +408,11 @@ its health check turns unhealthy until a backup succeeds.
 Backups in the `backups` volume do not survive the loss of the server. Set
 `KARNI_BACKUP_S3_BUCKET` (with `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`,
 and `AWS_S3_ENDPOINT_URL` for a service other than AWS) and each backup is
-also uploaded there, with the same retention. Otherwise, copy the volume's
-contents off the server on a schedule.
+also uploaded there, with the same retention. Or set
+`KARNI_BACKUP_RSYNC_TARGET` to a folder on another machine
+(`backup@backups.example.com:/srv/backups/shop/`) and rsync copies each
+backup there, with the same retention
+([backups without Docker](#backups-without-docker-experimental)).
 
 | Variable | Default | Meaning |
 |---|---|---|
@@ -415,11 +422,17 @@ contents off the server on a schedule.
 | `KARNI_BACKUP_MEDIA_ROOT` | `MEDIA_ROOT` | the media folder to archive (empty: none) |
 | `KARNI_BACKUP_S3_BUCKET` | none | also upload each backup to this bucket |
 | `KARNI_BACKUP_S3_PREFIX` | `backups/` | the key prefix in the bucket |
+| `KARNI_BACKUP_RSYNC_TARGET` | none | also copy each backup there with rsync |
+| `KARNI_BACKUP_RSYNC_SSH` | rsync's own (`ssh`) | the remote shell rsync uses, such as `ssh -i /etc/karni/backup_key` |
 | `POSTGRES_VERSION` | `16` | the database's major version, which the backup image's `pg_dump` matches |
 
 The backup service uses the PostgreSQL client tools of `POSTGRES_VERSION`.
-Tools of a newer major version write dumps an older server may refuse to
-restore, so keep it equal to the database's version, a managed one included.
+Keep it equal to the database's version, a managed one included. Client
+tools of an older major version refuse a newer server. A `pg_restore` of a
+newer major version starts its restore with session settings the older
+server does not have (`SET transaction_timeout = 0` from PostgreSQL 17 on),
+so the restore leaves those out and says which. Anything else in the dump
+that the older server cannot run still stops the restore, with `E521`.
 
 The tool is a standard-library Python file of Karni, so another scheduler can
 run it too: `python -m karni.deploy.backup run` wherever `pg_dump` is
@@ -427,8 +440,10 @@ installed.
 
 ## 11. Restore
 
-Restore into a second database first, and compare it with the live one. The
-row counts match when nothing was written since the backup:
+`karni restore --check` proves a backup restores and serves the site, in
+one command ([the restore check](#the-restore-check)). By hand, restore
+into a second database first, and compare it with the live one. The row
+counts match when nothing was written since the backup:
 
 ```sh
 prod exec backup sh -c 'karni-backup restore latest --create --database-url "${DATABASE_URL%/*}/restore_check"'
@@ -564,8 +579,7 @@ A browser app is replaced on the next page load. A mobile app is not: the
 build a user installed last year still calls your API. A version prefix lets
 the API change for new builds while old ones keep a URL that does not move.
 It is off until you set it, and an unversioned project is unchanged.
-Experimental, see [API versions](api.md#api-versions) for the whole
-reference.
+See [API versions](api.md#api-versions) for the whole reference.
 
 ```sh
 KARNI_API_VERSION=v1                      # /api/v1/products/
@@ -598,7 +612,7 @@ has a limit in `.env.prod` (`KARNI_DJANGO_MEMORY` and the others).
 
 - **More requests:** raise `WEB_CONCURRENCY`, about two gunicorn workers per
   CPU core, and the memory limit with it. Each worker holds the application
-  once. If that is not enough, start a second `django` container
+  once ([memory per site](memory.md) has the measured numbers). If that is not enough, start a second `django` container
   (`prod up -d --scale django=2`) and Caddy sends requests to both.
 - **More background work:** raise `KARNI_WORKER_CONCURRENCY`, or run a second
   `worker` service on its own queue. Leave `beat` at one.
@@ -632,18 +646,25 @@ karni make deploy systemd-nginx --domain example.com
 | `deploy/deploy.sh` | The deploy, run on the server from the project's folder. |
 | `deploy/web.service` | gunicorn with uvicorn workers on a Unix socket, installed as `<project>-web.service`. |
 | `deploy/worker.service`, `deploy/beat.service` | The Celery worker and beat (`--no-celery` leaves them out). |
-| `deploy/nginx.conf` | The vhost: TLS for the domain, `/static/` and `/media/` from disk, everything else proxied to the socket. |
+| `deploy/backup.service`, `deploy/backup.timer` | The nightly backup ([below](#backups-without-docker-experimental), `--no-backups` leaves them out). |
+| `deploy/nginx.conf` | The vhost: TLS for the domain (and `www.<domain>` sent to it), and for the server's address on the site's own port until the domain points there. |
+| `deploy/nginx-locations.conf` | What both serve: `/static/` and `/media/` from disk with the security headers Django sends, the staff app at `/app/`, everything else proxied to the socket. |
+| `deploy/karni-acme.conf` | Port 80 for Let's Encrypt, one for all the sites on the server ([below](#several-sites-on-one-server-experimental)). |
 | `deploy/env.example` | Every production value for this server. |
 | `deploy/README.md` | Preparing the server, the first deploy, updates, rollback, logs. |
 
 | Flag | Default | Effect |
 |---|---|---|
 | `--domain` | `DOMAIN` in `.env.example` | The site's host, in the vhost and the `.env`. |
+| `--www`, `--no-www` | on for a domain of two labels (`example.org`) | `www.<domain>` answers too, with a redirect to the domain. |
+| `--no-app` | the staff app is served when `frontend/` exists | No staff app at `/app/`. |
 | `--root` | `/srv/<project>` | The folder for the releases, the uploads and the `.env`. |
 | `--user` | `www-data` | The user the units run as. nginx runs as `www-data` on Debian and Ubuntu, so it can open the socket. |
 | `--keep` | `5` | The releases kept for a rollback, at least 2. |
+| `--certs` | `certbot` (`manual` with `--cert`) | `certbot`: `deploy.sh` gets the certificates from Let's Encrypt itself. `manual`: `--cert` and `--cert-key` are yours. |
 | `--cert`, `--cert-key` | Let's Encrypt's for the domain | The certificate and its key, for example a CDN's origin certificate. |
 | `--no-celery` | Celery on | No worker and no beat. |
+| `--no-backups` | backups on | No backup timer. |
 | `--single-process` | off | One process for a small server, without Redis or Celery ([below](#a-small-server-one-process)). |
 
 The values live at the top of `deploy.sh`. The units and the vhost hold
@@ -653,33 +674,42 @@ replaces one for a single run (`sudo DEPLOY_KEEP=10 deploy/deploy.sh`).
 
 ### What a deploy does
 
-Prepare the server once (the packages, a PostgreSQL role and database, a
-certificate: `deploy/README.md` lists the commands), put the project on it,
-for example with `git clone`, and run the script from the project's folder:
+Prepare the server once (the packages: `deploy/README.md` lists them),
+then deploy from the project's folder on your machine with `karni deploy
+vps` ([below](#several-sites-on-one-server-experimental)), or put the
+project on the server, for example with `git clone`, and run the script
+there:
 
 ```sh
-sudo deploy/deploy.sh                   # the first run writes <root>/shared/.env and stops
-sudo editor /srv/your_project/shared/.env
-sudo deploy/deploy.sh                   # every later deploy: git pull, then this
+sudo deploy/deploy.sh                   # every deploy: git pull, then this
 ```
 
 Each run, in order, and each step stops the run with a message when it fails:
 
-1. Checks that Python, nginx, systemd, curl and the certificate are there,
-   and that `nginx -t` passes before anything changes.
+1. Checks that Python, nginx, systemd, curl and certbot (or, with
+   `CERTS=manual`, the certificate) are there, and that `nginx -t` passes
+   before anything changes.
 2. Writes `<root>/shared/.env` from `deploy/env.example` when it does not
-   exist, and stops so you fill it in. Once it exists, the script never
-   writes over it or deletes it.
+   exist, with a new `SECRET_KEY`, admin path and database password and a
+   Redis database no other site on the server uses. It stops while a value
+   there is still empty, so you fill it in. Once it exists, the script never
+   writes over it or deletes it. Then it compares the units and the vhost on
+   the server with what it last installed, and stops when one was changed by
+   hand ([below](#changes-made-on-the-server-experimental)). Run as root, it
+   creates the PostgreSQL role and database `DATABASE_URL` names when they
+   are missing (`CREATE_DATABASE` at the top of `deploy.sh`: `auto`, `yes`
+   or `no`), and gets the certificates ([below](#several-sites-on-one-server-experimental)).
 3. Copies the project into `<root>/releases/<time>-<commit>/`, without
    `.git`, virtual environments, `data/` and the `.env` files, and installs
    its dependencies into the release's own `.venv`.
 4. Runs `karni_check --deploy`, `migrate` and `collectstatic` with the
    server's `.env`, as the units' user, and in a project with a public site
    `karni_site_seed`, which renders every page once so a visitor's request
-   never stores a template's defaults. In a project with games, it builds
-   each game with npm (unless the game's `dist/` came with the project) and
-   publishes the builds to `<root>/shared/web/play/`, which nginx serves at
-   `/play/<slug>/`. That needs Node.js 20.19 or later on the server.
+   never stores a template's defaults. It builds the staff app for `/app/`
+   and each game with npm (unless a `dist/` came with the project), which
+   needs Node.js 20.19 or later on the server. Then `karni_publish_web
+   --server nginx` writes the security headers and the builds into
+   `<root>/shared/web/` ([below](#the-security-headers-and-the-staff-app-experimental)).
 5. Points `<root>/current` at the release (an atomic switch), installs the
    units, restarts them and asks `/readyz` on gunicorn's socket until it
    answers 200. When it does not, the run stops before nginx and says which
@@ -694,12 +724,135 @@ Running it again is safe: a unit or a vhost that did not change is not
 installed again, and nginx is not reloaded. Two runs at once are refused.
 
 The script touches only its own paths: `<root>/`, the units named
-`<project>-*.service` and the vhost `<project>.conf` with its link.
+`<project>-*.service`, the vhost `<project>.conf` with its link and
+`snippets/<project>-locations.conf`, its line in `/etc/karni/sites`, its
+PostgreSQL role and database, and with `CERTS=certbot` its certificates and
+the shared `karni-acme.conf`.
+
+### Several sites on one server (experimental)
+
+One server runs any number of sites, each deployed by its own project's
+`deploy/`. From the project's folder on your machine:
+
+```sh
+karni deploy vps root@203.0.113.10                       # copy the project there and deploy it
+karni deploy vps root@203.0.113.10 --check               # compare the server's files with deploy/
+karni deploy vps root@203.0.113.10 --print               # show every command, run none
+karni deploy move root@203.0.113.10 root@198.51.100.20   # move the site to another server
+```
+
+`karni deploy vps` streams the project to `<root>/incoming/<time>/` on
+the server over ssh, without `.git`, virtual environments, `data/` and the
+`.env` files, runs its `deploy/deploy.sh` as root with the server's address,
+and removes the copy. The user is `root`, or one who may run `sudo` without
+a password. Each site keeps its own folder, virtual environments,
+PostgreSQL role and database, Redis database, units and vhost.
+`/etc/karni/sites` lists the sites, one line each, with their port on the
+server's address and their Redis database, so a second site never takes
+the first one's (`C911`, `C914`).
+
+The certificates come from Let's Encrypt (`--certs certbot`, the default),
+through one port-80 server all the sites share, `karni-acme.conf`: it
+answers Let's Encrypt's challenge for any name or address and sends every
+other request to `https://`. The first site installs it. A distribution's
+own default site on port 80 is in its way (`C910`): remove its link.
+
+| The site's domain | What the deploy does |
+|---|---|
+| does not point to the server yet | gets a certificate for the server's address (short-lived, renewed by certbot's timer) and serves the site at `https://<address>:<port>/`, on the first free port from 8441 or `--ip-port` |
+| points to the server | gets the domain's certificate (with `www.`), serves the domain, sends `www.` to it, and the address's port sends each request to the domain |
+
+So a new site is on line before its DNS changes, and the deploy after the
+DNS points there moves it to the domain. While the site answers at the
+address, `<root>/shared/address.env` adds the address to `ALLOWED_HOSTS`
+and `CSRF_TRUSTED_ORIGINS` for the web unit, beside the `.env`. The
+address's certificate needs certbot 5 or later (`--ip-address`, `C913`).
+Without an address and without the domain's certificate there is nothing
+to serve (`C912`).
+
+`karni deploy move FROM TO` moves a site with its data:
+
+1. backs it up on FROM (`deploy.sh --backup`: the database and the uploads),
+2. copies that backup and the site's `.env` to TO, so its secret key, its
+   admin path and its database password stay (`C919` when TO runs the site
+   already),
+3. deploys it on TO as `karni deploy vps` does, where `deploy.sh` creates
+   the role and the database with the `.env`'s password,
+4. restores the backup over them (`deploy.sh --restore <name>`, with the
+   units stopped, then the migrations).
+
+FROM is not changed and keeps running. Point the domain to TO, run `karni
+deploy vps TO` again for the domain's certificate, then stop the units on
+FROM. A step over ssh that fails is `C917`, a backup that did not finish
+on FROM is `C918`, and nothing is copied then.
+
+### The security headers and the staff app (experimental)
+
+The files nginx serves itself get the security headers a Django page gets:
+the Content-Security-Policy, the Permissions-Policy, HSTS, `nosniff`,
+`X-Frame-Options`, the Referrer-Policy and the Cross-Origin-Opener-Policy,
+computed from the project's settings by the same function that writes
+Caddy's snippet in the compose stack. Each release writes them as
+`<root>/shared/web/karni-headers.conf`, one `add_header` line each:
+
+```sh
+karni publish nginx --root /srv/your_project/shared/web   # what deploy.sh runs, as manage.py karni_publish_web --server nginx
+```
+
+The vhost includes the file in each location that serves files from disk
+(`/static/`, `/app/`, `/play/`), because nginx drops a server's `add_header`
+lines in a location that has its own. Uploads under `/media/` get
+`nosniff` and `script-src 'none'` instead, as in the Caddyfile. A change to
+`KARNI_CSP` reaches the static files with the next deploy, with no edit to
+the vhost. A header value with a `$` cannot be an nginx line (nginx reads it
+as a variable), so the command stops with `E512`.
+
+[`karni publish nginx`](cli.md#karni-publish) also copies the built staff app (`frontend/dist`, or
+`--app`) into `app/` and each `--front PATH=DIR` build into its folder, the
+same way the compose stack's release step does: the files of the previous
+build stay a week, for pages still open. The staff app is built for `/app/`,
+and nginx answers every path under it with its `index.html`. `karni publish
+caddy` is the compose stack's step, which writes Caddy's snippet and copies
+the Caddyfile.
+
+### Changes made on the server (experimental)
+
+A file changed on the server by hand is a change the next deploy would undo
+without a word: a `www.` redirect added to the vhost, a timeout raised in a
+unit. `deploy.sh` keeps a copy of each unit and vhost it installs in
+`<root>/shared/installed/`, and before it changes anything it compares the
+server's files with them:
+
+| The server's file | What a deploy does |
+|---|---|
+| equals what `deploy/` writes now | nothing to do |
+| equals what the last deploy installed | installs the new version from `deploy/` |
+| differs from both | stops before any change, prints the diff and `C900` |
+
+So `deploy/` stays the one description of the server's setup. Put the
+change into the file in `deploy/` (with `@DOMAIN@`, `@ROOT@` and the like in
+place of the server's values), commit it and deploy again. Or let the deploy
+replace it:
+
+```sh
+deploy/deploy.sh --check           # every file's state, and the diff of a change by hand; changes nothing
+sudo deploy/deploy.sh --force      # replaces it, and keeps the server's copy as shared/installed/<name>.by-hand.<time>
+```
+
+Before the first copy exists (a server deployed with an earlier Karni), the
+running release's `deploy/` files stand for what the last deploy installed.
+A file of the same name set up by hand before the first deploy counts as a
+change by hand, so it is shown, not lost. A rollback compares with the files
+of the release it goes back to. Keeping a record of what was installed is
+what tells a change in `deploy/` from a change on the server: a plain
+comparison of the server's file with `deploy/` cannot tell which side
+changed.
 
 ### A small server: one process
 
 A server with 1 GB of memory, shared with other sites, has no room for
-Redis and a Celery worker. One switch runs the project as one process:
+Redis and a Celery worker ([memory per site](memory.md) counts what fits).
+One switch runs the project as one process:
 
 ```sh
 KARNI_SINGLE_PROCESS=True    # in the server's .env
@@ -743,19 +896,85 @@ runs no migration: when the earlier code cannot run with the newer
 migrations, reverse them first with the newer code, as in
 [rollback](#8-rollback).
 
+### Backups without Docker (experimental)
+
+The files of `karni make deploy systemd-nginx` include a nightly backup:
+`backup.service` runs `manage.py karni_backup run` in the running release,
+and `backup.timer` starts it every night at a moment within half an hour
+of 03:00. `deploy.sh` installs and enables both, as
+`<project>-backup.service` and `<project>-backup.timer`. It is the same
+backup as the compose stack's backup service
+([backups](#10-backups)): the database (`pg_dump`) and the uploads, in
+`<root>/shared/backups/`, the newest `KARNI_BACKUP_KEEP` kept.
+
+A systemd timer runs it, not Celery beat. A small server runs one process
+without beat ([below](#a-small-server-one-process)), a timer still runs
+when the site is down, `Persistent=true` runs a backup missed while the
+server was off at the next start, and `pg_dump` stays out of the Celery
+workers.
+
+A backup on the server is lost with the server. Copy each one off it:
+
+```sh
+KARNI_BACKUP_RSYNC_TARGET=backup@backups.example.com:/srv/backups/shop/   # in the server's .env
+KARNI_BACKUP_RSYNC_SSH=ssh -i /etc/karni/backup_key
+```
+
+or `KARNI_BACKUP_S3_BUCKET` with its `AWS_*` values. rsync copies the
+manifest last, so a copy that stopped half way is never counted, and keeps
+the same number of backups there. `karni restore` finds a backup there
+when it is no longer on the server.
+
+```sh
+sudo deploy/deploy.sh --backup            # one now
+sudo deploy/deploy.sh --restore-check     # the restore check, below
+systemctl list-timers shop-backup.timer   # when the next one runs
+journalctl -u shop-backup                 # how the last one went (E521 when it failed)
+```
+
+In a project folder the same commands are [`karni backup`](cli.md#karni-backup) (`run` by
+default, `list`, `check`) and [`karni restore`](cli.md#karni-restore).
+
+#### The restore check
+
+A backup that was never restored is a hope. `karni restore --check` (or
+`deploy.sh --restore-check` on the server) restores the newest backup, or
+the one named, into a scratch database, `<database>_restore_check`, and its
+uploads into a temporary folder. Then it renders the site against them:
+every page `/sitemap.xml` lists, with the page test's checks (each page
+answers 200 with a title, a description and alt text, and its links work),
+or `/readyz` in a project without a public site. Then it drops the scratch
+database. A failure is `E525` and names the step or the page.
+
+```sh
+karni restore --check                       # the newest backup
+karni restore 20261026T030000Z --check      # that one
+karni restore --check --url /contact/       # and this page too
+karni restore --check --keep                # keep the scratch database to look at
+```
+
+The site's database role creates the scratch database, so it needs
+`CREATEDB` (`deploy/README.md` creates it so). Where it may not have it,
+`KARNI_RESTORE_CHECK_DATABASE_URL` names a scratch database it may use. In
+the compose stack, restore into a second database with the backup service
+([restore](#11-restore)), then check it with `karni restore --check
+--restored <its DATABASE_URL>`.
+
 ### Differences from the compose stack
 
 - The database and Redis are the server's: `DATABASE_URL` and `REDIS_URL`
-  in its `.env` point at `127.0.0.1`.
+  in its `.env` point at `127.0.0.1`, and `deploy.sh` creates the role and
+  the database.
 - nginx serves `/static/` and `/media/` from `<root>/shared/`. Uploads get
   `X-Content-Type-Options: nosniff` and `Content-Security-Policy:
   script-src 'none'`, as in the Caddyfile.
-- Backups are not included: back up the database with the server's own
-  tools (`pg_dump` on a timer), or run `python -m karni.deploy.backup run`
-  from a release's `.venv` ([backups](#10-backups)).
-- The staff app in `frontend/` is not served. Serve its build with a
-  `location` of your own in `deploy/nginx.conf`, or use the compose stack.
-  The games are served, at `/play/<slug>/`.
+- Backups run from a systemd timer, not from a service that loops
+  ([above](#backups-without-docker-experimental)). They are the same
+  backups, made by the same code.
+- The staff app in `frontend/` is served at `/app/` only (the compose
+  stack also serves it at another path or on its own host), and it is built
+  on the server unless `frontend/dist/` comes with the project. The games
+  are served at `/play/<slug>/`.
 - `KARNI_NUM_PROXIES=1` counts nginx. Behind a CDN or a load balancer as
   well, set it to 2, so rate limits see the visitor's address.
 

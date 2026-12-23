@@ -1,12 +1,18 @@
 {% load static %}{# The form {% karni_form %} renders. Override it in a project's templates/karni_site/forms/form.html, or per tag with template="...". Each field renders field.html. #}
 <form id="{{ form.id }}"{% if form.classes.form %} class="{{ form.classes.form }}"{% endif %} action="{{ form.action }}" method="post"{% if form.multipart %} enctype="multipart/form-data"{% endif %}{{ form.data_attrs }}>
-  {% csrf_token %}<input type="hidden" name="karni-next" value="{{ form.next }}">
-  <p{% if form.message_class %} class="{{ form.message_class }}"{% endif %} role="status" aria-live="polite" data-karni-form-message{% if not form.message %} hidden{% endif %}>{{ form.message }}{% for error in form.errors %} {{ error }}{% endfor %}</p>
-  {% for item in form.items %}{% if item.is_row %}<div{% if form.classes.row %} class="{{ form.classes.row }}"{% endif %}>
+  {% csrf_token %}<input type="hidden" name="{{ form.next_field }}" value="{{ form.next }}">
+  <p{% if form.message_class %} class="{{ form.message_class }}"{% endif %} role="status" aria-live="polite" data-{{ form.prefix }}-form-message{% if not form.message %} hidden{% endif %}>{{ form.message }}{% for error in form.errors %} {{ error }}{% endfor %}</p>
+  {% if form.before %}{{ form.before }}
+  {% endif %}{% for item in form.items %}{% if item.is_row %}<div{% if form.classes.row %} class="{{ form.classes.row }}"{% endif %}>
     {% for field in item.fields %}{% include field.template %}{% endfor %}
   </div>
   {% else %}{% include item.template with field=item %}{% endif %}{% endfor %}
-  {% if form.honeypot %}<div class="karni-hp" aria-hidden="true" style="position:absolute;left:-10000px;top:auto;width:1px;height:1px;overflow:hidden"><label for="{{ form.id }}-{{ form.honeypot }}">Leave this field empty</label><input type="text" id="{{ form.id }}-{{ form.honeypot }}" name="{{ form.honeypot }}" tabindex="-1" autocomplete="off" value=""></div>{% endif %}
-  <button type="submit"{% if form.classes.button %} class="{{ form.classes.button }}"{% endif %}>{{ form.messages.button }}</button>
-</form>{% if form.script %}
-<script src="{% static 'karni_site/forms.js' %}" defer></script>{% endif %}
+  {% if form.honeypot %}<div class="{{ form.trap_class }}" aria-hidden="true" style="position:absolute;left:-10000px;top:auto;width:1px;height:1px;overflow:hidden"><label for="{{ form.id }}-{{ form.honeypot }}">Leave this field empty</label><input type="text" id="{{ form.id }}-{{ form.honeypot }}" name="{{ form.honeypot }}" tabindex="-1" autocomplete="off" value=""></div>{% endif %}
+  {% if form.before_button %}{{ form.before_button }}
+  {% endif %}{% if form.captcha %}<div class="{{ form.captcha.widget_class }}{% if form.classes.captcha %} {{ form.classes.captcha }}{% endif %}" data-sitekey="{{ form.captcha.site_key }}"></div>
+  {% endif %}{% if form.classes.actions %}<div class="{{ form.classes.actions }}">{% endif %}<button type="submit"{% if form.classes.button %} class="{{ form.classes.button }}"{% endif %}>{{ form.messages.button }}</button>{% if form.classes.actions %}</div>{% endif %}{% if form.after %}
+  {{ form.after }}{% endif %}{% if form.privacy %}
+  <p{% if form.classes.privacy %} class="{{ form.classes.privacy }}"{% endif %}>{{ form.privacy }}</p>{% endif %}
+</form>{% if form.captcha.script %}
+<script src="{{ form.captcha.script }}" async defer></script>{% endif %}{% if form.script %}
+<script src="{% static form.script_path %}" defer data-nav-once{% if form.prefix != "karni" %} data-prefix="{{ form.prefix }}"{% endif %}></script>{% endif %}

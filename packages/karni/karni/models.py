@@ -6,7 +6,7 @@ inherits:
 
 * :class:`UUIDModel` — random UUID primary key (no sequential enumeration).
 * :class:`IntegerKeyModel` — a 64-bit auto-incrementing integer primary key
-  instead (experimental). :class:`BigIntBaseModel` is :class:`BaseModel` with
+  instead. :class:`BigIntBaseModel` is :class:`BaseModel` with
   it: the key type shows in each model's class line, so one project can mix
   both.
 * :class:`TimestampedModel` — ``created_at`` / ``updated_at``.
@@ -17,8 +17,11 @@ inherits:
 * :class:`AuditedModel` — ``created_by`` / ``updated_by``, stamped from
   :func:`karni.middleware.get_current_user` (contextvars; WSGI and ASGI).
 * :class:`TreeModel` / :class:`OrderedTreeModel` — a ``parent`` hierarchy
-  with cycle-safe walks (experimental). List it before the base:
+  with cycle-safe walks. List it before the base:
   ``class Region(TreeModel, BaseModel)``.
+* :class:`OrderedModel` — a flat list with a ``position``: a new row goes last,
+  and ``AdminMeta.simple`` lets the team drag rows into order. List it before
+  the base: ``class Story(OrderedModel, BaseModel)``.
 
 Override / escape hatch: every class is abstract — subclass, redeclare a
 field or manager, or compose only the mixins you want (``class Log(
@@ -61,6 +64,7 @@ __all__ = [
     "BigIntBaseModel",
     "GuardedModel",
     "IntegerKeyModel",
+    "OrderedModel",
     "OrderedTreeModel",
     "SoftDeleteManager",
     "SoftDeleteModel",
@@ -88,7 +92,7 @@ class UUIDModel(models.Model):
 
 
 class IntegerKeyModel(models.Model):
-    """Experimental. A 64-bit auto-incrementing integer primary key (``BigAutoField``).
+    """A 64-bit auto-incrementing integer primary key (``BigAutoField``).
 
     The database numbers rows 1, 2, 3, ..., so a key is short and sorts by
     insertion, and it can be guessed: a public detail URL lets anyone walk
@@ -471,7 +475,7 @@ class BaseModel(_KarniModel, UUIDModel):
 
 
 class BigIntBaseModel(_KarniModel, IntegerKeyModel):
-    """Experimental. :class:`BaseModel` with a 64-bit integer key (:class:`IntegerKeyModel`).
+    """:class:`BaseModel` with a 64-bit integer key (:class:`IntegerKeyModel`).
 
     Everything else is the same: timestamps, soft delete, audit users, the
     guards, the managers and ``pre_write``. Choose it per model, in the class
@@ -489,7 +493,7 @@ class BigIntBaseModel(_KarniModel, IntegerKeyModel):
         abstract = True
 
 
-# trees (experimental)
+# trees
 
 #: ``_karni_tree_loaded_parent`` before a row is loaded: the parent it had is unknown.
 _UNKNOWN: Any = object()
@@ -506,6 +510,41 @@ class _AppendPosition(int):
 _APPEND = _AppendPosition(0)
 
 
+class OrderedModel(models.Model):
+    """Experimental. A flat list the team orders by hand: ``position``, new rows last.
+
+    ``position`` is a whole number from 0 (the admin hides it
+    and sorts by dragging, ``AdminMeta.simple``). A row saved without a
+    position goes after the last row (one query on create), an explicit one is
+    kept, and ``bulk_create`` stores 0. List it before the base:
+    ``class Story(OrderedModel, BaseModel)``, and set ``Meta.ordering =
+    ["position"]`` so the site shows the same order.
+
+    Override / escape hatch: redeclare ``position``, or override
+    :meth:`next_position` (for example to number within a parent).
+    """
+
+    position = models.PositiveIntegerField(
+        default=_APPEND,
+        db_index=True,
+        help_text="Order in the list. Drag the rows in the admin list to change it.",
+    )
+
+    class Meta:
+        abstract = True
+
+    def next_position(self, using: str | None = None) -> int:
+        """The position a new row gets: one after the last row, 0 for the first."""
+        db = using or router.db_for_write(type(self), instance=self)
+        last = type(self)._default_manager.db_manager(db).aggregate(last=models.Max("position"))
+        return 0 if last["last"] is None else int(last["last"]) + 1
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        if self._state.adding and type(self.position) is _AppendPosition:
+            self.position = self.next_position(kwargs.get("using"))
+        super().save(*args, **kwargs)
+
+
 def _key(model: type[models.Model], value: Any) -> Any:
     """The primary key ``value`` names (a row or a key), as the key field's Python value."""
     if isinstance(value, models.Model):
@@ -518,7 +557,7 @@ def _key(model: type[models.Model], value: Any) -> Any:
 
 
 class TreeModel(models.Model):
-    """Experimental. A node of a hierarchy: ``parent`` points at another row of the same model.
+    """A node of a hierarchy: ``parent`` points at another row of the same model.
 
     List it before the base, ``class Region(TreeModel, BaseModel)`` (or
     ``BigIntBaseModel``), so ``objects`` is a :class:`karni.managers.TreeManager`
@@ -754,7 +793,7 @@ class TreeModel(models.Model):
 
 
 class OrderedTreeModel(TreeModel):
-    """Experimental. A :class:`TreeModel` whose siblings have an order: ``position``.
+    """A :class:`TreeModel` whose siblings have an order: ``position``.
 
     Siblings sort by ``position`` (0 first), then ``created_at``, then the
     key. A node created without a position goes after its last sibling (one

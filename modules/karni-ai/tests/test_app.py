@@ -25,13 +25,13 @@ def test_settings_fragment_has_no_default_provider_or_model() -> None:
 
 def test_the_manifest_matches_the_module() -> None:
     manifest = assert_module_manifest("karni_ai")
-    assert manifest.name == "ai" and manifest.status == "experimental"
+    assert manifest.name == "ai" and manifest.status == "stable"
     assert [ask.setting for ask in manifest.asks] == ["KARNI_AI_PROVIDER"]
 
 
 def test_error_codes_are_registered() -> None:
     codes = registry()
-    assert all(f"AI{n:03d}" in codes for n in range(1, 17))
+    assert all(f"AI{n:03d}" in codes for n in range(1, 21))
     assert codes["AI011"].source.startswith("karni_ai")
 
 

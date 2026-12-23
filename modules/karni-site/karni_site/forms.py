@@ -69,7 +69,7 @@ from rest_framework.negotiation import BaseContentNegotiation, DefaultContentNeg
 from rest_framework.request import Request
 from rest_framework.settings import api_settings
 
-from karni_site import conf
+from karni_site import conf, whitelabel
 
 __all__ = [
     "CLASS_KEYS",
@@ -88,6 +88,8 @@ __all__ = [
     "class_names",
     "form_class",
     "messages",
+    "privacy_html",
+    "privacy_url",
     "resolve_form",
 ]
 
@@ -112,7 +114,10 @@ DEFAULT_CLASSES: Final[dict[str, str]] = {
     "success": "is-success",  # added to the status line after the form was sent
     "failure": "is-error",  # added to the status line when it was not
     "button": "",  # the submit button
+    "actions": "",  # an element around the submit button, when the design has one ("" adds none)
     "required": "karni-required",  # the mark after a required field's label
+    "privacy": "karni-form-privacy",  # the privacy line under the button
+    "captcha": "karni-form-captcha",  # the element the captcha's widget fills
 }
 CLASS_KEYS: Final[tuple[str, ...]] = tuple(DEFAULT_CLASSES)
 
@@ -138,6 +143,8 @@ PRESETS: Final[dict[str, dict[str, str]]] = {
         "failure": "alert-danger",
         "button": "btn btn-primary",
         "required": "text-danger",
+        "privacy": "form-text",
+        "captcha": "mb-3",
     },
 }
 
@@ -149,6 +156,8 @@ MESSAGE_KEYS: Final[tuple[str, ...]] = (
     "failed",
     "choose",
     "button",
+    "unconfirmed",
+    "privacy",
 )
 
 #: The texts a form shows before KARNI_SITE_FORM_MESSAGES and the tag's arguments.
@@ -160,6 +169,10 @@ DEFAULT_MESSAGES: Final[dict[str, Any]] = {
     "failed": _("The form could not be sent. Please try again in a moment."),
     "choose": _("Choose one"),
     "button": _("Send"),
+    # The captcha's answer was missing or refused (karni_site.captcha).
+    "unconfirmed": _("Please confirm that you are a person, then send the form again."),
+    # The privacy line: the words in braces link to the privacy page (KARNI_SITE_PRIVACY_URL).
+    "privacy": _("By sending this form, you agree to our {privacy policy}."),
 }
 
 #: The hidden fields the form posts next to the model's fields. A dash keeps them
@@ -253,7 +266,8 @@ def class_names(
             )
         layers.append(known[preset])
     layers.append(overrides)
-    merged = _merged(DEFAULT_CLASSES, *layers)
+    base = {**DEFAULT_CLASSES, **whitelabel.CLASSES} if whitelabel.enabled() else DEFAULT_CLASSES
+    merged = _merged(base, *layers)
     return {key: " ".join(str(merged.get(key) or "").split()) for key in CLASS_KEYS}
 
 
@@ -354,6 +368,67 @@ def _viewset_named(name: str) -> type[Any]:
 def _forget(sender: object, setting: str, **kwargs: Any) -> None:
     if setting in {"KARNI_SITE_FORMS", "KARNI_API_ROUTER", "KARNI_SITE_FORM_CLASS"}:
         _viewset_named.cache_clear()
+    if setting in {"ROOT_URLCONF", "KARNI_SITE_PRIVACY_URL"}:
+        _privacy_page.cache_clear()
+
+
+# the privacy line
+
+#: URL names (in any namespace) taken for the privacy page when KARNI_SITE_PRIVACY_URL is unset.
+PRIVACY_NAMES: Final[tuple[str, ...]] = ("privacy", "privacy_policy", "privacy-policy")
+PRIVACY_CODE: Final = "SITE054"
+_LINK = re.compile(r"\{([^{}]+)\}")
+
+
+@functools.lru_cache(maxsize=1)
+def _privacy_page() -> str:
+    configured = str(conf.get("KARNI_SITE_PRIVACY_URL") or "").strip()
+    if configured:
+        if configured.startswith("/") or "://" in configured:
+            return configured
+        try:
+            return reverse(configured)
+        except NoReverseMatch as exc:
+            raise KarniImproperlyConfigured(
+                f"KARNI_SITE_PRIVACY_URL = {configured!r} is neither a path nor a URL name "
+                "`karni routes` lists. Write the privacy page's path (/privacy/) or its URL name.",
+                code=PRIVACY_CODE,
+            ) from exc
+    from karni_site.checks import url_names
+
+    for name in url_names():
+        if name.rsplit(":", 1)[-1] in PRIVACY_NAMES:
+            try:
+                return reverse(name)
+            except NoReverseMatch:
+                continue  # a page that needs arguments is not the site's privacy page
+    return ""
+
+
+def privacy_url() -> str:
+    """The privacy page the forms' privacy line links to, or ``""`` when the site has none.
+
+    ``KARNI_SITE_PRIVACY_URL`` (a path or a URL name), else the first URL named
+    ``privacy``, ``privacy_policy`` or ``privacy-policy`` in any namespace.
+
+    :raises KarniImproperlyConfigured: ``SITE054`` for a setting that names no page.
+    """
+    return _privacy_page()
+
+
+def privacy_html(text: str, url: str) -> str:
+    """``text`` as HTML, the words in braces a link to ``url``: ``agree to our {privacy policy}``.
+
+    A text without braces has no link.
+    """
+    parts: list[str] = []
+    end = 0
+    for match in _LINK.finditer(text):
+        parts.append(html.escape(text[end : match.start()], quote=False))
+        parts.append(f'<a href="{html.escape(url)}">{html.escape(match.group(1), quote=False)}</a>')
+        end = match.end()
+    parts.append(html.escape(text[end:], quote=False))
+    return "".join(parts)
 
 
 setting_changed.connect(_forget, dispatch_uid="karni_site.forms.resolve_cache")
@@ -388,13 +463,16 @@ class Outcome:
 
     ``kind`` is one of ``success`` (2xx, including the honeypot's 202),
     ``invalid`` (400, with ``errors``), ``throttled`` (429), ``refused``
-    (401, 403, 404, 405) and ``failed`` (anything else).
+    (401, 403, 404, 405) and ``failed`` (anything else). ``redirect`` is
+    where a sent form takes the visitor instead of back to its page: a gift
+    form's checkout page (:mod:`karni_site.gifts`).
     """
 
     status: int
     kind: str
     errors: dict[str, list[str]] = field(default_factory=dict)
     retry_after: str | None = None
+    redirect: str | None = None
 
     @property
     def ok(self) -> bool:
@@ -489,6 +567,8 @@ class FieldView:
     template: Template | Any = None
     in_row: bool = False
     is_row: bool = False
+    #: The whole class of this field's element, from the tag's ``row_classes``.
+    wrapper: str | None = None
 
     @property
     def attrs(self) -> SafeString:
@@ -497,6 +577,8 @@ class FieldView:
 
     @property
     def wrapper_class(self) -> str:
+        if self.wrapper is not None:
+            return self.wrapper
         parts = [self.classes["check"] if self.widget == "checkbox" else self.classes["field"]]
         if self.in_row:
             parts.append(self.classes["column"])
@@ -519,6 +601,16 @@ class RowView:
 
 
 @dataclass
+class CaptchaView:
+    """The captcha's widget as the form template sees it (:mod:`karni_site.captcha`)."""
+
+    provider: str
+    widget_class: str
+    site_key: str
+    script: str  # the provider's script, "" when an earlier form on the page loads it
+
+
+@dataclass
 class FormView:
     """The form as ``karni_site/forms/form.html`` sees it."""
 
@@ -538,6 +630,18 @@ class FormView:
     items: list[FieldView | RowView]
     fields: list[FieldView]
     script: bool
+    #: Markup around the fields, the tag's ``before``, ``before_button`` and ``after``.
+    before: str = ""
+    before_button: str = ""
+    after: str = ""
+    privacy: SafeString | str = ""  # the privacy line's HTML, "" for none
+    captcha: CaptchaView | None = None
+    #: The data attributes' prefix (``data-<prefix>-form``), the script's static path, the
+    #: hidden field with the page to go back to, the honeypot's class: KARNI_WHITE_LABEL.
+    prefix: str = "karni"
+    script_path: str = "karni_site/forms.js"
+    next_field: str = "karni-next"
+    trap_class: str = "karni-hp"
 
     @property
     def message_class(self) -> str:
@@ -546,14 +650,20 @@ class FormView:
 
     @property
     def data_attrs(self) -> SafeString:
-        """``data-karni-*`` attributes forms.js reads: classes and messages for in-place updates."""
-        values: dict[str, Any] = {"data-karni-form": self.name}
+        """``data-karni-*`` attributes forms.js reads: classes and messages for in-place updates.
+
+        ``karni`` is :attr:`prefix`, ``form`` under ``KARNI_WHITE_LABEL``.
+        """
+        data = f"data-{self.prefix}"
+        values: dict[str, Any] = {f"{data}-form": self.name}
         for key in ("error", "invalid", "success", "failure"):
-            values[f"data-karni-{key}-class"] = self.classes[key]
-        for key in ("success", "invalid", "throttled", "refused", "failed"):
-            values[f"data-karni-{key}"] = str(self.messages[key])
+            values[f"{data}-{key}-class"] = self.classes[key]
+        for key in ("success", "invalid", "throttled", "refused", "failed", "unconfirmed"):
+            values[f"{data}-{key}"] = str(self.messages[key])
+        if self.captcha is not None:
+            values[f"{data}-captcha"] = self.captcha.provider
         if self.follow:
-            values["data-karni-follow"] = True
+            values[f"{data}-follow"] = True
         return mark_safe(flatatt(values))  # noqa: S308 - flatatt escapes every value
 
 
@@ -629,6 +739,13 @@ def _rows(spec: Any) -> list[list[str]]:
     if isinstance(spec, list | tuple):
         return [_names(row) for row in spec if _names(row)]
     return [_names(row) for row in str(spec or "").split("|") if _names(row)]
+
+
+def _markup(value: Any) -> str:
+    """A literal in the template stays HTML, a variable is escaped (``before``, ``after``)."""
+    if value is None:
+        return ""
+    return value if isinstance(value, SafeString) else str(value)
 
 
 def _text(value: Any) -> str:
@@ -726,10 +843,86 @@ class SiteForm:
         return view
 
     def submit(self, request: HttpRequest) -> Outcome:
-        """Save the posted form through the viewset's ``create``, as the API would."""
+        """Save the posted form through the viewset's ``create``, as the API would.
+
+        With a captcha (:meth:`confirm`), the provider checks the visitor's answer
+        first: a missing or refused one is ``unconfirmed``, a provider that does
+        not answer ``failed``, and neither saves anything.
+        """
+        refused = self.check_captcha(request)
+        if refused is not None:
+            return refused
         response = self.create_view(request)
         retry = response.headers.get("Retry-After") if hasattr(response, "headers") else None
         return outcome_of(response.status_code, getattr(response, "data", None), retry)
+
+    # the captcha and the privacy line
+
+    def check_captcha(self, request: HttpRequest) -> Outcome | None:
+        """The captcha's verdict on the posted answer: ``None`` when it passes or none is asked.
+
+        A missing or refused answer is ``unconfirmed`` (400), a provider that does not
+        answer ``failed`` (503). Every view that saves the form calls it first.
+        """
+        found = self.confirm()
+        if found is None:
+            return None
+        from karni_site import captcha
+
+        verdict = captcha.verify(request, found)
+        if verdict.ok:
+            return None
+        return Outcome(400, "unconfirmed") if verdict.answered else Outcome(503, "failed")
+
+    def confirm(self) -> Any:
+        """The captcha this form asks for (a :class:`karni_site.captcha.Provider`), or ``None``.
+
+        ``KARNI_SITE_CAPTCHA`` for every form. Override it to skip the captcha on one
+        form or to give one form another provider.
+        """
+        from karni_site import captcha
+
+        return captcha.provider()
+
+    def captcha_widget(self, request: HttpRequest | None) -> CaptchaView | None:
+        """The widget, and the provider's sources added to this page's policy only."""
+        found = self.confirm()
+        if found is None:
+            return None
+        from karni_site import captcha
+
+        first = True
+        if request is not None:
+            from karni.security import extend_request_csp
+
+            extend_request_csp(request, found.csp)
+            first = not getattr(request, "_karni_captcha_script", False)
+            request._karni_captcha_script = True
+        return CaptchaView(
+            provider=found.name,
+            widget_class=found.widget_class,
+            site_key=captcha.site_key(),
+            script=found.script if first else "",
+        )
+
+    def privacy_line(self, request: HttpRequest | None, text: str, prefix: str) -> SafeString | str:
+        """The privacy line's HTML, or ``""``.
+
+        ``""`` when ``KARNI_SITE_FORM_PRIVACY`` is off, the tag says
+        ``privacy="off"`` or the site has no privacy page (:func:`privacy_url`).
+        With ``editable=`` it is the block ``<prefix>.privacy``, its link included.
+        """
+        if not conf.get("KARNI_SITE_FORM_PRIVACY") or text.strip().lower() == "off":
+            return ""
+        url = privacy_url()
+        if not url:
+            return ""
+        line = privacy_html(text, url)
+        if prefix:
+            from karni_site import blocks
+
+            line = blocks.text(f"{prefix}.privacy", line, request)
+        return mark_safe(line)  # noqa: S308 - escaped above, or a block the admin sanitized
 
     # describing fields
 
@@ -803,11 +996,13 @@ class SiteForm:
         placeholder: str | None = None,
         widget: str | None = None,
         extra: Mapping[str, str] | None = None,
+        wrapper: str | None = None,
     ) -> FieldView:
         """One serializer field as a :class:`FieldView` (values come from a re-render).
 
         ``extra`` holds the tag's ``attrs`` for this field (:data:`FIELD_ATTRIBUTES`),
         set on its control over what the field itself gives (a design's ``rows="4"``).
+        ``wrapper`` is the whole class of the field's element (the tag's ``row_classes``).
         """
         kind, input_type = self.widget(name, item)
         multiple = isinstance(item, serializers.ManyRelatedField | serializers.MultipleChoiceField)
@@ -905,6 +1100,7 @@ class SiteForm:
             errors=list(errors),
             classes=dict(classes),
             attributes=attributes,
+            wrapper=wrapper,
         )
         if errors:
             attributes["aria-invalid"] = "true"
@@ -973,8 +1169,11 @@ class SiteForm:
             if key.endswith("_class") and key[: -len("_class")] in CLASS_KEYS
         }
         classes = class_names(_text(options.get("classes")) or None, overrides)
+        white = whitelabel.enabled()
         texts = messages({key: options[key] for key in MESSAGE_KEYS if options.get(key)})
-        form_id = _text(options.get("id")) or f"karni-form-{self.name}"
+        form_id = _text(options.get("id")) or (
+            f"{self.name}-form" if white else f"karni-form-{self.name}"
+        )
         state = states(request).get(self.name)
         values = state.values if state is not None else None
         errors = dict(state.outcome.errors) if state is not None else {}
@@ -982,10 +1181,11 @@ class SiteForm:
         hints = _pairs(options.get("placeholders"), "placeholders")
         widgets = _pairs(options.get("widgets"), "widgets")
         extras = _attributes(options.get("attrs"))
+        wrappers = _pairs(options.get("row_classes"), "row_classes")
         available = self.fields(request)
         chosen = _names(options.get("fields"))
         by_name = dict(available)
-        named = [*chosen, *labels, *hints, *widgets, *extras]
+        named = [*chosen, *labels, *hints, *widgets, *extras, *wrappers]
         unknown = [name for name in named if name not in by_name]
         for row in _rows(options.get("rows")):
             unknown += [name for name in row if name not in by_name]
@@ -1021,6 +1221,7 @@ class SiteForm:
                 placeholder=hints.get(name),
                 widget=widgets.get(name),
                 extra=extras.get(name),
+                wrapper=wrappers.get(name),
             )
             view.template = self.field_template(name)
             views[name] = view
@@ -1072,6 +1273,15 @@ class SiteForm:
             items=items,
             fields=list(views.values()),
             script=script,
+            before=_markup(options.get("before")),
+            before_button=_markup(options.get("before_button")),
+            after=_markup(options.get("after")),
+            privacy=self.privacy_line(request, str(texts["privacy"]), prefix),
+            captcha=self.captcha_widget(request),
+            prefix=whitelabel.prefix(),
+            script_path=whitelabel.static_path("forms.js"),
+            next_field=whitelabel.NEXT_FIELD[white],
+            trap_class=whitelabel.TRAP_CLASS[white],
         )
 
     def render(self, request: HttpRequest | None, options: Mapping[str, Any]) -> str:

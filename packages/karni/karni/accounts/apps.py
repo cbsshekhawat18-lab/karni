@@ -21,6 +21,9 @@ class KarniAccountsConfig(AppConfig):
     ``INSTALLED_APPS`` at the subclass's dotted path to change startup
     behaviour; the app label must stay ``karni_accounts`` so the shipped
     migrations keep applying.
+
+    It also counts wrong passwords for the sign-in lock-out
+    (:func:`karni.accounts.signin.on_login_failed` on ``user_login_failed``).
     """
 
     name = "karni.accounts"
@@ -30,6 +33,7 @@ class KarniAccountsConfig(AppConfig):
 
     def ready(self) -> None:
         """Register the app's signal receivers, when a signals module is present."""
+        from django.contrib.auth.signals import user_login_failed
         from django.db.models.signals import post_migrate
         from django.utils.module_loading import module_has_submodule
 
@@ -38,6 +42,9 @@ class KarniAccountsConfig(AppConfig):
         if module_has_submodule(karni.accounts, "signals"):
             import_module("karni.accounts.signals")
         post_migrate.connect(sync_roles_after_migrate, sender=self, dispatch_uid="karni.sync_roles")
+        from karni.accounts.signin import on_login_failed
+
+        user_login_failed.connect(on_login_failed, dispatch_uid="karni.signin.lockout")
 
 
 def sync_roles_after_migrate(sender: AppConfig, **kwargs: Any) -> None:

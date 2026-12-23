@@ -39,6 +39,12 @@ DEFAULTS: dict[str, Any] = {
     "KARNI_APPROVALS_NOTIFY": env(
         "KARNI_APPROVALS_NOTIFY", default="karni_approvals.notify.email_checkers"
     ),
+    # Dotted path called as fn(pending_change) once a change of a model with
+    # approval_confirm = "maker" is applied. The default emails every holder of its
+    # approver roles, the maker too. "" turns it off.
+    "KARNI_APPROVALS_NOTIFY_APPLIED": env(
+        "KARNI_APPROVALS_NOTIFY_APPLIED", default="karni_approvals.notify.email_applied"
+    ),
     # Sender address for the default notifier, or "" to use DEFAULT_FROM_EMAIL.
     "KARNI_APPROVALS_FROM_EMAIL": env("KARNI_APPROVALS_FROM_EMAIL", default=""),
 }

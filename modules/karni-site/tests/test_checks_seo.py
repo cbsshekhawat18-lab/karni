@@ -309,3 +309,14 @@ def test_the_hook_summarises_the_errors_the_pages_logged(
     monkeypatch.setattr(checks_seo.SeoCrawl, "get", real)
     checks_seo.run_checks()
     assert "logged" not in capsys.readouterr().out
+
+
+def test_a_vector_logo_has_no_pixels_to_save() -> None:
+    crawl = checks_seo.SeoCrawl()
+    crawl.sizes["/static/logo.svg"] = ((192, 192), 900)
+    crawl.sizes["/static/logo.png"] = ((192, 192), 900)
+    for name in ("logo.svg", "logo.png"):
+        img = checks_seo.Img(f"/static/{name}", "Logo", "40", "40", None, 1)
+        crawl.check_images(checks_seo.Page("/", 200, imgs=[img]))
+    assert codes(crawl.failures) == ["SITE016"]
+    assert "logo.png" in crawl.failures[0] and "192 pixels wide, shown 40 wide" in crawl.failures[0]

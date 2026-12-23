@@ -43,14 +43,14 @@ from karni_ai.models import AICall
 from karni_ai.providers.base import Provider, StructuredRequest, get_provider
 from karni_ai.schema import Problem, ResourceSchema, resource_schema, validate_rows
 from karni_ai.sources import Source, read_source
-from karni_ai.usage import check_budget, log_call
+from karni_ai.usage import check_budget, log_call, usage_dict
 
-__all__ = ["Extraction", "Extractor", "get_extractor"]
+__all__ = ["Extraction", "Extractor", "get_extractor", "ready_provider"]
 
 
 @dataclass
 class Extraction:
-    """Experimental. What one extraction proposes: rows, problems, the previewed job, usage."""
+    """What one extraction proposes: rows, problems, the previewed job, usage."""
 
     resource: str
     source: Source
@@ -75,18 +75,12 @@ class Extraction:
             "result": self.job.result,
             "commit": self.commit,
             "job": job_state(self.job, request),
-            "usage": {
-                "provider": self.call.provider,
-                "model": self.call.model,
-                "input_tokens": self.call.input_tokens,
-                "output_tokens": self.call.output_tokens,
-                "cost": str(self.call.cost) if self.call.cost is not None else None,
-            },
+            "usage": usage_dict(self.call),
         }
 
 
 class Extractor:
-    """Experimental. Runs extractions for the user behind ``request`` (a DRF request)."""
+    """Runs extractions for the user behind ``request`` (a DRF request)."""
 
     def __init__(self, request: Any) -> None:
         self.request = request
@@ -148,15 +142,7 @@ class Extractor:
 
     def provider(self) -> Provider:
         """The configured provider, once it has what it needs (AI001 to AI005, as a 503)."""
-        try:
-            provider = get_provider()
-        except KarniImproperlyConfigured as exc:
-            raise ExtractionRefused(exc.message, code=exc.code, status=503) from exc
-        for code, message in provider.problems():
-            raise ExtractionRefused(
-                f"The {provider.name} provider is not set up: {message}.", code=code, status=503
-            )
-        return provider
+        return ready_provider()
 
     def check_budget(self) -> None:
         check_budget(self.user)
@@ -300,8 +286,21 @@ class Extractor:
         return job, found
 
 
+def ready_provider() -> Provider:
+    """The configured provider, once it has what it needs (AI001 to AI005, as a 503)."""
+    try:
+        provider = get_provider()
+    except KarniImproperlyConfigured as exc:
+        raise ExtractionRefused(exc.message, code=exc.code, status=503) from exc
+    for code, message in provider.problems():
+        raise ExtractionRefused(
+            f"The {provider.name} provider is not set up: {message}.", code=code, status=503
+        )
+    return provider
+
+
 def get_extractor(request: Any) -> Extractor:
-    """Experimental. The ``KARNI_AI_EXTRACTOR`` class, for ``request``."""
+    """The ``KARNI_AI_EXTRACTOR`` class, for ``request``."""
     extractor_class = load_class("KARNI_AI_EXTRACTOR", Extractor)
     extractor: Extractor = extractor_class(request)
     return extractor

@@ -53,7 +53,7 @@ from rest_framework_simplejwt.settings import api_settings as simplejwt_settings
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenRefreshView
 
-from karni.accounts import services
+from karni.accounts import services, signin
 from karni.accounts.api.serializers import (
     EmailChangeSerializer,
     LoginSerializer,
@@ -174,6 +174,15 @@ def _session_login(request: Request, user: AbstractBaseUser) -> None:
     auth_login(request, user, backend=backend)
 
 
+def _refused(refusal: signin.SignInRefused) -> Response:
+    """The answer to a sign-in a safety rule refused (``E237`` lock, ``E238`` 2FA setup)."""
+    _log().warning("accounts.login.refused", code=refusal.code)
+    response = Response(refusal.payload(), status=refusal.status)
+    if refusal.retry_after:
+        response["Retry-After"] = str(refusal.retry_after)
+    return response
+
+
 def _twofa_gate_payload(user: AbstractBaseUser) -> dict[str, Any] | None:
     """The 2FA login-gate payload, or ``None`` when login may proceed.
 
@@ -257,11 +266,17 @@ class LoginView(APIView):
             _log().warning(
                 "accounts.login.failed", email=email_fingerprint(request.data.get("email"))
             )
+            lock = signin.locked_refusal(request.data.get(serializer.username_field))
+            if lock is not None:
+                return _refused(lock)
             raise
         user = serializer.user
         if user is None:  # pragma: no cover - TokenObtainSerializer raises first
             raise AuthenticationFailed()
 
+        setup = signin.setup_refusal(user)
+        if setup is not None:
+            return _refused(setup)
         gate = _twofa_gate_payload(user)
         if gate is not None:
             _log().info("accounts.login.2fa_required", user_id=str(user.pk))
@@ -283,7 +298,7 @@ class LoginView(APIView):
 )
 @method_decorator(ensure_csrf_cookie, name="dispatch")
 class SocialTokenLoginView(APIView):
-    """Experimental. ``POST social/<provider>/``: sign in with a provider's ID token (both modes).
+    """``POST social/<provider>/``: sign in with a provider's ID token (both modes).
 
     The body is ``{"id_token", "nonce"?, "name"?}`` (see
     :class:`SocialTokenLoginSerializer`). The token is verified offline by
@@ -352,6 +367,9 @@ class SocialTokenLoginView(APIView):
             )
             return Response(refused.payload(), status=refused.status)
 
+        setup = signin.setup_refusal(user)
+        if setup is not None:
+            return _refused(setup)
         gate = _twofa_gate_payload(user)
         if gate is not None:
             _log().info("accounts.social.2fa_required", provider=provider, user_id=str(user.pk))
@@ -378,7 +396,7 @@ class SocialTokenLoginView(APIView):
 @extend_schema(request=OtpSendSerializer, responses={200: OpenApiTypes.OBJECT})
 @method_decorator(ensure_csrf_cookie, name="dispatch")
 class OtpSendView(APIView):
-    """Experimental. ``POST otp/send/`` ``{email}``: email a sign-in code, enumeration-silent.
+    """``POST otp/send/`` ``{email}``: email a sign-in code, enumeration-silent.
 
     Always the same 200 and the same body (:func:`karni.accounts.otp.send_answer`:
     ``{"detail", "length", "expires_in"}``), whether the address has an
@@ -417,7 +435,7 @@ class OtpSendView(APIView):
 )
 @method_decorator(ensure_csrf_cookie, name="dispatch")
 class OtpVerifyView(APIView):
-    """Experimental. ``POST otp/verify/`` ``{email, code}``: sign in with the emailed code.
+    """``POST otp/verify/`` ``{email, code}``: sign in with the emailed code.
 
     The answer is the one ``login/`` gives: ``{"access", "refresh", "user"}``
     in JWT mode, a session plus ``{"user"}`` in session mode, or the 2FA gate
@@ -478,6 +496,9 @@ class OtpVerifyView(APIView):
             )
             return Response(waiting.payload(), status=waiting.status)
 
+        setup = signin.setup_refusal(user)
+        if setup is not None:
+            return _refused(setup)
         gate = _twofa_gate_payload(user)
         if gate is not None:
             _log().info("accounts.otp.2fa_required", user_id=str(user.pk))
@@ -502,7 +523,7 @@ class OtpVerifyView(APIView):
 
 @extend_schema(responses={200: TermsStatusSerializer, 404: OpenApiTypes.OBJECT})
 class TermsView(APIView):
-    """Experimental. ``GET terms/``: the current terms, and whether the user accepted them.
+    """``GET terms/``: the current terms, and whether the user accepted them.
 
     ``{"version", "url", "required", "accepted", "accepted_at"}``
     (:func:`karni.accounts.terms.status`). 401 without a signed-in user. The
@@ -534,7 +555,7 @@ class TermsView(APIView):
     },
 )
 class TermsAcceptView(APIView):
-    """Experimental. ``POST terms/accept/`` ``{version, client?}``: accept the current terms.
+    """``POST terms/accept/`` ``{version, client?}``: accept the current terms.
 
     Records the acceptance (:func:`karni.accounts.terms.accept`) with the
     client's IP (read like the throttles read it, honouring ``NUM_PROXIES``),

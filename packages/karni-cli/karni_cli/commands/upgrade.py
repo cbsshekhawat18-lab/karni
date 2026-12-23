@@ -1,7 +1,10 @@
 """``karni upgrade`` — move a project across Karni versions.
 
 1. Find where the project is: the karni its interpreter has installed
-   (``--from`` overrides), and where it goes: ``--to``, default the newest
+   (``--from`` overrides; a project with no environment of its own, no
+   ``.venv``, activated virtualenv or compose service, starts from its
+   ``[tool.karni] baseline``, because the interpreter karni-cli runs on holds
+   the CLI's own karni), and where it goes: ``--to``, default the newest
    release in the changelog this karni-cli carries.
 2. Select every recorded breaking change in between, in release order
    (:func:`karni_cli.upgrades.changelog.select`).
@@ -12,18 +15,21 @@
 4. Report what was applied, what needs a person (with each migration note)
    and what was skipped.
 
-Run it before raising the karni pin. The CLI carries the changelog, so the
-project's old karni is fine.
+The CLI carries the changelog, so the project's old karni is fine. It also writes
+the range of the release it moves to for karni and every module in pyproject.toml
+(a project that listed them bare is pinned by it).
 """
 
 from __future__ import annotations
 
+import os
 import subprocess
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 import typer
 
+from karni_cli import pins
 from karni_cli import project as project_mod
 from karni_cli.project import CliError, require_project, venv_python
 from karni_cli.upgrades import changelog, engine
@@ -51,6 +57,23 @@ def _installed_version(project: Path, docker: bool | None, service: str) -> str:
     return proc.stdout.strip()
 
 
+def _has_own_environment(project: Path, docker: bool | None, service: str) -> bool:
+    """Whether the project has an environment of its own to ask for its karni version.
+
+    Its ``.venv``, an activated virtualenv or its compose service count. The
+    interpreter karni-cli itself runs on does not: its karni is the CLI's
+    own, whatever the project was generated for.
+    """
+    if docker is True:
+        return True
+    if (project / ".venv" / "bin" / "python").exists() or os.environ.get("VIRTUAL_ENV"):
+        return True
+    try:
+        return project_mod.resolve_execution(project, docker, service) == "docker"
+    except CliError:
+        return False
+
+
 def _baseline(project: Path) -> str | None:
     """``[tool.karni] baseline`` from pyproject.toml: the release ``karni new`` generated for.
 
@@ -69,6 +92,37 @@ def _baseline(project: Path) -> str | None:
         return None
     value = data.get("tool", {}).get("karni", {}).get("baseline")
     return str(value) if value else None
+
+
+def _pin_plan(project: Path, target: str) -> tuple[str, list[tuple[str, str]]] | None:
+    """pyproject.toml with karni and its modules held at ``target``'s line, and what changes.
+
+    ``None`` when the project has no pyproject.toml, ``target`` is not a release
+    number, or every requirement already holds the range.
+    """
+    line = pins.compatible_range(target)
+    pyproject = project / "pyproject.toml"
+    if line is None or not pyproject.is_file():
+        return None
+    text, changed = pins.with_ranges(pyproject.read_text(encoding="utf-8"), line)
+    return (text, changed) if changed else None
+
+
+def _write_pins(project: Path, plan: tuple[str, list[tuple[str, str]]], *, dry_run: bool) -> None:
+    text, changed = plan
+    typer.echo(
+        "pyproject.toml" + (" would hold" if dry_run else " now holds") + " karni and the "
+        "modules at one range:"
+    )
+    for before, after in changed:
+        typer.echo(f"  {before} -> {after}")
+    if dry_run:
+        return
+    (project / "pyproject.toml").write_text(text, encoding="utf-8")
+    typer.echo(
+        "Reinstall so the new range is installed (uv pip install -r pyproject.toml, or "
+        "docker compose build)."
+    )
 
 
 def _git_status(project: Path) -> list[str] | None:
@@ -184,13 +238,22 @@ def upgrade(
         return
 
     project = require_project()
-    current = from_version or _installed_version(project, docker, service)
+    baseline = _baseline(project) if from_version is None else None
+    if baseline is not None and not _has_own_environment(project, docker, service):
+        # No interpreter of the project's own: the one running karni-cli holds the CLI's karni.
+        current = baseline
+        typer.echo(
+            f"karni upgrade: no environment of its own for this project, starting from "
+            f"[tool.karni] baseline {baseline}.",
+            err=True,
+        )
+    else:
+        current = from_version or _installed_version(project, docker, service)
     target = to or changelog.newest_release(changes)
     now, then = (
         changelog.parse(current, "The project's karni version"),
         changelog.parse(target, "--to"),
     )
-    baseline = _baseline(project) if from_version is None else None
     if baseline is not None and changelog.parse(baseline, "[tool.karni] baseline") > now:
         current, now = baseline, changelog.parse(baseline, "[tool.karni] baseline")
     if then < now:
@@ -207,8 +270,15 @@ def upgrade(
             err=True,
         )
     selected = changelog.select(changes, current, target)
+    pinned = _pin_plan(project, target)
     if not selected:
-        typer.echo(f"karni {current} -> {target}: no recorded breaking changes. Nothing to do.")
+        if pinned is None:
+            typer.echo(f"karni {current} -> {target}: no recorded breaking changes. Nothing to do.")
+            return
+        typer.echo(f"karni {current} -> {target}: no recorded breaking changes.")
+        if not dry_run:
+            _check_tree(project, allow_dirty)
+        _write_pins(project, pinned, dry_run=dry_run)
         return
     if not dry_run:
         _check_tree(project, allow_dirty)
@@ -229,3 +299,5 @@ def upgrade(
     if dry_run and report.changes:
         typer.echo(report.diff, nl=False)
     typer.echo(engine.render(report))
+    if pinned is not None:
+        _write_pins(project, pinned, dry_run=dry_run)

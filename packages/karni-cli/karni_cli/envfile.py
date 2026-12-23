@@ -18,7 +18,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-__all__ = ["Value", "lookup", "read"]
+__all__ = ["Value", "lookup", "parse", "read"]
 
 _LINE = re.compile(r"\A(?:export )?([A-Za-z_0-9]+)=(.*)\Z")
 _FALSE = frozenset({"0", "false", "no", "off"})
@@ -40,6 +40,11 @@ def read(project: Path) -> dict[str, str]:
         content = (project / ".env").read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError):
         return {}
+    return parse(content)
+
+
+def parse(content: str) -> dict[str, str]:
+    """The variables the text of an environment file sets, by the rules above."""
     found: dict[str, str] = {}
     for line in content.splitlines():
         match = _LINE.match(line)

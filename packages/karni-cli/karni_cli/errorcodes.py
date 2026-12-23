@@ -170,6 +170,15 @@ CODES: Final[tuple[CliCode, ...]] = (
         "DATABASE_URL=sqlite:///db.sqlite3 needs no server. The message names the address and the "
         "driver's error. KARNI_DB_CHECK=false skips the check.",
     ),
+    _c(
+        "C014",
+        "--json cannot run a command that runs until stopped or asks questions",
+        "karni --json (serve, shell, mcp, worker, beat, createsuperuser, manage)",
+        "karni --json holds everything a command prints and prints one JSON object when it "
+        "ends. These commands run until they are stopped, or ask questions, so their output "
+        "cannot wait for the end.",
+        "Run the command without --json. karni --quiet runs it as it is.",
+    ),
     # C1xx karni make
     _c(
         "C101",
@@ -303,7 +312,7 @@ CODES: Final[tuple[CliCode, ...]] = (
         "over it would lose those edits.",
         "Write the draft to another file, or pass --force to replace the map.",
     ),
-    # C140-C149 karni make model --external (experimental)
+    # C140-C149 karni make model --external
     _c(
         "C140",
         "The database to read the table from cannot be used",
@@ -345,6 +354,64 @@ CODES: Final[tuple[CliCode, ...]] = (
         "would be read some other way without a word, so extract refuses it.",
         "Write one of the values the message lists, or leave the option out for its default. "
         "docs/design-content.md#the-content-map describes each.",
+    ),
+    # C150-C159 karni import design: single-file designs and the import's own findings
+    _c(
+        "C150",
+        "The single-file design cannot be split",
+        "karni import design <file>, karni new --design <file>, karni design analyze <file>",
+        "A single HTML file is a whole site when its pages are sibling elements with class "
+        '"page" and an id (<section class="page" id="about">), shown by a script that reads '
+        "location.hash. The split writes a file per page, the images and the CSS and "
+        "JavaScript into the project's design/ folder, and replaces only what an earlier split "
+        "wrote there (design/.karni-split.json lists it). The file has no such pages, it lives "
+        "inside design/, or design/ holds files of its own.",
+        "Pass the folder of a multi-page design instead, move the file out of design/, or move "
+        "the files design/ holds elsewhere. Then run the command again.",
+    ),
+    _c(
+        "C151",
+        "An inline event handler moved into the site's script file",
+        "karni import design (a report line per handler, with its file and line)",
+        "The Content-Security-Policy runs no inline script, and an event handler attribute "
+        '(onclick="setAmount(25)", onsubmit="return send(this)") is one. The import moves '
+        "its code into static/<app>/handlers.js, which base.html loads, and leaves "
+        'data-on-<event>="<the code>" on the element: a listener on the document runs it with '
+        "`this` the element and `event` the event, and `return false` cancels it, as the "
+        "browser ran the inline handler. Nothing is wrong: the report says where each was.",
+        "Nothing to do. To change a handler, edit handlers.js (the next import keeps an edited "
+        "file) or the design, and import again. A handler is best moved into the design's own "
+        "script as a listener when you next edit it.",
+    ),
+    _c(
+        "C152",
+        "An inline event handler cannot move into the site's script file",
+        "karni import design, karni new --design",
+        "A handler moves when every name it reads is declared by a script of the design or is "
+        "the browser's (document, event, this). An inline handler also sees the element's own "
+        "properties and its form's (value, form, checked, submit()), which code in a script "
+        "file does not, and an element's load or error event can fire before a script file "
+        "loads. Left inline, the policy refuses it, so the import stops instead of leaving a "
+        "handler that cannot run.",
+        "Change the handler in the design: write this.value for value, or call a function the "
+        "design's script declares (listen for load and error in the design's script), then "
+        "import again. Or pass --keep-handlers to keep it as written under {% csp_hash "
+        "attribute %}, which allows it by its hash with 'unsafe-hashes'.",
+    ),
+    _c(
+        "C153",
+        "An attribute repeats a text the admin can change",
+        "karni import design --editable (a report line per attribute, with its file and line)",
+        'A data attribute beside an editable text holds the same value: data-amount="25" on '
+        'the button that shows $25, or data-copy="111900659" on the Copy button beside the '
+        "number. The text is a block the client edits in the admin, the attribute is not, so "
+        "after an edit the page shows one value and its script uses the other. Where the "
+        "attribute sits outside the block and the block is plain text, the import writes the "
+        "attribute from the block ({% filter striptags|cut:'$'|force_escape %}{% editable %}"
+        "...{% endeditable %}{% endfilter %}), so an edit changes both, and the report says so.",
+        "Where the report says the template derives it, nothing to do. Otherwise derive the "
+        "attribute from the block in the template the same way, or have the script read the "
+        "element's text instead of the attribute.",
     ),
     _c(
         "C199",
@@ -407,7 +474,7 @@ CODES: Final[tuple[CliCode, ...]] = (
         "karni add manages the [project].dependencies table of the project's pyproject.toml.",
         "Add the table (or the dependency) by hand, then re-run.",
     ),
-    # C21x-C24x karni spec (experimental): karni.yaml
+    # C21x-C24x karni spec: karni.yaml
     _c(
         "C210",
         "No spec file",
@@ -971,7 +1038,7 @@ CODES: Final[tuple[CliCode, ...]] = (
         "Add what the message says is required (under modules: or features:), or leave one of "
         "the two that conflict out. karni modules show <name> lists both.",
     ),
-    # C500-C519 aggregations in karni.yaml (experimental)
+    # C500-C519 aggregations in karni.yaml
     _c(
         "C500",
         "aggregate names a field or path the entity does not have",
@@ -1155,7 +1222,7 @@ CODES: Final[tuple[CliCode, ...]] = (
         "Fix the key the message names (docs/app-spec.md#recipes lists every key), or rename "
         "the recipe, then run karni recipes show <name>.",
     ),
-    # C480-C499 game starters: karni new --kind game --genre, karni starters (experimental)
+    # C480-C499 game starters: karni new --kind game --genre, karni starters
     _c(
         "C480",
         "No starter of that genre",
@@ -1286,7 +1353,7 @@ CODES: Final[tuple[CliCode, ...]] = (
         "Compare with karni recipes show <name> --files and copy what you want by hand, or "
         "restore .karni/recipes/<name>/ from version control.",
     ),
-    # C460-C479 tree models in karni.yaml (experimental)
+    # C460-C479 tree models in karni.yaml
     _c(
         "C460",
         "A tree entity's keys do not fit",
@@ -1297,7 +1364,7 @@ CODES: Final[tuple[CliCode, ...]] = (
         "Remove tree from an external entity, and remove parent (and position) from the fields "
         "of a tree entity, or rename a field that means something else.",
     ),
-    # C620-C639 the tree scope in karni.yaml (experimental)
+    # C620-C639 the tree scope in karni.yaml
     _c(
         "C620",
         "A role grant's tree:<path> does not lead to a tree entity",
@@ -1311,7 +1378,7 @@ CODES: Final[tuple[CliCode, ...]] = (
         "tree:product__categories. Add tree: true to the entity the path ends at, or grant "
         "another scope.",
     ),
-    # C640-C659 navigation from data in karni.yaml (experimental)
+    # C640-C659 navigation from data in karni.yaml
     _c(
         "C640",
         "A navigation entry names a page the spec does not have",
@@ -1352,7 +1419,7 @@ CODES: Final[tuple[CliCode, ...]] = (
         "Name an entity of apps (Shipment, shop.Shipment) and roles of roles, give each tile its "
         "own key, or leave entity out to place a code tile (commerce.revenue).",
     ),
-    # C700-C719 taxonomies in karni.yaml (experimental)
+    # C700-C719 taxonomies in karni.yaml
     _c(
         "C700",
         "A taxonomy key is not a field name the entity can take",
@@ -1390,7 +1457,7 @@ CODES: Final[tuple[CliCode, ...]] = (
         "Remove taxonomies from the external entity, or remove external and let Karni own the "
         "table.",
     ),
-    # C520-C539 response caching in karni.yaml (experimental)
+    # C520-C539 response caching in karni.yaml
     _c(
         "C520",
         "An entity's cache value is not valid",
@@ -1464,7 +1531,7 @@ CODES: Final[tuple[CliCode, ...]] = (
         "menu (financial reads Financial), and a set without columns shows an empty table.",
         "Name the set in snake_case (default, financial) and list at least one field.",
     ),
-    # C58x/C59x tooling for large projects (experimental)
+    # C58x/C59x tooling for large projects
     _c(
         "C580",
         "The project's karni has no context slices",
@@ -1513,7 +1580,7 @@ CODES: Final[tuple[CliCode, ...]] = (
         "letters, digits and -, starting with a letter or digit, at most 16 characters, such as v1.",
         "Write a name like v1 or 2026-11, or leave the key out for an unversioned API.",
     ),
-    # C760-C769 rules of an entity (karni.rules in core, experimental)
+    # C760-C769 rules of an entity (karni.rules in core)
     _c(
         "C760",
         "An entity's bounds do not fit its fields",
@@ -1590,7 +1657,7 @@ CODES: Final[tuple[CliCode, ...]] = (
         "Fix the path or the value the message names: {active: true}, {seller__user: {not: "
         "$me}}, {company: $company}.",
     ),
-    # C780-C799 suggestions from code (experimental)
+    # C780-C799 suggestions from code
     _c(
         "C780",
         "The project's karni predates suggestions",
@@ -1628,6 +1695,19 @@ CODES: Final[tuple[CliCode, ...]] = (
         "Add the page's route to frontend/src/routes.tsx (karni make page <name> --kind blank "
         "starts one), then run karni build again. The routes are in the message.",
     ),
+    _c(
+        "C852",
+        "karni new could not make the project's .venv",
+        "karni new (karni_cli.venv)",
+        "karni new ends by making the project's .venv and installing the project, its dev "
+        "group and karni-cli into it, from the package index (or from the Karni checkout "
+        "karni-cli runs from). Without a network, without the index, or without the "
+        "interpreter --python names, that step fails. The half-made .venv is removed, so no "
+        "command runs in a broken interpreter. The project itself is complete.",
+        "Run the commands the message prints in the project once the network is back (they "
+        'are the step karni new tried), or make the venv your own way (README.md, "Using a '
+        'local Karni checkout"). karni new --no-venv, or KARNI_NEW_VENV=0, skips the step.',
+    ),
     # C840-C849 scaffold, add and remove (self-test fixes)
     _c(
         "C841",
@@ -1661,6 +1741,159 @@ CODES: Final[tuple[CliCode, ...]] = (
         "Pass one of the declared roles the error lists, or declare the role in KARNI_ROLES "
         "(config/settings.py) first.",
     ),
+    # C900-C909 one server without Docker (karni make deploy systemd-nginx)
+    _c(
+        "C900",
+        "A server file was changed by hand, and the deploy would undo it",
+        "deploy/deploy.sh (karni make deploy systemd-nginx): a deploy, --rollback and --check",
+        "deploy.sh keeps a copy of each systemd unit and nginx vhost it installs, in "
+        "<root>/shared/installed/. A file on the server that differs both from that copy and "
+        "from what deploy/ writes now was changed on the server since, by hand (a www. "
+        "redirect added to the vhost, a timeout raised in a unit). Writing over it would lose "
+        "that change without a word, so the deploy stops before it changes anything and shows "
+        "the change as a diff. Before the first copy exists, the running release's deploy/ "
+        "files stand for what the last deploy installed.",
+        "Put the change into the file in deploy/ (the + lines of the diff, with @DOMAIN@, "
+        "@ROOT@ and the like in place of the server's values), commit it and deploy again. Or "
+        "run `sudo deploy/deploy.sh --force`, which replaces the server's file and keeps its "
+        "copy in <root>/shared/installed/ as <name>.by-hand.<time>. `deploy/deploy.sh --check` "
+        "lists every file's state and changes nothing.",
+    ),
+    # C910-C919 several sites on one server (deploy.sh, karni deploy vps and move)
+    _c(
+        "C910",
+        "Port 80 has another default server, so Let's Encrypt cannot reach this one",
+        "deploy/deploy.sh with CERTS=certbot (karni make deploy systemd-nginx, karni deploy vps)",
+        "deploy.sh gets the certificates from Let's Encrypt through one port-80 server all "
+        "sites on the server share (karni-acme.conf, the default server on port 80). It "
+        "answers the challenge for any name or address, so a domain whose site is not served "
+        "yet and the server's own address get a certificate. nginx -t refuses two default "
+        "servers on one port, and a distribution's own site (sites-enabled/default) usually "
+        "is one. deploy.sh takes karni-acme.conf out again and stops.",
+        "Remove the other default server's link (sudo rm /etc/nginx/sites-enabled/default) "
+        "and deploy again. Or keep it, have it serve the challenge folder (ACME_ROOT, "
+        "/var/www/karni-acme) at /.well-known/acme-challenge/, and set ACME_SERVER=no at the "
+        "top of deploy/deploy.sh.",
+    ),
+    _c(
+        "C911",
+        "That port on the server's address is another site's",
+        "deploy/deploy.sh: IP_PORT (DEPLOY_IP_PORT, karni deploy vps --ip-port)",
+        "Until a site's domain points to the server, the site answers at the server's address "
+        "on a port of its own, https://<IP>:<port>/. Each site keeps its port in "
+        "/etc/karni/sites, and other vhosts in sites-enabled listen on theirs. Two sites on "
+        "one port would answer for each other, so deploy.sh stops before it changes anything.",
+        "Give this site the free port the message names (DEPLOY_IP_PORT=<port>, or karni "
+        "deploy vps --ip-port <port>), or leave IP_PORT empty: deploy.sh then takes the "
+        "port the site had, or the first free one from 8441.",
+    ),
+    _c(
+        "C912",
+        "There is no certificate for the domain, and no server address to serve the site at",
+        "deploy/deploy.sh (karni make deploy systemd-nginx)",
+        "A site needs a certificate before nginx serves it: the domain's, or, while the "
+        "domain does not point to the server yet, the server address's. With CERTS=certbot "
+        "deploy.sh asks Let's Encrypt for the domain's when it points here, and for the "
+        "address's when it knows the address (IP). Here it had neither.",
+        "Point the domain (and www.) to the server and deploy again. Or give the server's "
+        "address: karni deploy vps root@<address> does, or DEPLOY_IP=<address>. Or set "
+        "CERTS=manual at the top of deploy/deploy.sh with CERT and CERT_KEY naming a "
+        "certificate you have.",
+    ),
+    _c(
+        "C913",
+        "Let's Encrypt gave no certificate for the server's address",
+        "deploy/deploy.sh with CERTS=certbot and IP set",
+        "The site answers at https://<IP>:<port>/ with a certificate for the address itself, "
+        "a short-lived one Let's Encrypt renews every few days. Let's Encrypt checks the "
+        "address over port 80, and certbot asks for it with --ip-address, which certbot 5 "
+        "and later know. The lines certbot printed say which step failed.",
+        "Check that port 80 of the address reaches this server's nginx (a firewall, a cloud "
+        "provider's security group), and that certbot --version says 5 or later (the "
+        "distribution's package may be older: install certbot with pip or snap). Then deploy "
+        "again.",
+    ),
+    _c(
+        "C914",
+        "Two sites on the server would share one Redis database",
+        "deploy/deploy.sh: REDIS_URL in <root>/shared/.env and /etc/karni/sites",
+        "Each site's cache keys and Celery queues live in its Redis database. Two sites on "
+        "the same one would read each other's cache and run each other's tasks. The first "
+        ".env deploy.sh writes takes a free database (0 to 15). A .env written by hand, or "
+        "brought from another server by karni deploy move, can name one a site here has.",
+        "Set REDIS_URL in <root>/shared/.env to the free database the message names "
+        "(redis://127.0.0.1:6379/<n>), then deploy again. With all 16 taken, give Redis more "
+        "databases (databases in redis.conf) or this site a Redis of its own.",
+    ),
+    _c(
+        "C915",
+        "PostgreSQL did not create the site's role and database",
+        "deploy/deploy.sh: DATABASE_URL in <root>/shared/.env",
+        "deploy.sh creates the role and the database DATABASE_URL names when they are on "
+        "this server and missing, with the URL's password (as the postgres user, through "
+        "psql). An existing role or database is left as it is. PostgreSQL refused: its "
+        "error is printed above.",
+        "Check that PostgreSQL runs on this server (systemctl status postgresql) and that "
+        "DATABASE_URL names a role and a database it may create. Or create them yourself: "
+        "sudo -u postgres createuser --createdb --pwprompt <role>, then sudo -u postgres "
+        "createdb --owner <role> <database>, and deploy again.",
+    ),
+    _c(
+        "C916",
+        "The project has no deploy/ folder for a server",
+        "karni deploy vps, karni deploy move",
+        "karni deploy vps copies the project to the server and runs deploy/deploy.sh there, "
+        "the script karni make deploy systemd-nginx writes. Without it there is nothing to "
+        "run.",
+        "Run karni make deploy systemd-nginx --domain <domain>, commit the deploy/ folder, "
+        "then karni deploy vps <user>@<server> again.",
+    ),
+    _c(
+        "C917",
+        "A step on the server over ssh failed",
+        "karni deploy vps, karni deploy move",
+        "Every step on a server is an ssh command: copying the project there (tar over ssh), "
+        "running deploy.sh as root (sudo -n), copying a backup between two servers. The "
+        "command that failed is named, and its output is above.",
+        "Check that `ssh <user>@<server> true` works without a password prompt (an ssh key, "
+        "--key), and that the user is root or may run sudo without a password. "
+        "`karni deploy vps --print` shows every command without running it.",
+    ),
+    _c(
+        "C918",
+        "The old server made no backup to move",
+        "karni deploy move",
+        "karni deploy move backs up the site on the old server first (deploy.sh --backup: "
+        "the database and the uploads), then copies that backup and the site's .env to the "
+        "new one. The backup did not finish, or its name was not in its output, so nothing "
+        "was copied and the new server is untouched.",
+        "Run `sudo <root>/current/deploy/deploy.sh --backup` on the old server and read its "
+        "E521 line. Check the free space and the PostgreSQL client tools there, then run "
+        "karni deploy move again.",
+    ),
+    _c(
+        "C919",
+        "The new server runs this site already",
+        "karni deploy move",
+        "karni deploy move copies the site's .env (its secret key, its admin path, its "
+        "database password) to the new server, then restores the backup over its database. "
+        "Where the site's .env is there already, that would replace a site that runs, so it "
+        "stops before it copies anything.",
+        "Move to a server without the site. To update the site on that server instead, run "
+        "karni deploy vps <server>. To replace it on purpose, remove <root>/shared/.env "
+        "there first.",
+    ),
+    # C920-C929 the staff app of a site (site report 5, part B)
+    _c(
+        "C920",
+        "karni add staff-app found a frontend/ folder that is not a staff app",
+        "karni add staff-app (karni_cli.commands.staff_app)",
+        "The staff app is written into frontend/. That folder already holds files but no "
+        "package.json, so they are not a staff app karni could keep, and writing over them "
+        "would lose them.",
+        "Move the folder away (or delete it), then run karni add staff-app again. A project "
+        "whose frontend/ has a package.json already has its staff app: nothing is added.",
+    ),
     # C860-C869 agent files
     _c(
         "C860",
@@ -1673,6 +1906,96 @@ CODES: Final[tuple[CliCode, ...]] = (
         "Point your tool at AGENTS.md. Keep project guidance in karni.rules.py, which feeds "
         "AGENTS.md, and delete the files the warning names once your tool reads AGENTS.md "
         "(docs/migrations/0.5.md).",
+    ),
+    # C890-C899 site launch (karni launch)
+    _c(
+        "C890",
+        "Something is missing before launch",
+        "karni launch (karni_cli.launch)",
+        "karni launch runs the site launch checklist (docs/site-launch.md) and changes the "
+        "environment file only when every check passes. Each line above the summary names one"
+        " thing missing, with its own code.",
+        "Fix each line, then run karni launch again. `karni launch --dry-run` lists them "
+        "without changing anything.",
+    ),
+    _c(
+        "C891",
+        "The environment file is missing or not production's",
+        "karni launch (karni_cli.launch)",
+        "karni launch writes the launch's settings in the environment file the server reads: "
+        ".env.prod (karni make deploy compose), else .env (karni make deploy systemd-nginx "
+        "links it to the server's file). It also needs DJANGO_ENV=prod in it, a file the "
+        "user who runs it may read and write, and --domain written as a domain.",
+        "Run it in the project on the server, as the user who owns the file, or name the "
+        "file with --env-file. Set DJANGO_ENV=prod in the file. Write --domain example.org, "
+        "without https:// or a path.",
+    ),
+    _c(
+        "C892",
+        "The hosts settings or DNS leave the domain out",
+        "karni launch (karni_cli.launch)",
+        "The site answers only the hosts ALLOWED_HOSTS names, accepts a form only from an "
+        "origin CSRF_TRUSTED_ORIGINS names, and is reached only when the domain and its www "
+        "name resolve.",
+        "Add the domain to ALLOWED_HOSTS and https://<domain> to CSRF_TRUSTED_ORIGINS in the "
+        "environment file. Add a DNS record for each name the message gives (an A or AAAA "
+        "record, or a CNAME for the www name).",
+    ),
+    _c(
+        "C893",
+        "The certificate of the domain or its www name is not valid",
+        "karni launch (karni_cli.launch)",
+        "Browsers refuse a site whose certificate does not verify or does not name the host, "
+        "and HSTS makes that refusal last for its whole max-age. karni launch asks for a "
+        "certificate for the domain and for its www name that verifies and has 14 days or "
+        "more left.",
+        "Let the web server get a certificate for both names (Caddy does it for each name in "
+        "its site address, nginx through the certificate you give it), then run karni launch "
+        "again.",
+    ),
+    _c(
+        "C894",
+        "The live robots.txt or sitemap.xml does not answer",
+        "karni launch (karni_cli.launch)",
+        "Search engines read https://<domain>/robots.txt and the sitemap first. A server that"
+        " does not answer them, or answers another status than 200, leaves the site unread.",
+        "Open both addresses in a browser. Check that the web server passes them to Django "
+        "(karni make deploy writes it so) and that the site is running.",
+    ),
+    _c(
+        "C895",
+        "A setting or a web server file overrides what karni launch writes",
+        "karni launch (karni_cli.launch)",
+        "karni launch writes KARNI_SITE_ALLOW_INDEXING, SECURE_HSTS_SECONDS and "
+        "KARNI_SITE_URL in the environment file. A line in config/settings.py that sets one "
+        "of them wins over the file, and a web server file that adds X-Robots-Tag: noindex or"
+        " its own Strict-Transport-Security header keeps sending it whatever the settings "
+        "say.",
+        "Remove the line the message names. The site sends the X-Robots-Tag header itself "
+        "while indexing is off, and the HSTS header from SECURE_HSTS_SECONDS.",
+    ),
+    _c(
+        "C896",
+        "No launch to undo",
+        "karni launch (karni_cli.launch)",
+        "karni launch --undo puts back the values the last launch changed, from "
+        ".karni/local/launch.json, or from <file>.karni-launch.json beside an environment "
+        "file outside the project. A launch that changed the environment file writes it, and "
+        "the undo removes it.",
+        "Nothing to do when no launch ran here. A launch that named --env-file needs the same "
+        "--env-file to undo it. Otherwise edit the environment file by hand: "
+        "KARNI_SITE_ALLOW_INDEXING, SECURE_HSTS_SECONDS and KARNI_SITE_URL.",
+    ),
+    _c(
+        "C897",
+        "The deploy checks or the site's own checks fail with the launch's values",
+        "karni launch (karni_cli.launch)",
+        "karni launch runs `karni check --deploy` and `manage.py karni_site_launch` with the "
+        "environment file and the values it would write. A failing deploy check would stop "
+        "the server from starting, and a site command that does not run cannot say what the "
+        "site lacks.",
+        "Run `karni check --deploy` with the production environment and fix what it lists. "
+        "When karni_site_launch is not found, upgrade karni-site to 0.8.0 or later.",
     ),
 )
 

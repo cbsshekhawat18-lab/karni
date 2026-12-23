@@ -1,4 +1,4 @@
-"""The built-in recipes and ``karni new --recipe`` (experimental), without a full build.
+"""The built-in recipes and ``karni new --recipe``, without a full build.
 
 Every recipe's ``recipe.toml`` and ``karni.yaml`` are valid, its spec has no
 open question, ``karni plan`` on an empty project lists what it builds, and
@@ -40,6 +40,7 @@ RECIPES = {
     "booking": "bookings",
     "crm": "crm",
     "data-portal": "portal",
+    "donation": "giving",
     "lms": "courses",
     "marketplace": "market",
     "shop": "shop",
@@ -52,6 +53,7 @@ REQUESTS = {
     "online courses": "lms",
     "a marketplace for sellers": "marketplace",
     "a data portal": "data-portal",
+    "accept donations for a charity": "donation",
 }
 
 STUB_MODELS = '''"""shop models. Each class extends the one karni build writes in shop/karni/models.py
@@ -97,7 +99,7 @@ def _project_interpreter(monkeypatch: pytest.MonkeyPatch) -> None:
 # the built-in recipes -----------------------------------------------------------------
 
 
-def test_the_built_in_recipes_are_the_six() -> None:
+def test_the_built_in_recipes_are_the_seven() -> None:
     loaded = recipes_mod.load(installed=False)
     assert loaded.problems == []
     assert sorted(loaded.recipes) == sorted(RECIPES)
@@ -110,7 +112,7 @@ def test_a_recipe_validates_and_leaves_no_question_open(name: str, runner: CliRu
     report = validate_text(recipe.spec())
     assert report.ok, [issue.as_dict() for issue in report.issues]
     data = yaml.safe_load(recipe.spec())
-    assert data["app"].get("recipe") in (name, None) and data["app"]["kind"] == "app"
+    assert data["app"].get("recipe") in (name, None) and data["app"]["kind"] in ("app", "site")
     assert data["seed"], "a recipe gives its demo volumes"
     spec = Path(str(recipe.folder.joinpath(recipes_mod.SPEC_FILE)))
     result = runner.invoke(app, ["plan", "--questions", "--json", "--spec", str(spec)])
@@ -126,11 +128,12 @@ def test_a_recipe_validates_and_leaves_no_question_open(name: str, runner: CliRu
     assert not [rel for rel in recipe.files if recipes_mod.karni_owned(rel)]
     # a project's code, at the 88 columns Karni's generators write (ruff format in a project);
     # a file that is not Python (an email template) keeps the same width, and the React
-    # pages under frontend/src/ follow the frontend's own format
+    # pages under frontend/src/ follow the frontend's own format, a site page (.html) the
+    # design's markup, whose template tags are one line each
     for rel, text in apply.contents(recipe).items():
         if rel.endswith(".py"):
             ast.parse(text, rel)
-        if not rel.startswith(recipes_mod.FRONTEND_SRC + "/"):
+        if not rel.startswith(recipes_mod.FRONTEND_SRC + "/") and not rel.endswith(".html"):
             assert max(len(line) for line in text.splitlines()) <= 88, rel
 
 
@@ -429,7 +432,7 @@ def test_an_unknown_recipe_is_refused_with_the_closest_names(
     assert isinstance(result.exception, CliError) and result.exception.code == "C420"
     assert (
         "There is no recipe 'shops': the closest is shop (there are: booking, crm, "
-        "data-portal, lms, marketplace, shop, blank)." in str(result.exception)
+        "data-portal, donation, lms, marketplace, shop, blank)." in str(result.exception)
     )
     assert not (tmp_path / "corner_shop").exists()
 

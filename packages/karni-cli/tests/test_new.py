@@ -38,7 +38,7 @@ def test_new_generates_project(runner, tmp_path: Path, monkeypatch) -> None:
     # next steps must print the SLUG, not the input name
     assert "cd my_app" in result.output
     # the release the scaffold is written for: `karni upgrade` starts there
-    assert 'baseline = "0.7.0"' in (project / "pyproject.toml").read_text()
+    assert 'baseline = "0.8.0"' in (project / "pyproject.toml").read_text()
     # generators insert project routes at this marker (karni make site)
     assert (
         "    # karni:urls\n    # Only while DEBUG" in (project / "config" / "urls.py").read_text()
@@ -312,7 +312,7 @@ def test_ui_source_repo_walk_is_verified(tmp_path: Path) -> None:
 
 
 def test_ui_spec(tmp_path: Path) -> None:
-    assert ui_spec(None) == "^0.7.0"
+    assert ui_spec(None) == "^0.8.0"
     assert ui_spec(Path("/opt/Karni/packages/karni-ui")) == "file:/opt/Karni/packages/karni-ui"
     # A project elsewhere keeps the absolute path; one inside the checkout gets a
     # relative one (from frontend/), so examples/ install on any machine.
@@ -375,7 +375,7 @@ def test_a_checkout_found_by_walking_is_used_only_inside_it(
     result = runner.invoke(app, ["new", "Elsewhere", "-o", str(tmp_path)])
     assert result.exit_code == 0, result.output
     package = json.loads((tmp_path / "elsewhere" / "frontend" / "package.json").read_text())
-    assert package["dependencies"]["@karni/ui"] == "^0.7.0"
+    assert package["dependencies"]["@karni/ui"] == "^0.8.0"
     assert "/" not in package["dependencies"]["@karni/ui"]
 
 
@@ -386,7 +386,7 @@ def test_new_falls_back_to_the_registry(runner, tmp_path: Path, monkeypatch) -> 
     assert result.exit_code == 0, result.output
     project = tmp_path / "registry_ui"
     package = json.loads((project / "frontend" / "package.json").read_text())
-    assert package["dependencies"]["@karni/ui"] == "^0.7.0"
+    assert package["dependencies"]["@karni/ui"] == "^0.8.0"
     assert all(isinstance(volume, str) for volume in _frontend_volumes(project))
     assert "KARNI_UI_SRC=" in result.output
 
@@ -466,6 +466,9 @@ def test_new_builds_a_missing_ui_dist(runner, tmp_path: Path, monkeypatch) -> No
 
     def fake_npm(argv: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
         calls.append(argv)
+        if argv == scaffold.LOCK_COMMAND:  # the new staff app's lock, in its frontend/
+            assert cwd.name == "frontend"
+            return subprocess.CompletedProcess(argv, 0, stdout="", stderr="")
         assert cwd == ui.resolve()
         if argv[1:] == ["run", "build"]:
             for rel in UI_DIST_FILES:
@@ -478,7 +481,11 @@ def test_new_builds_a_missing_ui_dist(runner, tmp_path: Path, monkeypatch) -> No
     monkeypatch.setenv("KARNI_UI_SRC", str(ui))
     result = runner.invoke(app, ["new", "Built UI", "-o", str(tmp_path / "out")])
     assert result.exit_code == 0, result.output
-    assert calls == [["npm", "install", "--no-audit", "--no-package-lock"], ["npm", "run", "build"]]
+    assert calls == [
+        ["npm", "install", "--no-audit", "--no-package-lock"],
+        ["npm", "run", "build"],
+        scaffold.LOCK_COMMAND,
+    ]
     assert "Building @karni/ui" in result.output and "warning" not in result.output
     assert "node_modules/ and dist/" in result.output
 

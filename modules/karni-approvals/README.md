@@ -43,6 +43,39 @@ sends `karni.signals.pre_write`, and that is the hook). `karni check` fails the
 build for a guarded model that is not, for a malformed policy, and for
 approver roles `KARNI_ROLES` does not declare (`APR007`).
 
+### Some rows, and a team of one
+
+> **Experimental.** `approval_when`, `approver_roles` as a method,
+> `approval_confirm`, `services.confirm`, `services.withdraw`, the admin's
+> confirmation page and `KARNI_APPROVALS_NOTIFY_APPLIED` are new in 0.8, and
+> no real project uses them yet.
+
+```python
+class Payee(BaseModel):
+    class Karni:
+        requires_approval = ["account"]
+        approval_when = "is_locked"     # a method: row.is_locked(action) -> bool
+        approver_roles = "locked_for"   # a method: row.locked_for() -> ["owner"]
+        approval_confirm = "maker"      # the maker may confirm with their password
+```
+
+- `approval_when` names a method of the row. A change is held only when it
+  returns true, so some rows of a model wait and the rest are written at once.
+- `approver_roles` as a string names a method of the row that gives its
+  roles. They are stored on the pending change (`roles`), which decides who
+  may approve it and who is emailed.
+- `approval_confirm = "maker"` is for a team of one, where no second person
+  exists. The maker may confirm their own change by typing their password
+  again (`services.confirm(pending, maker, password)`, `APR008` for a wrong
+  one) or take it back (`services.withdraw`). Anyone else allowed to decide
+  may still approve or reject it. A held save in the admin opens the
+  confirmation page (`<pk>/confirm/` of *Pending changes*). Once the change
+  is written, every holder of its approver roles, the maker too, is emailed
+  (`KARNI_APPROVALS_NOTIFY_APPLIED`, `""` turns it off). The default,
+  `"checker"`, keeps the rule that the maker is never the checker.
+
+karni-site keeps the blocks a template marks `role="owner"` this way.
+
 ## Main features
 
 - Opt in per model with `class Karni: requires_approval`, for chosen fields or every change, with the number of approvers and their roles
@@ -120,6 +153,7 @@ in `class Karni`.
 | `KARNI_APPROVALS_ON_TIMEOUT` | `KARNI_APPROVALS_ON_TIMEOUT` | `expire` | `expire` or `escalate` |
 | `KARNI_APPROVALS_ESCALATION_ROLES` | `KARNI_APPROVALS_ESCALATION_ROLES` | `[]` | roles emailed on escalation |
 | `KARNI_APPROVALS_NOTIFY` | `KARNI_APPROVALS_NOTIFY` | `karni_approvals.notify.email_checkers` | the notifier (`""` = off) |
+| `KARNI_APPROVALS_NOTIFY_APPLIED` | `KARNI_APPROVALS_NOTIFY_APPLIED` | `karni_approvals.notify.email_applied` | called once a change of an `approval_confirm = "maker"` model is written (`""` = off) |
 | `KARNI_APPROVALS_FROM_EMAIL` | `KARNI_APPROVALS_FROM_EMAIL` | `""` | sender (`""` uses `DEFAULT_FROM_EMAIL`) |
 
 ## Escape hatches

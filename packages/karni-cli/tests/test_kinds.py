@@ -19,6 +19,7 @@ import shutil
 import subprocess
 import tomllib
 from pathlib import Path
+from typing import Any
 
 import pytest
 from typer.testing import CliRunner
@@ -55,6 +56,13 @@ def _made(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str, *args: str
 def _agents(project: Path) -> str:
     """AGENTS.md with its lines joined: the kind's paragraph wraps at 88 columns."""
     return " ".join((project / "AGENTS.md").read_text().split())
+
+
+def _names(pyproject: dict[str, Any]) -> list[str]:
+    """The distributions in ``[project].dependencies``, without extras or ranges."""
+    from packaging.requirements import Requirement
+
+    return [Requirement(dep).name for dep in pyproject["project"]["dependencies"]]
 
 
 def _kind(project: Path) -> str:
@@ -103,7 +111,9 @@ def test_a_site(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     assert (
         'env.bool(  # noqa: F821\n    "KARNI_ACCOUNTS_REGISTRATION", default=False\n)' in settings
     )
-    assert 'KARNI_ROLES = {"staff": KARNI_ROLES["staff"]}  # noqa: F821' in settings
+    assert 'if slug not in ("user", "customer")' in settings
+    # The admin's side menu: the project's apps, karni-site's pages, then people.
+    assert "\nKARNI_ADMIN_MENU = KARNI_SITE_ADMIN_MENU  # noqa: F821\n" in settings
     assert 'path("", include("website.urls"))' in (project / "config" / "urls.py").read_text()
     assert "karni-site" in (project / "pyproject.toml").read_text()
     # The staff app is there for staff (the requests a form collects), and the stack serves it.
@@ -182,7 +192,7 @@ def test_an_app_with_a_game(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> 
     assert _kind(project) == "app+game"
     assert not (project / "game").exists()
     pyproject = tomllib.loads((project / "pyproject.toml").read_text())
-    assert "karni-game" in pyproject["project"]["dependencies"]
+    assert "karni-game" in _names(pyproject)
     settings = (project / "config" / "settings.py").read_text()
     assert '"karni_game"' in settings and '"games"' in settings
     assert settings.index("KARNI_PEOPLE = True") < settings.index("karni_settings(globals())")
@@ -193,7 +203,7 @@ def test_an_app_with_a_game(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> 
         assert (project / rel).is_file(), rel
     assert "slug: block-hopper" in (project / "content" / "game.yaml").read_text()
     package = json.loads((project / "frontend" / "package.json").read_text())
-    assert package["dependencies"]["@karni/game"] == "^0.7.0"
+    assert package["dependencies"]["@karni/game"] == "^0.8.0"
     assert package["scripts"]["game:package"].startswith("karni-game package --root portal")
     # The game is the project's own code: its rules, its canvas, its session, its page.
     frontend = project / "frontend"
@@ -254,13 +264,7 @@ def test_a_game_first(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     assert _kind(project) == "game"
     # The server side is the same as the hybrid's.
     pyproject = tomllib.loads((project / "pyproject.toml").read_text())
-    assert pyproject["project"]["dependencies"] == [
-        "karni",
-        "gunicorn",
-        "uvicorn-worker",
-        "psycopg[binary]",
-        "karni-game",
-    ]
+    assert _names(pyproject) == ["karni", "gunicorn", "uvicorn-worker", "psycopg", "karni-game"]
     settings = (project / "config" / "settings.py").read_text()
     assert '"karni_game"' in settings and '"games"' in settings
     assert settings.index("KARNI_PEOPLE = True") < settings.index("karni_settings(globals())")
@@ -278,7 +282,7 @@ def test_a_game_first(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
             assert mark not in text, (rel, mark)
     package = json.loads((folder / "package.json").read_text())
     assert package["name"] == "block-hopper" and package["private"] is True
-    assert package["dependencies"] == {"@karni/game": "^0.7.0"}
+    assert package["dependencies"] == {"@karni/game": "^0.8.0"}
     assert set(package["devDependencies"]) == {"typescript", "vite", "vitest"}
     assert "author" not in package and "contributors" not in package  # no names of people
     assert package["scripts"]["package"].startswith("karni-game package --portal web")
@@ -395,8 +399,8 @@ def test_a_project_with_both_shares_one_base(
     assert urls.count('include("karni.accounts.urls")') == 1
     assert urls.count('include("karni_game.urls")') == 1 and urls.count("*api_urls()") == 1
     pyproject = tomllib.loads((project / "pyproject.toml").read_text())
-    assert pyproject["project"]["dependencies"].count("karni") == 1
-    assert pyproject["project"]["dependencies"].count("karni-game") == 1
+    assert _names(pyproject).count("karni") == 1
+    assert _names(pyproject).count("karni-game") == 1
     compose = (project / "docker-compose.yml").read_text()
     assert compose.count("\n  db:\n") == 1 and compose.count("image: postgres:16") == 1
     caddy = (project / "Caddyfile").read_text()
@@ -625,36 +629,40 @@ def test_design_builds_the_site_from_each_fixture(
     out = result.output
     project = tmp_path / "made_from_design"
     assert _kind(project) == "site"  # --design implies a kind with a site
-    assert "$ karni design analyze ../design --app website --map content/design-map.json" in out
+    # The design is copied into the project, which records design (not a path outside it).
+    assert "\ncopied the design to design/: " in out
+    assert (project / "design" / "index.html").is_file()
+    assert "$ karni design analyze design --app website --map content/design-map.json" in out
     assert (
-        "$ karni import design ../design --app website --editable --map "
-        "content/design-map.json" in out
+        "$ karni import design design --app website --editable --map content/design-map.json" in out
     )
     record = json.loads((project / ".karni" / "design.json").read_text())
-    assert record["source"] == "../design" and record["app"] == "website"
+    assert record["source"] == "design" and record["app"] == "website"
     assert record["editable"]["enabled"] is True
     assert record["editable"]["map"] == "content/design-map.json"
     content_map = json.loads((project / "content" / "design-map.json").read_text())
-    assert content_map["design"] == "../../design" and content_map["app"] == "website"
+    assert content_map["design"] == "../design" and content_map["app"] == "website"
     assert (project / "website" / "templates" / "website" / "base.html").is_file()
     assert "proposed from the markup" in out and "wrote the draft map" in out
-    # The next steps: set up, then the procedure from step 4 with the project's own paths.
+    # The next steps: set up, then step 4 of the procedure, printed once: the rest is
+    # `karni rules --procedure site-from-design`, with the project's own names beside it.
     steps = out.split("Next steps:")[1]
     assert "  cd made_from_design\n" in steps and "karni migrate && karni test" in steps
     assert "\n  karni createsuperuser  # the first admin account: " in steps
     assert "it goes on at step 4:\n  4. Answer every decision in the map." in steps
-    assert "  2. " not in steps and "  3. " not in steps
-    assert "`karni design extract ../design --map content/design-map.json -o" in steps
+    assert (
+        "Steps 5 to 12: `karni rules --procedure site-from-design` (design folder design, "
+        "site app website)." in steps
+    )
     assert "<design folder>" not in steps and "<site app>" not in steps
-    assert "  8. Turn the repeated markup into loops." in steps
-    assert "`karni make form <name> <field:type> ...`" in steps
-    assert "Then `karni check`." in steps and "`karni createsuperuser`" in steps
+    for later in ("  2. ", "  3. ", "  5. ", "  8. ", "  12. ", "karni design extract"):
+        assert later not in steps
     # The staff app and the admin wear the design's brand.
     assert "staff app theme: " in out
     # karni context says where the site from the design stands.
     pages = len(record["pages"])
     assert (
-        f"DESIGN: ../design in website ({pages} page(s), editable, content map "
+        f"DESIGN: design in website ({pages} page(s), editable, content map "
         "content/design-map.json)"
     ) in _context(project, monkeypatch).splitlines()
 

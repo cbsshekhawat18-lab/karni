@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "design": ".",
+  "app": "website",
+  "models": [
+    {
+      "name": "GrantYear",
+      "fields": {
+        "year": "int",
+        "position": "int"
+      },
+      "key": "year",
+      "sources": [
+        {
+          "page": "index.html",
+          "items": "section.year",
+          "key": {
+            "from": "field",
+            "field": "year"
+          },
+          "position": true,
+          "values": {
+            "year": "h2.year__title",
+            "grant_set": {
+              "select": "li.grant",
+              "rows": {
+                "organization": "h3.grant__name",
+                "details": "p.grant__details"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Grant",
+      "parent": "GrantYear",
+      "accessor": "grant_set",
+      "fields": {
+        "grant_year": "fk:GrantYear",
+        "organization": "str:120",
+        "details": "str:160",
+        "position": "int"
+      },
+      "key": "position"
+    }
+  ]
+}

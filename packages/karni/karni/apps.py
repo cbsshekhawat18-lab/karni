@@ -10,6 +10,9 @@ from __future__ import annotations
 
 from django.apps import AppConfig
 
+#: ``KARNI_VALIDATE = "checks"``: validate in the system checks, not at every start.
+CHECKS_ONLY = "checks"
+
 
 class KarniAppConfig(AppConfig):
     """App config whose ``ready()`` hook validates settings and connects listeners.
@@ -29,7 +32,10 @@ class KarniAppConfig(AppConfig):
     ``KARNI_API_CACHE`` is on).
 
     Override / escape hatch: set ``KARNI_VALIDATE = False`` in the project's
-    settings module to skip validation entirely, ``KARNI_EVENTS_AUTODISCOVER
+    settings module to skip validation entirely, ``KARNI_VALIDATE = "checks"``
+    to validate in the system checks only (``manage.py check``, ``migrate``,
+    ``runserver`` and the deploy gate), so a web worker never loads Pydantic,
+    ``KARNI_EVENTS_AUTODISCOVER
     = False`` to import listener modules yourself, ``KARNI_REQUEST_ID_EMAILS =
     False`` to leave email alone, or subclass this config and override
     :meth:`ready`.
@@ -40,13 +46,15 @@ class KarniAppConfig(AppConfig):
     default_auto_field = "django.db.models.BigAutoField"
 
     def ready(self) -> None:
-        """Validate settings (unless ``KARNI_VALIDATE`` is False), then autodiscover listeners."""
+        """Validate settings (as ``KARNI_VALIDATE`` says), then autodiscover listeners."""
         from django.conf import settings
 
         from karni import checks  # noqa: F401 - registers Karni's system checks
         from karni.security import checks as deploy_checks  # noqa: F401 - the deploy checks
 
-        if getattr(settings, "KARNI_VALIDATE", True):
+        validate = getattr(settings, "KARNI_VALIDATE", True)
+        # "checks": karni.checks.check_settings_validation validates instead.
+        if validate and validate != CHECKS_ONLY:
             from karni.conf.validation import validate_settings
 
             validate_settings(settings)

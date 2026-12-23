@@ -19,7 +19,7 @@ requests a public form collects.
 {%- endif %}
 {%- elif cookiecutter.kind == "game" -%}
 {%- set game = cookiecutter.project_slug.replace("_", "-") -%}
-A game (`kind = "game"` in pyproject.toml), experimental: the game is the front
+A game (`kind = "game"` in pyproject.toml): the game is the front
 door. Its client is `game/{{ game }}/`, its own npm package on
 [@karni/game](https://github.com/cbsshekhawat18-lab/karni/tree/main/modules/karni-game/ui),
 served at `/play/{{ game }}/`. Its server side is the
@@ -31,7 +31,7 @@ boards and wallets in the admin.
 {%- else %} There is no React staff app: staff work in the admin.
 {%- endif %}
 {%- elif cookiecutter.kind == "app+game" -%}
-An app with a game in it (`kind = "app+game"` in pyproject.toml), experimental:
+An app with a game in it (`kind = "app+game"` in pyproject.toml):
 a REST API and the React app in `frontend/` for signed-in users, whose page
 `/game` hosts the game (`frontend/src/game/`, on
 [@karni/game](https://github.com/cbsshekhawat18-lab/karni/tree/main/modules/karni-game/ui)).
@@ -151,10 +151,17 @@ when `karni new` found a local @karni/ui). The container ignores
 `frontend/`. Moving the checkout means updating both `frontend/package.json`
 and that mount, or running `karni new` again.
 
-Without Docker, run everything on the host. Install the project's own
-dependencies into the venv first (`pip install -e . pytest pytest-django`:
-that is what brings `psycopg` for a host PostgreSQL, and pytest for
-`karni test`). Point `.env` at local services
+Without Docker, run everything on the host. `karni new` made `.venv` with
+the project's own dependencies (`psycopg` for a host PostgreSQL), its dev
+group (pytest for `karni test`) and karni-cli, so `karni` and
+`.venv/bin/karni` work here. If it could not (offline, or `--no-venv`), make
+it yourself:
+
+```sh
+python3 -m venv .venv && .venv/bin/pip install -e . pytest pytest-django karni-cli
+```
+
+Point `.env` at local services
 (`DATABASE_URL=sqlite:///db.sqlite3`, `REDIS_URL=redis://127.0.0.1:6379/0`,
 or `KARNI_CACHE=locmem` to run without Redis at all), and settings.py loads it
 automatically (variables you already exported win, and `KARNI_DOTENV=false`
@@ -166,9 +173,11 @@ karni migrate && karni serve --local    # http://127.0.0.1:8000
 (cd frontend && npm run dev)            # http://localhost:5173, in a second shell
 ```
 
-**karni (Python).** For the host `.venv` (`karni serve --local`,
-`karni migrate`, ...), install the checkout next to the project's other
-dependencies:
+**karni (Python).** When `karni` itself runs from a checkout, `karni new`
+installs karni, karni-cli and the modules the project lists from that
+checkout, in editable mode. To do it by hand for the host `.venv`
+(`karni serve --local`, `karni migrate`, ...), install the checkout next to
+the project's other dependencies:
 
 ```sh
 uv venv && uv pip install -e /path/to/Karni/packages/karni -r pyproject.toml

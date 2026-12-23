@@ -364,7 +364,7 @@ REDUNDANT_SERIALIZER_RULE = "redundant-serializer"
 
 @checks.register(checks.Tags.urls)
 def check_public_integer_keys(app_configs: Any = None, **kwargs: Any) -> list[checks.CheckMessage]:
-    """karni.W530 (experimental): anyone may read a resource whose ids can be guessed.
+    """karni.W530: anyone may read a resource whose ids can be guessed.
 
     Reported for every routed :class:`~karni.api.viewsets.BaseViewSet`
     whose model has an integer primary key (``BigIntBaseModel``, an
@@ -664,7 +664,7 @@ def check_global_search_routes(app_configs: Any = None, **kwargs: Any) -> list[c
 
 @checks.register(checks.Tags.urls)
 def check_aggregations(app_configs: Any = None, **kwargs: Any) -> list[checks.CheckMessage]:
-    """karni.E380 / W570 / E280: every aggregation declaration (experimental) fits its model.
+    """karni.E380 / W570 / E280: every aggregation declaration fits its model.
 
     A model's ``class Karni: aggregate`` and a routed viewset's ``aggregation``
     must name fields, relation paths or declared expressions, with buckets
@@ -720,7 +720,7 @@ def check_aggregations(app_configs: Any = None, **kwargs: Any) -> list[checks.Ch
 
 @checks.register(checks.Tags.models)
 def check_layouts(app_configs: Any = None, **kwargs: Any) -> list[checks.CheckMessage]:
-    """karni.E550 to E553: every ``Karni.field_groups`` and ``Karni.column_sets`` (experimental).
+    """karni.E550 to E553: every ``Karni.field_groups`` and ``Karni.column_sets``.
 
     A malformed declaration, a group or column set naming a field the model
     does not have, and a field in two groups, each reported with the model,
@@ -796,6 +796,63 @@ def check_admin_scope(app_configs: Any = None, **kwargs: Any) -> list[checks.Che
     return messages
 
 
+@checks.register(checks.Tags.admin)
+def check_admin_menu(app_configs: Any = None, **kwargs: Any) -> list[checks.CheckMessage]:
+    """karni.W301 to W304: the side menu or the simple admin name what is not there.
+
+    A label that matches no installed app or model shows nothing, which a typo
+    otherwise hides. An ``UNFOLD["SIDEBAR"]`` of the project's own replaces the
+    menu Karni builds, so the setting would change nothing. The simple admin's
+    menu (``KARNI_ADMIN_SIMPLE["menu"]``) is checked like ``KARNI_ADMIN_MENU``,
+    a job or inbox entry that names no installed model is W303, and an inbox
+    filter its model cannot apply is W304.
+    """
+    from karni.admin.menu import declared_menu, karni_sidebar, unknown_labels
+    from karni.admin.simple import bad_filters, preset_menu, unknown_models
+
+    messages: list[checks.CheckMessage] = [
+        check_warning(
+            "W303",
+            f"KARNI_ADMIN_SIMPLE names {label!r} in its jobs or inbox, which is no installed "
+            "model ('app_label.ModelName'), so the dashboard shows nothing for it.",
+            hint=_fix("W303"),
+        )
+        for label in unknown_models()
+    ]
+    messages += [
+        check_warning(
+            "W304",
+            f"KARNI_ADMIN_SIMPLE['inbox'] filters {label} by something it cannot apply, so the "
+            f"dashboard leaves its card out: {why}",
+            hint=_fix("W304"),
+        )
+        for label, why in bad_filters()
+    ]
+    declared = declared_menu()
+    if not declared:
+        return messages
+    name = "KARNI_ADMIN_SIMPLE['menu']" if preset_menu() is not None else "KARNI_ADMIN_MENU"
+    messages += [
+        check_warning(
+            "W301",
+            f"{name} names {label!r}, which is no installed app label or model "
+            "label ('app_label.ModelName'), so the admin's side menu shows nothing for it.",
+            hint=_fix("W301"),
+        )
+        for label in unknown_labels(declared)
+    ]
+    if not karni_sidebar():
+        messages.append(
+            check_warning(
+                "W302",
+                f"{name} is set, but UNFOLD['SIDEBAR'] has a navigation of the "
+                "project's own, which replaces the menu Karni builds from it.",
+                hint=_fix("W302"),
+            )
+        )
+    return messages
+
+
 @checks.register(checks.Tags.caches)
 def check_throttle_cache(app_configs: Any = None, **kwargs: Any) -> list[checks.CheckMessage]:
     """karni.W501: with DEBUG off, throttle counters must live in a cache every worker shares.
@@ -844,6 +901,82 @@ def check_throttle_cache(app_configs: Any = None, **kwargs: Any) -> list[checks.
             obj=backend,
         )
     ]
+
+
+@checks.register()
+def check_signin_safety(app_configs: Any = None, **kwargs: Any) -> list[checks.CheckMessage]:
+    """karni.W237 / karni.W238: a sign-in safety setting that cannot take effect.
+
+    ``W237``: with DEBUG off, ``KARNI_2FA_REQUIRED_ROLES`` names roles while
+    ``KARNI_2FA`` is off, so nobody is asked for a code (in development a
+    password is enough, so a new site project starts quiet). ``W238``: lock-out is on
+    (``KARNI_SIGNIN_LOCKOUT_ATTEMPTS`` above 0) but no backend in
+    ``AUTHENTICATION_BACKENDS`` enforces it.
+    """
+    from django.conf import settings
+
+    from karni.accounts import signin
+
+    if not apps.is_installed("karni.accounts"):
+        return []
+    messages: list[checks.CheckMessage] = []
+    roles = signin.required_roles()
+    if roles and not settings.DEBUG and not getattr(settings, "KARNI_2FA", False):
+        messages.append(
+            check_warning(
+                signin.NOT_ENFORCED_CODE,
+                f"KARNI_2FA_REQUIRED_ROLES is {roles!r}, but KARNI_2FA is off, so the holders "
+                "of these roles sign in with a password only.",
+                hint="Install karni[2fa] and set KARNI_2FA=True, or empty "
+                "KARNI_2FA_REQUIRED_ROLES.",
+                obj="KARNI_2FA_REQUIRED_ROLES",
+            )
+        )
+    if signin.attempts() > 0 and not signin.enforced():
+        messages.append(
+            check_warning(
+                "W238",
+                "KARNI_SIGNIN_LOCKOUT_ATTEMPTS is "
+                f"{signin.attempts()}, but no backend in AUTHENTICATION_BACKENDS is a "
+                "karni.accounts.signin.LockoutModelBackend, so wrong passwords are counted "
+                "and nothing is locked.",
+                hint="Put 'karni.accounts.signin.LockoutModelBackend' first in "
+                "AUTHENTICATION_BACKENDS (in place of Django's ModelBackend), or set "
+                "KARNI_SIGNIN_LOCKOUT_ATTEMPTS = 0.",
+                obj="AUTHENTICATION_BACKENDS",
+            )
+        )
+    return messages
+
+
+@checks.register()
+def check_settings_validation(app_configs: Any = None, **kwargs: Any) -> list[checks.CheckMessage]:
+    """Experimental. karni.E504 as a system check, when ``KARNI_VALIDATE = "checks"``.
+
+    By default every process validates the merged settings in
+    ``KarniAppConfig.ready()``, which loads Pydantic and the settings model
+    into each web worker (about 7 MB each). With ``KARNI_VALIDATE = "checks"``
+    that start-up step is skipped and this check validates instead, so
+    ``manage.py check``, ``migrate``, ``runserver`` and the deploy gate
+    (``karni_check --deploy``, which the production image and
+    ``deploy/deploy.sh`` run before the server starts) still refuse a bad
+    value. A Celery worker or beat runs the system checks as it starts
+    (Celery's Django fixup), so it validates either way. Otherwise the check
+    does nothing: startup has already validated.
+    """
+    from django.conf import settings
+
+    from karni.apps import CHECKS_ONLY
+
+    if getattr(settings, "KARNI_VALIDATE", True) != CHECKS_ONLY:
+        return []
+    from karni.conf.validation import validate_settings
+
+    try:
+        validate_settings(settings)
+    except KarniError as exc:
+        return [check_error("E504", exc.message, hint=_fix("E504"))]
+    return []
 
 
 def _short(value: Any) -> str:
@@ -1137,7 +1270,7 @@ def check_tree_scopes(app_configs: Any = None, **kwargs: Any) -> list[checks.Che
     key names, or from any model a wildcard matches. W620 is a role grant
     whose members get no node: the user model has no attribute named after
     the path's last step, the node a role grant of the scope reaches
-    (experimental, :mod:`karni.accounts.tree_scope`).
+    (:mod:`karni.accounts.tree_scope`).
     """
     from django.conf import settings
     from django.contrib.auth import get_user_model
@@ -1214,6 +1347,12 @@ def _stand_in_user(user_model: Any) -> Any:
 # and the typed field layer, E960-E970 / W964-W967 (karni.fields.checks).
 from karni import guard_checks as _guard_checks  # noqa: E402,F401
 
+# A LANGUAGES code Django cannot describe, E971 / W971 (karni.languages).
+from karni import languages as _languages  # noqa: E402,F401
+
+# One version line for karni, karni-cli and the modules, W521 (karni.versions).
+from karni import versions as _versions  # noqa: E402,F401
+
 # External tables, SQL views and a second database, E270-E276 / W541 / W542 (karni.db.checks).
 from karni.db import checks as _db_checks  # noqa: E402,F401
 from karni.fields import checks as _field_checks  # noqa: E402,F401
@@ -1229,7 +1368,7 @@ def check_taxonomies(app_configs: Any = None, **kwargs: Any) -> list[checks.Chec
     E571 is a ``class Karni: taxonomies`` key whose many-to-many points at a
     model that is not a :class:`karni.models.TreeModel`. E572 is a key the
     model adopts (it declares a field of that name) whose field is not a
-    many-to-many to the declared target (experimental, :mod:`karni.taxonomy`).
+    many-to-many to the declared target (:mod:`karni.taxonomy`).
     """
     from karni.taxonomy import taxonomies
 
@@ -1249,7 +1388,7 @@ def check_taxonomies(app_configs: Any = None, **kwargs: Any) -> list[checks.Chec
 
 @checks.register(checks.Tags.urls)
 def check_api_versions(app_configs: Any = None, **kwargs: Any) -> list[checks.CheckMessage]:
-    """karni.E590 / E591 / W660: the API version settings (experimental).
+    """karni.E590 / E591 / W660: the API version settings.
 
     E590 is a bad ``KARNI_API_VERSION`` or ``KARNI_API_VERSIONS``, E591 a bad
     ``KARNI_API_UNVERSIONED``, and W660 a version past its sunset date.

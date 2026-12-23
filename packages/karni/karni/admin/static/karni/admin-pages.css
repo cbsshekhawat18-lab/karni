@@ -533,3 +533,11 @@ a.karni-page-link:focus-visible {
   outline: var(--karni-ring-width) solid var(--karni-color-ring);
   outline-offset: var(--karni-ring-offset-width);
 }
+
+/* The simple admin's plain name of a list (KARNI_ADMIN_SIMPLE, the menu's title for it). */
+.karni-plain-title {
+  margin: 0 0 calc(var(--karni-space-unit) * 3);
+  font-size: var(--karni-font-size-2xl);
+  font-weight: var(--karni-font-weight-semibold);
+  color: var(--karni-color-foreground);
+}

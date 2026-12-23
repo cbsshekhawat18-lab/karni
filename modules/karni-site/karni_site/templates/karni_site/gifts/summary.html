@@ -1,0 +1,7 @@
+{# The summary of the gift: what it supports, how often, how much. gift.js keeps it up to date. Replace this template to change its markup. #}
+{% if gift.texts.summary %}<div{% if gift.gift_classes.summary %} class="{{ gift.gift_classes.summary }}"{% endif %} aria-live="polite" data-{{ form.prefix }}-gift-summary>
+  <div{% if gift.gift_classes.summary_label %} class="{{ gift.gift_classes.summary_label }}"{% endif %}>{{ gift.texts.summary }}</div>
+  {% if gift.program %}<p>{{ gift.texts.supporting }} <strong data-{{ form.prefix }}-gift-show="{{ gift.program.name }}">{{ gift.program_label }}</strong></p>{% endif %}
+  {% if gift.frequency %}<p>{{ gift.texts.frequency_summary }} <strong data-{{ form.prefix }}-gift-show="{{ gift.frequency.name }}">{{ gift.frequency_label }}</strong></p>{% endif %}
+  <div{% if gift.gift_classes.summary_amount %} class="{{ gift.gift_classes.summary_amount }}"{% endif %} data-{{ form.prefix }}-gift-show="{{ gift.amount.name }}">{{ gift.total }}</div>
+</div>{% endif %}

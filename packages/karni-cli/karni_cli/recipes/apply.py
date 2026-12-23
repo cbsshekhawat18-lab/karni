@@ -23,6 +23,9 @@ A class that build writes for an entity the recipe's file does not have (an
 entity added to karni.yaml before the first build) is kept: it goes after the
 recipe's code, so every entity still has its class.
 
+Each of the recipe's ``urls`` (the includes of a site recipe's own pages) is
+placed at config/urls.py's ``# karni:urls`` marker (:func:`include_url`).
+
 Then each ``[[routes]]`` entry of the recipe is registered in
 ``frontend/src/routes.tsx`` at the ``// karni:page-imports`` and
 ``// karni:routes`` markers, as ``karni make page`` registers a page: the
@@ -51,14 +54,23 @@ from karni_cli.generators.pysource import Import, ensure_imports, parse
 from karni_cli.project import CliError
 from karni_cli.recipes import FILES_DIR, Recipe, RecipeRoute
 
-__all__ = ["RECORD_KEY", "contents", "refused", "route_lines", "scaffold_digests", "stage"]
+__all__ = [
+    "RECORD_KEY",
+    "URLS",
+    "contents",
+    "include_url",
+    "refused",
+    "route_lines",
+    "scaffold_digests",
+    "stage",
+]
 
-#: Experimental. The key of ``.karni/build.json`` that names the recipes the next build writes.
+#: The key of ``.karni/build.json`` that names the recipes the next build writes.
 RECORD_KEY: Final = "recipes"
 
 
 def contents(recipe: Recipe) -> dict[str, str]:
-    """Experimental. The recipe's own files: the path each takes in the project, and its text."""
+    """The recipe's own files: the path each takes in the project, and its text."""
     return {
         rel: recipe.folder.joinpath(FILES_DIR, *rel.split("/")).read_text(encoding="utf-8")
         for rel in recipe.files
@@ -75,7 +87,7 @@ def _digest(text: str) -> str:
 
 
 def scaffold_digests(project: Path, recipe: Recipe) -> dict[str, str]:
-    """Experimental. The sha256 of each file of ``project`` where ``recipe`` has a file of its own.
+    """The sha256 of each file of ``project`` where ``recipe`` has a file of its own.
 
     ``karni new --recipe`` records them right after it writes the project, so
     the first build replaces those files only while they are still what
@@ -91,7 +103,7 @@ def scaffold_digests(project: Path, recipe: Recipe) -> dict[str, str]:
 
 
 def refused(ws: Workspace, recipe: Recipe, scaffold: Mapping[str, str] | None = None) -> list[str]:
-    """Experimental. The recipe's files the stub rule keeps out: the project's code is there.
+    """The recipe's files the stub rule keeps out: the project's code is there.
 
     ``scaffold`` maps a file to the sha256 ``karni new`` recorded for it
     (:func:`scaffold_digests`): such a file is a stub while it still has it.
@@ -129,7 +141,7 @@ def _kept_classes(ws: Workspace, rel: str, stub: str, text: str) -> str:
 
 
 def route_lines(route: RecipeRoute) -> tuple[str, str]:
-    """Experimental. The import and the ``createRoute(...)`` line ``route`` adds to the routes file."""
+    """The import and the ``createRoute(...)`` line ``route`` adds to the routes file."""
     module = route.page
     import_line = f'import {route.component} from "./{module}";'
     values = {**({"public": True} if route.public else {}), **route.data}
@@ -171,7 +183,7 @@ def _register_routes(ws: Workspace, recipe: Recipe) -> None:
 
 
 def stage(ws: Workspace, recipe: Recipe, *, scaffold: Mapping[str, str] | None = None) -> list[str]:
-    """Experimental. Plan the recipe's own files into ``ws``, over build's stubs, and its routes.
+    """Plan the recipe's own files into ``ws``, over build's stubs, and its routes.
 
     ``scaffold`` holds the digests ``karni new`` recorded (:func:`scaffold_digests`).
     Returns the paths whose content changes.
@@ -201,4 +213,35 @@ def stage(ws: Workspace, recipe: Recipe, *, scaffold: Mapping[str, str] | None =
             ws.write(rel, text)
             staged.append(rel)
     _register_routes(ws, recipe)
+    for entry in recipe.urls:
+        include_url(ws, entry)
     return staged
+
+
+#: The project's root URLconf, where a recipe's or a module's include goes.
+URLS: Final = "config/urls.py"
+
+
+def include_url(ws: Workspace, entry: str) -> bool:
+    """Place ``entry`` (``path("give/", include("giving.urls"))``) at config/urls.py's marker.
+
+    Nothing happens when the file includes that module already, or has no
+    ``# karni:urls`` marker (the include is then the project's to place).
+    Returns whether the file changed.
+    """
+    import re
+
+    from karni_cli.urls_edit import add_route, has_marker, routes
+
+    text = ws.read(URLS)
+    if text is None or not has_marker(text):
+        return False
+    included = re.search(r"""include\(\s*["']([^"']+)["']""", entry)
+    if included and any(found == included.group(1) for _r, _n, found in routes(text)):
+        return False
+    text = ensure_imports(ws, URLS, text, [Import("django.urls", "include")])
+    added = add_route(text, f"{entry},", filename=URLS, manual="")
+    if added is None:
+        return False
+    ws.write(URLS, added)
+    return True

@@ -22,7 +22,8 @@ Override / escape hatches:
   (default :func:`apply_event`); point it at your own function to replace or
   wrap the state machine.
 * ``KARNI_PAYMENTS_ALLOWED_REDIRECTS`` — extra origins allowed for checkout
-  redirect URLs on top of ``KARNI_FRONTEND_URL``.
+  redirect URLs on top of ``KARNI_FRONTEND_URL``, ``KARNI_SITE_URL`` and the
+  origin of the request that opens the checkout.
 * every function is a plain module-level function — call your own instead
   from an overridden viewset action for anything these do not cover.
 """
@@ -50,6 +51,7 @@ from karni_payments.providers.base import (
     CheckoutSession,
     ParsedEvent,
     ParsedEventStatus,
+    RecurringNotSupportedError,
     get_provider,
     get_provider_by_name,
 )
@@ -58,6 +60,8 @@ if TYPE_CHECKING:
     from django.contrib.auth.base_user import AbstractBaseUser
 
 __all__ = [
+    "DESCRIPTION_KEY",
+    "RENEWAL_KEY",
     "UnmatchedWebhookEventError",
     "apply_event",
     "create_checkout",
@@ -71,6 +75,14 @@ logger = logging.getLogger(__name__)
 #: Refund statuses that hold (or may still claim) money — the remainder a
 #: new refund is validated against counts both (amendment G5).
 REFUND_COUNTED_STATUSES: tuple[str, ...] = (Refund.Status.PENDING, Refund.Status.SUCCEEDED)
+
+#: The key of ``Payment.metadata`` that holds what the customer pays for, as the
+#: provider's checkout page names it (``create_checkout(description=...)``).
+DESCRIPTION_KEY = "description"
+#: The key of a renewal's ``Payment.metadata`` that names the subscription's first payment.
+RENEWAL_KEY = "renewal_of"
+#: Keys of the first payment's metadata a renewal does not copy: they belong to its checkout.
+_CHECKOUT_ONLY_KEYS = frozenset({"test_checkout", "url"})
 
 
 class UnmatchedWebhookEventError(KarniError):
@@ -102,10 +114,18 @@ def default_checkout_validator(
 def _allowed_redirect_origins() -> set[str]:
     """Origins checkout redirect URLs may target.
 
-    ``KARNI_FRONTEND_URL``'s origin plus the origins of every entry in
-    ``KARNI_PAYMENTS_ALLOWED_REDIRECTS``.
+    ``KARNI_FRONTEND_URL``'s origin, ``KARNI_SITE_URL``'s (the public site),
+    the origin of the request that opens the checkout (its host passed
+    ``ALLOWED_HOSTS``, so a page sends the customer back to itself), plus
+    the origins of every entry in ``KARNI_PAYMENTS_ALLOWED_REDIRECTS``.
     """
-    candidates = [str(getattr(settings, "KARNI_FRONTEND_URL", "") or "")]
+    from karni.tracing import get_origin
+
+    candidates = [
+        str(getattr(settings, "KARNI_FRONTEND_URL", "") or ""),
+        str(getattr(settings, "KARNI_SITE_URL", "") or ""),
+        get_origin() or "",
+    ]
     candidates += [str(entry) for entry in conf.get("KARNI_PAYMENTS_ALLOWED_REDIRECTS")]
     origins: set[str] = set()
     for candidate in candidates:
@@ -136,6 +156,8 @@ def create_checkout(
     cancel_url: str,
     currency: str | None = None,
     metadata: dict[str, Any] | None = None,
+    interval: str = "",
+    description: str = "",
 ) -> tuple[Payment, CheckoutSession]:
     """Create a pending :class:`Payment` plus its provider checkout session.
 
@@ -145,15 +167,29 @@ def create_checkout(
     session opened. A provider failure marks the payment ``failed`` before
     re-raising, so abandoned rows are visible, not silently pending.
 
+    ``interval`` (``day``, ``week``, ``month`` or ``year``) opens a
+    subscription that charges the amount again every interval, with a
+    provider that can (``PaymentProvider.recurring``). ``description`` is
+    what the provider's checkout page says the customer pays for (kept in
+    ``metadata["description"]``).
+
     :returns: ``(payment, session)`` — redirect the customer to
         ``session.url``.
     :raises rest_framework.exceptions.ValidationError: for bad input.
+    :raises RecurringNotSupportedError: ``PAY010``, an ``interval`` the
+        provider cannot charge again.
     """
     amount = Decimal(amount)
     if amount <= 0:
         raise ValidationError({"amount": ["Amount must be positive."]})
     currency = str(currency or conf.get("KARNI_PAYMENTS_CURRENCY")).lower()
     metadata = dict(metadata or {})
+    if description:
+        metadata[DESCRIPTION_KEY] = str(description)
+    interval = str(interval or "")
+    if interval not in Payment.Interval.values:
+        known = ", ".join(value for value in Payment.Interval.values if value)
+        raise ValidationError({"interval": [f"Choose one of {known}, or none for one payment."]})
 
     validator = import_string(conf.get("KARNI_PAYMENTS_CHECKOUT_VALIDATOR"))
     validator(user=user, amount=amount, currency=currency, metadata=metadata)
@@ -161,6 +197,12 @@ def create_checkout(
     _validate_redirect_url(cancel_url, "cancel_url")
 
     provider = get_provider()
+    if interval and not provider.recurring:
+        raise RecurringNotSupportedError(
+            f"The {provider.name} provider cannot charge a payment again every {interval}: it "
+            "opens one-time checkouts only. Use a provider that can (stripe, or test locally), "
+            "or open a one-time checkout (interval='')."
+        )
     payment = Payment.objects.create(
         user=user,
         amount=amount,
@@ -168,6 +210,7 @@ def create_checkout(
         metadata=metadata,
         provider=provider.name,
         status=Payment.Status.PENDING,
+        interval=interval,
     )
     try:
         session = provider.create_checkout(payment, success_url, cancel_url)
@@ -393,10 +436,19 @@ def apply_event(event: WebhookEvent) -> None:
     if parsed.status is None:
         _note(event, f"no-op: unhandled event type {event.event_type!r}")
         return
+    if parsed.renewal:
+        _apply_renewal(event, parsed)
+        return
     payment = _match_payment(event, parsed)
+    changed = []
     if parsed.provider_payment_id and not payment.provider_payment_id:
         payment.provider_payment_id = parsed.provider_payment_id
-        payment.save(update_fields=["provider_payment_id", "updated_at"])
+        changed.append("provider_payment_id")
+    if parsed.subscription_id and not payment.subscription_id:
+        payment.subscription_id = parsed.subscription_id
+        changed.append("subscription_id")
+    if changed:
+        payment.save(update_fields=[*changed, "updated_at"])
     if parsed.status in (ParsedEventStatus.REFUND_SUCCEEDED, ParsedEventStatus.REFUND_FAILED):
         _apply_refund_event(event, payment, parsed.status)
         return
@@ -411,3 +463,53 @@ def apply_event(event: WebhookEvent) -> None:
     payment.status = target
     payment.save(update_fields=["status", "updated_at"])
     announce(payment, source)
+
+
+def _apply_renewal(event: WebhookEvent, parsed: ParsedEvent) -> None:
+    """A later charge of a subscription: a new succeeded :class:`Payment` beside the first.
+
+    The first payment is the oldest one that opened ``parsed.subscription_id``.
+    The renewal copies its user, currency, interval and metadata (without
+    the checkout's own keys), adds ``metadata["renewal_of"]`` and is created
+    ``succeeded``, then announced as moved from ``pending``, so a listener on
+    ``payment_status_changed`` treats it as any payment that went through.
+    A charge recorded already (the same provider payment id) is a no-op, and a
+    subscription no payment opened yet raises :class:`UnmatchedWebhookEventError`
+    for the task to retry (its first payment's webhook may still be on its way).
+    """
+    first = (
+        Payment.objects.filter(provider=event.provider, subscription_id=parsed.subscription_id)
+        .order_by("created_at")
+        .first()
+    )
+    if first is None or not parsed.subscription_id:
+        raise UnmatchedWebhookEventError(
+            f"Webhook event {event.provider}:{event.event_id} ({event.event_type}) charges the "
+            f"subscription {parsed.subscription_id!r}, which no local Payment opened. It will "
+            "be retried."
+        )
+    charge = parsed.provider_payment_id or event.event_id
+    if Payment.objects.filter(provider=event.provider, provider_payment_id=charge).exists():
+        _note(event, f"no-op: the renewal {charge} is recorded already")
+        return
+    metadata = {
+        key: value for key, value in first.metadata.items() if key not in _CHECKOUT_ONLY_KEYS
+    }
+    renewal = Payment.objects.create(
+        user=first.user,
+        amount=parsed.amount if parsed.amount is not None else first.amount,
+        currency=first.currency,
+        metadata={**metadata, RENEWAL_KEY: str(first.pk)},
+        provider=event.provider,
+        provider_payment_id=charge,
+        status=Payment.Status.SUCCEEDED,
+        interval=first.interval,
+        subscription_id=parsed.subscription_id,
+    )
+    trace_event(
+        "webhook.renewal",
+        provider=event.provider,
+        event_id=event.event_id,
+        refs=[_ref(renewal), _ref(first), _ref(event)],
+    )
+    announce(renewal, Payment.Status.PENDING)

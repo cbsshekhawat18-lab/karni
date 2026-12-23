@@ -106,4 +106,17 @@ CODES: Final[tuple[ErrorCode, ...]] = (
         "created outside Karni (or in another environment sharing the webhook): check "
         "the provider ids in the message.",
     ),
+    ErrorCode(
+        code="PAY010",
+        title="The payment provider cannot charge a payment again every interval",
+        kind="exception",
+        source=f"{_SOURCE}.services.create_checkout (interval=...)",
+        why=(
+            "A checkout with an interval (a monthly gift, a subscription) needs a provider that "
+            "opens subscriptions. This one opens one-time checkouts only, so nothing was created."
+        ),
+        fix="Use a provider whose recurring is True (stripe, or test locally), open a one-time "
+        "checkout (interval=''), or set recurring = True on your own PaymentProvider subclass "
+        "once its create_checkout reads payment.interval.",
+    ),
 )

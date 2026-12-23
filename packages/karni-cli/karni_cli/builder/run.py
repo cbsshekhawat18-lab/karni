@@ -1,4 +1,4 @@
-"""Experimental. The build: ``karni plan``'s changes applied, idempotently, in a fixed order.
+"""The build: ``karni plan``'s changes applied, idempotently, in a fixed order.
 
 1. **The plan.** The spec is validated and planned exactly as ``karni plan``
    does (:func:`karni_cli.spec.plan.plan_project`), with what
@@ -60,7 +60,7 @@ _TAIL: Final = 15
 
 @dataclass(frozen=True)
 class Options:
-    """Experimental. ``karni build``'s options."""
+    """``karni build``'s options."""
 
     dry_run: bool = False
     allow_destructive: bool = False
@@ -72,7 +72,7 @@ class Options:
 
 @dataclass
 class Step:
-    """Experimental. One step and how it went."""
+    """One step and how it went."""
 
     name: str
     status: str = "pending"
@@ -84,7 +84,7 @@ class Step:
 
 @dataclass
 class Result:
-    """Experimental. What a build did (its text and ``--json`` output)."""
+    """What a build did (its text and ``--json`` output)."""
 
     file: str
     status: str = "built"
@@ -197,7 +197,7 @@ class Stop(Exception):
 
 
 def build(root: Path, spec: schema.Spec, facts: dict[str, Any], file: str, opts: Options) -> Result:
-    """Experimental. Build ``spec`` into the project at ``root`` (the spec is valid)."""
+    """Build ``spec`` into the project at ``root`` (the spec is valid)."""
     result = Result(file)
     try:
         rec = record.load(root)
@@ -216,6 +216,7 @@ def build(root: Path, spec: schema.Spec, facts: dict[str, Any], file: str, opts:
         ws = Workspace(root)
         module_lines = _plan_modules(ws, plan)
         _plan_extras(ws, feature_extras(spec))
+        _plan_module_extras(ws, spec)
         rendered = render.render(ws, inputs)
         staged = _recipe_files(ws, rec)
         render.render_parts(ws, rendered, inputs)
@@ -472,6 +473,38 @@ def _plan_modules(ws: Workspace, plan: plan_mod.Plan) -> list[str]:
     return lines
 
 
+def module_extras(root: Path, spec: schema.Spec) -> list[tuple[str, str]]:
+    """``(distribution, extra)`` for each module option whose value names one of the
+    module's extras: ``payments: {provider: stripe}`` needs ``karni-payments[stripe]``."""
+    from karni_cli.commands.add import find_manifest
+
+    found: list[tuple[str, str]] = []
+    for module, options in spec.modules.items():
+        values = {str(value) for value in (options or {}).values() if isinstance(value, str)}
+        if not values:
+            continue
+        try:
+            manifest, _loaded = find_manifest(root, module)
+        except CliError:  # a built-in feature has no dependency of its own
+            continue
+        if manifest is None or not manifest.distribution:
+            continue
+        for extra in sorted(values & set(manifest.wiring.extras)):
+            found.append((manifest.distribution, extra))
+    return found
+
+
+def _plan_module_extras(ws: Workspace, spec: schema.Spec) -> None:
+    """Name the extra a module's option needs on its dependency (the provider's SDK)."""
+    from karni_cli.commands.add import add_extra_text
+
+    for distribution, extra in module_extras(ws.root, spec):
+        text = ws.read("pyproject.toml")
+        updated = add_extra_text(text, extra, distribution) if text is not None else None
+        if updated is not None:
+            ws.write("pyproject.toml", updated)
+
+
 #: The import that shows a Karni extra is installed. Only features with an ``extra`` in
 #: their manifest need one.
 EXTRA_IMPORTS: dict[str, str] = {"2fa": "django_otp", "social-token": "cryptography"}
@@ -572,25 +605,12 @@ def _plan_module_urls(ws: Workspace, module: str) -> None:
     ``# karni:urls`` marker is left alone.
     """
     from karni_cli.commands.add import find_manifest
-    from karni_cli.generators.pysource import Import, ensure_imports
-    from karni_cli.urls_edit import add_route, has_marker, routes
+    from karni_cli.recipes.apply import include_url
 
     manifest, _loaded = find_manifest(ws.root, module)
     entry = manifest.wiring.urls if manifest is not None else ""
-    text = ws.read(_URLS)
-    if not entry or text is None or not has_marker(text):
-        return
-    included = re.search(r"""include\(\s*["']([^"']+)["']""", entry)
-    if included and any(found == included.group(1) for _r, _n, found in routes(text)):
-        return
-    text = ensure_imports(ws, _URLS, text, [Import("django.urls", "include")])
-    added = add_route(text, f"{entry},", filename=_URLS, manual="")
-    if added is not None:
-        ws.write(_URLS, added)
-
-
-#: The project's root URLconf, where a module's include goes.
-_URLS: Final = "config/urls.py"
+    if entry:
+        include_url(ws, entry)
 
 
 def _deletions(root: Path, rec: Record, rendered: render.Output) -> list[str]:
@@ -1029,7 +1049,7 @@ def _seed(root: Path, state: dict[str, Any], opts: Options) -> str:
     seeded = re.findall(
         r"^\s+(\S+\.\S+)\s+(\d+)(?:\s+\(bulk, ([\d.]+)s)?", proc.stdout or "", re.MULTILINE
     )
-    # a large seed count went in bulk (karni.bulk_seeding, experimental): say so, with its time
+    # a large seed count went in bulk (karni.bulk_seeding): say so, with its time
     shown = ", ".join(
         f"{label.split('.', 1)[1]} {count}" + (f" in bulk ({seconds}s)" if seconds else "")
         for label, count, seconds in seeded
@@ -1123,7 +1143,7 @@ def _check(root: Path, state: dict[str, Any], opts: Options) -> str:
     return "ok"
 
 
-#: Experimental. Each step after the files, by name: ``(root, state, options) -> summary``.
+#: Each step after the files, by name: ``(root, state, options) -> summary``.
 #: A summary that starts with ``skipped: `` marks the step skipped.
 STEP_RUNNERS: dict[str, Callable[[Path, dict[str, Any], Options], str]] = {
     "migrations": _migrations,

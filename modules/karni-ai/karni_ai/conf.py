@@ -58,6 +58,13 @@ DEFAULTS: dict[str, Any] = {
     "KARNI_AI_FETCHER": env("KARNI_AI_FETCHER", default="karni_ai.services.fetch.Fetcher"),
     # The dotted path of the class that runs an extraction (karni_ai.extraction.Extractor).
     "KARNI_AI_EXTRACTOR": env("KARNI_AI_EXTRACTOR", default="karni_ai.extraction.Extractor"),
+    # Prompt tasks the browser may name (POST /api/ai/prompt/), by name, over the
+    # built-in summarise, rewrite and classify: {"<name>": {"instructions": "...",
+    # "schema": None, "max_input_chars": 4000, "max_output_tokens": 1000}}. None
+    # removes a task. An entry that is not a valid task fails karni check (AI019).
+    "KARNI_AI_PROMPT_TASKS": {},
+    # The dotted path of the class that runs a prompt task (karni_ai.prompts.Prompter).
+    "KARNI_AI_PROMPTER": env("KARNI_AI_PROMPTER", default="karni_ai.prompts.Prompter"),
     # Prices per million tokens, by model name: {"<model>": {"input": "1.00",
     # "output": "4.00"}}. A model missing from the table logs no cost.
     "KARNI_AI_PRICES": {},
@@ -78,7 +85,7 @@ DEFAULTS: dict[str, Any] = {
 
 
 def get(name: str) -> Any:
-    """Experimental. ``settings.<name>`` if the project defines it, else the module default.
+    """``settings.<name>`` if the project defines it, else the module default.
 
     :raises KeyError: when ``name`` is not a karni-ai setting and the project
         does not define it either.
@@ -87,7 +94,7 @@ def get(name: str) -> Any:
 
 
 def load_class(name: str, base: type[Any]) -> type[Any]:
-    """Experimental. The class the dotted-path setting ``name`` names (AI016 if not ``base``)."""
+    """The class the dotted-path setting ``name`` names (AI016 if not ``base``)."""
     from django.utils.module_loading import import_string
     from karni.exceptions import KarniImproperlyConfigured
 

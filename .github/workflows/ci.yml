@@ -15,6 +15,12 @@ concurrency:
 permissions:
   contents: read
 
+# Jobs that run `karni new` install the project themselves, so `karni new` does
+# not make the project's .venv here. The quickstart job runs the page without
+# any KARNI_ variable (.github/ci/quickstart.py), so it does make one.
+env:
+  KARNI_NEW_VENV: "0"
+
 jobs:
   # ---------------------------------------------------------------------------
   # Python: packages/karni, packages/karni-cli, modules/karni-payments, modules/karni-approvals, modules/karni-impersonation, modules/karni-site, modules/karni-charts, modules/karni-reports, modules/karni-ai, modules/karni-storage, modules/karni-commerce, modules/karni-game.
@@ -23,6 +29,9 @@ jobs:
   python:
     name: Python ${{ matrix.python }} / Django ${{ matrix.django }}
     runs-on: ubuntu-latest
+    # A passing run takes up to ~110 minutes; a stuck test must not hold the
+    # job for the 6-hour default.
+    timeout-minutes: 150
     strategy:
       fail-fast: false
       matrix:
@@ -49,6 +58,9 @@ jobs:
     env:
       PYTHON: python
       PIP_DISABLE_PIP_VERSION_CHECK: "1"
+      # A test still running after 10 minutes prints every thread's stack, so
+      # a hang names its test in the log (the run goes on).
+      PYTEST_ADDOPTS: "-o faulthandler_timeout=600"
 
     steps:
       - uses: actions/checkout@v7
@@ -141,7 +153,7 @@ jobs:
           PYTHONPATH: ${{ github.workspace }}/.github/ci
         run: python -m pytest -q -ra --ds=karni_postgres_settings --no-migrations
 
-      # Integer keys (BigIntBaseModel, experimental): the core suite once more
+      # Integer keys (BigIntBaseModel): the core suite once more
       # with the test app's API models on integer keys (KARNI_TEST_PK=bigint),
       # on sqlite and on PostgreSQL. One Python is enough: the key type, not
       # the interpreter, is what changes.
@@ -246,9 +258,11 @@ jobs:
   python-core:
     name: Python core only (no modules)
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     env:
       PYTHON: python
       PIP_DISABLE_PIP_VERSION_CHECK: "1"
+      PYTEST_ADDOPTS: "-o faulthandler_timeout=600"
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -267,7 +281,7 @@ jobs:
         run: make test-py CORE_ONLY=1
 
   # ---------------------------------------------------------------------------
-  # Tooling for large projects (experimental): a 100-model project made with
+  # Tooling for large projects: a 100-model project made with
   # karni new and karni build (scripts/benchmark/large_project.py), then
   # karni check (cold, cached, after one edit, --changed), karni context
   # (whole, --summary, --app) and the project's tests, timed. A time more
@@ -364,16 +378,23 @@ jobs:
       matrix:
         include:
           - node: 24
+            python: "3.12"
             name: Quickstart (docs/quickstart.md, verbatim)
           - node: 22
+            python: "3.12"
             name: Quickstart on Node 22 (docs/quickstart.md, verbatim)
           - node: 20
+            python: "3.12"
             name: Quickstart on Node 20 (docs/quickstart.md, verbatim)
+          # karni new makes the project's .venv with the Python it runs on.
+          - node: 24
+            python: "3.14"
+            name: Quickstart on Python 3.14 (docs/quickstart.md, verbatim)
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.12"
+          python-version: ${{ matrix.python }}
       - uses: actions/setup-node@v7
         with:
           node-version: ${{ matrix.node }}
@@ -412,7 +433,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        recipe: [shop, booking, crm, lms, marketplace, data-portal]
+        recipe: [shop, booking, crm, lms, marketplace, data-portal, donation]
     env:
       PYTHON: python
       PIP_DISABLE_PIP_VERSION_CHECK: "1"
@@ -563,11 +584,17 @@ jobs:
       # docs/seo/description.txt, verbatim on the README, docs homepage,
       # llms.txt, Open Graph, every package's metadata and the GitHub About.
       - name: Karni's description is identical everywhere
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: python scripts/check_description.py --github
       # scripts/tool-names.toml: no AI tool or company names in a tracked file,
       # outside the exceptions it lists with their reasons.
       - name: No AI tool names outside the exceptions
         run: python scripts/check_tool_names.py
+      # docs/stability.md#where-the-mark-is-shown: one note per feature section, its
+      # line in the list and its entry points, nowhere else.
+      - name: The mark only where the stability rule puts it
+        run: python scripts/check_experimental.py
       # scripts/docs_seo.py: every page has its own title and description,
       # JSON-LD on the homepage and FAQ, llms-full.txt; warnings fail --strict.
       - name: "Build (strict: a broken link, a missing page or a missing description fails)"
@@ -1077,7 +1104,8 @@ jobs:
           # karni make site added karni-site to pyproject.toml: the image installs this
           # checkout's copy (the build copies the project to /app), not a release.
           cp -r "$GITHUB_WORKSPACE/modules/karni-site" .karni-site-src
-          sed -i 's#"karni-site\[images\]"#"karni-site[images] @ file:///app/.karni-site-src"#' pyproject.toml
+          # The project pins it to a range ("karni-site[images]>=0.8,<0.9"): the range goes with it.
+          sed -i -E 's#"karni-site\[images\][^"]*"#"karni-site[images] @ file:///app/.karni-site-src"#' pyproject.toml
           grep -q '"karni-site\[images\] @ file:///app/.karni-site-src"' pyproject.toml
           mkdir -p .karni-ui && cp "$RUNNER_TEMP"/karni-ui/*.tgz .karni-ui/karni-ui.tgz
           echo "PROJECT=$PWD" >> "$GITHUB_ENV"
@@ -1129,7 +1157,17 @@ jobs:
 
       - name: Start the stack
         working-directory: ${{ env.PROJECT }}
-        run: $COMPOSE up -d --no-build
+        # Now and then the runner still holds port 80 or 443 for a moment ("address
+        # already in use" when Caddy starts): log what holds them, wait, try again.
+        run: |
+          set -uo pipefail
+          for attempt in 1 2 3; do
+            $COMPOSE up -d --no-build && exit 0
+            echo "::warning::Starting the stack failed (attempt $attempt of 3)."
+            sudo ss -ltnp '( sport = :80 or sport = :443 )' || true
+            sleep 20
+          done
+          exit 1
 
       - name: The release step exited 0 and every service is healthy
         working-directory: ${{ env.PROJECT }}

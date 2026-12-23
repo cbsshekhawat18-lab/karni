@@ -21,10 +21,8 @@ from urllib.parse import urlsplit
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from karni.conf.base import INSECURE_SECRET_KEY
+from karni.conf.rates import THROTTLE_RATE_RE
 from karni.exceptions import KarniImproperlyConfigured
-
-THROTTLE_RATE_RE = re.compile(r"^\d+/(s|sec|second|m|min|minute|h|hour|d|day)$")
-"""Accepted DRF throttle-rate format, e.g. ``"100/min"`` or ``"5/second"``."""
 
 _REDIS_SCHEMES = frozenset({"redis", "rediss", "unix"})
 _VALID_STORAGES = frozenset({"local", "s3"})
@@ -143,6 +141,8 @@ class KarniSettingsModel(BaseModel):
     KARNI_NOTIFY_UNSUBSCRIBE_PATH: str = "/api/notify/unsubscribe/?token={token}"
     KARNI_NOTIFY_MOVE_CHANNELS: list[_Channel] = Field(default_factory=_both_channels)
     KARNI_ADMIN_EXCLUDE: list[Any] = Field(default_factory=list)
+    KARNI_ADMIN_MENU: Any = None
+    KARNI_ADMIN_SIMPLE: Any = None
     KARNI_ADMIN_GRANTS_OPEN_PAGES: bool = True
     KARNI_MATRIX_EXCLUDE: list[Any] = Field(default_factory=list)
     KARNI_IMPORT_INLINE_ROWS: int = Field(default=500, ge=0)
@@ -196,6 +196,10 @@ class KarniSettingsModel(BaseModel):
     KARNI_EMAIL_OTP_LENGTH: Any = 6
     KARNI_EMAIL_OTP_MAX_ATTEMPTS: Any = 5
     KARNI_EMAIL_OTP_SIGNUP: Any = None
+    KARNI_SIGNIN_LOCKOUT_ATTEMPTS: Any = 5
+    KARNI_SIGNIN_LOCKOUT_MINUTES: Any = 15
+    KARNI_2FA_REQUIRED_ROLES: Any = Field(default_factory=list)
+    KARNI_ADMIN_PASSWORD_RESET: bool = True
     KARNI_TERMS: Any = None
     KARNI_USER_GRANTS: Any = False
     KARNI_NAVIGATION: Any = None
@@ -225,6 +229,7 @@ class KarniSettingsModel(BaseModel):
         errors.extend(self._check_accounts())
         errors.extend(self._check_social_token())
         errors.extend(self._check_email_otp())
+        errors.extend(self._check_signin())
         errors.extend(self._check_terms())
         errors.extend(self._check_user_grants())
         errors.extend(self._check_navigation())
@@ -467,7 +472,7 @@ class KarniSettingsModel(BaseModel):
         return errors
 
     def _check_social_token(self) -> list[str]:
-        """Sign-in with an ID token (experimental): the providers and their knobs."""
+        """Sign-in with an ID token: the providers and their knobs."""
         errors: list[str] = []
         signup = self.KARNI_SOCIAL_TOKEN_SIGNUP
         if signup is not None and signup not in ("open", "approval", "existing"):
@@ -556,13 +561,13 @@ class KarniSettingsModel(BaseModel):
         return errors
 
     def _check_user_grants(self) -> list[str]:
-        """Per-user grants (experimental): the switch is a boolean."""
+        """Per-user grants: the switch is a boolean."""
         if not isinstance(self.KARNI_USER_GRANTS, bool):
             return [f"KARNI_USER_GRANTS = {self.KARNI_USER_GRANTS!r} must be True or False"]
         return []
 
     def _check_navigation(self) -> list[str]:
-        """Navigation from data (experimental): the menu's items, and the app for ``"db"``."""
+        """Navigation from data: the menu's items, and the app for ``"db"``."""
         from karni.navigation import settings_problems
 
         errors = settings_problems(self.KARNI_NAVIGATION, self.INSTALLED_APPS)
@@ -575,7 +580,7 @@ class KarniSettingsModel(BaseModel):
         return errors
 
     def _check_email_otp(self) -> list[str]:
-        """Sign-in with a code sent by email (experimental): the switch, the code and the policy."""
+        """Sign-in with a code sent by email: the switch, the code and the policy."""
         from karni.accounts.otp import LENGTH_RANGE, MAX_ATTEMPTS_RANGE, TTL_RANGE
         from karni.accounts.social_token import SIGNUP_POLICIES
 
@@ -602,8 +607,35 @@ class KarniSettingsModel(BaseModel):
             )
         return errors
 
+    def _check_signin(self) -> list[str]:
+        """Sign-in safety: the lock-out numbers and the roles that need 2FA."""
+        from karni.accounts.signin import ATTEMPTS_RANGE, MINUTES_RANGE
+
+        errors: list[str] = []
+        for name, (low, high), what in (
+            ("KARNI_SIGNIN_LOCKOUT_ATTEMPTS", ATTEMPTS_RANGE, "wrong passwords that lock, 0 off"),
+            ("KARNI_SIGNIN_LOCKOUT_MINUTES", MINUTES_RANGE, "minutes a lock lasts"),
+        ):
+            value = getattr(self, name)
+            if not (
+                isinstance(value, int) and not isinstance(value, bool) and low <= value <= high
+            ):
+                errors.append(
+                    f"{name} = {value!r} must be an integer from {low} to {high} ({what})"
+                )
+        roles = self.KARNI_2FA_REQUIRED_ROLES
+        if not (
+            isinstance(roles, (list, tuple))
+            and all(isinstance(role, str) and role for role in roles)
+        ):
+            errors.append(
+                f"KARNI_2FA_REQUIRED_ROLES = {roles!r} must be a list of role names, "
+                'such as ["owner"]'
+            )
+        return errors
+
     def _check_pk(self) -> list[str]:
-        """The key type ``karni make model`` writes (experimental): ``uuid`` or ``bigint``."""
+        """The key type ``karni make model`` writes: ``uuid`` or ``bigint``."""
         if self.KARNI_PK in ("uuid", "bigint"):
             return []
         return [
@@ -612,7 +644,7 @@ class KarniSettingsModel(BaseModel):
         ]
 
     def _check_terms(self) -> list[str]:
-        """Terms acceptance (experimental): ``KARNI_TERMS`` is None or a dict of known keys."""
+        """Terms acceptance: ``KARNI_TERMS`` is None or a dict of known keys."""
         from karni.accounts.terms import KNOWN_KEYS, VERSION_MAX_LENGTH
 
         value = self.KARNI_TERMS
@@ -739,6 +771,14 @@ class KarniSettingsModel(BaseModel):
                     f"KARNI_MATRIX_EXCLUDE entry {entry!r} must be a string "
                     "(an app_label or 'app_label.ModelName')"
                 )
+        # The side menu's shape (karni.admin.menu); its labels are a system check (W301).
+        from karni.admin.menu import menu_problems
+
+        errors.extend(menu_problems(self.KARNI_ADMIN_MENU))
+        # The simple admin's shape (karni.admin.simple); its model labels are W301 and W303.
+        from karni.admin.simple import preset_problems
+
+        errors.extend(preset_problems(self.KARNI_ADMIN_SIMPLE))
         # Read per request by the admin, so a bad value set after the call is caught here.
         from karni.conf.admin_logo import logo_paths
 

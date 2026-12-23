@@ -1,0 +1,9 @@
+{% load karni_site %}<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Give</title></head>
+<body>
+<main>
+<div class="giving-card"><h2>Plan your gift</h2><p class="muted">Start with a gift that feels right.</p>
+{% karni_gift "donation" id="giftform" fields="frequency,program,amount,first_name,last_name,email,anonymous" rows="first_name,last_name" amounts="25,50,100,250,500,1000" amount="100" other_ways="website:other_ways" labels="program: What should your gift support? | amount: Or enter your own amount (USD)" choose="Where needed most" frequency_class="frequency" chosen_class="chosen" amounts_class="gift-options" summary_class="gift-summary" summary_label_class="eyebrow" summary_amount_class="summary-amount" soon_class="muted" row_class="row2" column_class="col2" button_class="btn full" summary="Your gift summary" %}
+</div>
+</main>
+</body></html>

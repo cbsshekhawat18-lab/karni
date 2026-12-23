@@ -49,20 +49,24 @@ lines of project code, as measured in the [tutorial](tutorial.md).
 
 ## Is Karni production-ready?
 
-Not yet. Karni 0.5.0 runs on Django 5.2 LTS and Python 3.12 to 3.14, with
-two reference applications and CI on every push. CI
-also boots a new project's production stack ([deploying to a server](deploy.md))
-and smoke-tests it, but Karni has no known production deployment. Teams that
-need a framework with years of production use should
-weigh that before choosing Karni ([comparisons](compare/index.md)).
+Not yet. Karni 0.8.0 runs on Django 5.2 LTS and Python 3.12 to 3.14, with
+reference applications and CI on every push. CI also boots a new project's
+production stack ([deploying to a server](deploy.md)) and smoke-tests it.
+Private projects are built on Karni, and many 0.8.0 changes fix what their
+sites reported, but Karni has no public production deployment to point to,
+and it has not had a 1.0 release. Teams that need a framework with years of
+production use should weigh that before choosing Karni
+([comparisons](compare/index.md)).
 
 ## What happens when Karni releases a breaking change?
 
 A public name in Karni keeps working for at least one minor release and raises
 a `KarniDeprecationWarning` that names the release that removes it.
 `karni upgrade --to <version>` applies the mechanical changes with codemods
-and lists, by file and line, what it could not change. The rules are in
-Karni's [stability promise](stability.md).
+and lists, by file and line, what it could not change, and `--dry-run` shows
+it first. Each release has migration notes, such as
+[migrating to 0.8](migrations/0.8.md). The rules are in Karni's
+[stability promise](stability.md).
 
 ## Can an existing Django project adopt Karni?
 
@@ -74,7 +78,7 @@ better served by its current stack until such a path exists.
 
 ## Which Python, Django and React versions does Karni support?
 
-Karni 0.5.0 supports Python 3.12, 3.13 and 3.14, Django 5.2 LTS, Django REST
+Karni 0.8.0 supports Python 3.12, 3.13 and 3.14, Django 5.2 LTS, Django REST
 Framework and React 18 with TypeScript, and CI tests every Python version on
 each push. Python 3.12 is the floor because Karni's admin is built on
 django-unfold, whose current releases require Python 3.12.

@@ -11,6 +11,7 @@ exercised without a server. ``shellcheck`` checks the script where it is install
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import stat
 import subprocess
@@ -84,7 +85,11 @@ def test_it_writes_the_deploy_folder(project: Path) -> None:
         "web.service",
         "worker.service",
         "beat.service",
+        "backup.service",
+        "backup.timer",
         "nginx.conf",
+        "nginx-locations.conf",
+        "karni-acme.conf",
         "env.example",
         "README.md",
     }
@@ -105,8 +110,12 @@ def test_it_writes_the_deploy_folder(project: Path) -> None:
     assert "ReadWritePaths=@ROOT@/shared/media" in web
     vhost = (folder / "nginx.conf").read_text()
     assert "server unix:/run/@APP@/gunicorn.sock" in vhost
-    assert "alias @ROOT@/shared/static/;" in vhost
+    assert "include @NGINX_DIR@/snippets/@APP@-locations.conf;" in vhost
     assert vhost.count("{") == vhost.count("}")
+    locations = (folder / "nginx-locations.conf").read_text()
+    assert "alias @ROOT@/shared/static/;" in locations
+    assert locations.count("{") == locations.count("}")
+    assert 'CERTS="${DEPLOY_CERTS:-certbot}"' in text
     env = (folder / "env.example").read_text()
     for line in (
         "DJANGO_ENV=prod",
@@ -123,10 +132,10 @@ def test_it_writes_the_deploy_folder(project: Path) -> None:
     assert "\n# KARNI_SITE_ALLOW_INDEXING=False\n" in env
     assert "\nKARNI_STATIC_STORAGE=manifest\n" in env, "a site's static names carry a hash"
     assert "map $uri $@APP_ID@_static_cache {" in vhost
-    assert "add_header Cache-Control $@APP_ID@_static_cache;" in vhost
+    assert "add_header Cache-Control $@APP_ID@_static_cache;" in locations
     readme = (folder / "README.md").read_text()
     assert "sudo deploy/deploy.sh --rollback" in readme
-    assert "createdb --owner clinic_hours clinic_hours" in readme
+    assert "karni deploy vps root@203.0.113.10" in readme
 
 
 def test_no_celery_writes_the_web_unit_only(project: Path) -> None:
@@ -191,7 +200,7 @@ def test_it_refuses_to_overwrite_without_force(project: Path) -> None:
         (["--root", "/"], "--root"),
         (["--cert", "/etc/ssl/a cert.pem"], "--cert"),
         (["--keep", "1"], "--keep"),
-        (["--no-backups"], "--no-backups"),
+        (["--no-redis"], "--no-redis"),
         (["--app-path", "/staff/"], "--app-path"),
     ],
 )
@@ -265,6 +274,11 @@ echo "systemctl $*" >> "$FAKE_LOG"
     "journalctl": """#!/bin/sh
 echo "journalctl $*" >> "$FAKE_LOG"
 """,
+    # psql: never a real server. The SQL deploy.sh sends goes to the log.
+    "psql": """#!/bin/sh
+echo "psql $*" >> "$FAKE_LOG"
+sed 's/^/sql /' >> "$FAKE_LOG"
+""",
     "curl": """#!/bin/sh
 echo "curl $*" >> "$FAKE_LOG"
 printf '%s' "${FAKE_HTTP_CODE:-200}"
@@ -283,6 +297,8 @@ if [ "$1" = "-m" ] && [ "$2" = "venv" ]; then mkdir -p "$3/bin"; cp "$0" "$3/bin
 if [ "$1" = "-m" ] && [ "$2" = "pip" ]; then echo "pip $*" >> "$FAKE_LOG"; exit 0; fi
 if [ "$1" = "manage.py" ]; then
   echo "manage $2 in $(basename "$(pwd)")" >> "$FAKE_LOG"
+  [ "$2" = karni_publish_web ] && echo "publish $*" >> "$FAKE_LOG"
+  [ "$2" = karni_backup ] && echo "backup $* to $KARNI_BACKUP_DIR" >> "$FAKE_LOG"
   [ "$2" = "${FAKE_MANAGE_FAIL:-}" ] && exit 1
   exit 0
 fi
@@ -316,6 +332,10 @@ def server(project: Path, tmp_path: Path) -> Server:
         "DEPLOY_NGINX_DIR": str(place / "nginx"),
         "DEPLOY_CERT": str(place / "certs" / "fullchain.pem"),
         "DEPLOY_CERT_KEY": str(place / "certs" / "privkey.pem"),
+        "DEPLOY_CERTS": "manual",
+        # The stand-in psql above takes the SQL: deploy.sh runs as this user, not root.
+        "DEPLOY_CREATE_DATABASE": "yes",
+        "DEPLOY_SITES": str(place / "karni-sites"),
         "DEPLOY_PYTHON": str(bin_dir / "python"),
         "DEPLOY_HEALTH_TRIES": "2",
     }
@@ -323,15 +343,56 @@ def server(project: Path, tmp_path: Path) -> Server:
 
 
 def first_deploy(server: Server) -> None:
-    """The first run writes the .env and stops. The second one deploys."""
-    first = server.run()
-    assert first.returncode == 1
-    assert "wrote" in first.stderr and "shared/.env" in first.stderr
-    env_file = server.root / "shared" / ".env"
-    assert env_file.read_text() == (server.project / "deploy" / "env.example").read_text()
-    env_file.write_text("SECRET_KEY=filled-in-on-the-server\n")
+    """The first run writes the .env with new secrets, and with no value left empty, deploys."""
     deployed = server.run()
     assert deployed.returncode == 0, deployed.stderr + deployed.stdout
+    assert "with a new SECRET_KEY, admin path and database password" in deployed.stdout
+
+
+def _env(server: Server) -> dict[str, str]:
+    lines = (server.root / "shared" / ".env").read_text().splitlines()
+    return dict(line.split("=", 1) for line in lines if "=" in line and not line.startswith("#"))
+
+
+def test_the_first_deploy_writes_new_secrets_and_creates_the_database(server: Server) -> None:
+    first_deploy(server)
+    env = _env(server)
+    assert len(env["SECRET_KEY"]) >= 50
+    assert re.fullmatch(r"staff-[0-9a-f]{8}/", env["KARNI_ADMIN_PATH"])
+    password = re.fullmatch(
+        r"postgres://clinic_hours:([0-9a-f]{48})@127\.0\.0\.1:5432/clinic_hours",
+        env["DATABASE_URL"],
+    )
+    assert password is not None
+    assert env["REDIS_URL"] == "redis://127.0.0.1:6379/0", "the first site's Redis database"
+    assert (server.root / "shared" / ".env").stat().st_mode & 0o077 == 0
+    sql = [call.removeprefix("sql ") for call in server.calls() if call.startswith("sql ")]
+    assert "CREATE ROLE %I LOGIN CREATEDB PASSWORD %L', 'clinic_hours'" in sql[0]
+    assert f"'{password.group(1)}'" in sql[0] and sql[0].endswith("\\gexec")
+    assert "CREATE DATABASE %I OWNER %I', 'clinic_hours', 'clinic_hours'" in sql[1]
+    assert not any(password.group(1) in call for call in server.calls() if call.startswith("psql "))
+    sites = (server.root.parent / "karni-sites").read_text()
+    assert sites == f"clinic_hours {server.root} - - 0\n"
+    again = server.run()
+    assert again.returncode == 0 and _env(server) == env, "the .env is written once"
+
+
+def test_without_root_the_database_is_left_alone_unless_asked(server: Server) -> None:
+    """A run as another user than root never reaches that user's own PostgreSQL."""
+    result = server.run(DEPLOY_CREATE_DATABASE="auto")
+    assert result.returncode == 0, result.stderr
+    assert "not root: the role and database DATABASE_URL names are left to you" in result.stdout
+    assert not any(call.startswith(("psql ", "sql ")) for call in server.calls())
+
+
+def test_a_value_left_empty_stops_the_first_deploy(server: Server) -> None:
+    example = server.project / "deploy" / "env.example"
+    example.write_text(example.read_text() + "EMAIL_HOST=\n")
+    first = server.run()
+    assert first.returncode == 1
+    assert "Fill in the values still empty there (EMAIL_HOST)" in first.stderr
+    assert _env(server)["SECRET_KEY"], "the secrets are written all the same"
+    assert not (server.root / "current").exists()
 
 
 def test_a_deploy_installs_the_release_the_units_and_the_vhost(server: Server) -> None:
@@ -343,7 +404,7 @@ def test_a_deploy_installs_the_release_the_units_and_the_vhost(server: Server) -
     assert (folder / ".built").is_file() and (folder / ".live").is_file()
     for skipped in (".env.example", ".env.prod.example", "data"):
         assert not (folder / skipped).exists(), skipped
-    assert (server.root / "shared" / ".env").read_text() == "SECRET_KEY=filled-in-on-the-server\n"
+    assert _env(server)["SECRET_KEY"]
     for unit in ("web", "worker", "beat"):
         text = (server.systemd / f"clinic_hours-{unit}.service").read_text()
         assert "@" not in text.replace("$MAINPID", ""), unit
@@ -351,7 +412,13 @@ def test_a_deploy_installs_the_release_the_units_and_the_vhost(server: Server) -
     vhost = server.nginx / "sites-available" / "clinic_hours.conf"
     assert "@" not in vhost.read_text()
     assert "map $uri $clinic_hours_static_cache {" in vhost.read_text()
-    assert str(server.root / "shared" / "static") in vhost.read_text()
+    snippet = server.nginx / "snippets" / "clinic_hours-locations.conf"
+    assert f"include {snippet};" in vhost.read_text()
+    assert "@" not in snippet.read_text()
+    assert str(server.root / "shared" / "static") in snippet.read_text()
+    assert not re.search(r"^#[<>] ", vhost.read_text(), re.MULTILINE), "the part lines go"
+    assert "listen 8441" not in vhost.read_text()
+    assert "server_name 203" not in vhost.read_text(), "no address given: the domain only"
     enabled = server.nginx / "sites-enabled" / "clinic_hours.conf"
     assert enabled.is_symlink() and os.readlink(enabled) == str(vhost)
     calls = server.calls()
@@ -361,7 +428,11 @@ def test_a_deploy_installs_the_release_the_units_and_the_vhost(server: Server) -
         f"manage migrate in {release}",
         f"manage collectstatic in {release}",
         f"manage karni_site_seed in {release}",
+        f"manage karni_publish_web in {release}",
     ]
+    published = [call for call in calls if call.startswith("publish ")]
+    expected = f"publish manage.py karni_publish_web --server nginx --root {server.root}/shared/web"
+    assert published == [f"{expected} --app "], "nginx's headers, and no staff app to publish"
     assert "systemctl daemon-reload" in calls
     assert "systemctl restart clinic_hours-web.service" in calls
     assert any("--unix-socket /run/clinic_hours/gunicorn.sock" in call for call in calls)
@@ -402,7 +473,10 @@ def test_rollback_switches_back_and_runs_no_migration(server: Server) -> None:
     assert back.returncode == 0, back.stderr
     assert server.current() == older
     managed = [call for call in server.calls() if call.startswith("manage ")]
-    assert managed == [f"manage collectstatic in {older}"]
+    assert managed == [
+        f"manage collectstatic in {older}",
+        f"manage karni_publish_web in {older}",
+    ], "no migration, and the release's own headers for nginx"
     assert "systemctl restart clinic_hours-web.service" in server.calls()
     listed = server.run("--list").stdout
     assert f"* {older} (current)" in listed
@@ -434,9 +508,6 @@ def test_a_vhost_nginx_refuses_puts_the_previous_one_back(server: Server) -> Non
 def test_a_first_vhost_nginx_refuses_is_unhooked(server: Server) -> None:
     source = server.project / "deploy" / "nginx.conf"
     source.write_text(source.read_text() + "broken_directive on;\n")
-    first = server.run()
-    assert first.returncode == 1
-    (server.root / "shared" / ".env").write_text("SECRET_KEY=x\n")
     result = server.run(FAKE_NGINX_FAIL_ON="broken_directive")
     assert result.returncode == 1
     assert "the vhost is unhooked" in result.stderr
@@ -527,15 +598,17 @@ def test_a_project_with_a_game_serves_its_build_at_play(project: Path) -> None:
     assert make("--domain", "clinic.example.com").exit_code == 0
     folder = project / "deploy"
     vhost = (folder / "nginx.conf").read_text()
-    assert "    location /play/ {\n        alias @ROOT@/shared/web/play/;\n" in vhost
-    assert "add_header Cache-Control $@APP_ID@_play_cache;" in vhost
+    locations = (folder / "nginx-locations.conf").read_text()
+    assert "location /play/ {\n    alias @ROOT@/shared/web/play/;\n" in locations
+    assert "add_header Cache-Control $@APP_ID@_play_cache;" in locations
     assert "map $uri $@APP_ID@_play_cache {" in vhost
-    assert "    location = / {\n        return 302 /play/sky-dash/;\n    }\n" in vhost
-    assert vhost.count("{") == vhost.count("}")
+    assert "location = / {\n    return 302 /play/sky-dash/;\n}\n" in locations
+    assert locations.count("{") == locations.count("}")
     script = (folder / "deploy.sh").read_text()
-    assert "build_games() {" in script and "publish_games() {" in script
-    assert '  build_games "$rel"\n  publish_games "$rel"\n  touch "$rel/.built"' in script
-    assert '  publish_games "$ROOT/releases/$target"\n  activate "$target"' in script
+    assert "build_games() {" in script and "publish_web() {" in script
+    assert '  build_games "$rel"\n  publish_web "$rel"\n  touch "$rel/.built"' in script
+    assert 'if ! publish_web "$ROOT/releases/$target"; then' in script
+    assert 'args+=(--front "play/$slug=game/$slug/dist")' in script
     for path in folder.iterdir():
         assert "{{" not in path.read_text(), f"{path.name} keeps a generator token"
     assert "## The games" in (folder / "README.md").read_text()
@@ -546,8 +619,8 @@ def test_a_game_is_no_front_door_beside_an_app(project: Path) -> None:
     """A game in a project that is not game-first is served at /play/<slug>/, and / stays."""
     _with_a_game(project, kind="site")
     assert make("--domain", "clinic.example.com").exit_code == 0
-    vhost = (project / "deploy" / "nginx.conf").read_text()
-    assert "location /play/ {" in vhost and "location = / {" not in vhost
+    locations = (project / "deploy" / "nginx-locations.conf").read_text()
+    assert "location /play/ {" in locations and "location = / {" not in locations
 
 
 def test_a_project_without_a_game_has_no_play_location(project: Path) -> None:
@@ -602,9 +675,6 @@ def test_a_game_without_npm_and_without_its_build_stops_the_deploy(server: Serve
         pytest.skip("npm is on this system's /usr/bin or /bin")
     _with_a_game(server.project)
     assert make("--domain", "clinic.example.com", "--force").exit_code == 0
-    first = server.run()
-    assert first.returncode == 1  # writes the .env and stops
-    (server.root / "shared" / ".env").write_text("SECRET_KEY=filled-in-on-the-server\n")
     bin_dir = server.env["PATH"].split(os.pathsep)[0]
     stopped = server.run(PATH=os.pathsep.join((bin_dir, plain)))
     assert stopped.returncode == 1
@@ -635,3 +705,268 @@ def test_shellcheck_passes_with_a_game(project: Path) -> None:
         check=False,
     )
     assert result.returncode == 0, result.stdout
+
+
+# the security headers, www. and the staff app (karni publish nginx)
+
+GOLDEN = Path(__file__).parent / "fixtures" / "deploy"
+
+
+def _golden(name: str, text: str) -> None:
+    """``text`` equals the golden file ``name``; KARNI_UPDATE_GOLDEN=1 writes it instead."""
+    path = GOLDEN / name
+    if os.environ.get("KARNI_UPDATE_GOLDEN") == "1":
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+    assert text == path.read_text(), f"{name} differs from its golden file"
+
+
+def _with_a_staff_app(project: Path) -> None:
+    (project / "frontend").mkdir()
+    (project / "frontend" / "package.json").write_text('{"name": "staff", "private": true}\n')
+
+
+def test_files_nginx_serves_get_the_headers_django_sends(project: Path) -> None:
+    assert make("--domain", "clinic.example.com").exit_code == 0
+    vhost = (project / "deploy" / "nginx-locations.conf").read_text()
+    include = "include @ROOT@/shared/web/karni-headers.conf;"
+    static = vhost.split("location /static/ {", 1)[1].split("}", 1)[0]
+    assert include in static
+    assert "X-Content-Type-Options" not in static, "the snippet sends it, once"
+    media = vhost.split("location /media/ {", 1)[1].split("}", 1)[0]
+    assert include not in media and "script-src 'none'" in media, "uploads as in the Caddyfile"
+    proxied = vhost.split("\nlocation / {", 1)[1].split("}", 1)[0]
+    assert include not in proxied, "Django sends its own"
+    script = (project / "deploy" / "deploy.sh").read_text()
+    assert (
+        'local args=(--server nginx --root "$ROOT/shared/web" --app "")\n'
+        '  manage "$dir" karni_publish_web "${args[@]}" >/dev/null || return 1\n'
+    ) in script
+
+
+def test_a_domain_of_two_labels_gets_its_www_name_sent_to_it(project: Path) -> None:
+    assert make("--domain", "clinic.example.com").exit_code == 0
+    assert "@WWW@" not in (project / "deploy" / "nginx.conf").read_text(), "a subdomain: no www."
+    assert make("--domain", "example.org", "--force").exit_code == 0
+    folder = project / "deploy"
+    vhost = (folder / "nginx.conf").read_text()
+    assert "    server_name @DOMAIN@ @WWW@;\n" in vhost
+    port80 = vhost.split("    server_name @DOMAIN@ @WWW@;", 1)[1].split("\n}", 1)[0]
+    assert "root @ACME_ROOT@;" in port80 and "return 301 https://@DOMAIN@$request_uri;" in port80
+    www = vhost.split("    server_name @WWW@;", 1)[1].split("}", 1)[0]
+    assert "return 301 https://@DOMAIN@$request_uri;" in www
+    assert 'WWW="${DEPLOY_WWW:-www.example.org}"' in (folder / "deploy.sh").read_text()
+    assert "(-d example.org -d www.example.org)" in (folder / "README.md").read_text()
+    assert make("--domain", "example.org", "--no-www", "--force").exit_code == 0
+    assert "@WWW@" not in (folder / "nginx.conf").read_text()
+    assert make("--domain", "clinic.example.com", "--www", "--force").exit_code == 0
+    assert "server_name @WWW@;" in (folder / "nginx.conf").read_text()
+
+
+def test_the_vhost_and_the_unit_match_their_golden_files(project: Path) -> None:
+    """A site with a staff app on a domain with www.: the files deploy.sh installs."""
+    _with_a_staff_app(project)
+    assert make("--domain", "example.org").exit_code == 0
+    _golden("nginx-site-app-www.conf", (project / "deploy" / "nginx.conf").read_text())
+    _golden("nginx-locations-app.conf", (project / "deploy" / "nginx-locations.conf").read_text())
+    _golden("karni-acme.conf", (project / "deploy" / "karni-acme.conf").read_text())
+    _golden("web.service", (project / "deploy" / "web.service").read_text())
+
+
+def test_a_staff_app_is_built_for_app_and_served_there(server: Server) -> None:
+    _with_a_staff_app(server.project)
+    result = make("--domain", "clinic.example.com", "--force")
+    assert result.exit_code == 0, said(result)
+    assert "serves no staff app" not in said(result)
+    folder = server.project / "deploy"
+    vhost = (folder / "nginx-locations.conf").read_text()
+    assert "location /app/ {\n    alias @ROOT@/shared/web/app/;\n" in vhost
+    assert "try_files $uri $uri/ /app/index.html;" in vhost
+    assert (
+        "KARNI_FRONTEND_URL=https://clinic.example.com/app\n"
+        in (folder / "env.example").read_text()
+    )
+    assert "## The staff app" in (folder / "README.md").read_text()
+    npm = Path(server.env["PATH"].split(os.pathsep)[0]) / "npm"
+    npm.write_text(_NPM)
+    npm.chmod(0o755)
+    first_deploy(server)
+    release = server.current()
+    calls = server.calls()
+    assert "npm run build -- --base=/app/ in frontend" in calls
+    assert (
+        "publish manage.py karni_publish_web --server nginx "
+        f"--root {server.root}/shared/web --app frontend/dist"
+    ) in calls
+    assert (server.root / "releases" / release / "frontend" / "dist" / "index.html").is_file()
+    # --no-app leaves it out.
+    assert make("--domain", "clinic.example.com", "--no-app", "--force").exit_code == 0
+    assert "/app/" not in (folder / "nginx.conf").read_text()
+
+
+# changes made on the server by hand (C900)
+
+_BY_HAND = """
+# added by hand on the server
+server {
+    listen 443 ssl;
+    server_name www.clinic.example.com;
+    return 301 https://clinic.example.com$request_uri;
+}
+"""
+
+
+def test_a_change_made_by_hand_stops_the_deploy_before_anything_changes(server: Server) -> None:
+    first_deploy(server)
+    before = server.releases()
+    vhost = server.nginx / "sites-available" / "clinic_hours.conf"
+    vhost.write_text(vhost.read_text() + _BY_HAND)
+    server.clear()
+    result = server.run()
+    assert result.returncode == 1
+    assert "C900" in result.stderr
+    assert f"changed on this server by hand: {vhost}" in result.stderr
+    assert "+    server_name www.clinic.example.com;" in result.stderr, "the diff shows it"
+    assert vhost.read_text().endswith(_BY_HAND), "the server's change is still there"
+    assert server.releases() == before, "no release was built"
+    calls = server.calls()
+    assert not [call for call in calls if call.startswith(("manage ", "systemctl restart"))]
+    assert "systemctl reload nginx" not in calls
+    # --check reports it, changes nothing, and exits 1.
+    checked = server.run("--check")
+    assert checked.returncode == 1
+    assert f"changed on this server by hand: {vhost}" in checked.stdout
+    assert f"unchanged: {server.systemd}/clinic_hours-web.service" in checked.stdout
+    assert "C900" in checked.stderr
+    assert vhost.read_text().endswith(_BY_HAND)
+
+
+def test_a_change_made_by_hand_and_put_into_the_recipe_deploys(server: Server) -> None:
+    first_deploy(server)
+    vhost = server.nginx / "sites-available" / "clinic_hours.conf"
+    vhost.write_text(vhost.read_text() + _BY_HAND)
+    recipe = server.project / "deploy" / "nginx.conf"
+    recipe.write_text(recipe.read_text() + _BY_HAND)
+    assert "unchanged: " + str(vhost) in server.run("--check").stdout
+    deployed = server.run()
+    assert deployed.returncode == 0, deployed.stderr
+    assert vhost.read_text().endswith(_BY_HAND)
+    record = server.root / "shared" / "installed" / "clinic_hours.conf"
+    assert record.read_text() == vhost.read_text()
+
+
+def test_force_replaces_a_change_made_by_hand_and_keeps_the_server_copy(server: Server) -> None:
+    first_deploy(server)
+    unit = server.systemd / "clinic_hours-web.service"
+    unit.write_text(unit.read_text().replace("--timeout 60", "--timeout 120"))
+    stopped = server.run()
+    assert stopped.returncode == 1 and "C900" in stopped.stderr
+    assert "+    --graceful-timeout 30 --timeout 120" in stopped.stderr
+    forced = server.run("--force")
+    assert forced.returncode == 0, forced.stderr
+    assert "--timeout 60" in unit.read_text()
+    kept = list((server.root / "shared" / "installed").glob("clinic_hours-web.service.by-hand.*"))
+    assert len(kept) == 1 and "--timeout 120" in kept[0].read_text()
+    assert server.run().returncode == 0, "the next deploy goes through"
+
+
+def test_a_change_to_the_recipe_is_no_change_by_hand(server: Server) -> None:
+    first_deploy(server)
+    recipe = server.project / "deploy" / "nginx.conf"
+    recipe.write_text(recipe.read_text() + "# a note\n")
+    vhost = server.nginx / "sites-available" / "clinic_hours.conf"
+    assert f"to update: {vhost} (deploy/nginx.conf changed)" in server.run("--check").stdout
+    deployed = server.run()
+    assert deployed.returncode == 0, deployed.stderr
+    assert vhost.read_text().endswith("# a note\n")
+
+
+def test_without_its_records_the_current_release_stands_for_the_last_deploy(
+    server: Server,
+) -> None:
+    """A server deployed before the records existed: the running release's files count."""
+    first_deploy(server)
+    shutil.rmtree(server.root / "shared" / "installed")
+    recipe = server.project / "deploy" / "nginx.conf"
+    recipe.write_text(recipe.read_text() + "# a note\n")
+    deployed = server.run()
+    assert deployed.returncode == 0, deployed.stderr
+    shutil.rmtree(server.root / "shared" / "installed")
+    vhost = server.nginx / "sites-available" / "clinic_hours.conf"
+    vhost.write_text(vhost.read_text() + _BY_HAND)
+    stopped = server.run()
+    assert stopped.returncode == 1 and "C900" in stopped.stderr
+
+
+def test_a_rollback_stops_at_a_change_made_by_hand(server: Server) -> None:
+    first_deploy(server)
+    assert server.run().returncode == 0
+    newer = server.current()
+    vhost = server.nginx / "sites-available" / "clinic_hours.conf"
+    vhost.write_text(vhost.read_text() + _BY_HAND)
+    result = server.run("--rollback")
+    assert result.returncode == 1 and "C900" in result.stderr
+    assert server.current() == newer
+
+
+# the backups (karni backup, a systemd timer)
+
+
+def test_a_deploy_installs_and_starts_the_backup_timer(server: Server) -> None:
+    first_deploy(server)
+    for kind in ("service", "timer"):
+        text = (server.systemd / f"clinic_hours-backup.{kind}").read_text()
+        assert "@" not in text, kind
+    service = (server.systemd / "clinic_hours-backup.service").read_text()
+    assert f"WorkingDirectory={server.root}/current" in service
+    assert f"KARNI_BACKUP_DIR={server.root}/shared/backups" in service
+    assert "manage.py karni_backup run" in service
+    assert "Persistent=true" in (server.systemd / "clinic_hours-backup.timer").read_text()
+    calls = server.calls()
+    assert "systemctl enable --quiet --now clinic_hours-backup.timer" in calls
+    assert "systemctl restart clinic_hours-backup.service" not in calls, "the timer starts it"
+    assert (server.root / "shared" / "backups").is_dir()
+
+
+def test_backup_and_restore_check_run_karni_backup_in_the_current_release(
+    server: Server,
+) -> None:
+    first_deploy(server)
+    server.clear()
+    assert server.run("--backup").returncode == 0
+    assert server.run("--restore-check", "20261026T030000Z", "--keep").returncode == 0
+    backups = [call for call in server.calls() if call.startswith("backup ")]
+    folder = server.root / "shared" / "backups"
+    assert backups == [
+        f"backup manage.py karni_backup run to {folder}",
+        f"backup manage.py karni_backup restore-check 20261026T030000Z --keep to {folder}",
+    ]
+    assert "manage karni_backup in current" in server.calls(), "the running release's code"
+
+
+def test_backup_before_the_first_deploy_says_so(server: Server) -> None:
+    result = server.run("--backup")
+    assert result.returncode == 1 and "deploy first" in result.stderr
+
+
+def test_a_timer_changed_by_hand_stops_the_deploy(server: Server) -> None:
+    first_deploy(server)
+    timer = server.systemd / "clinic_hours-backup.timer"
+    timer.write_text(timer.read_text().replace("03:00:00", "05:00:00"))
+    stopped = server.run()
+    assert stopped.returncode == 1 and "C900" in stopped.stderr
+    assert "+OnCalendar=*-*-* 05:00:00" in stopped.stderr
+
+
+def test_no_backups_writes_no_timer(project: Path) -> None:
+    assert make("--domain", "clinic.example.com", "--no-backups").exit_code == 0
+    folder = project / "deploy"
+    assert not (folder / "backup.timer").exists() and not (folder / "backup.service").exists()
+    assert 'TIMERS="${DEPLOY_TIMERS:-}"' in (folder / "deploy.sh").read_text()
+    assert "KARNI_BACKUP_DIR" not in (folder / "env.example").read_text()
+
+
+def test_the_backup_units_match_their_golden_files(project: Path) -> None:
+    assert make("--domain", "example.org").exit_code == 0
+    _golden("backup.service", (project / "deploy" / "backup.service").read_text())
+    _golden("backup.timer", (project / "deploy" / "backup.timer").read_text())

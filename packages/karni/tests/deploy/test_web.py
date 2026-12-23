@@ -12,6 +12,7 @@ from django.core.management import CommandError, call_command
 from django.test import Client, override_settings
 
 from karni.deploy import web
+from karni.exceptions import KarniValueError
 
 PRODUCTION = {
     "DEBUG": False,
@@ -146,3 +147,75 @@ def test_the_command_publishes_each_front_end(tmp_path: Path) -> None:
         call_command("karni_publish_web", root=str(tmp_path / "web"), front=["play/x"])
     with pytest.raises(CommandError, match="is not a path"):
         call_command("karni_publish_web", root=str(tmp_path / "web"), front=[f"../x={build}"])
+
+
+# nginx: the same headers as add_header lines (--server nginx)
+
+GOLDEN = Path(__file__).parent / "golden"
+
+
+@pytest.mark.django_db
+@override_settings(**PRODUCTION)
+def test_the_nginx_snippet_carries_the_headers_the_caddy_one_does() -> None:
+    headers = web.security_headers()
+    caddy = web.caddy_headers(headers)
+    nginx = web.nginx_headers(headers)
+    for name, value in headers.items():
+        assert f'\t\t{name} "{value}"' in caddy
+        assert f'add_header {name} "{value}" always;' in nginx
+    lines = [line for line in nginx.splitlines() if line.startswith("add_header ")]
+    assert len(lines) == len(headers)
+
+
+def test_the_nginx_snippet_matches_its_golden_file() -> None:
+    headers = {
+        "Content-Security-Policy": "default-src 'self'; img-src 'self' data:",
+        "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+        "X-Content-Type-Options": "nosniff",
+        "Referrer-Policy": 'same-origin, "quoted"',
+    }
+    text = web.nginx_headers(headers)
+    golden = GOLDEN / "karni-headers.conf"
+    assert text == golden.read_text()
+
+
+def test_a_dollar_in_a_header_cannot_be_an_nginx_line() -> None:
+    with pytest.raises(KarniValueError) as caught:
+        web.nginx_headers({"Content-Security-Policy": "script-src 'nonce-$x'"})
+    assert caught.value.code == "E512"
+    assert "Content-Security-Policy" in caught.value.message
+
+
+def test_publish_for_nginx_writes_its_snippet_and_no_caddyfile(tmp_path: Path) -> None:
+    caddyfile = tmp_path / "Caddyfile"
+    caddyfile.write_text("{$DOMAIN} {\n}\n")
+    root = tmp_path / "web"
+    build = _build(tmp_path / "build", "index-ccc.js")
+    result = web.publish(root, app=build, caddyfile=caddyfile, headers={"X-A": "1"}, server="nginx")
+    assert (root / web.NGINX_HEADERS_FILE).read_text().endswith('add_header X-A "1" always;\n')
+    assert not (root / "Caddyfile").exists() and not (root / web.HEADERS_FILE).exists()
+    assert (root / web.APP_DIR / "index.html").is_file()
+    assert not result.skipped
+    with pytest.raises(KarniValueError) as caught:
+        web.publish(root, app=None, caddyfile=None, headers={}, server="apache")
+    assert caught.value.code == "E512"
+
+
+@pytest.mark.django_db
+@override_settings(**PRODUCTION)
+def test_the_command_publishes_for_nginx(tmp_path: Path) -> None:
+    out = io.StringIO()
+    call_command(
+        "karni_publish_web",
+        "--server",
+        "nginx",
+        "--root",
+        str(tmp_path / "web"),
+        "--app",
+        "",
+        stdout=out,
+    )
+    snippet = (tmp_path / "web" / web.NGINX_HEADERS_FILE).read_text()
+    assert "add_header Strict-Transport-Security" in snippet
+    assert "karni-headers.conf" in out.getvalue()
+    assert not (tmp_path / "web" / "Caddyfile").exists()

@@ -234,6 +234,9 @@ def instructions_body(
         "While you work:",
         "",
         "- Run `karni rules --check <file>` on every file you write and fix each violation it prints.",
+        "- Run Karni commands with `--quiet` before the command (`karni --quiet import design",
+        "  ../design`): one line per step, and every warning and error with its code.",
+        "  `karni --json <command>` prints one JSON object instead.",
         "- Routine tasks are procedures: run `karni rules --procedure <name>` and follow every",
         "  step. A request that starts with `/<name>` asks for that procedure, for the rest of",
         "  the request:",
@@ -252,7 +255,8 @@ def instructions_body(
     lines += [
         "- Run `karni check` before committing. Every enforced rule fails the build.",
         "",
-        "If the `karni` command is unavailable, say so and stop. Do not guess the conventions.",
+        "If `karni` is not on PATH, run the project's own: `.venv/bin/karni` (karni new makes",
+        "the .venv). If that is missing too, say so and stop. Do not guess the conventions.",
     ]
     if note:
         lines += ["", note]

@@ -8,13 +8,13 @@ pyproject.toml, next to the ``baseline`` ``karni upgrade`` reads:
   (``frontend/``) is optional (``karni new --no-staff-app``).
 * ``app``: an API and a React staff app, what ``karni new`` always made.
 * ``site+app``: both.
-* ``game``: a game first (experimental). The game is the front door: its
+* ``game``: a game first. The game is the front door: its
   client in ``game/<slug>/``, served at ``/play/<slug>/``, on the karni-game
   module (players, saves, scores, a wallet), with a ``games`` app for the
   game's server hooks and the game declared in ``content/game.yaml``. The
   admin and the API are there as in every kind. The staff app is optional
   (``karni new --staff-app``) and left out by default.
-* ``app+game``: an app with a game in it (experimental), what ``--kind game``
+* ``app+game``: an app with a game in it, what ``--kind game``
   made in 0.6.0: the React app in ``frontend/`` hosts the game on a page.
 
 ``karni context`` prints it (``KIND:``) and the agent files state it with
@@ -308,7 +308,7 @@ class ProjectKind:
         """The paragraph AGENTS.md and the other adapters open with: the kind and its stack."""
         recorded = self._recorded_text()
         stack = (
-            "The stack is set, so never ask which technology to use: Python 3.12, Django 5.2, "
+            "The stack is set, so never ask which technology to use: Python 3.12+, Django 5.2, "
             "PostgreSQL, Redis and Celery"
         )
         site = (
@@ -354,10 +354,12 @@ class ProjectKind:
         elif self.kind == "site":
             staff = (
                 "Staff also have the React staff app in `frontend/` (@karni/ui), for the "
-                "requests a form collects."
+                "requests a form collects. With `KARNI_AUTH_MODE=session` (a new site's default) "
+                "it signs in with the admin's session: one sign-in for both, so write no "
+                "second one."
                 if self.staff_app
                 else "There is no React staff app: staff work in the admin, the requests a form "
-                "collects included."
+                "collects included (`karni add staff-app` adds one)."
             )
             text = (
                 f"A public website ({recorded}). {stack}, and {site}. The client edits every "

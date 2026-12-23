@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import sys
 import urllib.request
@@ -108,8 +109,8 @@ PREFIXES = {
         "React components for the Karni reports module: ReportButton and its useReport hook."
     ),
     "modules/karni-ai/ui/package.json": (
-        "React components for the Karni AI extraction module: ExtractButton and the useExtract "
-        "hook."
+        "React components for the Karni AI module: ExtractButton and useExtract for extraction, "
+        "useAIPrompt for small tasks on the browser's on-device model with a server fallback."
     ),
     "modules/karni-storage/ui/package.json": (
         "React components for the Karni storage module: protected uploads straight to the "
@@ -287,9 +288,24 @@ def readme_problems(readme: str, text: str) -> list[str]:
     return problems
 
 
-def github_about(fetch: Callable[[str], bytes] | None = None) -> str:
-    url = f"https://api.github.com/repos/{REPO}"
-    raw = fetch(url) if fetch else urllib.request.urlopen(url, timeout=20).read()  # noqa: S310
+def github_request(url: str) -> urllib.request.Request:
+    """Signed with GITHUB_TOKEN when it is set.
+
+    An anonymous call shares its rate limit with every job on the runner's address.
+    """
+    request = urllib.request.Request(url)  # noqa: S310
+    if token := os.environ.get("GITHUB_TOKEN"):
+        request.add_unredirected_header("Authorization", f"Bearer {token}")
+    return request
+
+
+def _fetch(url: str) -> bytes:
+    with urllib.request.urlopen(github_request(url), timeout=20) as response:  # noqa: S310
+        return bytes(response.read())
+
+
+def github_about(fetch: Callable[[str], bytes] = _fetch) -> str:
+    raw = fetch(f"https://api.github.com/repos/{REPO}")
     return str(json.loads(raw).get("description") or "")
 
 

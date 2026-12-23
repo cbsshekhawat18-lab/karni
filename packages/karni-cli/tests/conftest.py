@@ -4,6 +4,7 @@ import importlib
 import os
 import shutil
 import subprocess
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any, NoReturn
 
@@ -111,6 +112,16 @@ def _no_active_virtualenv(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("VIRTUAL_ENV", raising=False)
     # The suite's own interpreter has Django and karni; tests of that fallback restore it.
     monkeypatch.setattr(project_mod, "_running_interpreter", lambda: None)
+
+
+@pytest.fixture(autouse=True, scope="session")
+def _no_project_venv() -> Iterator[None]:
+    """`karni new` makes no .venv in the suite (no network, no install): test_new_venv.py
+    turns the step on with a fake runner. Session scope, so the module-scoped fixtures
+    that run `karni new` see it too."""
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setenv("KARNI_NEW_VENV", "0")
+        yield
 
 
 @pytest.fixture(autouse=True)
