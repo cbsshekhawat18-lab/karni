@@ -197,6 +197,51 @@ VENV_CASES: list[tuple[list[str], list[str]]] = [
         ["load", "content/site.json", "--dry-run", "--prune"],
         ["manage.py", "karni_load", "content/site.json", "--dry-run", "--prune"],
     ),
+    (["content", "export"], ["manage.py", "karni_site_content_export", "--docx"]),
+    (
+        ["content", "export", "--md", "-o", "review.md", "--pages", "home,about", "--force"],
+        [
+            "manage.py",
+            "karni_site_content_export",
+            "--md",
+            "--output",
+            "review.md",
+            "--pages",
+            "home,about",
+            "--force",
+        ],
+    ),
+    (
+        ["content", "import", "review.docx", "--dry-run", "--as", "a@example.com"],
+        [
+            "manage.py",
+            "karni_site_content_import",
+            "review.docx",
+            "--dry-run",
+            "--as",
+            "a@example.com",
+        ],
+    ),
+    (
+        ["content", "import", "review.md", "--force", "--json"],
+        ["manage.py", "karni_site_content_import", "review.md", "--force", "--json"],
+    ),
+    (
+        ["publish", "nginx", "--root", "/srv/shop/shared/web"],
+        ["manage.py", "karni_publish_web", "--server", "nginx", "--root", "/srv/shop/shared/web"],
+    ),
+    (["publish", "caddy"], ["manage.py", "karni_publish_web", "--server", "caddy"]),
+    (["backup"], ["manage.py", "karni_backup", "run"]),
+    (["backup", "list"], ["manage.py", "karni_backup", "list"]),
+    (["restore", "--check"], ["manage.py", "karni_backup", "restore-check"]),
+    (
+        ["restore", "20261026T030000Z", "--check", "--keep"],
+        ["manage.py", "karni_backup", "restore-check", "20261026T030000Z", "--keep"],
+    ),
+    (
+        ["restore", "latest", "--clean"],
+        ["manage.py", "karni_backup", "restore", "latest", "--clean"],
+    ),
     (["createsuperuser"], ["manage.py", "createsuperuser"]),
     (
         ["createsuperuser", "--email", "a@example.com", "--noinput"],
@@ -486,6 +531,8 @@ def test_serve_without_docker_names_the_alternative(
         (["createsuperuser"], "manage.py createsuperuser"),
         (["seed"], "manage.py karni_seed [ARGS]"),
         (["load"], "manage.py karni_load FILE [ARGS]"),
+        (["content", "export"], "manage.py karni_site_content_export"),
+        (["content", "import"], "manage.py karni_site_content_import FILE"),
         (["manage"], "manage.py ARGS"),
     ],
 )
@@ -507,3 +554,13 @@ def test_runners_outside_a_project_fail_cleanly(
 def test_the_cli_never_imports_django() -> None:
     code = "import sys, karni_cli.main; sys.exit('django' in sys.modules)"
     assert subprocess.run([sys.executable, "-c", code], check=False).returncode == 0
+
+
+def test_publish_refuses_an_unknown_web_server(
+    runner: CliRunner, project: Path, run: Recorder
+) -> None:
+    result = _invoke(runner, "publish", "apache")
+    assert result.exit_code != 0
+    assert isinstance(result.exception, CliError) and result.exception.code == "C106"
+    assert "caddy, nginx" in str(result.exception)
+    assert not run.calls

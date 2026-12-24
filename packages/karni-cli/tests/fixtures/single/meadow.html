@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<title>Meadow Friends | Share a Little</title>
+<meta name="description" content="Meadow Friends packs school bags and grocery boxes for families in the valley."/>
+<style>
+.page{display:none}.page.on{display:block}nav.main a.on{font-weight:700}.panel{display:none}.panel.on{display:block}
+</style>
+</head>
+<body>
+<header><nav class="main" id="mainNav" aria-label="Main">
+<a href="#home">Home</a><a href="#programs">Programs</a><a href="#give">Give</a>
+</nav></header>
+<main id="main" tabindex="-1">
+<section class="page on" id="home"><h1>Share a little</h1><p>Families in the valley get school bags in the autumn and grocery boxes all year.</p><img alt="Boxes" data-img="boxes" width="4" height="3"></section>
+<section class="page" id="programs"><h1>Programs</h1><p>Three programs run all year: school bags, grocery boxes and a winter coat drive for children.</p><div role="tablist"><button role="tab" id="t-bags" aria-selected="true" onclick="showTab('bags')">Bags</button><button role="tab" id="t-boxes" aria-selected="false" onclick="showTab('boxes')">Boxes</button></div><div class="panel on" id="p-bags">Bags</div><div class="panel" id="p-boxes">Boxes</div></section>
+<section class="page" id="give"><h1>Give</h1><p>A gift of any size fills a school bag or a grocery box for a family that needs one.</p><form onsubmit="return giftGo()"><button>Give</button><div class="status" id="gStatus" role="status"></div></form></section>
+<section class="page" id="ways"><h1>Other ways</h1><p>Bring a bag of groceries to the hall on Saturday mornings, or help us pack the boxes.</p></section>
+</main>
+<footer><nav aria-label="Footer"><a href="#programs">Programs</a><a href="#ways">Other ways</a></nav></footer>
+<script>
+var titles={home:'Share a Little',programs:'Our Programs',give:'Give Today','ways':'Other Ways to Help'};
+function route(){var id=(location.hash||'#home').slice(1);if(!titles[id])id='home';
+document.querySelectorAll('.page').forEach(function(p){p.classList.toggle('on',p.id===id);});
+document.title='Meadow Friends | '+titles[id];}
+window.addEventListener('hashchange',route);route();
+function showTab(k){['bags','boxes'].forEach(function(x){var on=x===k;document.getElementById('t-'+x).setAttribute('aria-selected',on?'true':'false');document.getElementById('p-'+x).classList.toggle('on',on);});}
+document.querySelector('[role=tablist]').addEventListener('keydown',function(e){if(e.key==='ArrowRight')showTab('boxes');});
+document.getElementById('mainNav').addEventListener('click',function(){});
+function giftGo(){document.getElementById('gStatus').innerHTML='Thank you! Please see <a href="#ways">other ways to help</a>.';return false;}
+</script>
+<script>var IMGS={boxes:"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAIAAAA7ljmRAAAAE0lEQVR4nGO0WRDFAANMcBY6BwAtTAE8+2qrkwAAAABJRU5ErkJggg=="};document.querySelectorAll("img[data-img]").forEach(function(i){i.src=IMGS[i.getAttribute("data-img")];});</script>
+</body>
+</html>

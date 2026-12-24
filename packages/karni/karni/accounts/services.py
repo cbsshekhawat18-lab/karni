@@ -28,6 +28,7 @@ delivery and link targets are overridable on their own via
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import TYPE_CHECKING, Any, cast
 
 import structlog
@@ -75,18 +76,21 @@ def _send_account_email(
     to: str,
     user: AbstractKarniUser,
     secret: str,
+    *,
+    link: Callable[[str], str] | None = None,
     **extra: Any,
 ) -> None:
     """Send one account email through the configured backend.
 
     The context always carries ``user``, ``token`` (the raw secret) and
-    ``link`` (built by :func:`karni.accounts.emails.build_link`); ``extra``
-    keys are merged in for flow-specific data such as ``new_email``.
+    ``link`` (built by :func:`karni.accounts.emails.build_link`, or by
+    *link* when given); ``extra`` keys are merged in for flow-specific data
+    such as ``new_email``.
     """
     context: dict[str, Any] = {
         "user": user,
         "token": secret,
-        "link": build_link(template, secret),
+        "link": link(secret) if link is not None else build_link(template, secret),
         **extra,
     }
     get_email_backend().send(AccountsEmail(template=template, to=to, context=context))
@@ -133,7 +137,7 @@ def blacklist_user_refresh_tokens(user: AbstractKarniUser) -> int:
 
 
 def prove_address(user: AbstractKarniUser) -> bool:
-    """Experimental. Mark ``user``'s address verified: a sign-in just proved its owner controls it.
+    """Mark ``user``'s address verified: a sign-in just proved its owner controls it.
 
     Sign-in with an ID token (a provider that verified the address) and
     sign-in with a code sent by email both call this. An account whose address
@@ -213,12 +217,16 @@ def verify_email(secret: str) -> AbstractKarniUser:
     return user
 
 
-def request_password_reset(email: str) -> None:
+def request_password_reset(email: str, *, link: Callable[[str], str] | None = None) -> None:
     """Email a password-reset link if an active account matches ``email``.
 
     Deliberately silent when no active user matches — the reset endpoint must
     not reveal whether an address is registered (no user enumeration), so this
     function returns ``None`` either way and callers respond identically.
+
+    *link* builds the emailed URL from the token. Without it the link is
+    ``KARNI_ACCOUNTS_LINKS["reset_password"]`` (the frontend's page). The
+    admin's reset page passes its own (:mod:`karni.admin.signin`).
     """
     user_model = _user_model()
     normalized = user_model.objects.normalize_email(email)
@@ -229,7 +237,7 @@ def request_password_reset(email: str) -> None:
     if user is None:
         return
     secret = issue_token(user, "reset_password")
-    _send_account_email("reset_password", user.email, user, secret)
+    _send_account_email("reset_password", user.email, user, secret, link=link)
     _log().info("accounts.password_reset.requested", user_id=str(user.pk))
 
 
@@ -241,7 +249,8 @@ def confirm_password_reset(secret: str, new_password: str) -> AbstractKarniUser:
     the emailed link can be retried with a stronger password. On success all
     outstanding refresh tokens are blacklisted
     (:func:`blacklist_user_refresh_tokens`) so old sessions can't outlive the
-    reset.
+    reset, and the sign-in lock-out on the account is opened
+    (:func:`karni.accounts.signin.unlock`): the emailed link proved the address.
 
     :raises karni.accounts.tokens.TokenError: unknown, expired or used token.
     :raises rest_framework.exceptions.ValidationError: password rejected by
@@ -254,6 +263,9 @@ def confirm_password_reset(secret: str, new_password: str) -> AbstractKarniUser:
         user.set_password(new_password)
         user.save(update_fields=["password", "updated_at"])
         blacklist_user_refresh_tokens(user)
+    from karni.accounts.signin import unlock
+
+    unlock(user.get_username())
     _log().info("accounts.password_reset.confirmed", user_id=str(user.pk))
     return user
 

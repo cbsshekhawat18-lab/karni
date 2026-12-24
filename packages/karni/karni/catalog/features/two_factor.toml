@@ -2,16 +2,16 @@
 name = "two_factor"
 kind = "feature"
 title = "Two-factor sign-in"
-purpose = "TOTP codes from an authenticator app as a second sign-in step."
+purpose = "TOTP codes from an authenticator app, in the API and the admin."
 status = "stable"
-use_when = ["two-factor sign-in", "2FA", "TOTP", "an authenticator app", "stronger sign-in"]
+use_when = ["two-factor sign-in", "2FA", "TOTP", "an authenticator app", "stronger sign-in", "2FA for owners or admins"]
 switch = "KARNI_2FA"
 extra = "karni[2fa]"
 docs = "docs/accounts.md#two-factor-auth-totp"
 
 [provides]
 endpoints = ["/api/auth/2fa/setup/", "/api/auth/2fa/confirm/", "/api/auth/2fa/disable/", "/api/auth/2fa/login/"]
-settings = { KARNI_2FA = "boolean" }
+settings = { KARNI_2FA = "boolean", KARNI_2FA_REQUIRED_ROLES = "array" }
 
 [[asks]]
 question = "Should people be able to protect their sign-in with an authenticator app?"

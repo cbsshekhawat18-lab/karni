@@ -50,7 +50,7 @@ from rest_framework.request import Request
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
-from karni.conf.validation import THROTTLE_RATE_RE
+from karni.conf.rates import THROTTLE_RATE_RE
 from karni.exceptions import KarniImproperlyConfigured
 
 __all__ = [

@@ -1,0 +1,858 @@
+{
+  "version": "karni-cli 0.8.0",
+  "sequence": [
+    "new Fixture Site --kind site --design design --no-staff-app --no-git",
+    "design analyze ../design",
+    "import design ../design --diff",
+    "make model Note title:str:80 body:text --app website",
+    "make form contact name:str email:email message:text --app website",
+    "design extract ../design --map content/design-map.json -o content/site.json",
+    "rules --check website/models.py",
+    "rules --procedure site-from-design"
+  ],
+  "chars_per_token": 4,
+  "runs": {
+    "before": {
+      "bakery": [
+        {
+          "command": "new --design",
+          "exit_code": 0,
+          "codes": [
+            "SITE002",
+            "SITE007",
+            "SITE010",
+            "SITE018"
+          ],
+          "chars": 9123,
+          "tokens": 2281
+        },
+        {
+          "command": "design analyze",
+          "exit_code": 0,
+          "codes": [],
+          "chars": 249,
+          "tokens": 63
+        },
+        {
+          "command": "import design",
+          "exit_code": 0,
+          "codes": [],
+          "chars": 986,
+          "tokens": 247
+        },
+        {
+          "command": "make model",
+          "exit_code": 0,
+          "codes": [],
+          "chars": 68,
+          "tokens": 17
+        },
+        {
+          "command": "make form",
+          "exit_code": 0,
+          "codes": [],
+          "chars": 1539,
+          "tokens": 385
+        },
+        {
+          "command": "design extract",
+          "exit_code": 0,
+          "codes": [],
+          "chars": 107,
+          "tokens": 27
+        },
+        {
+          "command": "rules --check",
+          "exit_code": 0,
+          "codes": [],
+          "chars": 31,
+          "tokens": 8
+        },
+        {
+          "command": "rules --procedure",
+          "exit_code": 0,
+          "codes": [
+            "SITE002",
+            "SITE007",
+            "SITE010",
+            "SITE018",
+            "K009",
+            "K309",
+            "K003",
+            "K301"
+          ],
+          "chars": 6315,
+          "tokens": 1579
+        }
+      ],
+      "clinic": [
+        {
+          "command": "new --design",
+          "exit_code": 0,
+          "codes": [
+            "SITE002",
+            "SITE007",
+            "SITE010",
+            "SITE018"
+          ],
+          "chars": 9879,
+          "tokens": 2470
+        },
+        {
+          "command": "design analyze",
+          "exit_code": 0,
+          "codes": [],
+          "chars": 849,
+          "tokens": 213
+        },
+        {
+          "command": "import design",
+          "exit_code": 0,
+          "codes": [],
+          "chars": 1041,
+          "tokens": 261
+        },
+        {
+          "command": "make model",
+          "exit_code": 0,
+          "codes": [],
+          "chars": 68,
+          "tokens": 17
+        },
+        {
+          "command": "make form",
+          "exit_code": 0,
+          "codes": [],
+          "chars": 830,
+          "tokens": 208
+        },
+        {
+          "command": "design extract",
+          "exit_code": 0,
+          "codes": [],
+          "chars": 135,
+          "tokens": 34
+        },
+        {
+          "command": "rules --check",
+          "exit_code": 0,
+          "codes": [],
+          "chars": 31,
+          "tokens": 8
+        },
+        {
+          "command": "rules --procedure",
+          "exit_code": 0,
+          "codes": [
+            "SITE002",
+            "SITE007",
+            "SITE010",
+            "SITE018",
+            "K009",
+            "K309",
+            "K003",
+            "K301"
+          ],
+          "chars": 6315,
+          "tokens": 1579
+        }
+      ],
+      "practice": [
+        {
+          "command": "new --design",
+          "exit_code": 0,
+          "codes": [
+            "SITE002",
+            "SITE007",
+            "SITE010",
+            "SITE018"
+          ],
+          "chars": 11303,
+          "tokens": 2826
+        },
+        {
+          "command": "design analyze",
+          "exit_code": 0,
+          "codes": [],
+          "chars": 2563,
+          "tokens": 641
+        },
+        {
+          "command": "import design",
+          "exit_code": 0,
+          "codes": [],
+          "chars": 759,
+          "tokens": 190
+        },
+        {
+          "command": "make model",
+          "exit_code": 0,
+          "codes": [],
+          "chars": 68,
+          "tokens": 17
+        },
+        {
+          "command": "make form",
+          "exit_code": 0,
+          "codes": [],
+          "chars": 830,
+          "tokens": 208
+        },
+        {
+          "command": "design extract",
+          "exit_code": 1,
+          "codes": [
+            "C122"
+          ],
+          "chars": 389,
+          "tokens": 98
+        },
+        {
+          "command": "rules --check",
+          "exit_code": 0,
+          "codes": [],
+          "chars": 31,
+          "tokens": 8
+        },
+        {
+          "command": "rules --procedure",
+          "exit_code": 0,
+          "codes": [
+            "SITE002",
+            "SITE007",
+            "SITE010",
+            "SITE018",
+            "K009",
+            "K309",
+            "K003",
+            "K301"
+          ],
+          "chars": 6315,
+          "tokens": 1579
+        }
+      ],
+      "school": [
+        {
+          "command": "new --design",
+          "exit_code": 0,
+          "codes": [
+            "SITE002",
+            "SITE007",
+            "SITE010",
+            "SITE018"
+          ],
+          "chars": 13527,
+          "tokens": 3382
+        },
+        {
+          "command": "design analyze",
+          "exit_code": 0,
+          "codes": [],
+          "chars": 4010,
+          "tokens": 1003
+        },
+        {
+          "command": "import design",
+          "exit_code": 0,
+          "codes": [],
+          "chars": 861,
+          "tokens": 216
+        },
+        {
+          "command": "make model",
+          "exit_code": 0,
+          "codes": [],
+          "chars": 68,
+          "tokens": 17
+        },
+        {
+          "command": "make form",
+          "exit_code": 0,
+          "codes": [],
+          "chars": 830,
+          "tokens": 208
+        },
+        {
+          "command": "design extract",
+          "exit_code": 1,
+          "codes": [
+            "C122"
+          ],
+          "chars": 607,
+          "tokens": 152
+        },
+        {
+          "command": "rules --check",
+          "exit_code": 0,
+          "codes": [],
+          "chars": 31,
+          "tokens": 8
+        },
+        {
+          "command": "rules --procedure",
+          "exit_code": 0,
+          "codes": [
+            "SITE002",
+            "SITE007",
+            "SITE010",
+            "SITE018",
+            "K009",
+            "K309",
+            "K003",
+            "K301"
+          ],
+          "chars": 6315,
+          "tokens": 1579
+        }
+      ]
+    },
+    "default": {
+      "bakery": [
+        {
+          "command": "new --design",
+          "exit_code": 0,
+          "codes": [],
+          "chars": 4582,
+          "tokens": 1146
+        },
+        {
+          "command": "design analyze",
+          "exit_code": 0,
+          "codes": [],
+          "chars": 249,
+          "tokens": 63
+        },
+        {
+          "command": "import design",
+          "exit_code": 0,
+          "codes": [],
+          "chars": 986,
+          "tokens": 247
+        },
+        {
+          "command": "make model",
+          "exit_code": 0,
+          "codes": [],
+          "chars": 68,
+          "tokens": 17
+        },
+        {
+          "command": "make form",
+          "exit_code": 0,
+          "codes": [],
+          "chars": 1539,
+          "tokens": 385
+        },
+        {
+          "command": "design extract",
+          "exit_code": 0,
+          "codes": [],
+          "chars": 107,
+          "tokens": 27
+        },
+        {
+          "command": "rules --check",
+          "exit_code": 0,
+          "codes": [],
+          "chars": 31,
+          "tokens": 8
+        },
+        {
+          "command": "rules --procedure",
+          "exit_code": 0,
+          "codes": [
+            "SITE002",
+            "SITE007",
+            "SITE010",
+            "SITE018",
+            "K009",
+            "K309",
+            "K003",
+            "K301"
+          ],
+          "chars": 6315,
+          "tokens": 1579
+        }
+      ],
+      "clinic": [
+        {
+          "command": "new --design",
+          "exit_code": 0,
+          "codes": [],
+          "chars": 5338,
+          "tokens": 1335
+        },
+        {
+          "command": "design analyze",
+          "exit_code": 0,
+          "codes": [],
+          "chars": 849,
+          "tokens": 213
+        },
+        {
+          "command": "import design",
+          "exit_code": 0,
+          "codes": [],
+          "chars": 1041,
+          "tokens": 261
+        },
+        {
+          "command": "make model",
+          "exit_code": 0,
+          "codes": [],
+          "chars": 68,
+          "tokens": 17
+        },
+        {
+          "command": "make form",
+          "exit_code": 0,
+          "codes": [],
+          "chars": 830,
+          "tokens": 208
+        },
+        {
+          "command": "design extract",
+          "exit_code": 0,
+          "codes": [],
+          "chars": 135,
+          "tokens": 34
+        },
+        {
+          "command": "rules --check",
+          "exit_code": 0,
+          "codes": [],
+          "chars": 31,
+          "tokens": 8
+        },
+        {
+          "command": "rules --procedure",
+          "exit_code": 0,
+          "codes": [
+            "SITE002",
+            "SITE007",
+            "SITE010",
+            "SITE018",
+            "K009",
+            "K309",
+            "K003",
+            "K301"
+          ],
+          "chars": 6315,
+          "tokens": 1579
+        }
+      ],
+      "practice": [
+        {
+          "command": "new --design",
+          "exit_code": 0,
+          "codes": [],
+          "chars": 6762,
+          "tokens": 1691
+        },
+        {
+          "command": "design analyze",
+          "exit_code": 0,
+          "codes": [],
+          "chars": 2563,
+          "tokens": 641
+        },
+        {
+          "command": "import design",
+          "exit_code": 0,
+          "codes": [],
+          "chars": 759,
+          "tokens": 190
+        },
+        {
+          "command": "make model",
+          "exit_code": 0,
+          "codes": [],
+          "chars": 68,
+          "tokens": 17
+        },
+        {
+          "command": "make form",
+          "exit_code": 0,
+          "codes": [],
+          "chars": 830,
+          "tokens": 208
+        },
+        {
+          "command": "design extract",
+          "exit_code": 1,
+          "codes": [
+            "C122"
+          ],
+          "chars": 389,
+          "tokens": 98
+        },
+        {
+          "command": "rules --check",
+          "exit_code": 0,
+          "codes": [],
+          "chars": 31,
+          "tokens": 8
+        },
+        {
+          "command": "rules --procedure",
+          "exit_code": 0,
+          "codes": [
+            "SITE002",
+            "SITE007",
+            "SITE010",
+            "SITE018",
+            "K009",
+            "K309",
+            "K003",
+            "K301"
+          ],
+          "chars": 6315,
+          "tokens": 1579
+        }
+      ],
+      "school": [
+        {
+          "command": "new --design",
+          "exit_code": 0,
+          "codes": [],
+          "chars": 8986,
+          "tokens": 2247
+        },
+        {
+          "command": "design analyze",
+          "exit_code": 0,
+          "codes": [],
+          "chars": 4010,
+          "tokens": 1003
+        },
+        {
+          "command": "import design",
+          "exit_code": 0,
+          "codes": [],
+          "chars": 861,
+          "tokens": 216
+        },
+        {
+          "command": "make model",
+          "exit_code": 0,
+          "codes": [],
+          "chars": 68,
+          "tokens": 17
+        },
+        {
+          "command": "make form",
+          "exit_code": 0,
+          "codes": [],
+          "chars": 830,
+          "tokens": 208
+        },
+        {
+          "command": "design extract",
+          "exit_code": 1,
+          "codes": [
+            "C122"
+          ],
+          "chars": 607,
+          "tokens": 152
+        },
+        {
+          "command": "rules --check",
+          "exit_code": 0,
+          "codes": [],
+          "chars": 31,
+          "tokens": 8
+        },
+        {
+          "command": "rules --procedure",
+          "exit_code": 0,
+          "codes": [
+            "SITE002",
+            "SITE007",
+            "SITE010",
+            "SITE018",
+            "K009",
+            "K309",
+            "K003",
+            "K301"
+          ],
+          "chars": 6315,
+          "tokens": 1579
+        }
+      ]
+    },
+    "quiet": {
+      "bakery": [
+        {
+          "command": "new --design",
+          "exit_code": 0,
+          "codes": [],
+          "chars": 2176,
+          "tokens": 544
+        },
+        {
+          "command": "design analyze",
+          "exit_code": 0,
+          "codes": [],
+          "chars": 249,
+          "tokens": 63
+        },
+        {
+          "command": "import design",
+          "exit_code": 0,
+          "codes": [],
+          "chars": 986,
+          "tokens": 247
+        },
+        {
+          "command": "make model",
+          "exit_code": 0,
+          "codes": [],
+          "chars": 68,
+          "tokens": 17
+        },
+        {
+          "command": "make form",
+          "exit_code": 0,
+          "codes": [],
+          "chars": 1478,
+          "tokens": 370
+        },
+        {
+          "command": "design extract",
+          "exit_code": 0,
+          "codes": [],
+          "chars": 107,
+          "tokens": 27
+        },
+        {
+          "command": "rules --check",
+          "exit_code": 0,
+          "codes": [],
+          "chars": 31,
+          "tokens": 8
+        },
+        {
+          "command": "rules --procedure",
+          "exit_code": 0,
+          "codes": [
+            "SITE002",
+            "SITE007",
+            "SITE010",
+            "SITE018",
+            "K009",
+            "K309",
+            "K003",
+            "K301"
+          ],
+          "chars": 6315,
+          "tokens": 1579
+        }
+      ],
+      "clinic": [
+        {
+          "command": "new --design",
+          "exit_code": 0,
+          "codes": [],
+          "chars": 2680,
+          "tokens": 670
+        },
+        {
+          "command": "design analyze",
+          "exit_code": 0,
+          "codes": [],
+          "chars": 573,
+          "tokens": 144
+        },
+        {
+          "command": "import design",
+          "exit_code": 0,
+          "codes": [],
+          "chars": 1041,
+          "tokens": 261
+        },
+        {
+          "command": "make model",
+          "exit_code": 0,
+          "codes": [],
+          "chars": 68,
+          "tokens": 17
+        },
+        {
+          "command": "make form",
+          "exit_code": 0,
+          "codes": [],
+          "chars": 769,
+          "tokens": 193
+        },
+        {
+          "command": "design extract",
+          "exit_code": 0,
+          "codes": [],
+          "chars": 135,
+          "tokens": 34
+        },
+        {
+          "command": "rules --check",
+          "exit_code": 0,
+          "codes": [],
+          "chars": 31,
+          "tokens": 8
+        },
+        {
+          "command": "rules --procedure",
+          "exit_code": 0,
+          "codes": [
+            "SITE002",
+            "SITE007",
+            "SITE010",
+            "SITE018",
+            "K009",
+            "K309",
+            "K003",
+            "K301"
+          ],
+          "chars": 6315,
+          "tokens": 1579
+        }
+      ],
+      "practice": [
+        {
+          "command": "new --design",
+          "exit_code": 0,
+          "codes": [],
+          "chars": 2902,
+          "tokens": 726
+        },
+        {
+          "command": "design analyze",
+          "exit_code": 0,
+          "codes": [],
+          "chars": 1088,
+          "tokens": 272
+        },
+        {
+          "command": "import design",
+          "exit_code": 0,
+          "codes": [],
+          "chars": 759,
+          "tokens": 190
+        },
+        {
+          "command": "make model",
+          "exit_code": 0,
+          "codes": [],
+          "chars": 68,
+          "tokens": 17
+        },
+        {
+          "command": "make form",
+          "exit_code": 0,
+          "codes": [],
+          "chars": 769,
+          "tokens": 193
+        },
+        {
+          "command": "design extract",
+          "exit_code": 1,
+          "codes": [
+            "C122"
+          ],
+          "chars": 389,
+          "tokens": 98
+        },
+        {
+          "command": "rules --check",
+          "exit_code": 0,
+          "codes": [],
+          "chars": 31,
+          "tokens": 8
+        },
+        {
+          "command": "rules --procedure",
+          "exit_code": 0,
+          "codes": [
+            "SITE002",
+            "SITE007",
+            "SITE010",
+            "SITE018",
+            "K009",
+            "K309",
+            "K003",
+            "K301"
+          ],
+          "chars": 6315,
+          "tokens": 1579
+        }
+      ],
+      "school": [
+        {
+          "command": "new --design",
+          "exit_code": 0,
+          "codes": [],
+          "chars": 3613,
+          "tokens": 904
+        },
+        {
+          "command": "design analyze",
+          "exit_code": 0,
+          "codes": [],
+          "chars": 1687,
+          "tokens": 422
+        },
+        {
+          "command": "import design",
+          "exit_code": 0,
+          "codes": [],
+          "chars": 861,
+          "tokens": 216
+        },
+        {
+          "command": "make model",
+          "exit_code": 0,
+          "codes": [],
+          "chars": 68,
+          "tokens": 17
+        },
+        {
+          "command": "make form",
+          "exit_code": 0,
+          "codes": [],
+          "chars": 769,
+          "tokens": 193
+        },
+        {
+          "command": "design extract",
+          "exit_code": 1,
+          "codes": [
+            "C122"
+          ],
+          "chars": 607,
+          "tokens": 152
+        },
+        {
+          "command": "rules --check",
+          "exit_code": 0,
+          "codes": [],
+          "chars": 31,
+          "tokens": 8
+        },
+        {
+          "command": "rules --procedure",
+          "exit_code": 0,
+          "codes": [
+            "SITE002",
+            "SITE007",
+            "SITE010",
+            "SITE018",
+            "K009",
+            "K309",
+            "K003",
+            "K301"
+          ],
+          "chars": 6315,
+          "tokens": 1579
+        }
+      ]
+    }
+  }
+}

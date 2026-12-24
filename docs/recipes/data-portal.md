@@ -61,6 +61,16 @@ Regions and sectors are open to read for every role of the portal, so a
 filter or a form can list them. Only the datasets and indicators follow the
 tree scope.
 
+## Rules
+
+Declared in `karni.yaml` ([rules](../rules.md)), so a rebuild keeps them:
+
+- One indicator per dataset, region, sector and year, and one per label, so
+  an import by label updates a row and never doubles it (`E991`).
+- An indicator's year is between 1900 and 2100 (`E990`). A negative value is
+  allowed: rates of change are negative.
+- A dataset with indicators is not deleted (`E995`).
+
 ## Modules and features
 
 - `charts` ([saved charts](../charts.md)): `Indicators per year`, one saved
@@ -84,8 +94,8 @@ tree scope.
 | [Aggregations](../aggregations.md) | `GET /api/indicators/aggregate/?group_by=year&metric=avg&value=value`, grouped by year, region, continent (`region__parent`), sector and dataset, under the caller's scope |
 | [Saved charts](../charts.md) | the seeded chart over that aggregate, drawn by `SavedChart` |
 | [Search across models](../global-search.md) | `global_search` on Dataset and Indicator: `GET /api/search/?q=life` finds both, inside the caller's scope |
-| [Markdown fields and field groups](../ui.md#field-groups-and-column-sets-experimental) | `summary` and `method`, and the groups of the dataset form and detail page |
-| [Column sets](../ui.md#field-groups-and-column-sets-experimental) | the presets of the Dataset and Indicator tables |
+| [Markdown fields and field groups](../ui.md#field-groups-and-column-sets) | `summary` and `method`, and the groups of the dataset form and detail page |
+| [Column sets](../ui.md#field-groups-and-column-sets) | the presets of the Dataset and Indicator tables |
 | [Related tabs and dashboard pages](../app-spec.md#related-tabs-and-dashboard-pages) | the dataset and region pages show an Indicators tab, and `overview` is a dashboard page |
 | [Navigation](../navigation.md) | the menu of `karni.yaml`: Home, Overview, Data (Datasets, Indicators) and Browse (Regions, Sectors) |
 | [Import and export](../import-export.md) | each list exports and imports with a preview, and the keys (`slug`, `label`) make a row an update |
@@ -111,12 +121,14 @@ export default function Charts() {
 
 ## Domain code
 
-- `portal/seeds.py`: the region and sector trees, a dataset per topic and
-  kind tagged with the countries it covers, a value per dataset, country and
-  year, and the saved chart. About 140 lines beyond the stubs. The indicators
+- `portal/seeds.py`: the region and sector trees, thirty named measures
+  (`Unemployment rate`, `Access to safe drinking water`) filed under their
+  topic and tagged with the countries they cover, a value per dataset,
+  country and year that stays in the range of its measure and unit, and the
+  saved chart. The names come from `SECTORS` and `REGIONS`. The indicators
   are written in bulk, so a larger demo is a larger `seed` count. The
   seeded slugs are the slugs of the names (`europe`, `france`,
-  `air-annual-survey`), so an import file names a row as it reads.
+  `unemployment-rate`), so an import file names a row as it reads.
 - `portal/tests/test_portal.py`: the tree scope limits an analyst to the
   granted regions and a grant ends, the aggregate and the saved chart under
   that scope, the dashboard's counts, search, and an import by `label` and

@@ -61,6 +61,8 @@ afterwards. Notes:
 ## Auth modes
 
 `KARNI_AUTH_MODE` (env or setting) is `"jwt"` (default) or `"session"`.
+A site made by `karni new` defaults to `"session"`, so its staff app shares the
+admin's sign-in ([one sign-in](public-site.md#one-sign-in-experimental)).
 
 - The URLconf is mode-independent and **the mode is read per request**, so
   `override_settings(KARNI_AUTH_MODE=...)` works in tests. In session mode
@@ -248,7 +250,7 @@ fails `karni check` ([`E290`](errors.md#e290)). Scopes:
 | `own` | rows whose `Karni.owner_field` is the user (`created_by` by default). The field may be a path, through foreign keys and many-to-manys |
 | `related:<key>` | rows whose `Karni.scope_paths[key]` equals `user.<key>` (`user.venue` → `event.venue`) |
 | `custom:<name>` | the `Q` a scope registered with `karni.accounts.roles.register_scope(name, fn)` returns |
-| `tree:<path>` | rows whose `<path>` (a relation to a tree model) is a node the user holds or a node below it ([the tree scope](#the-tree-scope), experimental) |
+| `tree:<path>` | rows whose `<path>` (a relation to a tree model) is a node the user holds or a node below it ([the tree scope](#the-tree-scope)) |
 
 The model side lives in `class Karni`, next to `Meta` and `APIMeta`:
 
@@ -267,6 +269,74 @@ class Event(BaseModel):
 `field_roles` is field-level visibility ([API reference](api.md#field-visibility)).
 A role can see a row without seeing every field of it, on the API, in
 `?expand=`, in the schema and in the admin.
+
+### One rule for the API and the admin
+
+A viewset's `access` (a `Where(...)` included) and `filter_queryset_for_user`
+narrow the API only. The admin shows the rows the role grants reach
+([row scope](admin.md#row-scope)). A rule that both must follow, such as "the
+Berlin desk sees the events at Berlin venues", is a custom scope. It takes
+four steps:
+
+1. The function. `register_scope(name, fn)` takes the scope's name and a
+   function of `(user, model)` that returns a `Q` (or `True` for every row,
+   `False` for none):
+
+    ```python
+    # events/scopes.py
+    from typing import Any
+
+    from django.db.models import Q
+
+
+    def berlin_events(user: Any, model: type[Any]) -> Q:
+        return Q(venue__city="Berlin")
+    ```
+
+2. Register it once at startup, in the app's `AppConfig.ready()`:
+
+    ```python
+    # events/apps.py
+    from django.apps import AppConfig
+
+
+    class EventsConfig(AppConfig):
+        name = "events"
+
+        def ready(self) -> None:
+            from karni.accounts.roles import register_scope
+
+            from events.scopes import berlin_events
+
+            register_scope("berlin_events", berlin_events)
+    ```
+
+3. Grant it to the role as `custom:<name>`:
+
+    ```python
+    KARNI_ROLES = {
+        "staff": {"name": "Staff", "system": True, "grants": {"*": "all"}},
+        "berlin_desk": {
+            "name": "Berlin desk",
+            "grants": {"events.event:view": "custom:berlin_events"},
+        },
+    }
+    ```
+
+4. Leave the viewset on the grants, `access = Granted()` (the default):
+
+    ```python
+    class EventViewSet(BaseViewSet):
+        model = Event
+        access = Granted()
+    ```
+
+A user with the `berlin_desk` role now gets the same rows from
+`/api/events/` and from the admin's event list. Karni refuses a `custom:`
+grant whose scope nobody registered ([E206](errors.md#e206)), and `karni
+check` one whose `Q` names a path a covered model does not have
+([E214](errors.md#e214)). The test `tests/admin/test_custom_scope_parity.py`
+runs this example.
 
 ### Membership: workspaces, teams, client accounts
 
@@ -315,8 +385,12 @@ A module can declare a role too, through the `karni.roles` entry point
 karni-site declares `editor`, for the people who change a public site's
 content. Module roles join the declaration under `KARNI_ROLES`: name the
 same slug there to replace one, and the module's own setting turns it off
-(`KARNI_SITE_EDITOR_ROLE = None`). `karni sync-roles`, the permission
-matrix and `karni context` treat them like the project's own.
+(`KARNI_SITE_EDITOR_ROLE = None`). To let the editor change the project's
+own content too, add grants to the module's role instead of replacing it:
+`KARNI_SITE_EDITOR_GRANTS = {"website.article:*": "all"}` is merged over the
+role's own grants. It is plain data in settings.py, and `karni check` names
+a grant the role cannot give (`SITE026`). `karni sync-roles`, the permission
+matrix and `karni context` treat module roles like the project's own.
 
 The defaults are deliberately boring. A model with no `Karni` class is owned
 by whoever created it, has no scope paths and has the four standard actions.
@@ -454,16 +528,6 @@ names are looked up once per request). See
 roles without a second request.
 
 ## Per-user grants
-
-!!! warning "Experimental"
-    Everything in this section is [experimental](stability.md#experimental-names):
-    the `KARNI_USER_GRANTS` setting, the `UserGrant` model, `karni.accounts.grants`,
-    the `targets` and `grant_id` of `karni.accounts.roles.Grant`, the user-grant
-    fields of `GrantSource` and of the effective permissions, the
-    `permissions/grants/` endpoints, the grants inline and admin, and
-    `features: user_grants` in `karni.yaml`. They may change in a minor
-    release, and each change is in the CHANGELOG. The error codes keep their
-    meaning.
 
 A role grant reaches everyone who holds the role. Many apps also give access
 user by user: this customer sees these regions, this analyst sees these
@@ -655,15 +719,6 @@ the grants count again when it is back on. To stop using the feature, revoke
 the grants first, then turn it off.
 
 ## The tree scope
-
-!!! warning "Experimental"
-    Everything in this section is [experimental](stability.md#experimental-names):
-    the `tree:<path>` scope, `karni.accounts.tree_scope`, the `access/`
-    endpoint of a tree resource, the matrix's `tree:<field>` options, the
-    `tree` entry of `karni why --json`, `tree:<path>` in `karni.yaml`, and
-    `useResourceAccessForest` and `TreeView`'s `access` in `@karni/ui`. They
-    may change in a minor release, and each change is in the CHANGELOG. The
-    error codes keep their meaning.
 
 Large apps grant access node by node in a hierarchy: this buyer sees the
 products of the Food category, that analyst the orders of Europe. A row is
@@ -923,6 +978,85 @@ stays valid:
 | `invalid_token`, `expired_token` | 401 | The ephemeral token is not valid, or older than 300 seconds. Sign in again. |
 | `replayed_token` | 401 | The ephemeral token was exchanged already. It is checked before the code. |
 
+## Sign-in safety
+
+> **Experimental.** Lock-out, the roles that need 2FA and the admin's
+> sign-in pages are new in 0.8 and may change before 1.0.
+
+Before 0.8, Karni had these parts and these gaps:
+
+| Part | Before | Now |
+|---|---|---|
+| TOTP 2FA (`KARNI_2FA`) | API only: `2fa/setup/`, `confirm/`, `disable/`, `login/`. The admin's sign-in never asked for the code. | The admin asks for the code after the password, and has a setup page with a QR code. |
+| 2FA for some roles | Nothing. | `KARNI_2FA_REQUIRED_ROLES`. |
+| Wrong passwords | Rate limits on `login/` (10 a minute per IP, 10 an hour per address). No lock. The admin's sign-in had neither. | Lock-out after 5 wrong passwords, on every sign-in through `authenticate()`. |
+| Password reset by email | API only (`password/reset/`, a link to the frontend). The admin had no "Forgotten your password?". | The admin's own reset pages. A reset opens the lock. |
+
+### Lock-out
+
+`KARNI_SIGNIN_LOCKOUT_ATTEMPTS` wrong passwords (default 5) for one sign-in
+name inside `KARNI_SIGNIN_LOCKOUT_MINUTES` (default 15) lock that name for
+the same minutes. While it is locked, even the right password is refused:
+
+* the admin's sign-in page says "Too many wrong passwords for this account.
+  It is locked for 15 more minutes. Reset the password by email to open it
+  now."
+* `login/` answers 403 `E237`, with `retry_after` and a `Retry-After` header.
+
+A right password before the limit clears the count. A password reset by
+email, in the admin or through `password/reset/confirm/`, opens the lock at
+once: the link proved the address. A name without an account counts and
+locks the same way, so the answer tells nobody whether an account exists.
+
+The count lives in the `default` cache under a SHA-256 of the lower-cased
+name. Like the rate limits, it needs a cache every worker shares in
+production (`karni.W501`).
+
+The lock is enforced by `karni.accounts.signin.LockoutModelBackend`, Django's
+`ModelBackend` with the check, which `karni_settings()` puts in
+`AUTHENTICATION_BACKENDS` (with social login, allauth's backend comes after
+it). A project that sets `AUTHENTICATION_BACKENDS` itself keeps its list, and
+`karni.W238` says the lock is not enforced. Put the backend first, or
+subclass it to combine it with your own. `KARNI_SIGNIN_LOCKOUT_ATTEMPTS = 0`
+turns lock-out off. `karni.accounts.signin.unlock(email)` opens a lock from
+code, such as an admin action of your own.
+
+Lock-out per name has a cost: anyone who knows an address can lock it for 15
+minutes by typing wrong passwords. The rate limits per IP slow that down,
+and the reset email opens the lock for the real person.
+
+### Roles that need 2FA
+
+```python
+# config/settings.py, after karni_settings(globals())
+KARNI_2FA_REQUIRED_ROLES = ["owner"]
+```
+
+A user who holds one of these roles must sign in with a TOTP code. In the
+admin, before any page opens, they are sent to `signin/setup/` until they
+have set it up. `login/`, `social/<provider>/` and `otp/verify/` refuse them
+with 403 `E238` until they have, because the API has no setup step before a
+session exists. It needs `KARNI_2FA=True`: with DEBUG off and `KARNI_2FA`
+off, `karni.W237` warns at every start. A site project names the owner role
+(karni-site's [owner, editor and viewer](public-site.md#owner-editor-and-viewer)),
+and karni-site depends on `karni[2fa]`.
+
+### The admin's sign-in pages
+
+`karni.admin` installs these pages on the admin site (`KARNI_ADMIN_SITE`):
+
+| Page | URL name | What it does |
+|---|---|---|
+| `admin/signin/code/` | `karni_signin_code` | With `KARNI_2FA` on, a user with a confirmed device types a code after the password, before the session opens. A session opened without a code (through the API, or before the device existed) is sent here before any admin page. |
+| `admin/signin/setup/` | `karni_signin_setup` | The QR code (drawn by `segno`, part of `karni[2fa]`), the key to type by hand, and a first code. Any staff user may open it. A user with a device must pass a code first. |
+| `admin/password_reset/` | `admin_password_reset` | Asks the address and emails a link through `karni.accounts.services.request_password_reset`, at most one a minute per address, under the API's rate limit (`auth.password_reset`). The same answer for every address. The sign-in page shows "Forgotten your password?" because this URL name exists. |
+| `admin/password_reset/<token>/` | `karni_password_reset_confirm` | Choose the new password twice. Django's password validators apply. The link works once, for `KARNI_ACCOUNTS_TOKEN_TTL["reset_password"]` (one hour), and the page sends `Referrer-Policy: same-origin` (the token never leaves in a Referer to another site, and the form still sends its Origin). |
+
+`KARNI_ADMIN_PASSWORD_RESET = False` leaves the reset pages out. The
+template is `karni_admin/signin/page.html`. Override it to change all four
+pages. `request_password_reset(email, link=...)` takes a function that
+builds the emailed URL from the token, for a reset page of your own.
+
 ## Social login (django-allauth)
 
 ```bash
@@ -944,14 +1078,6 @@ token](#sign-in-with-an-id-token-google-microsoft-apple) instead: it works in
 both modes and needs neither `KARNI_SOCIAL_AUTH` nor allauth.
 
 ## Sign in with an ID token (Google, Microsoft, Apple)
-
-!!! warning "Experimental"
-    Everything in this section is [experimental](stability.md#experimental-names):
-    the `social/<provider>/` endpoint, the `KARNI_SOCIAL_TOKEN_*` settings,
-    `karni.accounts.social_token`, the `SocialIdentity` model, and
-    `useSocialLogin` and `SocialButton` in `@karni/ui`. They may change in a
-    minor release, and each change is in the CHANGELOG. The error codes keep
-    their meaning.
 
 The app signs the user in with the provider's own SDK (Google Identity
 Services, MSAL, Sign in with Apple) and gets an OpenID Connect ID token. It
@@ -1164,15 +1290,6 @@ separate, and neither reads the other's links.
 
 ## Sign in with a code sent by email
 
-!!! warning "Experimental"
-    Everything in this section is [experimental](stability.md#experimental-names):
-    the `otp/send/` and `otp/verify/` endpoints, the `KARNI_EMAIL_OTP*`
-    settings, the `auth.otp_*` throttle scopes, `karni.accounts.otp`, the
-    `LoginCode` model, `karni.accounts.services.prove_address`, and
-    `useOtpLogin`, `OtpLoginForm` and `LoginForm`'s `codeSignIn` in
-    `@karni/ui`. They may change in a minor release, and each change is in the
-    CHANGELOG. The error codes keep their meaning.
-
 The user types an address and gets a short numeric code by email. They type
 the code back and are signed in, with no password. Karni answers exactly like
 `login/`: a token pair in JWT mode, a session in session mode, or the 2FA
@@ -1379,15 +1496,6 @@ change the answer: the user asks for a new code.
   email fingerprint or the user id, never the address or the code.
 
 ## Terms acceptance
-
-!!! warning "Experimental"
-    Everything in this section is [experimental](stability.md#experimental-names):
-    the `terms/` and `terms/accept/` endpoints, the `KARNI_TERMS` setting,
-    `karni.accounts.terms` (with `TermsGateMiddleware`), the `TermsAcceptance`
-    model, the `terms` field of `me/`, and `TermsGate` and `useAuth()`'s
-    `terms`, `termsRequired` and `acceptTerms` in `@karni/ui`. They may change
-    in a minor release, and each change is in the CHANGELOG. The error codes
-    keep their meaning.
 
 Ask every signed-in user to accept the current version of your terms (terms
 of service, an end-user licence agreement) before they use the API. Until they

@@ -66,3 +66,28 @@ class Memo(BaseModel):
 
     def __str__(self) -> str:
         return self.text
+
+
+class Payee(BaseModel):
+    """Some rows guarded per row: only a ``locked`` one is held, for its own ``role``,
+    and its maker may confirm alone with their password (a team of one)."""
+
+    name = models.CharField(max_length=100)
+    account = models.CharField(max_length=60, blank=True, default="")
+    role = models.CharField(max_length=30, blank=True, default="")
+
+    class Karni:
+        requires_approval = ["account"]
+        approval_when = "is_locked"
+        approver_roles = "locked_for"
+        approval_confirm = "maker"
+        audit = True
+
+    def __str__(self) -> str:
+        return self.name
+
+    def is_locked(self, action: str) -> bool:
+        return action == "update" and bool(self.role)
+
+    def locked_for(self) -> list[str]:
+        return [self.role]

@@ -1,0 +1,7 @@
+{% extends "white/base.html" %}{% load static karni_site %}
+{% block content %}<h1>{% editable "white.title" %}Fresh <b>every</b> morning{% endeditable %}</h1>
+{% editable_image "white.photo" %}<img src="{% static 'website/shop.jpg' %}" alt="The shop" width="640" height="480">{% endeditable_image %}
+<img src="{% static 'website/logo.svg' %}" alt="" width="120" height="40" data-karni-image="natural">
+<ul data-karni-children-from="testapp.Service"><li>Bread</li></ul>
+{% karni_form "appointment_request" rows="name,email" %}
+{% karni_form "subscriber" button="Subscribe" success="You are on the list." %}{% endblock %}

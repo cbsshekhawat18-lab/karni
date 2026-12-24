@@ -10,6 +10,7 @@
  * Escape hatch: every rule is an option (`label`, `hidden`, `signIn`), and a
  * layout may build its `navItems` by hand instead.
  */
+import type { ResourceSchema } from "../../schema/types";
 import type { LayoutNavItem } from "./layout";
 
 export interface RouteNavOptions {
@@ -35,6 +36,26 @@ export function isSignInRoute(path: string): boolean {
 export function routeLabel(path: string): string {
   const name = path.split("/").filter(Boolean).at(-1) ?? "home";
   return name.replace(/[-_]+/g, " ").replace(/^./, (first) => first.toUpperCase());
+}
+
+/**
+ * Experimental. Route labels from the API's schema: a route whose last segment is a
+ * resource (`/faqs`, `/staff/faqs`) is called what the model calls its rows,
+ * its `verbose_name_plural` ("Questions (FAQ)"). Any other route, and every
+ * route before the schema has loaded, gets `fallback` ({@link routeLabel}).
+ */
+export function resourceRouteLabel(
+  resources: Readonly<Record<string, ResourceSchema>> | undefined,
+  fallback: (path: string) => string = routeLabel,
+): (path: string) => string {
+  return (path) => {
+    const last = path.replace(/\/+$/, "").split("/").at(-1) ?? "";
+    const label =
+      resources !== undefined && Object.hasOwn(resources, last)
+        ? resources[last]?.label
+        : undefined;
+    return label ?? fallback(path);
+  };
 }
 
 function defaultHidden(path: string): boolean {

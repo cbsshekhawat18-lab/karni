@@ -112,7 +112,8 @@
             "format": "uuid",
             "nullable": true,
             "readOnly": true,
-            "type": "string"
+            "type": "string",
+            "x-karni-user": true
           },
           "email": {
             "oneOf": [
@@ -149,7 +150,8 @@
             "format": "uuid",
             "nullable": true,
             "readOnly": true,
-            "type": "string"
+            "type": "string",
+            "x-karni-user": true
           },
           "workspace": {
             "format": "uuid",
@@ -217,7 +219,8 @@
           "assigned_to": {
             "format": "uuid",
             "nullable": true,
-            "type": "string"
+            "type": "string",
+            "x-karni-user": true
           },
           "budget": {
             "maxLength": 100,
@@ -256,7 +259,8 @@
             "format": "uuid",
             "nullable": true,
             "readOnly": true,
-            "type": "string"
+            "type": "string",
+            "x-karni-user": true
           },
           "custom_fields": {},
           "email": {
@@ -346,7 +350,8 @@
             "format": "uuid",
             "nullable": true,
             "readOnly": true,
-            "type": "string"
+            "type": "string",
+            "x-karni-user": true
           },
           "workspace": {
             "format": "uuid",
@@ -383,7 +388,8 @@
           "actor": {
             "format": "uuid",
             "nullable": true,
-            "type": "string"
+            "type": "string",
+            "x-karni-user": true
           },
           "content": {
             "type": "string"
@@ -397,7 +403,8 @@
             "format": "uuid",
             "nullable": true,
             "readOnly": true,
-            "type": "string"
+            "type": "string",
+            "x-karni-user": true
           },
           "id": {
             "format": "uuid",
@@ -422,7 +429,8 @@
             "format": "uuid",
             "nullable": true,
             "readOnly": true,
-            "type": "string"
+            "type": "string",
+            "x-karni-user": true
           }
         },
         "required": [
@@ -449,7 +457,8 @@
           "actor": {
             "format": "uuid",
             "nullable": true,
-            "type": "string"
+            "type": "string",
+            "x-karni-user": true
           },
           "content": {
             "type": "string"
@@ -475,7 +484,8 @@
           "assigned_to": {
             "format": "uuid",
             "nullable": true,
-            "type": "string"
+            "type": "string",
+            "x-karni-user": true
           },
           "budget": {
             "maxLength": 100,
@@ -609,7 +619,8 @@
             "format": "uuid",
             "nullable": true,
             "readOnly": true,
-            "type": "string"
+            "type": "string",
+            "x-karni-user": true
           },
           "id": {
             "format": "uuid",
@@ -619,9 +630,11 @@
           "members": {
             "items": {
               "format": "uuid",
-              "type": "string"
+              "type": "string",
+              "x-karni-user": true
             },
-            "type": "array"
+            "type": "array",
+            "x-karni-user": true
           },
           "name": {
             "maxLength": 200,
@@ -636,7 +649,8 @@
             "format": "uuid",
             "nullable": true,
             "readOnly": true,
-            "type": "string"
+            "type": "string",
+            "x-karni-user": true
           }
         },
         "required": [
@@ -656,9 +670,11 @@
           "members": {
             "items": {
               "format": "uuid",
-              "type": "string"
+              "type": "string",
+              "x-karni-user": true
             },
-            "type": "array"
+            "type": "array",
+            "x-karni-user": true
           },
           "name": {
             "maxLength": 200,
@@ -669,6 +685,20 @@
         "required": [
           "members",
           "name"
+        ],
+        "type": "object"
+      },
+      "Dashboard": {
+        "properties": {
+          "tiles": {
+            "items": {
+              "$ref": "#/components/schemas/Tile"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "tiles"
         ],
         "type": "object"
       },
@@ -706,7 +736,7 @@
         "type": "object"
       },
       "GlobalSearchError": {
-        "description": "Experimental. A refused request: E431 and the resources search covers.",
+        "description": "A refused request: E431 and the resources search covers.",
         "properties": {
           "code": {
             "type": "string"
@@ -729,7 +759,7 @@
         "type": "object"
       },
       "GlobalSearchGroup": {
-        "description": "Experimental. The hits of one resource, best first.",
+        "description": "The hits of one resource, best first.",
         "properties": {
           "hits": {
             "items": {
@@ -741,6 +771,14 @@
             "description": "The model's plural name, for a heading.",
             "type": "string"
           },
+          "part": {
+            "description": "The app label of the model: the part it belongs to.",
+            "type": "string"
+          },
+          "part_label": {
+            "description": "The app's name, for a heading.",
+            "type": "string"
+          },
           "resource": {
             "type": "string"
           }
@@ -748,12 +786,14 @@
         "required": [
           "hits",
           "label",
+          "part",
+          "part_label",
           "resource"
         ],
         "type": "object"
       },
       "GlobalSearchHit": {
-        "description": "Experimental. One hit: a row of one resource, ready to link to its page.",
+        "description": "One hit: a row of one resource, ready to link to its page.",
         "properties": {
           "id": {
             "description": "The row's primary key: its page is /<resource>/<id>.",
@@ -793,7 +833,7 @@
         "type": "object"
       },
       "GlobalSearchResult": {
-        "description": "Experimental. The answer of GET /api/search/: groups ordered by their best hit.",
+        "description": "The answer of GET /api/search/: groups ordered by their best hit.",
         "properties": {
           "groups": {
             "items": {
@@ -1030,6 +1070,16 @@
         ],
         "type": "object"
       },
+      "KindEnum": {
+        "description": "* `stat` - stat\n* `list` - list\n* `chart` - chart\n* `custom` - custom",
+        "enum": [
+          "stat",
+          "list",
+          "chart",
+          "custom"
+        ],
+        "type": "string"
+      },
       "LoginRequest": {
         "description": "Credential check shared by both auth modes (amendment A3).\n\nInherits SimpleJWT's ``TokenObtainSerializer``: the fields are the user\nmodel's ``USERNAME_FIELD`` (``email``) plus ``password``, credentials run\nthrough ``django.contrib.auth.authenticate`` and a failure \u2014 wrong\npassword, unknown address or inactive account, indistinguishably \u2014 raises\n``AuthenticationFailed`` (HTTP 401). ``validate`` issues no tokens; it\nleaves the authenticated user on ``self.user`` and\n:class:`karni.accounts.api.views.LoginView` decides per request whether to\nmint a JWT pair or open a Django session.",
         "properties": {
@@ -1145,7 +1195,7 @@
         "type": "object"
       },
       "Me": {
-        "description": "The authenticated user's profile \u2014 the payload of ``me/`` and login.\n\nOnly the safe fields ``first_name`` / ``last_name`` are writable (the\n``me/`` PATCH surface); ``email`` changes exclusively through the\nemail-change flow and everything else is audit data. ``roles`` (amendment\nA15) lists the user's Django group names via\n:func:`karni.accounts.permissions.user_roles` \u2014 the ``@karni/ui``\n``usePermission`` hook consumes it.\n\nOverride / escape hatch: subclass and redeclare ``Meta.fields`` to expose\nextra fields of a swapped user model, then point a subclassed view (or\n``KARNI_ACCOUNTS_AUTO_LOGIN`` consumers) at your serializer.",
+        "description": "The authenticated user's profile \u2014 the payload of ``me/`` and login.\n\nOnly the safe fields ``first_name`` / ``last_name`` are writable (the\n``me/`` PATCH surface); ``email`` changes exclusively through the\nemail-change flow and everything else is audit data. ``roles`` (amendment\nA15) lists the user's Django group names via\n:func:`karni.accounts.permissions.user_roles` \u2014 the ``@karni/ui``\n``usePermission`` hook consumes it. ``permissions`` lists\nthe permission keys the user's roles and grants hold\n(``shop.product:add``), so the UI offers New, Edit and Delete only to\nthose who may: the server checks every write again.\n\nOverride / escape hatch: subclass and redeclare ``Meta.fields`` to expose\nextra fields of a swapped user model, then point a subclassed view (or\n``KARNI_ACCOUNTS_AUTO_LOGIN`` consumers) at your serializer.",
         "properties": {
           "created_at": {
             "format": "date-time",
@@ -1179,6 +1229,14 @@
             "maxLength": 150,
             "type": "string"
           },
+          "permissions": {
+            "description": "The permission keys the user holds (``app.model:action``), sorted.",
+            "items": {
+              "type": "string"
+            },
+            "readOnly": true,
+            "type": "array"
+          },
           "roles": {
             "description": "The user's role (Django group) names, read-only (amendment A15).",
             "items": {
@@ -1199,6 +1257,7 @@
           "email",
           "email_verified",
           "id",
+          "permissions",
           "roles",
           "updated_at"
         ],
@@ -1490,7 +1549,8 @@
           "actor": {
             "format": "uuid",
             "nullable": true,
-            "type": "string"
+            "type": "string",
+            "x-karni-user": true
           },
           "content": {
             "type": "string"
@@ -1513,7 +1573,8 @@
           "assigned_to": {
             "format": "uuid",
             "nullable": true,
-            "type": "string"
+            "type": "string",
+            "x-karni-user": true
           },
           "budget": {
             "maxLength": 100,
@@ -1636,9 +1697,11 @@
           "members": {
             "items": {
               "format": "uuid",
-              "type": "string"
+              "type": "string",
+              "x-karni-user": true
             },
-            "type": "array"
+            "type": "array",
+            "x-karni-user": true
           },
           "name": {
             "maxLength": 200,
@@ -1649,7 +1712,7 @@
         "type": "object"
       },
       "PatchedMeRequest": {
-        "description": "The authenticated user's profile \u2014 the payload of ``me/`` and login.\n\nOnly the safe fields ``first_name`` / ``last_name`` are writable (the\n``me/`` PATCH surface); ``email`` changes exclusively through the\nemail-change flow and everything else is audit data. ``roles`` (amendment\nA15) lists the user's Django group names via\n:func:`karni.accounts.permissions.user_roles` \u2014 the ``@karni/ui``\n``usePermission`` hook consumes it.\n\nOverride / escape hatch: subclass and redeclare ``Meta.fields`` to expose\nextra fields of a swapped user model, then point a subclassed view (or\n``KARNI_ACCOUNTS_AUTO_LOGIN`` consumers) at your serializer.",
+        "description": "The authenticated user's profile \u2014 the payload of ``me/`` and login.\n\nOnly the safe fields ``first_name`` / ``last_name`` are writable (the\n``me/`` PATCH surface); ``email`` changes exclusively through the\nemail-change flow and everything else is audit data. ``roles`` (amendment\nA15) lists the user's Django group names via\n:func:`karni.accounts.permissions.user_roles` \u2014 the ``@karni/ui``\n``usePermission`` hook consumes it. ``permissions`` lists\nthe permission keys the user's roles and grants hold\n(``shop.product:add``), so the UI offers New, Edit and Delete only to\nthose who may: the server checks every write again.\n\nOverride / escape hatch: subclass and redeclare ``Meta.fields`` to expose\nextra fields of a swapped user model, then point a subclassed view (or\n``KARNI_ACCOUNTS_AUTO_LOGIN`` consumers) at your serializer.",
         "properties": {
           "first_name": {
             "maxLength": 150,
@@ -1715,6 +1778,15 @@
         ],
         "type": "object"
       },
+      "SizeEnum": {
+        "description": "* `third` - third\n* `half` - half\n* `full` - full",
+        "enum": [
+          "third",
+          "half",
+          "full"
+        ],
+        "type": "string"
+      },
       "StatusEnum": {
         "description": "* `new` - New\n* `contacted` - Contacted\n* `qualified` - Qualified\n* `converted` - Converted\n* `lost` - Lost\n* `spam` - Spam",
         "enum": [
@@ -1726,6 +1798,70 @@
           "spam"
         ],
         "type": "string"
+      },
+      "Tile": {
+        "description": "One home tile.",
+        "properties": {
+          "columns": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "data": {
+            "additionalProperties": {},
+            "nullable": true,
+            "type": "object"
+          },
+          "description": {
+            "type": "string"
+          },
+          "filters": {
+            "additionalProperties": {},
+            "type": "object"
+          },
+          "key": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/KindEnum"
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "link": {
+            "nullable": true,
+            "type": "string"
+          },
+          "order": {
+            "type": "integer"
+          },
+          "resource": {
+            "nullable": true,
+            "type": "string"
+          },
+          "size": {
+            "$ref": "#/components/schemas/SizeEnum"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "columns",
+          "data",
+          "description",
+          "filters",
+          "key",
+          "kind",
+          "limit",
+          "link",
+          "order",
+          "resource",
+          "size",
+          "title"
+        ],
+        "type": "object"
       },
       "TokenRefresh": {
         "properties": {
@@ -2694,6 +2830,7 @@
             "crm.contact:view"
           ]
         },
+        "x-karni-label": "Contacts",
         "x-karni-related": [
           {
             "field": "contact",
@@ -3368,6 +3505,36 @@
         }
       }
     },
+    "/api/dashboard/": {
+      "get": {
+        "description": "The home tiles of the requesting person.",
+        "operationId": "dashboard_tiles",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Dashboard"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          },
+          {}
+        ],
+        "tags": [
+          "dashboard"
+        ]
+      }
+    },
     "/api/lead-activities/": {
       "get": {
         "description": "Model-driven ``ModelViewSet``: declare ``model`` and ``access``, get a full API.\n\nDeclarative attributes (see the module docstring for the escape\nhatches):\n\n* ``model`` \u2014 required unless ``queryset`` is set (or ``get_queryset``\n  overridden).\n* ``access`` \u2014 required: ``Granted()`` (the roles' grants for this model\n  and the current action, row-scoped; shorthand for ``Access(read=Granted(),\n  write=Granted())``), ``Access(read=..., write=..., create=...)`` or\n  ``Unscoped(reason=...)``. Without it every request is denied with a 403\n  naming the fix.\n* ``scope_exempt`` \u2014 ``True`` (with ``scope_exempt_reason``) keeps the\n  gate and shows every row it admits; ``karni check`` lists each one.\n* ``serializer_class`` \u2014 explicit serializer; ``None`` generates one via\n  :func:`karni.api.serializers.build_serializer`.\n* ``queryset`` \u2014 explicit base queryset; ``None`` uses\n  ``model._default_manager.all()``.\n* ``expand_depth`` \u2014 ``0`` defers to ``KARNI_API_MAX_EXPAND_DEPTH``; a\n  positive value overrides the expansion depth limit for this viewset.\n* ``expandable_fields`` \u2014 mapping of expand key \u2192 model relation name;\n  ``None`` allows every forward FK/O2O/M2M under its own name.\n* ``auto_register`` \u2014 ``False`` hides the viewset from router\n  autodiscovery.\n* ``route`` \u2014 router prefix; ``None`` derives the kebab-cased plural of\n  the model name.\n* ``search_fields`` \u2014 fields searched by ``?search=`` through the\n  configured search provider.\n\n* ``select_related`` / ``prefetch_related`` \u2014 query hints merged into\n  the optimiser's derived lookups; ``optimize = False`` keeps only them.\n* ``query_budget`` \u2014 ``Budget(list=25, reason=...)``; ``None`` uses\n  ``KARNI_QUERY_BUDGET``.\n* ``pagination`` \u2014 ``Unpaginated(max_rows=N, reason=...)`` to return\n  plain (still bounded) lists; ``None`` keeps ``pagination_class``.\n* ``cache`` \u2014 ``Uncached(reason=...)`` or ``Cache(ttl=..., depends_on=...)``;\n  ``None`` follows ``KARNI_API_CACHE``.\n\nThe read pipeline is fixed (ADR 0001 \u00a74): the model's default manager\n(model-level scopes such as soft delete) \u2192 ``queryset`` / an overridden\n``get_queryset`` \u2192 the ``access.read`` row filter \u2192\n``filter_queryset_for_user`` \u2192 the optimiser (``list``/``retrieve``:\nlookups derived from the serializer, each prefetch through its target's\nread scope) \u2192 filter backends \u2192 pagination. No access predicate can lift\na model-level scope.\n\nPagination always applies (a :class:`karni.pagination.KarniPagination`;\n``pagination_class = None`` without ``Unpaginated`` is a class-definition\nerror), and every request is counted against its query budget unless\n``KARNI_QUERY_BUDGET_MODE`` is ``\"off\"``. Throttling comes from the DRF\ndefaults that ``karni.conf`` configures.\n``REST_FRAMEWORK[\"DEFAULT_PERMISSION_CLASSES\"]`` does **not** apply to a\nviewset with an ``Access`` declaration \u2014 the declaration is\nthe gate; only ``Unscoped`` viewsets fall back to it. The filter backends\nare pinned on the class so they keep working even when a project\nreplaces the DRF defaults.",
@@ -3543,6 +3710,7 @@
             "crm.leadactivity:view"
           ]
         },
+        "x-karni-label": "Lead activities",
         "x-karni-resource": "lead-activities"
       },
       "post": {
@@ -4659,6 +4827,7 @@
             "crm.lead:view"
           ]
         },
+        "x-karni-label": "Leads",
         "x-karni-related": [
           {
             "field": "lead",
@@ -6276,7 +6445,7 @@
     },
     "/api/search/": {
       "get": {
-        "description": "Experimental. Search every model that declares class Karni: search, each through its list endpoint's access for this request. Results are grouped per resource, best first.",
+        "description": "Search every model that declares class Karni: search, each through its list endpoint's access for this request. Results are grouped per resource, best first.",
         "operationId": "global_search",
         "parameters": [
           {
@@ -6503,6 +6672,7 @@
             "crm.workspace:view"
           ]
         },
+        "x-karni-label": "Workspaces",
         "x-karni-related": [
           {
             "field": "workspace",

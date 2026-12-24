@@ -137,6 +137,11 @@ terms = ["*"]
 reason = "karni-ai's own docs page."
 
 [[allow]]
+path = "docs/browser-ai.md"
+terms = ["*"]
+reason = "karni-ai's own docs page."
+
+[[allow]]
 path = "docs/settings.md"
 terms = ["anthropic", "openai"]
 reason = "Generated from the settings, karni-ai's provider settings among them."

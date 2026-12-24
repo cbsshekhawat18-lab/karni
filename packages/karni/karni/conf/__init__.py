@@ -18,16 +18,19 @@ Profiles: ``DJANGO_ENV=dev`` (default) or ``DJANGO_ENV=prod`` select the
 from __future__ import annotations
 
 import copy
+import os
 from collections.abc import Iterable, MutableMapping, Sequence
-from importlib import metadata
+from importlib import import_module, metadata
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-from karni.conf.admin_logo import logo_paths, site_icon, site_logo
+from karni.conf.admin_logo import logo_paths, site_favicons, site_icon, site_logo
 from karni.conf.base import (
+    ALLAUTH_BACKEND,
     ALLAUTH_MIDDLEWARE,
     BASE,
+    MODEL_BACKEND,
     OTP_MIDDLEWARE,
     SOCIAL_APPS,
     TWOFA_APPS,
@@ -41,7 +44,13 @@ from karni.conf.prod import PROD
 from karni.conf.sentry import maybe_init_sentry
 from karni.exceptions import KarniImproperlyConfigured
 
-__all__ = ["CALL_TIME_SETTINGS", "env", "karni_settings", "settings_changed_after_call"]
+__all__ = [
+    "CALL_TIME_SETTINGS",
+    "SINGLE_PROCESS_SETTINGS",
+    "env",
+    "karni_settings",
+    "settings_changed_after_call",
+]
 
 _PROFILES: dict[str, dict[str, Any]] = {"dev": DEV, "prod": PROD}
 
@@ -54,6 +63,10 @@ _LIST_MERGED_SETTINGS = ("INSTALLED_APPS", "MIDDLEWARE", "DATABASE_ROUTERS")
 #: three-occurrences rule: the group ships with its first producer
 #: (karni-payments) because `karni add` is contracted to rely on it.
 _SETTINGS_FRAGMENT_GROUP = "karni.settings"
+
+#: ``UNFOLD["SIDEBAR"]["navigation"]``: the side menu of ``KARNI_ADMIN_MENU``
+#: (:data:`karni.admin.menu.NAVIGATION`, a path so settings import no admin code).
+_ADMIN_MENU = "karni.admin.menu.sidebar_navigation"
 
 #: Settings ``karni_settings()`` reads during the call to compute other settings,
 #: with what it computes from each. Assigned after the call, such a setting
@@ -77,6 +90,22 @@ CALL_TIME_SETTINGS: dict[str, str] = {
     "KARNI_JSON_LOGS": "LOGGING and the structlog renderer",
     "KARNI_CACHE": "CACHES",
     "KARNI_STORAGE": "STORAGES",
+    "KARNI_PEOPLE": "INSTALLED_APPS (karni.people, the people contract)",
+    "KARNI_STATIC_STORAGE": "STORAGES['staticfiles']",
+    "KARNI_SINGLE_PROCESS": (
+        "KARNI_CACHE, CELERY_TASK_ALWAYS_EAGER, CELERY_BROKER_URL, KARNI_READYZ_CHECKS and "
+        "KARNI_HEALTH_CHECKS"
+    ),
+}
+
+#: What ``KARNI_SINGLE_PROCESS = True`` sets, each only where the project, an override or
+#: the environment does not: one process, no Redis, no Celery worker.
+SINGLE_PROCESS_SETTINGS: dict[str, str] = {
+    "KARNI_CACHE": "locmem: the cache lives in the process",
+    "CELERY_TASK_ALWAYS_EAGER": "True: a task runs in the process that sends it",
+    "CELERY_BROKER_URL": "memory://: nothing ever opens a connection to a broker",
+    "KARNI_READYZ_CHECKS": "the database and the cache, not the broker",
+    "KARNI_HEALTH_CHECKS": "the database and the cache, not a Celery worker",
 }
 
 #: Per settings module (its ``__name__``): the namespace and a copy of each
@@ -84,6 +113,8 @@ CALL_TIME_SETTINGS: dict[str, str] = {
 _consumed: dict[str, tuple[MutableMapping[str, Any], dict[str, Any]]] = {}
 
 _CONTRIB_ADMIN = "django.contrib.admin"
+#: The app ``KARNI_PEOPLE = True`` installs (the people contract).
+PEOPLE_APP = "karni.people"
 _AUTHENTICATION_MIDDLEWARE = "django.contrib.auth.middleware.AuthenticationMiddleware"
 _REQUEST_CONTEXT_PROCESSOR = "django.template.context_processors.request"
 _DJANGO_TEMPLATES_BACKEND = "django.template.backends.django.DjangoTemplates"
@@ -159,8 +190,11 @@ def _settings_fragment_entry_points() -> tuple[metadata.EntryPoint, ...]:
     return _fragment_entry_points
 
 
-def _merge_settings_fragments(merged: dict[str, Any]) -> None:
+def _merge_settings_fragments(merged: dict[str, Any]) -> list[str]:
     """Merge every installed module's settings fragment into ``merged``.
+
+    Returns the names the modules read from the environment first (each
+    fragment module's ``FROM_ENVIRONMENT``, see :func:`_environment_first`).
 
     A fragment is a plain dict of defaults exposed through the
     ``karni.settings`` entry-point group (e.g. ``payments =
@@ -190,6 +224,7 @@ def _merge_settings_fragments(merged: dict[str, Any]) -> None:
     and your value wins; modules should read settings through their own
     accessor (``conf.get``) so they also work without ``karni_settings()``.
     """
+    environment_first: list[str] = []
     for entry_point in _settings_fragment_entry_points():
         try:
             fragment = entry_point.load()
@@ -214,6 +249,42 @@ def _merge_settings_fragments(merged: dict[str, Any]) -> None:
                 code="E503",
             )
         merged.update(copy.deepcopy(fragment))
+        module = getattr(entry_point, "module", "") or ""
+        if module:
+            try:
+                names = getattr(import_module(module), "FROM_ENVIRONMENT", ())
+            except ImportError:
+                names = ()
+            environment_first += [str(name) for name in names if name in fragment]
+    return environment_first
+
+
+#: The names a project's settings kept although the environment named another value:
+#: ``{name: the value written before the call}`` (:func:`_environment_first`).
+FROM_ENVIRONMENT_SETTING = "KARNI_SETTINGS_FROM_ENVIRONMENT"
+
+
+def _environment_first(namespace: MutableMapping[str, Any], names: Iterable[str]) -> None:
+    """The environment beats a value written before the call, for ``names``.
+
+    A module lists in its conf module's ``FROM_ENVIRONMENT`` the settings that
+    choose something per environment, such as the payment provider. karni.yaml's
+    value (the spec block, written before the call) is then the default, and the
+    environment variable of the same name, when set, wins: a local try or a demo
+    switches to the test provider in ``.env`` with no code edit. The value that
+    was written is kept in ``KARNI_SETTINGS_FROM_ENVIRONMENT``, so ``karni plan``
+    and ``karni spec export`` still read karni.yaml's value. A value assigned
+    after the call wins over both.
+    """
+    replaced: dict[str, Any] = {}
+    for name in names:
+        value = os.environ.get(name)
+        if value is None or value == "" or namespace.get(name) == value:
+            continue
+        replaced[name] = namespace.get(name)
+        namespace[name] = value
+    if replaced:
+        namespace[FROM_ENVIRONMENT_SETTING] = replaced
 
 
 def _apply_feature_wiring(
@@ -223,8 +294,9 @@ def _apply_feature_wiring(
     social: bool,
     twofa: bool,
     providers: Iterable[str],
+    people: bool = False,
 ) -> None:
-    """Extend the merged defaults with social-auth and 2FA apps/middleware.
+    """Extend the merged defaults with social-auth, 2FA and people apps/middleware.
 
     Mutates ``merged`` (the deep-copied defaults) before it is applied to the
     namespace, so every addition still obeys setdefault semantics and the
@@ -240,13 +312,9 @@ def _apply_feature_wiring(
         )
         _append_missing(middleware, [ALLAUTH_MIDDLEWARE])
         merged.setdefault("SITE_ID", 1)
-        merged.setdefault(
-            "AUTHENTICATION_BACKENDS",
-            [
-                "django.contrib.auth.backends.ModelBackend",
-                "allauth.account.auth_backends.AuthenticationBackend",
-            ],
-        )
+        backends = list(merged.get("AUTHENTICATION_BACKENDS") or [MODEL_BACKEND])
+        _append_missing(backends, [ALLAUTH_BACKEND])
+        merged["AUTHENTICATION_BACKENDS"] = backends
         merged.setdefault("ACCOUNT_USER_MODEL_USERNAME_FIELD", None)
         merged.setdefault("ACCOUNT_LOGIN_METHODS", {"email"})
         merged.setdefault("ACCOUNT_SIGNUP_FIELDS", ["email*"])
@@ -262,6 +330,11 @@ def _apply_feature_wiring(
             except ValueError:
                 index = len(middleware)
             middleware.insert(index, OTP_MIDDLEWARE)
+
+    if people and PEOPLE_APP not in apps:
+        # Before karni.admin, which derives an admin for every model registered by then.
+        at = apps.index("karni.admin") if "karni.admin" in apps else len(apps)
+        apps.insert(at, PEOPLE_APP)
 
     merged["INSTALLED_APPS"] = apps
     merged["MIDDLEWARE"] = middleware
@@ -358,6 +431,32 @@ def _ensure_sqlite_dir(databases: Any) -> None:
         Path(name).parent.mkdir(parents=True, exist_ok=True)
 
 
+def _single_process(
+    merged: dict[str, Any], namespace: MutableMapping[str, Any], overrides: dict[str, Any]
+) -> None:
+    """Apply :data:`SINGLE_PROCESS_SETTINGS` to the merged defaults.
+
+    A setting the namespace defines, an override passes or the environment sets
+    keeps its value: the switch only changes defaults.
+    """
+
+    def free(name: str) -> bool:
+        return name not in namespace and name not in overrides and name not in os.environ
+
+    if free("KARNI_CACHE"):
+        merged["KARNI_CACHE"] = "locmem"
+    if free("CELERY_TASK_ALWAYS_EAGER"):
+        merged["CELERY_TASK_ALWAYS_EAGER"] = True
+    if free("CELERY_BROKER_URL"):
+        merged["CELERY_BROKER_URL"] = "memory://"
+    for name, left_out in (
+        ("KARNI_READYZ_CHECKS", "karni.health.checks.check_broker"),
+        ("KARNI_HEALTH_CHECKS", "karni.health.checks.check_celery"),
+    ):
+        if free(name):
+            merged[name] = [check for check in merged.get(name, []) if check != left_out]
+
+
 def _record_consumed(namespace: MutableMapping[str, Any], used: Iterable[str]) -> None:
     """Keep a copy of each call-time input ``used``, keyed by the settings module's name.
 
@@ -419,6 +518,10 @@ def karni_settings(
        overwritten,
     6. anything assigned in the settings module after the call — always wins.
 
+    One exception to 5: a setting a module lists in ``FROM_ENVIRONMENT`` (the
+    payment provider) takes the environment variable of the same name when it
+    is set, over a value written before the call (:func:`_environment_first`).
+
     Special cases:
 
     * ``INSTALLED_APPS`` / ``MIDDLEWARE`` / ``DATABASE_ROUTERS``: when the
@@ -432,6 +535,8 @@ def karni_settings(
       as an override or via env), the allauth / django-otp apps, middleware
       and companion settings are added to the defaults before merging.
       django-otp's ``OTPMiddleware`` is installed only in session auth mode.
+    * ``KARNI_PEOPLE``: when true, ``karni.people`` (the
+      people contract) joins ``INSTALLED_APPS`` before ``karni.admin``.
     * ``KARNI_AUTH_THROTTLE_RATES``: merged into
       ``REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"]`` unless the project
       supplied its own ``REST_FRAMEWORK`` (whole-value replacement then
@@ -453,12 +558,22 @@ def karni_settings(
     * ``SILENCED_SYSTEM_CHECKS``: starts as an empty list, so a project
       extends it (``SILENCED_SYSTEM_CHECKS += ["karni.W967"]``) instead of
       hitting a NameError.
-    * ``KARNI_CACHE`` / ``KARNI_STORAGE``: ``CACHES`` / ``STORAGES`` follow
-      their final value (namespace, override or environment) unless the
-      project supplies ``CACHES`` / ``STORAGES`` itself.
-    * ``KARNI_ADMIN_LOGO``: ``UNFOLD["SITE_LOGO"]`` and ``["SITE_ICON"]``
-      default to resolvers that read the setting on every admin request, so
-      it works wherever it is assigned. A bad value raises ``E303`` here.
+    * ``KARNI_CACHE`` / ``KARNI_STORAGE`` and ``KARNI_STATIC_STORAGE``:
+      ``CACHES`` / ``STORAGES`` follow their final value (namespace, override
+      or environment) unless the project supplies ``CACHES`` / ``STORAGES``
+      itself.
+    * ``KARNI_SINGLE_PROCESS``: a deployment of one process, without Redis or
+      a Celery worker. It sets the defaults :data:`SINGLE_PROCESS_SETTINGS`
+      lists (the cache in memory, tasks in the process, the probes without the
+      broker and the worker), each only where the project has no value of its own.
+    * ``KARNI_ADMIN_LOGO``: ``UNFOLD["SITE_LOGO"]``, ``["SITE_ICON"]`` and
+      ``["SITE_FAVICONS"]`` default to resolvers that read the setting on
+      every admin request, so it works wherever it is assigned. A bad value
+      raises ``E303`` here. Without it the favicon is Karni's neutral admin
+      icon.
+    * ``KARNI_ADMIN_MENU``: ``UNFOLD["SIDEBAR"]`` defaults to a side menu
+      built from it on every admin request (:mod:`karni.admin.menu`), and to
+      unfold's list of every app while it is ``None``.
 
     The settings in :data:`CALL_TIME_SETTINGS` are read during the call.
     Assigning one after the call cannot change what was computed from it, so
@@ -488,7 +603,7 @@ def karni_settings(
     # Deep-copy so callers mutating nested defaults never corrupt BASE/DEV/PROD.
     merged: dict[str, Any] = copy.deepcopy(BASE)
     merged.update(copy.deepcopy(_PROFILES[profile]))
-    _merge_settings_fragments(merged)
+    environment_first = _merge_settings_fragments(merged)
     merged.update(overrides)
 
     def final(name: str) -> Any:
@@ -502,7 +617,12 @@ def karni_settings(
         social=bool(final("KARNI_SOCIAL_AUTH")),
         twofa=bool(final("KARNI_2FA")),
         providers=final("KARNI_SOCIAL_PROVIDERS") or [],
+        people=bool(final("KARNI_PEOPLE")),
     )
+
+    single_process = bool(final("KARNI_SINGLE_PROCESS"))
+    if single_process:
+        _single_process(merged, namespace, overrides)
 
     # Whole-value replacement: a project-supplied REST_FRAMEWORK (predefined
     # or passed as an override) owns its throttle rates untouched.
@@ -511,14 +631,23 @@ def karni_settings(
     )
     # CACHES and STORAGES follow KARNI_CACHE / KARNI_STORAGE defined before the
     # call too, not only the environment BASE read them from.
-    used = ["KARNI_AUTH_MODE", "KARNI_2FA", "KARNI_SOCIAL_AUTH"]
-    for flag, derived, build in (
-        ("KARNI_CACHE", "CACHES", _caches),
-        ("KARNI_STORAGE", "STORAGES", _storages),
-    ):
-        if derived not in namespace and derived not in overrides:
-            merged[derived] = build(env, str(final(flag) or "") or None)
-            used.append(flag)
+    used = [
+        "KARNI_AUTH_MODE",
+        "KARNI_2FA",
+        "KARNI_SOCIAL_AUTH",
+        "KARNI_PEOPLE",
+        "KARNI_SINGLE_PROCESS",
+    ]
+    if "CACHES" not in namespace and "CACHES" not in overrides:
+        merged["CACHES"] = _caches(env, str(final("KARNI_CACHE") or "") or None)
+        used.append("KARNI_CACHE")
+    if "STORAGES" not in namespace and "STORAGES" not in overrides:
+        merged["STORAGES"] = _storages(
+            env,
+            str(final("KARNI_STORAGE") or "") or None,
+            str(final("KARNI_STATIC_STORAGE") or "") or None,
+        )
+        used += ["KARNI_STORAGE", "KARNI_STATIC_STORAGE"]
     if bool(final("KARNI_SOCIAL_AUTH")):
         used.append("KARNI_SOCIAL_PROVIDERS")
     if auth_mode == "session":
@@ -544,6 +673,7 @@ def karni_settings(
     predefined = set(namespace)
     for key, value in merged.items():
         namespace.setdefault(key, value)
+    _environment_first(namespace, environment_first)
     # The reader behind every env-backed default, for settings added after the call.
     namespace.setdefault("env", env)
     _anchor_file_roots(namespace, predefined)
@@ -583,6 +713,13 @@ def karni_settings(
     if isinstance(unfold, dict):
         unfold.setdefault("SITE_LOGO", site_logo)
         unfold.setdefault("SITE_ICON", site_icon)
+        # A favicon on every admin page: the logo's icon, else Karni's neutral one.
+        unfold.setdefault("SITE_FAVICONS", site_favicons())
+        # The side menu: KARNI_ADMIN_MENU's groups, else unfold's list of every app.
+        unfold.setdefault(
+            "SIDEBAR",
+            {"show_search": False, "show_all_applications": False, "navigation": _ADMIN_MENU},
+        )
         # The admin is light only: a project's own UNFOLD dict gets it too.
         unfold.setdefault("THEME", "light")
         # The user menu: Change password and "Show the getting started guide".

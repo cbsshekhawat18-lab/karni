@@ -47,7 +47,7 @@ TAGS: Final[tuple[Tag, ...]] = (
         "karni_seo",
         "tag",
         '{% karni_seo %}<title>...</title><meta name="description" content="...">{% endkarni_seo %}',
-        "In base.html's <head>, around the design's own title and description. It writes the page's title, description, canonical link, robots for a hidden page, the Open Graph and Twitter tags and the site's JSON-LD. Each value is the first of: the admin's entry for the page (Page titles and descriptions), `seo` in the view's context (a dict), the page's row, the tags written inside, the site's settings. The page's row is `seo` or `object` in the context when it is a row, else the row in the context whose get_absolute_url() is the page's path. Its fields are the ones `class Karni: seo` names, else seo_title, seo_description and seo_image, else a title, description or image field by a usual name. A detail page that has its row in the context needs no title of its own.",
+        "In base.html's <head>, around the design's own title and description. It writes the page's title, description, canonical link, robots for a hidden page (and noindex, nofollow on every page of a site closed to search engines), the Open Graph and Twitter tags and the site's JSON-LD. Each value is the first of: the admin's entry for the page (Page titles and descriptions), `seo` in the view's context (a dict), the page's row, the tags written inside, the site's settings. The page's row is `seo` or `object` in the context when it is a row, else the row in the context whose get_absolute_url() is the page's path. Its fields are the ones `class Karni: seo` names, else seo_title, seo_description and seo_image, else a title, description or image field by a usual name. A detail page that has its row in the context needs no title of its own.",
         "seo-by-default",
     ),
     Tag(
@@ -61,14 +61,14 @@ TAGS: Final[tuple[Tag, ...]] = (
         "editable",
         "tag",
         '{% editable "home.intro" %}<default HTML>{% endeditable %}',
-        "Text the client edits in the admin. The content is the default: the first render stores it under the key, and the block follows the template until someone edits it. An edited block shows the edited HTML, cleaned to the inline markup KARNI_SITE_INLINE_TAGS allows. The key's first part is the page the admin groups it under.",
+        'Text the client edits in the admin. The content is the default: the first render stores it under the key, and the block follows the template until someone edits it. An edited block shows the edited HTML, cleaned to the inline markup KARNI_SITE_INLINE_TAGS allows. The key\'s first part is the page the admin groups it under. role="owner" after the key keeps the block for that role: nobody else changes it, and a change waits for a confirmation (giving and bank details).',
         "everything-the-client-edits",
     ),
     Tag(
         "editable_image",
         "tag",
         '{% editable_image "home.hero" %}<img src="..." alt="...">{% endeditable_image %}',
-        "An image the client replaces. The design's markup stays: an upload changes the <img>'s src (its srcset and <source> elements go), an edited alternative text its alt. With url after the key, it holds a bare address instead, for a style=\"background-image: url(...)\".",
+        'An image the client replaces. The design\'s markup stays: an upload changes the <img>\'s src (its srcset and <source> elements go), an edited alternative text its alt. With url after the key, it holds a bare address instead, for a style="background-image: url(...)". role="owner" keeps it for that role, as on {% editable %}.',
         "everything-the-client-edits",
     ),
     Tag(
@@ -89,7 +89,7 @@ TAGS: Final[tuple[Tag, ...]] = (
         "get_menu",
         "tag",
         '{% get_menu "header" seed="website/menus/header.html" as items %}',
-        "A menu's items for a {% for %} loop in the design's markup: item.title, item.url, item.new_tab, item.current (this page), item.active (this page or one under it) and item.children. With seed, a menu the database does not have yet is created from the links in that template. An item with children from a model lists that model's rows, so a new row appears in the menu by itself, and with no title or address of its own it lists them in its place. karni import design --editable --map seeds a list of a model's detail pages that way.",
+        "A menu's items for a {% for %} loop in the design's markup: item.title, item.url, item.new_tab, item.current (this page), item.active (this page or one under it) and item.children. With seed, a menu the database does not have yet is created from the links in that template, and it follows that template afterwards: the items nobody changed in the admin take the seed's new links, and those someone changed, added or deleted stay theirs. An item with children from a model lists that model's rows, so a new row appears in the menu by itself, and with no title or address of its own it lists them in its place. karni import design --editable --map seeds a list of a model's detail pages that way.",
         "everything-the-client-edits",
     ),
     Tag(
@@ -105,6 +105,13 @@ TAGS: Final[tuple[Tag, ...]] = (
         '{% karni_form "contact" button="Send" classes="bootstrap" %}',
         "A public form that works with and without JavaScript: the fields a visitor fills (the writable fields of the form viewset's create serializer) with labels, limits and errors, the CSRF token and the honeypot. It posts through the viewset's own create, so the access declaration, rate limit and validation are the API's. Options such as fields, rows, labels, widgets, classes, button and editable fit it to the design. Also {% load karni_forms %}.",
         "the-tag",
+    ),
+    Tag(
+        "karni_gift",
+        "tag",
+        '{% karni_gift "donation" amounts="25,50,100,250" amount="100" other_ways="website:other_ways" %}',
+        "A gift form, a public form whose model holds an amount and a frequency: the frequency as buttons, the preset amounts as buttons beside the visitor's own amount, the other fields as {% karni_form %} renders them and a summary of the gift. Sent, the gift is saved through the viewset, then a checkout of karni-payments opens for its amount (every month for a monthly gift) and the visitor goes to the provider's page. Until a payment can be taken (no payment key or provider SDK yet) it renders the coming-soon text and a link to other_ways instead. Every {% karni_form %} option applies, with a class for each part of the planner (frequency_class, amounts_class, chosen_class, summary_class...).",
+        "gift-forms",
     ),
     Tag(
         "csp_hash",

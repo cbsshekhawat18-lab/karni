@@ -60,6 +60,13 @@ TWOFA_APPS: tuple[str, ...] = ("django_otp", "django_otp.plugins.otp_totp")
 ALLAUTH_MIDDLEWARE = "allauth.account.middleware.AccountMiddleware"
 """Middleware appended when ``KARNI_SOCIAL_AUTH`` is enabled."""
 
+MODEL_BACKEND = "karni.accounts.signin.LockoutModelBackend"
+"""The default ``AUTHENTICATION_BACKENDS`` entry: Django's ``ModelBackend``
+with the sign-in lock-out (:mod:`karni.accounts.signin`)."""
+
+ALLAUTH_BACKEND = "allauth.account.auth_backends.AuthenticationBackend"
+"""Backend appended after :data:`MODEL_BACKEND` when ``KARNI_SOCIAL_AUTH`` is enabled."""
+
 OTP_MIDDLEWARE = "django_otp.middleware.OTPMiddleware"
 """Middleware inserted after ``AuthenticationMiddleware`` when ``KARNI_2FA``
 is enabled in session auth mode (JWT mode never installs it)."""
@@ -100,26 +107,46 @@ def _auth_throttle_rates(env: environ.Env) -> dict[str, str | None]:
     return {**AUTH_THROTTLE_DEFAULTS, **overrides}
 
 
-def _storages(env: environ.Env, choice: str | None = None) -> dict[str, dict[str, Any]]:
-    """Build the ``STORAGES`` setting from ``KARNI_STORAGE`` (``choice``, else the environment).
+#: ``KARNI_STATIC_STORAGE``'s names, and the backend each selects. A dotted path is taken as is.
+STATIC_STORAGES: dict[str, str] = {
+    "plain": "django.contrib.staticfiles.storage.StaticFilesStorage",
+    "manifest": "karni.storage.static.ManifestStaticStorage",
+}
+
+
+def _storages(
+    env: environ.Env, choice: str | None = None, static: str | None = None
+) -> dict[str, dict[str, Any]]:
+    """Build the ``STORAGES`` setting from ``KARNI_STORAGE`` and ``KARNI_STATIC_STORAGE``.
 
     ``KARNI_STORAGE="s3"`` selects :class:`karni.storage.S3Storage` (an
     S3-compatible backend that also works with MinIO/R2 via
     ``AWS_S3_ENDPOINT_URL``); any other value selects Django's local
-    ``FileSystemStorage``. The ``staticfiles`` backend is Django's default.
+    ``FileSystemStorage``. ``KARNI_STATIC_STORAGE`` selects the ``staticfiles``
+    backend: ``plain`` (Django's default, the names as written), ``manifest``
+    (:class:`karni.storage.static.ManifestStaticStorage`, fingerprinted names a
+    browser may keep for a year) or a dotted path.
 
     Override / escape hatch: define ``STORAGES`` yourself in ``settings.py``
     before calling ``karni_settings()`` to replace the whole mapping.
-    ``karni_settings()`` passes a ``KARNI_STORAGE`` defined before the call as ``choice``.
+    ``karni_settings()`` passes the settings defined before the call as
+    ``choice`` and ``static``.
     """
     if (choice or env("KARNI_STORAGE", default="local")) == "s3":
         default = {"BACKEND": "karni.storage.S3Storage"}
     else:
         default = {"BACKEND": "django.core.files.storage.FileSystemStorage"}
-    return {
-        "default": default,
-        "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
-    }
+    named = str(static or env("KARNI_STATIC_STORAGE", default="plain")).strip()
+    backend = STATIC_STORAGES.get(named, named)
+    if "." not in backend:
+        from karni.exceptions import KarniImproperlyConfigured
+
+        raise KarniImproperlyConfigured(
+            f"KARNI_STATIC_STORAGE={named!r}: use 'plain' (the default), 'manifest' "
+            "(fingerprinted names) or the dotted path of a storage class.",
+            code="E510",
+        )
+    return {"default": default, "staticfiles": {"BACKEND": backend}}
 
 
 def _caches(env: environ.Env, choice: str | None = None) -> dict[str, dict[str, Any]]:
@@ -251,10 +278,10 @@ BASE: dict[str, Any] = {
         # Backs AuditedModel.created_by/updated_by; resolves the user lazily,
         # so JWT users authenticated later inside DRF views are seen too.
         "karni.middleware.CurrentUserMiddleware",
-        # Deprecation / Sunset / Link on a deprecated API version (experimental); removed
+        # Deprecation / Sunset / Link on a deprecated API version; removed
         # from the chain at startup while no version is deprecated.
         "karni.api.versions.ApiVersionHeadersMiddleware",
-        # The terms gate (experimental): 403 E245 under KARNI_TERMS["paths"] until a
+        # The terms gate: 403 E245 under KARNI_TERMS["paths"] until a
         # signed-in user accepts the current version. Removed from the chain at
         # startup unless KARNI_TERMS requires acceptance. After authentication.
         "karni.accounts.terms.TermsGateMiddleware",
@@ -298,11 +325,14 @@ BASE: dict[str, Any] = {
     # Swap path: subclass karni.accounts.models.AbstractKarniUser in your app
     # and set AUTH_USER_MODEL = "myapp.User" BEFORE the first migrate.
     "AUTH_USER_MODEL": "karni_accounts.User",
+    # Django's ModelBackend with the sign-in lock-out (karni.accounts.signin).
+    # Social auth appends allauth's backend after it.
+    "AUTHENTICATION_BACKENDS": [MODEL_BACKEND],
     "KARNI_AUTH_MODE": env("KARNI_AUTH_MODE", default="jwt"),
     "KARNI_2FA": env.bool("KARNI_2FA", default=False),
     "KARNI_SOCIAL_AUTH": env.bool("KARNI_SOCIAL_AUTH", default=False),
     "KARNI_SOCIAL_PROVIDERS": env.list("KARNI_SOCIAL_PROVIDERS", default=[]),
-    # Sign-in with a Google, Microsoft or Apple ID token (experimental), in both
+    # Sign-in with a Google, Microsoft or Apple ID token, in both
     # auth modes and independent of KARNI_SOCIAL_AUTH: {name: {"client_ids": [...]}}.
     # Each configured name mounts social/<name>/. Needs karni[social-token].
     "KARNI_SOCIAL_TOKEN_PROVIDERS": env.json("KARNI_SOCIAL_TOKEN_PROVIDERS", default={}),
@@ -317,7 +347,7 @@ BASE: dict[str, Any] = {
     "KARNI_SOCIAL_TOKEN_JWKS_TTL": env.int("KARNI_SOCIAL_TOKEN_JWKS_TTL", default=21600),
     # Dotted path of the function that fetches a key set: (url) -> dict.
     "KARNI_SOCIAL_TOKEN_JWKS_FETCHER": "karni.accounts.social_token.fetch_jwks",
-    # Sign-in with a code sent by email (experimental), in both auth modes: mounts
+    # Sign-in with a code sent by email, in both auth modes: mounts
     # otp/send/ and otp/verify/ while True. The code goes through the accounts email backend.
     "KARNI_EMAIL_OTP": env.bool("KARNI_EMAIL_OTP", default=False),
     # Seconds a code lives (60 to 3600).
@@ -329,7 +359,15 @@ BASE: dict[str, Any] = {
     # Who an address without an account may become: "open", "approval" or "existing".
     # None follows KARNI_ACCOUNTS_REGISTRATION ("open" while it is on, else "existing").
     "KARNI_EMAIL_OTP_SIGNUP": env("KARNI_EMAIL_OTP_SIGNUP", default=None),
-    # A versioned terms (EULA) acceptance gate (experimental): {"version": "2026-11",
+    # Wrong passwords for one sign-in name that lock it (0 turns lock-out off),
+    # and the minutes the count lives and a lock lasts (karni.accounts.signin).
+    "KARNI_SIGNIN_LOCKOUT_ATTEMPTS": env.int("KARNI_SIGNIN_LOCKOUT_ATTEMPTS", default=5),
+    "KARNI_SIGNIN_LOCKOUT_MINUTES": env.int("KARNI_SIGNIN_LOCKOUT_MINUTES", default=15),
+    # Roles whose holders must sign in with a TOTP code (needs KARNI_2FA).
+    "KARNI_2FA_REQUIRED_ROLES": env.list("KARNI_2FA_REQUIRED_ROLES", default=[]),
+    # The admin's "Forgotten your password?" pages (karni.admin.signin).
+    "KARNI_ADMIN_PASSWORD_RESET": env.bool("KARNI_ADMIN_PASSWORD_RESET", default=True),
+    # A versioned terms (EULA) acceptance gate: {"version": "2026-11",
     # "url": "/terms/", "required": True}, plus "paths" (default ["/api/"]) and "exempt".
     # Set, it mounts terms/ and terms/accept/. None (the default) gates nothing.
     "KARNI_TERMS": env.json("KARNI_TERMS", default=None),
@@ -353,15 +391,58 @@ BASE: dict[str, Any] = {
         "customer": {"name": "Customer", "grants": {"*": "own"}},
     },
     "KARNI_ROLES_AUTOSYNC": env.bool("KARNI_ROLES_AUTOSYNC", default=True),
-    # Per-user grants (experimental): while True, each user's UserGrant rows join their
+    # Per-user grants: while True, each user's UserGrant rows join their
     # role grants (one more query per request). Off, they grant nothing and cost nothing.
     "KARNI_USER_GRANTS": env.bool("KARNI_USER_GRANTS", default=False),
-    # Navigation from data (experimental): a list of menu items and groups, "db" (the
-    # NavItem table of the karni.navigation app) or None (no menu, no navigation/ route).
+    # Navigation from data: a list of menu items and groups, "db" (the
+    # NavItem table of the karni.navigation app), named menus ({"app": [...], "public":
+    # [...]}, read with ?menu=) or None (no menu, no navigation/ route).
     "KARNI_NAVIGATION": None,
     # The frontend files whose `path:` entries are the app's pages: karni check reports
     # a menu item whose route none of them serves. [] turns that comparison off.
     "KARNI_NAVIGATION_PAGES": ["frontend/src/routes.tsx"],
+    # The people contract: True installs karni.people (Person, Organisation,
+    # Membership, Address). karni build writes it when karni.yaml points at people.Person.
+    "KARNI_PEOPLE": env.bool("KARNI_PEOPLE", default=False),
+    # Dotted path of the Resolver class people.resolve() uses.
+    "KARNI_PEOPLE_RESOLVER": "karni.people.services.Resolver",
+    # Link an account to the person with its email once the email is verified.
+    "KARNI_PEOPLE_LINK_ON_VERIFY": True,
+    # Route /api/people/, /api/organisations/, /api/people-memberships/ and /api/people-addresses/.
+    "KARNI_PEOPLE_API": True,
+    # Models ("app_label.Model") a merge leaves alone: their rows keep the merged record.
+    "KARNI_PEOPLE_MERGE_SKIP": [],
+    # Import every installed app's people.py (its person facts, merge and erase hooks).
+    "KARNI_PEOPLE_AUTODISCOVER": True,
+    # The timeline contract (the karni.timeline app): route GET /api/timeline/,
+    # write entries from events that declare timeline=, the page sizes, the days an entry
+    # is kept (None keeps them all) and the class that says which records a caller may read.
+    "KARNI_TIMELINE_API": True,
+    "KARNI_TIMELINE_FROM_EVENTS": True,
+    "KARNI_TIMELINE_PAGE_SIZE": 25,
+    "KARNI_TIMELINE_MAX_PAGE_SIZE": 100,
+    "KARNI_TIMELINE_RETENTION_DAYS": None,
+    "KARNI_TIMELINE_VISIBILITY": "karni.timeline.access.Visibility",
+    # The preferences contract (the karni.preferences app): values the
+    # deployment fixes and values it starts with ({"details": {...}, "<section>": {...},
+    # "connections": {...}, "emails": {...}}), route /api/preferences/, and import every
+    # app's preferences.py and connections.py.
+    "KARNI_PREFERENCES_LOCKED": {},
+    "KARNI_PREFERENCES_DEFAULTS": {},
+    "KARNI_PREFERENCES_API": True,
+    "KARNI_PREFERENCES_AUTODISCOVER": True,
+    # The notifications contract (the karni.notify app): route /api/inbox/,
+    # /api/email-templates/ and /api/notify/unsubscribe/, the channels the project sends
+    # on, the inbox's page sizes, the days a notification is kept (None keeps them all),
+    # where an unsubscribe link points (after KARNI_FRONTEND_URL) and the channels of a
+    # move's email (moves.<state>.notify).
+    "KARNI_NOTIFY_API": True,
+    "KARNI_NOTIFY_CHANNELS": ["email", "inbox"],
+    "KARNI_NOTIFY_PAGE_SIZE": 25,
+    "KARNI_NOTIFY_MAX_PAGE_SIZE": 100,
+    "KARNI_NOTIFY_RETENTION_DAYS": 180,
+    "KARNI_NOTIFY_UNSUBSCRIBE_PATH": "/api/notify/unsubscribe/?token={token}",
+    "KARNI_NOTIFY_MOVE_CHANNELS": ["email", "inbox"],
     "KARNI_ACCOUNTS_TOKEN_TTL": {
         "verify_email": 86400,
         "reset_password": 3600,
@@ -385,15 +466,26 @@ BASE: dict[str, Any] = {
     "DATABASES": {
         "default": env.db_url("DATABASE_URL", default="postgres://karni:karni@db:5432/karni"),
     },
-    # Experimental: class Karni: database = "<alias>" sends a model to another alias. A
+    # class Karni: database = "<alias>" sends a model to another alias. A
     # project's own routers go before this one (karni_settings() appends it after them).
     "DATABASE_ROUTERS": ["karni.db.DatabaseRouter"],
     # "redis" (the default cache at REDIS_URL) or "locmem" (a host run without Redis).
     "KARNI_CACHE": env("KARNI_CACHE", default="redis"),
+    # A deployment of one process, without Redis or a Celery worker: the cache in memory,
+    # Celery tasks run in the process, the probes leave the broker and the worker out, and
+    # karni.W501 is quiet while WEB_CONCURRENCY is 1 (karni.conf.single_process).
+    "KARNI_SINGLE_PROCESS": env.bool("KARNI_SINGLE_PROCESS", default=False),
     "CACHES": _caches(env),
     # --- Email ----------------------------------------------------------------
     # EMAIL_URL (smtp+tls://user:password@host:587), DEFAULT_FROM_EMAIL, SERVER_EMAIL.
     **_email(env),
+    # The kinds of email karni.mail does not send (a list of
+    # names such as "commerce.new_order"): a project switches one off here.
+    "KARNI_MAIL_DISABLED_KINDS": env.list("KARNI_MAIL_DISABLED_KINDS", default=[]),
+    # Where karni.mail finds what a business changed: the notifications
+    # contract's source (edited emails, each person's switches and unsubscribes, the
+    # inbox) while karni.notify is installed, else the files and karni.preferences.
+    "KARNI_MAIL_SOURCE": env("KARNI_MAIL_SOURCE", default="karni.notify.source.NotifySource"),
     # Django's default sends a direct /admin/login/ to /accounts/profile/ (a 404).
     "LOGIN_REDIRECT_URL": f"/{_ADMIN_PATH}",
     # --- DRF & API schema -------------------------------------------------
@@ -441,7 +533,7 @@ BASE: dict[str, Any] = {
         # binary format on the request side (frontend codegen relies on it).
         "COMPONENT_SPLIT_REQUEST": True,
         # One document per API version when versions are mounted; spectacular's own
-        # generator otherwise (karni.api.versions, experimental).
+        # generator otherwise (karni.api.versions).
         "DEFAULT_GENERATOR_CLASS": "karni.api.versions.VersionedSchemaGenerator",
         # spectacular's enum postprocessing, with colliding enums named by
         # model and field (BookingStatusEnum, not Status469Enum), then the root
@@ -472,6 +564,9 @@ BASE: dict[str, Any] = {
     # --- Files & storage --------------------------------------------------
     "STORAGES": _storages(env),
     "KARNI_STORAGE": env("KARNI_STORAGE", default="local"),
+    # The static files' storage: "plain" (the names as written), "manifest" (fingerprinted
+    # names, karni.storage.static.ManifestStaticStorage) or a dotted path.
+    "KARNI_STATIC_STORAGE": env("KARNI_STATIC_STORAGE", default="plain"),
     "AWS_ACCESS_KEY_ID": env("AWS_ACCESS_KEY_ID", default=""),
     "AWS_SECRET_ACCESS_KEY": env("AWS_SECRET_ACCESS_KEY", default=""),
     "AWS_STORAGE_BUCKET_NAME": env("AWS_STORAGE_BUCKET_NAME", default=""),
@@ -487,6 +582,9 @@ BASE: dict[str, Any] = {
         "django.contrib.staticfiles.finders.FileSystemFinder",
         "django.contrib.staticfiles.finders.AppDirectoriesFinder",
         "karni.admin.theme.ProjectThemeFinder",
+        # An app's static_aliases(): karni-site's scripts under the site's own folder
+        # with KARNI_WHITE_LABEL (karni.whitelabel).
+        "karni.whitelabel.AliasFinder",
     ],
     # --- CORS and CSRF ------------------------------------------------------
     "CORS_ALLOWED_ORIGINS": env.list("CORS_ALLOWED_ORIGINS", default=[]),
@@ -499,7 +597,7 @@ BASE: dict[str, Any] = {
         default="karni.api.search.postgres.PostgresSearchProvider",
     ),
     "KARNI_API_MAX_EXPAND_DEPTH": env.int("KARNI_API_MAX_EXPAND_DEPTH", default=2),
-    # Cross-model search, GET /api/search/ (karni.global_search, experimental).
+    # Cross-model search, GET /api/search/ (karni.global_search).
     "KARNI_GLOBAL_SEARCH_MIN_LENGTH": env.int("KARNI_GLOBAL_SEARCH_MIN_LENGTH", default=2),
     "KARNI_GLOBAL_SEARCH_LIMIT": env.int("KARNI_GLOBAL_SEARCH_LIMIT", default=5),
     "KARNI_GLOBAL_SEARCH_MAX_LIMIT": env.int("KARNI_GLOBAL_SEARCH_MAX_LIMIT", default=20),
@@ -535,13 +633,33 @@ BASE: dict[str, Any] = {
     "KARNI_QUERY_BUDGET_MODE": env("KARNI_QUERY_BUDGET_MODE", default="off"),
     # Per-request query count / duplicates / time log (QueryLogMiddleware).
     "KARNI_QUERY_LOG": env.bool("KARNI_QUERY_LOG", default=False),
+    # Demo mode (karni.demo): a public demo with demo accounts, a write rule and a reset.
+    # The short names DEMO_MODE, DEMO_SEED, DEMO_RESET_HOURS, DEMO_RESET_STAMP and
+    # DEMO_APP_INDEX also work (a Blueprint reads them best). The KARNI_ name wins.
+    "KARNI_DEMO_MODE": env.bool("KARNI_DEMO_MODE", default=env.bool("DEMO_MODE", default=False)),
+    "KARNI_DEMO_ACCOUNTS": env.json("KARNI_DEMO_ACCOUNTS", default=[]),
+    "KARNI_DEMO_SEED": env.int("KARNI_DEMO_SEED", default=env.int("DEMO_SEED", default=42)),
+    "KARNI_DEMO_RESET_HOURS": env.int(
+        "KARNI_DEMO_RESET_HOURS", default=env.int("DEMO_RESET_HOURS", default=24)
+    ),
+    "KARNI_DEMO_RESET_CHECK_SECONDS": env.int("KARNI_DEMO_RESET_CHECK_SECONDS", default=60),
+    "KARNI_DEMO_RESET_STAMP": env(
+        "KARNI_DEMO_RESET_STAMP", default=env("DEMO_RESET_STAMP", default="")
+    ),
+    "KARNI_DEMO_APP_INDEX": env("KARNI_DEMO_APP_INDEX", default=env("DEMO_APP_INDEX", default="")),
+    "KARNI_DEMO_KEEP_APPS": None,
+    "KARNI_DEMO_OPEN_PATHS": [],
+    "KARNI_DEMO_LOCKED_PATHS": [],
+    "KARNI_DEMO_APP_RESERVED": [],
+    "KARNI_DEMO_WRITE_RULE": "",
+    "KARNI_DEMO_SEEDER": "",
     # Extra `karni seed` logins with their roles, e.g. {"organizer@example.com": ["organizer"]}.
     "KARNI_SEED_LOGINS": env.json("KARNI_SEED_LOGINS", default={}),
     # Response caching for BaseViewSet list/retrieve (karni.api.caching).
     "KARNI_API_CACHE": env.bool("KARNI_API_CACHE", default=False),
     "KARNI_API_CACHE_TTL": env.int("KARNI_API_CACHE_TTL", default=300),
     "KARNI_API_CACHE_ALIAS": env("KARNI_API_CACHE_ALIAS", default="default"),
-    # The most groups one GET <resource>/aggregate/ returns (karni.aggregation, experimental).
+    # The most groups one GET <resource>/aggregate/ returns (karni.aggregation).
     "KARNI_AGGREGATE_MAX_GROUPS": env.int("KARNI_AGGREGATE_MAX_GROUPS", default=1000),
     # A daily full flush through Celery beat: "03:30" or "03:30 Europe/Paris". Off by default.
     "KARNI_API_CACHE_FLUSH": env("KARNI_API_CACHE_FLUSH", default=None),
@@ -549,8 +667,10 @@ BASE: dict[str, Any] = {
     "KARNI_API_CACHE_LEGACY_HEADER": env.bool("KARNI_API_CACHE_LEGACY_HEADER", default=True),
     # --- Admin (karni.admin + django-unfold) --------------------------------
     "UNFOLD": {
-        "SITE_TITLE": _ADMIN_TITLE,
-        "SITE_HEADER": _ADMIN_TITLE,
+        # KARNI_ADMIN_TITLE, read on each page: "Admin" for a project without a name of
+        # its own under KARNI_WHITE_LABEL (karni.whitelabel.site_title).
+        "SITE_TITLE": "karni.whitelabel.site_title",
+        "SITE_HEADER": "karni.whitelabel.site_title",
         "SITE_URL": "/",
         # The admin wears @karni/ui's brand (see karni.admin.theme): the token
         # stylesheet and the unfold bridge load first, and the colours below
@@ -622,10 +742,23 @@ BASE: dict[str, Any] = {
     # <meta name="generator"> on Karni's public pages ({% karni_seo %}), so tools
     # that list a site's technologies see Karni. No version on purpose. "" turns it off.
     "KARNI_GENERATOR": env("KARNI_GENERATOR", default="Karni"),
+    # A site that names only itself: no generator tag, no tool name in the site's markup,
+    # static paths or admin sign-in screen (karni.whitelabel). Off by default.
+    "KARNI_WHITE_LABEL": env.bool("KARNI_WHITE_LABEL", default=False),
     # Logo for the admin header and login screen: "" (none, the default),
     # "karni" (Karni's own mark) or {"light": <static path>, "dark": ..., "icon": ...}.
+    # Its icon is the favicon of every admin page (a neutral one without a logo).
     # Wired into UNFOLD by karni_settings(); see docs/admin.md#theming.
     "KARNI_ADMIN_LOGO": env("KARNI_ADMIN_LOGO", default="") or None,
+    # The admin's side menu in groups, as written: [{"title": ..., "icon": ..., "items":
+    # [app labels, "app_label.ModelName", or "@project" for the project's own apps]}].
+    # Each user sees what they may open; superusers get the rest in a last group.
+    # None keeps unfold's list of every app (karni.admin.menu).
+    "KARNI_ADMIN_MENU": None,
+    # The simple admin (karni add admin-simple): plain words in the menu, a
+    # dashboard of jobs and new rows, a sign-in page in the site's colours. None is off,
+    # True every default, a dict sets its parts (karni.admin.simple).
+    "KARNI_ADMIN_SIMPLE": None,
     # The project's brand tokens, the file `karni ui detect` writes for the
     # staff app; the admin loads it too (karni.admin.theme). "" for none.
     "KARNI_THEME_CSS": env("KARNI_THEME_CSS", default="frontend/src/karni-theme.css"),
@@ -676,6 +809,7 @@ BASE: dict[str, Any] = {
             "karni_admin",
             "karni_audit",
             "karni_transfer",
+            "karni_outbox",
             "karni_accounts.OneTimeToken",
             "karni_accounts.Permission",
             "karni_accounts.SocialIdentity",
@@ -719,7 +853,7 @@ BASE: dict[str, Any] = {
     "KARNI_LOG_QUIET_PATHS": env.list(
         "KARNI_LOG_QUIET_PATHS", default=["/healthz", "/readyz", "/health/"]
     ),
-    # --- API versions (karni.api.versions, experimental) --------------------
+    # --- API versions (karni.api.versions) --------------------
     # "v1" mounts the API at /api/v1/ (karni.api.versions.api_urls in config/urls.py).
     "KARNI_API_VERSION": env.str("KARNI_API_VERSION", default=""),
     # {"v0": {"deprecated": "2026-06-01", "sunset": "2027-01-31", "notes": "https://..."}}
@@ -761,7 +895,16 @@ BASE: dict[str, Any] = {
     # autodiscovered at startup; set False to wire them yourself.
     "KARNI_EVENTS_AUTODISCOVER": env.bool("KARNI_EVENTS_AUTODISCOVER", default=True),
     "KARNI_SCHEDULES_AUTODISCOVER": env.bool("KARNI_SCHEDULES_AUTODISCOVER", default=True),
-    # The key type `karni make model` writes (experimental): "uuid" (BaseModel) or
+    # Family events with an outbox (the karni.outbox app): how a committed
+    # event reaches a worker, the runs of one delivery before it is failed, and the days a
+    # delivered event is kept (None keeps them all).
+    "KARNI_EVENTS_DISPATCHER": "karni.outbox.dispatch.celery",
+    # Deliver family events in the process that committed, with no worker: None follows
+    # DEBUG (development), True for a small deployment with no broker, False never.
+    "KARNI_EVENTS_INLINE": env.bool("KARNI_EVENTS_INLINE", default=None),
+    "KARNI_EVENTS_MAX_ATTEMPTS": env.int("KARNI_EVENTS_MAX_ATTEMPTS", default=8),
+    "KARNI_EVENTS_RETENTION_DAYS": env.int("KARNI_EVENTS_RETENTION_DAYS", default=30),
+    # The key type `karni make model` writes: "uuid" (BaseModel) or
     # "bigint" (BigIntBaseModel). Read by the CLI from config/settings.py, nothing
     # else: each model's class line decides its key.
     "KARNI_PK": "uuid",
@@ -773,10 +916,10 @@ BASE: dict[str, Any] = {
         "http_allowed": ["*/services/*", "*/providers/*", "*/tests/*", "conftest.py"],
         "dup": {"min_statements": 8, "exclude": ["*/migrations/*"]},
     },
-    # Tooling for large projects (experimental). karni check's cache of per-file
+    # Tooling for large projects. karni check's cache of per-file
     # results (.karni/local/check-cache.json): False turns it off, a path moves it.
     "KARNI_CHECK_CACHE": True,
-    # Suggestions in karni check and karni doctor (experimental): False turns them off.
+    # Suggestions in karni check and karni doctor: False turns them off.
     "KARNI_SUGGESTIONS": True,
     # The rows the scaling check compares, small then large (query_scaling overrides).
     "KARNI_SCALING_ROWS": [2, 12],
@@ -787,6 +930,8 @@ BASE: dict[str, Any] = {
     "KARNI_SEED_LEDGER": True,
     # karni queries --explain flags sequential scans on tables of this many rows or more.
     "KARNI_EXPLAIN_SEQ_SCAN_ROWS": 1000,
+    # Seconds a $now bound of class Karni: bounds forgives (a browser clock a little off).
+    "KARNI_RULES_CLOCK_SKEW": 300,
 }
 """Profile-independent defaults merged first by ``karni_settings()``.
 

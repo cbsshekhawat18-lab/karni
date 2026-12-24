@@ -22,7 +22,15 @@ from karni_approvals import conf
 from karni_approvals.meta import approval_policy
 from karni_approvals.models import PendingChange
 
-__all__ = ["checkers_for", "email_checkers", "email_escalation", "notifier", "users_in_roles"]
+__all__ = [
+    "applied_notifier",
+    "checkers_for",
+    "email_applied",
+    "email_checkers",
+    "email_escalation",
+    "notifier",
+    "users_in_roles",
+]
 
 
 def users_in_roles(slugs: Iterable[str]) -> Any:
@@ -34,12 +42,19 @@ def users_in_roles(slugs: Iterable[str]) -> Any:
     )
 
 
-def checkers_for(pending: PendingChange) -> Any:
-    """Users who may decide ``pending``: the approver roles, else every role granted approve."""
+def _roles(pending: PendingChange) -> tuple[str, ...]:
+    if pending.roles:
+        return tuple(str(slug) for slug in pending.roles)
     model = pending.model_class
     policy = approval_policy(model) if model is not None else None
-    if policy is not None and policy.roles:
-        users = users_in_roles(policy.roles)
+    return policy.roles if policy is not None else ()
+
+
+def checkers_for(pending: PendingChange) -> Any:
+    """Users who may decide ``pending``: the approver roles, else every role granted approve."""
+    roles = _roles(pending)
+    if roles:
+        users = users_in_roles(roles)
     else:
         slugs = (
             RolePermission.objects.filter(
@@ -88,6 +103,23 @@ def email_checkers(pending: PendingChange) -> int:
     return _send(f"[Approval needed] {pending.summary}", _describe(pending), recipients)
 
 
+def email_applied(pending: PendingChange) -> int:
+    """A change the maker could confirm alone was applied: tell every holder of its roles.
+
+    The maker is told too, so a change made from their open session by
+    someone else does not go unnoticed. Without approver roles: the checkers
+    and the maker.
+    """
+    roles = _roles(pending)
+    users = list(users_in_roles(roles)) if roles else list(checkers_for(pending))
+    if pending.maker is not None:
+        users.append(pending.maker)
+    recipients = list(dict.fromkeys(user.email for user in users if user.email))
+    by = getattr(pending.resolved_by, "email", None) or "someone"
+    body = _describe(pending) + f"\n\nConfirmed by {by}. It is written now."
+    return _send(f"[Changed] {pending.summary}", body, recipients)
+
+
 def email_escalation(pending: PendingChange) -> int:
     """Escalation: email the escalation roles (falls back to the checkers)."""
     model = pending.model_class
@@ -101,6 +133,14 @@ def email_escalation(pending: PendingChange) -> int:
 def notifier() -> Any | None:
     """The configured notifier callable, or ``None`` when notification is off."""
     dotted = conf.get("KARNI_APPROVALS_NOTIFY")
+    if not dotted:
+        return None
+    return import_string(dotted) if isinstance(dotted, str) else dotted
+
+
+def applied_notifier() -> Any | None:
+    """``KARNI_APPROVALS_NOTIFY_APPLIED`` as a callable, or ``None`` when it is off."""
+    dotted = conf.get("KARNI_APPROVALS_NOTIFY_APPLIED")
     if not dotted:
         return None
     return import_string(dotted) if isinstance(dotted, str) else dotted

@@ -121,11 +121,43 @@
  },
  {
   "code": "AI016",
-  "title": "KARNI_AI_EXTRACTOR or KARNI_AI_FETCHER cannot be loaded",
+  "title": "KARNI_AI_EXTRACTOR, KARNI_AI_FETCHER or KARNI_AI_PROMPTER cannot be loaded",
   "kind": "exception",
-  "why": "Both settings are escape hatches: dotted paths to a subclass of the class they replace.",
-  "fix": "Point KARNI_AI_EXTRACTOR at a karni_ai.extraction.Extractor subclass and KARNI_AI_FETCHER at a karni_ai.services.fetch.Fetcher subclass, or remove the setting.",
-  "source": "karni_ai.extraction.get_extractor, karni_ai.sources"
+  "why": "These settings are escape hatches: dotted paths to a subclass of the class they replace.",
+  "fix": "Point KARNI_AI_EXTRACTOR at a karni_ai.extraction.Extractor subclass, KARNI_AI_FETCHER at a karni_ai.services.fetch.Fetcher subclass and KARNI_AI_PROMPTER at a karni_ai.prompts.Prompter subclass, or remove the setting.",
+  "source": "karni_ai.extraction.get_extractor, karni_ai.sources, karni_ai.prompts.get_prompter"
+ },
+ {
+  "code": "AI017",
+  "title": "No prompt task has this name",
+  "kind": "api",
+  "why": "POST /api/ai/prompt/ runs only the tasks registered on the server, so a browser never sends a system prompt of its own. The message lists the known tasks.",
+  "fix": "Use a registered name (summarise, rewrite, classify), or register the task in KARNI_AI_PROMPT_TASKS with its instructions.",
+  "source": "karni_ai.prompts.Prompter.task (answered with HTTP 400)"
+ },
+ {
+  "code": "AI018",
+  "title": "The prompt's input or schema is refused",
+  "kind": "api",
+  "why": "The input is empty or longer than the task's max_input_chars (it is refused, never cut), or the schema is not a JSON Schema, is too long, is sent for a task that has its own, or is missing for a task that requires one (classify).",
+  "fix": "Send a shorter input, or raise the task's max_input_chars in KARNI_AI_PROMPT_TASKS. Send a schema only to a task without its own, and always to classify (its allowed answers).",
+  "source": "karni_ai.prompts.Prompter (answered with HTTP 400), @karni/ai-ui useAIPrompt"
+ },
+ {
+  "code": "AI019",
+  "title": "A KARNI_AI_PROMPT_TASKS entry is not a valid task",
+  "kind": "check",
+  "why": "Each entry is a task the browser may name: a lower-case name, non-empty instructions, an optional JSON Schema, and whole-number limits.",
+  "fix": "Write {'<name>': {'instructions': '...', 'schema': None, 'max_input_chars': 4000, 'max_output_tokens': 1000}}, or None to remove a built-in task.",
+  "source": "karni_ai.checks (and prompts.prompt_tasks)"
+ },
+ {
+  "code": "AI020",
+  "title": "No model may answer the prompt in this browser",
+  "kind": "exception",
+  "why": "The browser's on-device model is not available here (another browser, a phone, too little memory or disk, not downloaded yet) and the server fallback is turned off (allowServerFallback={false}).",
+  "fix": "Leave allowServerFallback on, or check useBrowserAI().availability first and offer another way when it is not 'available'.",
+  "source": "@karni/ai-ui useAIPrompt"
  },
  {
   "code": "APR001",
@@ -184,6 +216,14 @@
   "source": "karni_approvals.meta.approval_policy"
  },
  {
+  "code": "APR008",
+  "title": "The password typed to confirm a change is not the maker's",
+  "kind": "api",
+  "why": "A model with approval_confirm = 'maker' lets the person who made a change confirm it alone, by typing their password again. The password tells them from someone else using their open session. A wrong one confirms nothing and the change waits.",
+  "fix": "Type your own sign-in password on the confirmation page. Forgotten: reset it, then confirm. Or withdraw the change, or have another holder of the approver role approve it in the queue.",
+  "source": "karni_approvals.services.confirm"
+ },
+ {
   "code": "CHART001",
   "title": "The chart's source is not a resource with an aggregation",
   "kind": "exception",
@@ -214,6 +254,334 @@
   "why": "The x axis, the metric and value of the y axis and the z axis must be ones the source's aggregation declares (karni.aggregation). The message quotes the source's own refusal, with its E38x code.",
   "fix": "Choose a group, metric and value the source declares, or add them to the source model's class Karni: aggregate.",
   "source": "karni_charts.models.Chart.clean"
+ },
+ {
+  "code": "COM001",
+  "title": "karni-commerce is installed without the people contract",
+  "kind": "check",
+  "why": "Every order names the person who bought it (Order.person, found or made by karni.people.resolve at checkout), so the customers list, the person facts and the timeline are the same person in every part. Without karni.people the order table cannot be created.",
+  "fix": "Set KARNI_PEOPLE = True above karni_settings(globals()) in config/settings.py (karni build writes it when karni.yaml lists the commerce module, or features: {people: true}), then run migrate.",
+  "source": "karni_commerce.checks.people_installed (karni.COM001)"
+ },
+ {
+  "code": "COM002",
+  "title": "A sellable adapter does not keep the commerce contract",
+  "kind": "test",
+  "why": "Commerce calls the adapter of every kind the same way: it holds a line at checkout, lets it go when the order is not paid, takes it when paid and gives it back on a refund. An adapter that prices, holds or releases wrongly sells the same seat twice or loses stock.",
+  "fix": "Read the message: it names the hook and what it saw. Fix that hook of the adapter (docs/commerce.md, Selling something), then run the test again.",
+  "source": "karni_commerce.testing.assert_sellable"
+ },
+ {
+  "code": "COM003",
+  "title": "A sellable's hold is not a positive number of minutes",
+  "kind": "exception",
+  "why": "Checkout keeps an order's items for the shortest hold of its lines, and an order not paid by then is cancelled. Zero or a negative number would cancel it before the buyer could pay.",
+  "fix": "Return None (the project's KARNI_COMMERCE_HOLD_MINUTES) or a whole number of minutes from 1 from the adapter's hold_minutes(item, options).",
+  "source": "karni_commerce.sellables.hold_of (Sellable.hold_minutes)"
+ },
+ {
+  "code": "COM004",
+  "title": "A sellable adapter is registered wrongly",
+  "kind": "exception",
+  "why": "Commerce finds an adapter by its kind, and a cart line and an order line store that kind as a short name. register() takes a Sellable subclass whose kind is letters, digits and _.",
+  "fix": "Decorate a subclass of karni_commerce.sellables.Sellable with @register and set kind = \"booking\" (a short name, unique in the project).",
+  "source": "karni_commerce.sellables.register"
+ },
+ {
+  "code": "GAME001",
+  "title": "karni-game is installed without the people contract",
+  "kind": "check",
+  "why": "A player is the game profile of a person (karni.people), so a guest who signs in keeps their progress and the person page, the merge and the erase see the player. Without karni.people the player table cannot be created.",
+  "fix": "Set KARNI_PEOPLE = True above karni_settings(globals()) in config/settings.py (karni build writes it when karni.yaml lists the game module), then run migrate.",
+  "source": "karni_game.checks.people_installed (karni.GAME001)"
+ },
+ {
+  "code": "GAME002",
+  "title": "The request names no player",
+  "kind": "exception",
+  "why": "Every save, score, wallet and progress call belongs to one player, found from the request alone: a signed-in account, or a guest's token. No endpoint takes a player's id from the client, so another player's progress is never reachable.",
+  "fix": "Sign in, or call POST /api/game/guest/ once and send its token in the X-Player-Token header (KARNI_GAME_TOKEN_HEADER).",
+  "source": "karni_game.api (HTTP 401)"
+ },
+ {
+  "code": "GAME003",
+  "title": "The guest token is unknown or revoked",
+  "kind": "exception",
+  "why": "A guest token is issued once and kept as a hash. It is revoked when the guest is upgraded to an account (its progress is the account's then) and when staff revoke it.",
+  "fix": "Drop the stored token. Sign in to the account it was upgraded to, or issue a new guest with POST /api/game/guest/.",
+  "source": "karni_game.players.player_for_token (HTTP 401)"
+ },
+ {
+  "code": "GAME004",
+  "title": "The account has no person yet: its email is not verified",
+  "kind": "exception",
+  "why": "An account is linked to a person only once its email is verified (the people contract), so nobody takes over another person's progress by signing up with their address. A player belongs to a person.",
+  "fix": "Verify the account's email (the verification link or a sign-in with an email code), then call again. Until then the game can keep playing as a guest.",
+  "source": "karni_game.players.player_for_user (HTTP 403)"
+ },
+ {
+  "code": "GAME005",
+  "title": "Guest play is off",
+  "kind": "exception",
+  "why": "The project's Settings, Games section has allow_guests off, so only signed-in accounts play.",
+  "fix": "Sign in first, or turn allow_guests on (preferences game.allow_guests).",
+  "source": "karni_game.api.GuestView (HTTP 403)"
+ },
+ {
+  "code": "GAME006",
+  "title": "No active game has this slug",
+  "kind": "exception",
+  "why": "Each path under /api/game/<game>/ names a Game row by its slug. A game that is not active answers as if it did not exist.",
+  "fix": "Use the slug of a game in the admin (Karni games, Games), or turn it active. karni load puts a game declared in a content file in the database.",
+  "source": "karni_game.api (HTTP 404)"
+ },
+ {
+  "code": "GAME007",
+  "title": "The save is larger than the game allows",
+  "kind": "exception",
+  "why": "A save is read and written whole on every sync, so each game caps its size (max_save_bytes in its settings, at most KARNI_GAME_MAX_SAVE_BYTES).",
+  "fix": "Keep less in the save (derive what can be derived), or raise the game's max_save_bytes in its settings.",
+  "source": "karni_game.saves.write (HTTP 413)"
+ },
+ {
+  "code": "GAME008",
+  "title": "The save changed on the server: a stale write",
+  "kind": "exception",
+  "why": "Every write names the version it started from (base_version). Another device wrote since, so this write would lose that one's progress. The server's version counter decides, not a device's clock.",
+  "fix": "Read the server's copy in the answer's save, choose or combine, and write again with base_version set to its version.",
+  "source": "karni_game.saves (HTTP 409)"
+ },
+ {
+  "code": "GAME009",
+  "title": "The save's schema version is not one the server knows",
+  "kind": "exception",
+  "why": "schema_version is the shape of the save's data. The server migrates an older save up to the game's save_schema_version, and cannot read a newer one: the client is ahead of the server.",
+  "fix": "Raise the game's save_schema_version (and register the migration to it) before shipping a client that writes the new shape.",
+  "source": "karni_game.saves.migrate (HTTP 400)"
+ },
+ {
+  "code": "GAME010",
+  "title": "A save migration is missing",
+  "kind": "exception",
+  "why": "The game saves a newer schema than a stored save, and each step from one schema version to the next is a function the project registers. A missing step would hand the client data of a shape it does not read.",
+  "fix": "Register the step in <app>/game.py: @hooks.save_migration(\"<game>\", n) on a function that takes the data of version n and returns the data of n + 1.",
+  "source": "karni_game.saves.migrate"
+ },
+ {
+  "code": "GAME011",
+  "title": "Not a slot name, or no free slot",
+  "kind": "exception",
+  "why": "A slot is named in the path (a lowercase letter or digit, then up to 39 more, _ or -), and each game keeps at most max_slots slots per player.",
+  "fix": "Use a slot name such as main or slot-2, or write to a slot the player has.",
+  "source": "karni_game.saves (HTTP 400)"
+ },
+ {
+  "code": "GAME012",
+  "title": "No active board has this key in the game",
+  "kind": "exception",
+  "why": "A score goes to one board of one game, named by its key in the path. A board that is not active answers as if it did not exist.",
+  "fix": "Use the key of one of the game's boards (GET /api/game/<game>/ lists them), or turn the board active in the admin.",
+  "source": "karni_game.scores.find_board (HTTP 404)"
+ },
+ {
+  "code": "GAME013",
+  "title": "The score is outside the board's plausible range",
+  "kind": "exception",
+  "why": "A client can send any number, so each board names the lowest and the highest score a real run can make (min_value, max_value), and refuses the rest.",
+  "fix": "Send the score the run made. When real runs go beyond the range, widen the board's min_value or max_value.",
+  "source": "karni_game.scores.submit (HTTP 400)"
+ },
+ {
+  "code": "GAME014",
+  "title": "The run is missing, too large, or does not check out",
+  "kind": "exception",
+  "why": "A board may ask every score for its run (the seed and the input log a deterministic game replays), a daily board for a run on the day's seed, and the project's run check may refuse a run.",
+  "fix": "Send run: {seed, inputs, duration_ms} with the score, use today's seed (GET /api/game/<game>/daily/) on a daily board, and keep the run under KARNI_GAME_MAX_RUN_BYTES.",
+  "source": "karni_game.scores.submit (HTTP 400)"
+ },
+ {
+  "code": "GAME015",
+  "title": "Too many requests of this kind",
+  "kind": "exception",
+  "why": "Writes are limited per player (KARNI_GAME_RATES), so a script cannot flood the boards, the wallet or the events.",
+  "fix": "Wait retry_after seconds (the Retry-After header) and send it again, or raise the scope's rate in KARNI_GAME_RATES.",
+  "source": "karni_game.throttling.PlayerRateThrottle (HTTP 429)"
+ },
+ {
+  "code": "GAME016",
+  "title": "Not enough of the currency",
+  "kind": "exception",
+  "why": "A balance never goes below 0. The wallet row is locked and written with a conditional update, so two purchases at once never spend the same coins.",
+  "fix": "Earn more first: the answer has balance and needed.",
+  "source": "karni_game.wallet.change (HTTP 409)"
+ },
+ {
+  "code": "GAME017",
+  "title": "The reward is not available now",
+  "kind": "exception",
+  "why": "Each reward says how often a player may have it: once a day for a daily reward, per_day claims in one of the game's days, and cooldown seconds between two.",
+  "fix": "Ask again at next_at (the answer has it), or raise the reward's per_day or lower its cooldown.",
+  "source": "karni_game.rewards (HTTP 409)"
+ },
+ {
+  "code": "GAME018",
+  "title": "The client does not claim this reward",
+  "kind": "exception",
+  "why": "Only an ad reward of trust client is claimed by the client. A daily reward comes with the check-in, a mission's and an achievement's with their progress, a match's with the realtime server's report, and an ad reward of trust callback only when the portal's server calls back, signed.",
+  "fix": "Use the path the reward's kind has (docs/game-api.md, Rewards). For an ad reward of trust callback: POST rewards/<key>/intent/ and hand the intent to the portal.",
+  "source": "karni_game.rewards (HTTP 403)"
+ },
+ {
+  "code": "GAME019",
+  "title": "A server-to-server request does not verify",
+  "kind": "exception",
+  "why": "A portal's callback and a realtime server's report change balances and boards, so each is signed with a shared secret over its exact body, with a timestamp that stops a replay.",
+  "fix": "Sign the raw body: X-Karni-Timestamp and X-Karni-Signature: sha256=<HMAC-SHA256 of '<timestamp>.' + body> with the secret in KARNI_GAME_PORTALS or KARNI_GAME_SERVER_SECRET, and keep the clocks within KARNI_GAME_SIGNATURE_TOLERANCE seconds.",
+  "source": "karni_game.signatures.HmacVerifier (HTTP 403)"
+ },
+ {
+  "code": "GAME020",
+  "title": "The intent token is not valid",
+  "kind": "exception",
+  "why": "An ad reward's callback names the player and the reward by the intent this server signed (POST rewards/<key>/intent/), valid for KARNI_GAME_AD_INTENT_SECONDS.",
+  "fix": "Hand the portal a fresh intent before each ad, and send it back unchanged.",
+  "source": "karni_game.rewards.from_callback (HTTP 400)"
+ },
+ {
+  "code": "GAME021",
+  "title": "No such item for sale",
+  "kind": "exception",
+  "why": "The shop sells the game's active items that have a currency and a price.",
+  "fix": "Use the key of an item GET shop/ lists with a price, or give the item a currency and a price in the admin.",
+  "source": "karni_game.shop (HTTP 404)"
+ },
+ {
+  "code": "GAME022",
+  "title": "The player owns the item already",
+  "kind": "exception",
+  "why": "A cosmetic is owned once, so a second purchase would take currency for nothing.",
+  "fix": "Equip it instead (POST items/<item>/equip/).",
+  "source": "karni_game.shop (HTTP 409)"
+ },
+ {
+  "code": "GAME023",
+  "title": "The player does not own the item",
+  "kind": "exception",
+  "why": "Only an item the player owns is worn.",
+  "fix": "Buy it first (POST shop/<item>/buy/), or earn it.",
+  "source": "karni_game.shop (HTTP 409)"
+ },
+ {
+  "code": "GAME024",
+  "title": "A progress event the game does not count",
+  "kind": "exception",
+  "why": "Progress is counters the game reports, and the server unlocks from them. A counter no active achievement or mission counts, or an amount past the game's max_progress_step, would let a client invent progress or jump to a goal.",
+  "fix": "Report the counters the game's achievements and missions name (GET achievements/ and missions/ list them), in amounts from 1 to max_progress_step. The answer's index names the event.",
+  "source": "karni_game.progress.report (HTTP 400)"
+ },
+ {
+  "code": "GAME025",
+  "title": "An analytics event the game does not declare",
+  "kind": "exception",
+  "why": "Analytics events go through the family events to the project's own analytics, so each game declares the events it sends and their props (analytics in its settings). An undeclared event or prop, a wrong type or a long text is refused, so a client cannot fill the analytics with anything.",
+  "fix": "Declare the event in the game's settings: analytics: {\"level_done\": {\"level\": \"int\"}}, and send at most 10 props of those types.",
+  "source": "karni_game.config.track (HTTP 400, or 202 with rejected)"
+ },
+ {
+  "code": "GAME026",
+  "title": "A game's settings do not validate",
+  "kind": "exception",
+  "why": "A game's settings (its time zone, save limits, streak grace, analytics schema) are read on every call. A value the server cannot use is refused when it is saved, not when a player meets it.",
+  "fix": "Read the message: it names each field and what it takes (docs/game.md, Game settings).",
+  "source": "karni_game.models.Game.clean (karni_game.settings.GameSettings)"
+ },
+ {
+  "code": "GAME027",
+  "title": "Multiplayer is not set up",
+  "kind": "exception",
+  "why": "A realtime server verifies the player token and signs its reports with the secret it shares with the project. Without one, no token could be trusted.",
+  "fix": "Set KARNI_GAME_SERVER_SECRET in the environment (a long random string) and give the same value to the realtime server.",
+  "source": "karni_game.multiplayer.secret (HTTP 503)"
+ },
+ {
+  "code": "GAME028",
+  "title": "The guest cannot be upgraded to this account",
+  "kind": "exception",
+  "why": "An upgrade merges a guest's person into the account's person, and the guest's progress into the account's player. It needs a guest token, a guest (not an account already), and two people the people contract can merge.",
+  "fix": "Send the guest's token in X-Player-Token (or guest_token) with a signed-in, verified account. The message names the reason a merge was refused.",
+  "source": "karni_game.players.upgrade (HTTP 409)"
+ },
+ {
+  "code": "GAME029",
+  "title": "The player is banned from the boards",
+  "kind": "exception",
+  "why": "Staff banned the player (Game moderator, ban): their scores no longer count, they are on no board and get no realtime token. Their saves and wallet stay theirs.",
+  "fix": "Staff unban the player in the admin or with POST /api/game-players/<id>/unban/.",
+  "source": "karni_game.scores.submit, karni_game.multiplayer (HTTP 403)"
+ },
+ {
+  "code": "GAME030",
+  "title": "karni_game.urls is not included",
+  "kind": "check",
+  "why": "The game API (guest tokens, saves, scores, the wallet) is mounted by one include line. Without it the client's calls answer 404.",
+  "fix": "Add path(\"api/game/\", include(\"karni_game.urls\")) to config/urls.py, before path(\"api/\", include(\"karni.api.urls\")).",
+  "source": "karni_game.checks.run_checks"
+ },
+ {
+  "code": "GAME031",
+  "title": "A real-money item is sold through the cart",
+  "kind": "exception",
+  "why": "Real money goes through karni-commerce (the sellable kind game_item), with its checkout, payments and refunds. A soft currency never buys it.",
+  "fix": "Add it to the cart: POST /api/carts/current/lines/ with kind game_item and the item's id, signed in. The item is the player's once the order is paid.",
+  "source": "karni_game.shop.buy (HTTP 400)"
+ },
+ {
+  "code": "GAME032",
+  "title": "A game hook is registered wrongly",
+  "kind": "exception",
+  "why": "A save migration is one step from a schema version (a whole number from 1) to the next, and each game has one step per version and one run check per board, so the server knows which code runs.",
+  "fix": "Register one function per step (@hooks.save_migration(\"<game>\", 1)) and per board (@hooks.run_check(\"<game>\", \"<board>\")), or pass replace=True to swap one.",
+  "source": "karni_game.hooks (save_migration, run_check)"
+ },
+ {
+  "code": "GAME033",
+  "title": "The intent was used already with another request",
+  "kind": "exception",
+  "why": "An intent names one action, so a retry of a score, a claim or a purchase never counts twice. A second action under the same intent would be lost.",
+  "fix": "Make a new intent (a UUID) for each new action, and send the same body when you retry one.",
+  "source": "karni_game.intents.once (HTTP 409)"
+ },
+ {
+  "code": "GAME035",
+  "title": "A match report names what the game does not have",
+  "kind": "exception",
+  "why": "A report is recorded whole or not at all, so each row must name a player the server knows (the token's sub), an active board of the game with a whole-number value, and active rewards of kind match.",
+  "fix": "Read index in the answer: it is the row. Send the player's id from the token, and the keys of the game's boards and match rewards.",
+  "source": "karni_game.multiplayer.report (HTTP 400)"
+ },
+ {
+  "code": "GAME036",
+  "title": "A score's played_at is outside the window the server trusts",
+  "kind": "exception",
+  "why": "A score played offline names when it was played, so it lands on that day's and week's boards and a daily board takes that day's seed. The device's clock is trusted only that far back (KARNI_GAME_PLAYED_AT_WINDOW) and a minute ahead, so a changed clock cannot reach an old or a future board.",
+  "fix": "Send queued scores sooner, send this one without played_at (it counts now), or widen KARNI_GAME_PLAYED_AT_WINDOW.",
+  "source": "karni_game.scores.played_time (HTTP 400)"
+ },
+ {
+  "code": "GAME037",
+  "title": "The player has no save in this slot",
+  "kind": "exception",
+  "why": "A slot the player never wrote, or deleted, has no save. The code tells it from a path that does not exist, so a client knows to start the slot (base_version 0).",
+  "fix": "Write the slot with base_version 0, or read GET saves/ for the slots the player has.",
+  "source": "karni_game.saves.empty (HTTP 404)"
+ },
+ {
+  "code": "GAME038",
+  "title": "Other origins may call the game API, and the browser cannot send its token",
+  "kind": "check",
+  "why": "A portal build of a game runs on the portal's domain and calls the game API with a token (X-Player-Token, or an account's JWT), never cookies. The browser sends the token's header only when CORS_ALLOW_HEADERS names it. Cookies never sign in across origins: the game views drop the session for such a call.",
+  "fix": "Set CORS_ALLOW_HEADERS = (*default_headers, \"x-player-token\") (from corsheaders.defaults), or empty KARNI_GAME_CORS_ORIGINS.",
+  "source": "karni_game.checks.run_checks"
  },
  {
   "code": "IMP001",
@@ -350,6 +718,14 @@
   "why": "Providers can deliver a webhook before the checkout that created the payment is committed. The task retries instead of dropping the event.",
   "fix": "Usually nothing: the retry succeeds. If it keeps failing, the payment was created outside Karni (or in another environment sharing the webhook): check the provider ids in the message.",
   "source": "karni_payments.services (webhook processing task)"
+ },
+ {
+  "code": "PAY010",
+  "title": "The payment provider cannot charge a payment again every interval",
+  "kind": "exception",
+  "why": "A checkout with an interval (a monthly gift, a subscription) needs a provider that opens subscriptions. This one opens one-time checkouts only, so nothing was created.",
+  "fix": "Use a provider whose recurring is True (stripe, or test locally), open a one-time checkout (interval=''), or set recurring = True on your own PaymentProvider subclass once its create_checkout reads payment.interval.",
+  "source": "karni_payments.services.create_checkout (interval=...)"
  },
  {
   "code": "REPORT001",
@@ -523,7 +899,7 @@
   "code": "SITE011",
   "title": "Two pages have the same title",
   "kind": "check",
-  "why": "Search engines treat pages with the same title as copies of one another and may show only one. Visitors cannot tell the results apart either. It usually means a template's title was written once for every page of a kind.",
+  "why": "Search engines treat pages with the same title as copies of one another and may show only one. Visitors cannot tell the results apart either. It usually means a template's title was written once for every page of a kind. On a site in several languages (i18n_patterns) pages are compared within one language: /en/contact/ and /fr/contact/ may both be \"Contact\".",
   "fix": "Give each page its own title. For pages of one view, let the row name it (class Karni: seo = {\"title\": \"name\"}, or {% block title %}{{ object.title }}{% endblock %}), or set it per page in the admin.",
   "source": "karni_site.checks_seo"
  },
@@ -539,7 +915,7 @@
   "code": "SITE013",
   "title": "Two pages have the same description",
   "kind": "check",
-  "why": "A description shared by several pages says nothing about any one of them, and search engines may ignore it. A detail page that repeats its card's text, or a layout's default left in place, is the usual cause.",
+  "why": "A description shared by several pages says nothing about any one of them, and search engines may ignore it. A detail page that repeats its card's text, or a layout's default left in place, is the usual cause. On a site in several languages (i18n_patterns) pages are compared within one language.",
   "fix": "Write a description per page, or let each row give its own (class Karni: seo = {\"description\": \"intro\"}).",
   "source": "karni_site.checks_seo"
  },
@@ -579,15 +955,15 @@
   "code": "SITE018",
   "title": "The sitemap and the site's pages disagree",
   "kind": "check",
-  "why": "sitemap.xml tells search engines which pages exist. A page the site links to that the sitemap leaves out is found late or not at all, and an address in the sitemap that does not answer 200 (or asks not to be indexed) wastes the crawl.",
-  "fix": "Include karni_site's URLs (path(\"\", include(\"karni_site.urls\")) in config/urls.py, which karni make site writes). Give a model's rows get_absolute_url() and the public filter they need (class Karni: sitemap), and leave out an address that is not a page with KARNI_SITE_SITEMAP_EXCLUDE.",
+  "why": "sitemap.xml tells search engines which pages exist. A page the site links to that the sitemap leaves out is found late or not at all, and an address in the sitemap that does not answer 200 (or asks not to be indexed) wastes the crawl. On a site in several languages (i18n_patterns) karni_site's sections list every language's address, and each language's pages are checked against them.",
+  "fix": "Include karni_site's URLs (path(\"\", include(\"karni_site.urls\")) in config/urls.py, which karni make site writes). Give a model's rows get_absolute_url() and the public filter they need (class Karni: sitemap), name the URL pattern of a page, and leave out an address that is not a page with KARNI_SITE_SITEMAP_EXCLUDE. A sitemap section of your own (KARNI_SITE_SITEMAPS) on a site in several languages needs i18n = True, and its rows a get_absolute_url() built with reverse(). The message says which applies.",
   "source": "karni_site.checks_seo"
  },
  {
   "code": "SITE019",
   "title": "An SEO tag or declaration is written wrongly",
   "kind": "exception",
-  "why": "{% karni_seo %} takes nothing and ends with {% endkarni_seo %}. {% image %} takes the image, then name=value pairs, alt among them. class Karni: sitemap is True, False or a dict of filter, exclude, lastmod, changefreq and priority, on a model with get_absolute_url(). class Karni: seo maps title, description, image and type to fields.",
+  "why": "{% karni_seo %} takes nothing and ends with {% endkarni_seo %}. {% image %} takes the image, then name=value pairs, alt among them. class Karni: sitemap is True, False or a dict of filter, exclude, lastmod, changefreq and priority, on a model with get_absolute_url(). class Karni: seo maps title, description, image and type to fields. @pages on a view gives the captures of each of its addresses.",
   "fix": "Write it as the message shows. The karni-site README has an example of each.",
   "source": "karni_site.seo_tags"
  },
@@ -622,6 +998,230 @@
   "why": "karni_site.notify.notify_recipients(row, setting=\"NAME\", ...) emails the addresses in settings.NAME, and to=[...] emails fixed addresses. It needs exactly one of the two. A setting that does not exist is a typo or a missing line, and the email would never go out. An empty list only logs a warning.",
   "fix": "Pass setting= or to=. For a setting, add NAME = env.list(\"NAME\", default=[]) to config/settings.py and NAME=team@example.com to .env (karni make form --notify NAME writes both).",
   "source": "karni_site.notify.recipients; karni_site.notify.notify_recipients"
+ },
+ {
+  "code": "SITE024",
+  "title": "A page fails while karni_site_seed renders it",
+  "kind": "exception",
+  "why": "manage.py karni_site_seed renders every page of the site once, in a deploy, so the blocks, menus and site details its templates give are stored before the first visitor. A page that answers a server error (500) with the new code and the migrated database would fail for every visitor too, and its defaults are not stored.",
+  "fix": "Open the page the message names with `karni serve` (or read the error the command printed) and fix the view or the template. --keep-going reports the failing pages without failing the run.",
+  "source": "karni_site.management.commands.karni_site_seed"
+ },
+ {
+  "code": "SITE025",
+  "title": "Blocks no template shows any more",
+  "kind": "warning",
+  "why": "A block is stored the first time a page renders its {% editable %} or {% editable_image %}. When the tag leaves the template, the row stays, and the admin's Page content still lists it, so a client can edit text that no page shows. karni check reads the templates and prints the blocks whose key no template names. It is a warning: it never fails the run.",
+  "fix": "List them with `python manage.py karni_site_orphans` and remove them with --delete (--include-edited for the ones someone edited). A key that code of your own stores through karni_site.blocks.text() or image() goes in KARNI_SITE_CODE_BLOCKS.",
+  "source": "karni_site.orphans (karni check)"
+ },
+ {
+  "code": "SITE026",
+  "title": "KARNI_SITE_EDITOR_GRANTS adds a grant the editor role cannot give",
+  "kind": "check",
+  "why": "KARNI_SITE_EDITOR_GRANTS adds grants to the editor role karni-site declares. An entry whose model or action the project does not have (a typo, a model renamed or removed), or whose scope the model cannot carry ('own' without an owner field), is left out of the role so that the roles still sync after migrate, and the editor does not get it. The setting also adds nothing when KARNI_SITE_EDITOR_ROLE is None, or when KARNI_ROLES names the editor role, which replaces the module's whole role.",
+  "fix": "Write each grant as 'app_label.model:action' (the model's label as the admin's addresses show it, /admin/website/article/ is 'website.article', an action the model has, '*' for either part) with a scope ('all', 'own', 'related:<key>', 'custom:<name>', 'tree:<path>'). When KARNI_ROLES has the editor role, put the grants there, or take the role out of KARNI_ROLES.",
+  "source": "karni_site.roles.check_grants"
+ },
+ {
+  "code": "SITE027",
+  "title": "A migration or seed creates a menu item its seed template has",
+  "kind": "warning",
+  "why": "A menu follows its seed template: a link added to the template appears in the menu by itself, and the seed makes the item. A data migration or seeds.py that creates the same MenuItem as well makes the link show twice. karni check reads the seed templates of {% get_menu %} and the project's migrations and seeds.py for a MenuItem they create with the title of a link the seed has. It is a warning: it never fails the run, and it cannot see a title built at run time.",
+  "fix": "Add the link to the seed template (the menu takes it on the next render), or add it in the admin's Menus. Remove the item the migration creates, and delete the duplicate row on the live site in the admin.",
+  "source": "karni_site.menu_checks (karni check)"
+ },
+ {
+  "code": "SITE031",
+  "title": "{% karni_form %} gives a placeholder to a field that has none",
+  "kind": "warning",
+  "why": "A placeholder shows inside an input or a textarea. A select, a group of radio buttons or a checkbox has none, so placeholders=\"area: Choose an area\" on one is never shown. A design's select has its own first option instead (the empty <option value=\"\">Choose an area</option>). karni check prints the warning and never fails because of it.",
+  "fix": "Write choose=\"Choose an area\" for the empty first option of every select in the form (karni make form prints it from the design), and remove the placeholder of that field.",
+  "source": "karni_site.form_checks.ignored_placeholders"
+ },
+ {
+  "code": "SITE040",
+  "title": "A review file cannot be written or read",
+  "kind": "exception",
+  "why": "karni content export writes the site's blocks to a .docx or Markdown file, and karni content import reads it back. The import reads a .docx (a zip of XML parts) or a .md file that the export wrote. A file of another kind, a damaged archive, a part larger than 25 MB or a file without blocks cannot be read. The export stops when the file is there already (it may be a reviewed copy) or when the site has no blocks yet: a page stores its blocks on its first render.",
+  "fix": "Import the file the export wrote, after the review, saved as .docx (not .doc or .pdf). Pass -o or --force to the export to write another file or replace it, and run `python manage.py karni_site_seed` first on a site whose pages were never rendered.",
+  "source": "karni_site.management.commands.karni_site_content_import"
+ },
+ {
+  "code": "SITE041",
+  "title": "The review file and the site have different blocks",
+  "kind": "warning",
+  "why": "Each block in the file names its key. A key the site does not have (a block whose tag left the template, or a key typed by hand) is not read. A block the export gave that the file no longer has (its box was deleted) is left as it is on the site. A block whose kind changed (a picture in the file where the site has text) is not read either.",
+  "fix": "Nothing changes for these blocks. When a reviewer meant a change there, make it in the admin's Page content, or export again and send the new file for review.",
+  "source": "karni_site.review.content"
+ },
+ {
+  "code": "SITE042",
+  "title": "A block changed in the review file and on the site since the export",
+  "kind": "warning",
+  "why": "The export records a digest of each block's text. A block whose text in the file differs from that record was changed by the reviewer. When the site's text also differs from it, someone edited the block after the export, and taking the file's text would undo that edit. The import leaves the block alone and shows both.",
+  "fix": "Compare the two texts the import printed and make the change in the admin, or run the import again with --force to take the file's text for every such block.",
+  "source": "karni_site.review.content"
+ },
+ {
+  "code": "SITE043",
+  "title": "The review file has notes for a person",
+  "kind": "warning",
+  "why": "A reviewer writes more than new text: a note in a picture's box (\"use the photo of the team\"), a changed picture name, a comment, a picture pasted into a text box, text outside every box. The import cannot turn these into a change, so it prints each with its block and applies nothing for it. A picture pasted into a picture's box is taken as its new image; one that is not an allowed image type is a note.",
+  "fix": "Read each note and make the change in the admin: upload the picture, change the text. The import printed the block key of each.",
+  "source": "karni_site.review.content"
+ },
+ {
+  "code": "SITE044",
+  "title": "The review file lost the record of the export",
+  "kind": "warning",
+  "why": "The export keeps a record of the text it gave each block (a hidden part of the .docx, the block lines of the Markdown). Some editors drop it when they convert a file. Without it a text that differs from the site counts as the reviewer's change, even where the site changed after the export, so the import could undo an edit made since.",
+  "fix": "Read the dry run's changes before applying them. To keep the record, ask the reviewer to edit and save the file in a word processor that keeps .docx parts, or export again and import soon after.",
+  "source": "karni_site.review.content"
+ },
+ {
+  "code": "SITE045",
+  "title": "The design has newer text than a staff edit",
+  "kind": "warning",
+  "why": "A block someone edited keeps their text when the template's text changes, so a designer's new copy never overwrites a client's edit. The new text is stored beside the edit (Block.newer_html), and the admin's Page content marks the block: the design has newer text. karni check counts these blocks.",
+  "fix": "Open the block in the admin and press Compare with the design: it shows both texts and the words that differ. Take the design's text, or keep the page's text, which clears the mark. The list's action takes the design's text for many blocks at once.",
+  "source": "karni_site.blocks (admin, karni check)"
+ },
+ {
+  "code": "SITE046",
+  "title": "A reviewed block loses markup the review file cannot carry",
+  "kind": "warning",
+  "why": "A review file carries bold, italic, links, line breaks and the highlight marker. A block whose HTML has other markup (a span with a class, a superscript) is exported as its text. When the reviewer changes that block, its new HTML is made from the file and that markup is gone. The import marks such a block.",
+  "fix": "After the import, open the block in the admin and put the markup back, or move that markup out of the {% editable %} tag into the template, around the tag.",
+  "source": "karni_site.review.content"
+ },
+ {
+  "code": "SITE050",
+  "title": "A form emails staff, but production has no mail server",
+  "kind": "warning",
+  "why": "A project that calls karni_site.notify.notify_recipients (karni make form --notify) tells staff about each submission by email. Without EMAIL_URL, Django sends to an SMTP server at localhost:25, which a web server rarely runs: the queued email fails in the worker or the web process, nobody is told, and the submission waits unseen in the admin. karni check --deploy fails on it, so the site is not launched so.",
+  "fix": "Set EMAIL_URL (smtp+tls://user:password@smtp.example.com:587) and DEFAULT_FROM_EMAIL in .env.prod, then send a test with karni mail test you@example.com. A server that really relays through its own SMTP server sets EMAIL_URL=smtp://localhost:25. A project that sends no email on purpose adds 'karni.SITE050' to SILENCED_SYSTEM_CHECKS.",
+  "source": "karni_site.deploy_checks.check_form_email (deploy)"
+ },
+ {
+  "code": "SITE051",
+  "title": "The form captcha is set up wrongly",
+  "kind": "check",
+  "why": "KARNI_SITE_CAPTCHA turns a captcha on for every {% karni_form %}: 'turnstile' (Cloudflare Turnstile), 'hcaptcha', or a dotted path to a karni_site.captcha.Provider. The widget needs the public site key and the form view needs the secret key to check each answer. A name Karni does not know or a missing key would stop every form from being sent, so karni check fails first.",
+  "fix": "Write a provider Karni knows, or empty KARNI_SITE_CAPTCHA to turn the captcha off. Set KARNI_SITE_CAPTCHA_SITE_KEY and KARNI_SITE_CAPTCHA_SECRET in the environment (.env for development, .env.prod for production), from the provider's dashboard. Never write a key in settings.py or another file of the repository.",
+  "source": "karni_site.captcha.provider; karni_site.captcha.problems"
+ },
+ {
+  "code": "SITE052",
+  "title": "The form captcha uses the provider's test keys in production",
+  "kind": "warning",
+  "why": "Cloudflare and hCaptcha publish keys for tests that accept every visitor (or none). They are right in development and in tests. In production they let every script through, so the captcha protects nothing.",
+  "fix": "Create a site in the provider's dashboard for the site's domain and set its own KARNI_SITE_CAPTCHA_SITE_KEY and KARNI_SITE_CAPTCHA_SECRET in .env.prod.",
+  "source": "karni_site.deploy_checks.check_captcha_keys (deploy)"
+ },
+ {
+  "code": "SITE053",
+  "title": "The form captcha's provider did not answer",
+  "kind": "exception",
+  "why": "The form view asks the provider whether the visitor's answer is good before anything is saved. When the provider cannot be reached in KARNI_SITE_CAPTCHA_TIMEOUT seconds, or answers something that is not JSON, the form is not sent (the visitor sees the 'failed' text and may try again) and the log gets this line. Nothing is saved without a checked answer.",
+  "fix": "Check that the server reaches the provider over https (a firewall that blocks outgoing traffic, a DNS failure) and the provider's status page. Raise KARNI_SITE_CAPTCHA_TIMEOUT for a slow network.",
+  "source": "karni_site.captcha.verify (logged)"
+ },
+ {
+  "code": "SITE054",
+  "title": "The forms' privacy line has no page to link, or a form has two",
+  "kind": "check",
+  "why": "Every {% karni_form %} ends with a privacy line that links to the site's privacy page (KARNI_SITE_FORM_PRIVACY). The page is KARNI_SITE_PRIVACY_URL, else the URL named privacy, privacy_policy or privacy-policy. A setting that names no page stops the form from rendering. A site without such a page shows no line, and karni check says so. A template that already writes its own privacy note next to the tag would show it twice.",
+  "fix": "Set KARNI_SITE_PRIVACY_URL to the privacy page's path or URL name, or add the page (karni make view privacy). For a form that keeps the design's own note, write privacy=\"off\" on its tag, or remove the note. KARNI_SITE_FORM_PRIVACY = False turns the line off for every form.",
+  "source": "karni_site.forms.privacy_url; karni_site.checks"
+ },
+ {
+  "code": "SITE055",
+  "title": "Before launch: nobody would receive the form email",
+  "kind": "check",
+  "why": "A form that emails staff (notify_recipients()) needs a setting that lists the recipients, a mail server that takes the connection, and a sender at the site's domain. An empty recipients setting sends nothing, a server that does not answer loses each message, and a sender at another domain is marked as spam or refused.",
+  "fix": "Set the recipients setting and EMAIL_URL in the environment file, and DEFAULT_FROM_EMAIL to an address at the domain. `karni mail test <address>` sends one email and says where it went.",
+  "source": "karni_site.launch.form_email (karni launch)"
+ },
+ {
+  "code": "SITE056",
+  "title": "Before launch: robots.txt or the sitemap is not what search engines need",
+  "kind": "check",
+  "why": "With indexing allowed and KARNI_SITE_URL at the domain, robots.txt lets crawlers in and names the sitemap, and the sitemap lists every page at https://<domain>/. A robots.txt or sitemap of the project's own, a URL setting at another host, or a view that fails, gives search engines the wrong pages or none.",
+  "fix": "Open /robots.txt and /sitemap.xml with `karni serve` and fix the view, the template or the setting the message names. KARNI_SITE_ROBOTS_DISALLOW keeps single paths out without closing the site.",
+  "source": "karni_site.launch.robots_and_sitemap (karni launch)"
+ },
+ {
+  "code": "SITE057",
+  "title": "Before launch: a page still shows placeholder text",
+  "kind": "check",
+  "why": "A design often holds blanks to fill in: sample text, a note such as TBD, [your name], an address at example.com, or a line that asks visitors to email for the payment details. karni launch reads the words of every page the site serves and matches them against KARNI_SITE_LAUNCH_PLACEHOLDERS.",
+  "fix": "Replace the text in the admin (Page content) or in the template the page names. An entry that matches real text on this site is the project's to remove: set KARNI_SITE_LAUNCH_PLACEHOLDERS to a copy of karni_site.launch.PLACEHOLDERS without it.",
+  "source": "karni_site.launch.placeholders (karni launch)"
+ },
+ {
+  "code": "SITE058",
+  "title": "Before launch: the site's details or a setting it needs are empty",
+  "kind": "check",
+  "why": "Templates show the site's name and email from Site settings, and a project may show details of its own from settings: payment details, a phone number. An empty value shows nothing where the page promises it.",
+  "fix": "Fill the site's name and email in the admin (Site settings). Set each setting the message names in the environment file. KARNI_SITE_LAUNCH_SETTINGS lists the settings the launch requires.",
+  "source": "karni_site.launch.site_details (karni launch)"
+ },
+ {
+  "code": "SITE060",
+  "title": "Only the role a template keeps a block for changes it",
+  "kind": "api",
+  "why": "{% editable \"giving.bank\" role=\"owner\" %} keeps the block for the holders of that role (and superusers): giving and bank details must not change because someone else typed into them. The admin shows the block read-only to everyone else, and a save or delete by a signed-in person without the role is refused before any SQL, from the admin, an API of the project's own or code.",
+  "fix": "Ask a holder of the role to make the change, or give the person the role in the admin's People. Code that must write the block runs as nobody (karni.middleware.current_user(None)). To let every editor change it, take role= off the tag.",
+  "source": "karni_site.guard.refuse"
+ },
+ {
+  "code": "SITE061",
+  "title": "Blocks are kept for a role, but karni-approvals is not installed",
+  "kind": "warning",
+  "why": "A change to a block a template keeps for a role waits for a confirmation through karni-approvals, and every holder of the role is emailed. Without the module the role still decides who changes the block, but a holder's change is written at once and nobody hears about it. It is a warning: it never fails the run.",
+  "fix": "Run `karni add approvals`, then `karni migrate`, and keep the Celery worker running.",
+  "source": "karni_site.guard.problems (karni check)"
+ },
+ {
+  "code": "SITE062",
+  "title": "A block is kept for a role nobody declared",
+  "kind": "check",
+  "why": "role= on {% editable %} or {% editable_image %} names a role slug that neither KARNI_ROLES nor an installed module declares (a typo, a renamed role), so nobody but a superuser could change the block.",
+  "fix": "Name a declared role (karni-site declares owner, editor and viewer, see KARNI_SITE_OWNER_ROLE), or declare the role in KARNI_ROLES.",
+  "source": "karni_site.guard.problems (karni check)"
+ },
+ {
+  "code": "SITE063",
+  "title": "KARNI_SITE_OWNER_CONFIRM is not 'maker' or 'checker'",
+  "kind": "check",
+  "why": "It says who confirms a change to a block kept for a role. 'maker': the person who made it types their password again (a site with one owner), or another holder approves it. 'checker': another holder of the role must approve it.",
+  "fix": "Set KARNI_SITE_OWNER_CONFIRM to 'maker' or 'checker', or remove it for 'maker'.",
+  "source": "karni_site.guard.problems (karni check)"
+ },
+ {
+  "code": "SITE064",
+  "title": "The owner role cannot see fields of a form's inbox",
+  "kind": "warning",
+  "why": "The owner role is everything, but a form model's Karni.field_roles hides its status and notes from every role it does not name, and forms made before 0.8 name only 'staff'. An owner would see the messages without their status or notes. It is a warning: it never fails the run.",
+  "fix": "Add 'owner' (and 'viewer', for the role that reads the inbox) to each entry: field_roles = {'status': ('staff', 'owner', 'viewer'), 'notes': ('staff', 'owner', 'viewer')}. karni make form writes that on a site.",
+  "source": "karni_site.guard.problems (karni check)"
+ },
+ {
+  "code": "SITE070",
+  "title": "{% karni_gift %} names a form that cannot take a gift",
+  "kind": "exception",
+  "why": "A gift form charges the amount a visitor chooses, so its model needs an amount field a visitor fills. A frequency choice must name how often the payment repeats (once, monthly, yearly), and other_ways must lead to a page, or the coming-soon state would point nowhere. The page fails while it is written, not when a visitor pays.",
+  "fix": "Give the model an amount (amount: money in karni.yaml, or a MoneyField), use choice values such as once and monthly for the frequency, and write other_ways as a URL name (website:other_ways) or a path. Other field names: subclass karni_site.gifts.GiftForm (amount_field, frequency_field) and name it in KARNI_SITE_GIFT_CLASS.",
+  "source": "karni_site.gifts (the tag, GiftForm.interval, GiftForm.other_ways)"
+ },
+ {
+  "code": "SITE080",
+  "title": "KARNI_SITE_INSTANT_NAV_SKIP holds something that is not a path from the root",
+  "kind": "check",
+  "why": "With KARNI_SITE_INSTANT_NAV on, karni_site/nav.js swaps the site's pages in place, except the links whose path starts with one of the paths it is given: the API, the staff app, static and media files, then KARNI_SITE_INSTANT_NAV_SKIP. A path there that does not start with '/' (or a string in place of the list) matches no link, so the links it was meant for are still swapped.",
+  "fix": "Make KARNI_SITE_INSTANT_NAV_SKIP a list of paths from the site's root, each starting with '/': ['/downloads/']. A single link can carry data-no-swap instead.",
+  "source": "karni_site.instantnav.check_skip"
  },
  {
   "code": "STORE001",

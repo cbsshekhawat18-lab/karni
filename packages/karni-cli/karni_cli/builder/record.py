@@ -1,4 +1,4 @@
-"""Experimental. ``.karni/build.json``: what ``karni build`` owns, and how a hand edit is found.
+"""``.karni/build.json``: what ``karni build`` owns, and how a hand edit is found.
 
 The record is committed with the project. It holds a sha256 of every
 Karni-owned file and block as ``karni build`` last wrote it, the entities
@@ -12,12 +12,18 @@ and pages Karni manages, and the files the project adopted::
       "files": {"classes/karni/models.py": "<sha256>", ...},
       "blocks": {"config/settings.py": "<sha256>", ...},
       "adopted": ["classes/karni/api.py"],
-      "recipe": "booking"
+      "recipes": ["booking", "crm"],
+      "scaffold": {"frontend/src/layout.tsx": "<sha256>"}
     }
 
-``recipe`` is there only between ``karni new --recipe`` and the first build
-that writes: it names the recipe whose own files (its domain code, seeds and
-tests) that build writes over its stubs (:mod:`karni_cli.recipes.apply`).
+``recipes`` is there only between ``karni new --recipe`` (or ``karni recipes
+add``) and the next build that writes: it names the recipes whose own files
+(their domain code, seeds and tests) that build writes over its stubs
+(:mod:`karni_cli.recipes.apply`). A record that names one in the old
+``recipe`` key is read the same way. ``scaffold`` lives as long: the sha256
+of each file ``karni new`` wrote where a recipe has a file of its own
+(``frontend/src/layout.tsx``), so the build replaces it only while it is
+still exactly that.
 
 Before it writes anything, ``karni build`` compares every recorded hash
 with the file on disk. A Karni-owned file whose content differs was edited
@@ -58,20 +64,20 @@ __all__ = [
     "save_pending",
 ]
 
-#: Experimental. The version of ``.karni/build.json``. It moves only for a breaking change.
+#: The version of ``.karni/build.json``. It moves only for a breaking change.
 RECORD_VERSION: Final = 1
 #: The most diff lines a hand edit shows.
 _DIFF_LINES: Final = 12
 
 
 def digest(text: str) -> str:
-    """Experimental. The sha256 ``karni build`` records for a file or a block."""
+    """The sha256 ``karni build`` records for a file or a block."""
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
 @dataclass
 class Record:
-    """Experimental. ``.karni/build.json`` (see the module docstring)."""
+    """``.karni/build.json`` (see the module docstring)."""
 
     spec: str = ""
     entities: list[str] = field(default_factory=list)
@@ -79,8 +85,15 @@ class Record:
     files: dict[str, str] = field(default_factory=dict)
     blocks: dict[str, str] = field(default_factory=dict)
     adopted: list[str] = field(default_factory=list)
-    #: Experimental. The recipe whose own files the next build writes (``karni new --recipe``).
-    recipe: str = ""
+    #: The recipes whose own files the next build writes, in order.
+    recipes: list[str] = field(default_factory=list)
+    #: The sha256 of each file ``karni new`` wrote where a recipe has its own.
+    scaffold: dict[str, str] = field(default_factory=dict)
+
+    @property
+    def recipe(self) -> str:
+        """The first recipe the next build writes (empty: none). Read-only."""
+        return self.recipes[0] if self.recipes else ""
 
     @property
     def owned(self) -> dict[str, str]:
@@ -89,7 +102,34 @@ class Record:
 
     def managed(self) -> Managed:
         """What the plan needs to mark each change managed or not."""
-        return Managed(frozenset(self.entities), frozenset(self.pages), frozenset(self.adopted))
+        return Managed(
+            frozenset(self.entities),
+            frozenset(self.pages),
+            frozenset(self.adopted),
+            self.recipe_pages(),
+        )
+
+    def recipe_pages(self) -> frozenset[str]:
+        """The code pages the next build writes from :attr:`recipes`: their routes at
+        ``/<name>`` and ``/<app>/<name>`` (the page ``<app>.<name>``)."""
+        if not self.recipes:
+            return frozenset()
+        from karni_cli import recipes
+
+        found: set[str] = set()
+        for name in self.recipes:
+            try:
+                recipe = recipes.load().get(name)
+            except CliError:
+                continue
+            if recipe is not None:
+                found |= {
+                    # /cart is the page cart, /shop/reports the page shop.reports
+                    route.path[1:].replace("/", ".")
+                    for route in recipe.routes
+                    if route.path.count("/") in (1, 2) and "$" not in route.path
+                }
+        return frozenset(found)
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -100,7 +140,8 @@ class Record:
             "files": dict(sorted(self.files.items())),
             "blocks": dict(sorted(self.blocks.items())),
             "adopted": sorted(self.adopted),
-            **({"recipe": self.recipe} if self.recipe else {}),
+            **({"recipes": list(self.recipes)} if self.recipes else {}),
+            **({"scaffold": dict(sorted(self.scaffold.items()))} if self.scaffold else {}),
         }
 
     def text(self) -> str:
@@ -108,7 +149,7 @@ class Record:
 
 
 def load(root: Path) -> Record:
-    """Experimental. The project's record, or an empty one when there is none."""
+    """The project's record, or an empty one when there is none."""
     path = root / layout.RECORD
     if not path.is_file():
         return Record()
@@ -144,13 +185,14 @@ def load(root: Path) -> Record:
         files=hashes("files"),
         blocks=hashes("blocks"),
         adopted=strings("adopted"),
-        recipe=str(data.get("recipe") or ""),
+        recipes=strings("recipes") or ([str(data["recipe"])] if data.get("recipe") else []),
+        scaffold=hashes("scaffold"),
     )
 
 
 @dataclass(frozen=True)
 class HandEdit:
-    """Experimental. A Karni-owned file or block whose content is not what karni build wrote."""
+    """A Karni-owned file or block whose content is not what karni build wrote."""
 
     #: The file (or block, ``config/settings.py``) as the record names it.
     name: str
@@ -176,7 +218,7 @@ class HandEdit:
 
 
 def hand_edit(name: str, on_disk: str, expected: str, *, unrecorded: bool = False) -> HandEdit:
-    """Experimental. The :class:`HandEdit` of ``on_disk``, against what karni build writes now."""
+    """The :class:`HandEdit` of ``on_disk``, against what karni build writes now."""
     a, b = expected.splitlines(), on_disk.splitlines()
     lines: list[int] = []
     for tag, _i1, _i2, j1, j2 in difflib.SequenceMatcher(a=a, b=b, autojunk=False).get_opcodes():
@@ -198,13 +240,13 @@ def hand_edit(name: str, on_disk: str, expected: str, *, unrecorded: bool = Fals
 
 
 def pending(root: Path) -> dict[str, Any]:
-    """Experimental. The steps a build that stopped early still has to run (empty: none)."""
+    """The steps a build that stopped early still has to run (empty: none)."""
     found = local_state.read_state(root).get("build")
     return dict(found) if isinstance(found, dict) else {}
 
 
 def save_pending(root: Path, state: dict[str, Any] | None) -> None:
-    """Experimental. Remember (or, with ``None``, forget) the steps still to run."""
+    """Remember (or, with ``None``, forget) the steps still to run."""
     data = local_state.read_state(root)
     if state:
         data["build"] = state

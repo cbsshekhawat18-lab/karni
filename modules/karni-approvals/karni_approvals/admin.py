@@ -12,9 +12,12 @@ from __future__ import annotations
 from typing import Any, ClassVar
 
 from django.contrib import admin, messages
+from django.core.exceptions import PermissionDenied
 from django.db.models import QuerySet
-from django.http import HttpRequest, HttpResponse, HttpResponseRedirect
+from django.http import Http404, HttpRequest, HttpResponse, HttpResponseRedirect
+from django.shortcuts import get_object_or_404
 from django.template.response import TemplateResponse
+from django.urls import NoReverseMatch, path, reverse
 from django.utils.html import format_html, format_html_join
 from django.utils.translation import gettext_lazy as _
 from karni.admin import KarniModelAdmin
@@ -73,6 +76,7 @@ class PendingChangeAdmin(KarniModelAdmin):
     actions = ("approve_selected", "reject_selected")
     karni_transfer = False
     decide_template: ClassVar[str] = "karni_approvals/decide.html"
+    confirm_template: ClassVar[str] = "karni_approvals/confirm.html"
 
     def get_queryset(self, request: HttpRequest) -> QuerySet[Any]:
         queryset = super().get_queryset(request).select_related("content_type", "maker")
@@ -115,6 +119,91 @@ class PendingChangeAdmin(KarniModelAdmin):
         return format_html(
             "<table><tr><th>field</th><th>before</th><th>after</th></tr>{}</table>", rows
         )
+
+    # the maker's own confirmation (approval_confirm = "maker")
+
+    def get_urls(self) -> list[Any]:
+        opts = self.model._meta
+        name = f"{opts.app_label}_{opts.model_name}_confirm"
+        return [
+            path(
+                "<path:object_id>/confirm/",
+                self.admin_site.admin_view(self.confirm_view),
+                name=name,
+            ),
+            *super().get_urls(),
+        ]
+
+    def _target_url(self, pending: PendingChange) -> str:
+        """The changed row's page, else its list, else the queue."""
+        content_type = pending.content_type
+        stem = f"{self.admin_site.name}:{content_type.app_label}_{content_type.model}"
+        try:
+            if pending.object_id:
+                return reverse(f"{stem}_change", args=[pending.object_id])
+            return reverse(f"{stem}_changelist")
+        except NoReverseMatch:
+            opts = self.model._meta
+            return reverse(f"{self.admin_site.name}:{opts.app_label}_{opts.model_name}_changelist")
+
+    @staticmethod
+    def _rows(pending: PendingChange) -> list[tuple[str, Any, Any]]:
+        """``(label, before, after)`` per changed field, labelled as the model's form labels it."""
+        model = pending.model_class
+        rows = []
+        for name, change in (pending.changes or {}).items():
+            before, after = (
+                change if isinstance(change, list | tuple) and len(change) == 2 else (None, change)
+            )
+            try:
+                label = str(model._meta.get_field(name).verbose_name) if model else name
+            except Exception:  # noqa: BLE001 - a field the model no longer has keeps its name
+                label = name
+            rows.append((label, before, after))
+        return rows
+
+    def confirm_view(self, request: HttpRequest, object_id: str) -> HttpResponse:
+        """The maker confirms their own change with their password, or withdraws it."""
+        pending = get_object_or_404(
+            PendingChange.objects.select_related("content_type", "maker"), pk=object_id
+        )
+        if pending.maker_id != request.user.pk:
+            raise Http404("No such change of yours.")
+        allowed, why = services.may_confirm(request.user, pending)
+        if not allowed and pending.is_pending:
+            raise PermissionDenied(why)
+        error = ""
+        if request.method == "POST" and pending.is_pending:
+            try:
+                if "withdraw" in request.POST:
+                    services.withdraw(pending, request.user)
+                    self.message_user(
+                        request, _("The change was withdrawn. Nothing was written."), messages.INFO
+                    )
+                else:
+                    services.confirm(pending, request.user, request.POST.get("password", ""))
+                    self.message_user(
+                        request,
+                        _("The change is confirmed and written. Every owner of it was emailed."),
+                        messages.SUCCESS,
+                    )
+                return HttpResponseRedirect(self._target_url(pending))
+            except services.ApprovalError as exc:
+                if exc.code != "APR008":
+                    self.message_user(request, str(exc.message), messages.ERROR)
+                    return HttpResponseRedirect(self._target_url(pending))
+                error = str(_("That is not your password. The change is still waiting."))
+        context = {
+            **self.admin_site.each_context(request),
+            "opts": self.model._meta,
+            "title": _("Confirm your change"),
+            "pending": pending,
+            "rows": self._rows(pending),
+            "error": error,
+            "back_url": self._target_url(pending),
+            "media": self.media,
+        }
+        return TemplateResponse(request, self.confirm_template, context)
 
     # the two actions
 

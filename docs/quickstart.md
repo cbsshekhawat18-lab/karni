@@ -9,11 +9,10 @@ PostgreSQL. Every command on this page is run verbatim by CI
 (`.github/ci/quickstart.py`), so it works on a clean machine or the build
 fails.
 
-You need Python 3.12+, Node 20.19+ with npm 11+ (Node 24 LTS recommended, as
-it bundles npm 11) and Docker, which runs the database. Node 20 and 22 bundle
-npm 10, which cannot install the frontend. Step 4 shows the one command that
-works on any of them. Without Docker, a PostgreSQL installed on the machine
-works too: see [Without Docker](#without-docker) below.
+You need Python 3.12+, Node 20.19+ (22.12+ on Node 22, Node 24 LTS
+recommended) with the npm it bundles, and Docker, which runs the database.
+Without Docker, a PostgreSQL installed on the machine works too: see
+[Without Docker](#without-docker) below.
 
 ## 1. Install Karni and create a project
 
@@ -31,15 +30,19 @@ printf 'DATABASE_URL=postgres://karni:karni@localhost:5432/karni\nKARNI_CACHE=lo
 (`karni_settings(globals())`), a Vite + React frontend on `@karni/ui`, a
 docker-compose stack with a Makefile, and the guidance files AI coding
 agents read, and made the folder a git repository with a first commit
-(`--no-git` skips it). Run in a terminal, `karni new` first asks what kind of project
+(`--no-git` skips it). It makes the folder `ticket_shop/` under the current
+one. In a folder you made for the project already (empty, or holding only
+`.git`), `karni new "Ticket Shop" --here` writes into it instead. Run in a terminal, `karni new` first asks what kind of project
 it is: Enter takes `app`, this page's kind, and `--kind app` skips the
 question (`--kind site` makes a public website, see
-[start a site project](public-site.md#start-a-site-project)). `docker compose up -d --wait db` starts the project's
+[start a site project](public-site.md#start-a-site-project), and `--kind game`
+a game, see [apps and games](apps-and-games.md)). `docker compose up -d --wait db` starts the project's
 PostgreSQL 16 from that stack, published on localhost only (set
 `KARNI_DB_PORT` in `.env` when port 5432 is taken). The two `.env` lines point
 the app at it and at an in-process cache instead of Redis. Uploads go to
 `data/media` in the project, which git ignores. pytest and pytest-django are the project's dev dependencies
-(`karni test` runs them), and they go into the same venv.
+(`karni test` runs them). `karni new` also made the project's own
+`ticket_shop/.venv` with them in it (see "The project's .venv" below).
 
 PostgreSQL is Karni's default and the database it is built and tested for:
 range columns, `EXCLUDE` constraints, trigram search and advisory locks exist
@@ -48,6 +51,34 @@ only there. Without Docker, use a PostgreSQL installed on the machine (the
 server at all, SQLite: leave out the `docker compose` line and use
 `DATABASE_URL=sqlite:///data/db.sqlite3` in the `printf` line. Karni's system
 checks say which guarantees SQLite cannot give.
+
+### The project's .venv (experimental)
+
+`karni new` making the project's `.venv` (`--venv/--no-venv`, `--python`,
+`KARNI_NEW_VENV`) is new in 0.8.0, and no project has used it yet. The
+options may change in a minor release ([stability](stability.md#experimental-names)).
+
+The last step of `karni new` makes `.venv` in the project and installs into
+it the project (`pip install -e .`), its dev group (pytest, pytest-django)
+and karni-cli. Every `karni` command finds that interpreter first, and
+`.venv/bin/karni` is the command itself, for an agent or a shell where
+`karni` is not on PATH.
+
+- It uses uv when uv is on PATH (`uv venv`, `uv pip install`), else `python -m
+  venv` and the new environment's pip.
+- `--python` picks the interpreter: a path, or a version such as `3.14`
+  (`python3.14` on PATH, or the one uv finds). The default is the Python that
+  runs `karni`. The project's Dockerfile builds its images on the same version
+  (`PYTHON_VERSION`, 3.12 to 3.14).
+- When `karni` runs from a Karni checkout, karni, karni-cli and the modules the
+  project lists come from that checkout, in editable mode. Otherwise they come
+  from the package index.
+- Without a network the step fails, removes the half-made `.venv` and prints
+  the commands to run once the network is back (`karni explain C852`). The
+  project itself is complete.
+- `--no-venv`, or `KARNI_NEW_VENV=0` in the environment, skips it. The `karni`
+  container image sets `KARNI_NEW_VENV=0`: a `.venv` made in it would point at
+  the image's Python.
 
 ### Without Docker
 
@@ -125,22 +156,21 @@ dependencies, and plain `karni check` is what CI runs.
 
 <!-- karni:quickstart -->
 ```sh
-cd frontend && npx --yes npm@11 install && cd ..
+cd frontend && npm install && cd ..
 karni check
 ```
 
-The frontend needs npm 11 or later. `npx --yes npm@11 install` runs npm 11 for
-this one install, whichever npm is on your PATH, and `--yes` lets npx download
-it without asking first. On npm 11 or later, which Node 24 bundles, plain `npm
-install` does the same. Node 20 and 22 bundle npm 10, and npm 10 crashes in
-this install with `Cannot read properties of null (reading 'edgesOut')` while
-it resolves Vite 8's optional peers. To upgrade npm for good, run `npm install
--g npm@11`. `karni doctor` shows your Node and npm and flags either one when
-it is too old.
+`npm install` works on npm 10.8 or later: npm 10, which Node 20.19 and Node
+22 bundle, and npm 11, which Node 24 bundles. It installs the versions
+`frontend/package-lock.json` pins. The lock leaves out `@karni/ui`, which npm
+resolves and adds, so commit the lock it writes. `karni doctor` shows your
+Node and npm and flags either one when it is too old. In a project without
+`frontend/` (a site made with `--no-staff-app`) it checks neither, nor
+`@karni/ui`, and says so.
 
-The project's `frontend/package.json` declares the requirement in `engines`
-and `frontend/.npmrc` sets `engine-strict`. Once `package-lock.json` exists,
-an older npm stops there with `EBADENGINE` instead of installing.
+The project's `frontend/package.json` declares the Node and npm it needs in
+`engines`, and `frontend/.npmrc` sets `engine-strict`, so an older Node or npm
+stops with `EBADENGINE` instead of installing.
 
 Plain `karni check` now runs the frontend checks too: ESLint with
 `@karni/ui`'s rules, and jscpd for duplicated code.

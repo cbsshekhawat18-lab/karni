@@ -1,0 +1,80 @@
+# yaml-language-server: $schema=https://cbsshekhawat18-lab.github.io/karni/assets/karni-spec.schema.json
+version: 1
+app:
+  name: Donations
+  kind: site
+  # One currency for the project: the gift amounts and the payments follow it.
+  currency: USD
+modules:
+  # Stripe takes the payment on its own page. Until STRIPE_SECRET_KEY and
+  # STRIPE_WEBHOOK_SECRET are set, the gift page shows its "online giving is coming soon"
+  # state. To try a gift locally, set provider: test here and run karni build: the test
+  # provider's own payment page stands in while DEBUG is on.
+  payments:
+    provider: stripe
+  # The editor role changes the site's words and pictures in the admin, nothing else.
+  site: {editor_role: editor}
+features:
+  # Settings, Giving: the organization's EIN and the receipt's wording (giving/preferences.py).
+  preferences: true
+roles:
+  # A site's staff (config/settings.py keeps this role and karni-site's editor).
+  staff: {name: Staff, system: true, grants: {"*": all}}
+  giving-staff:
+    name: Giving staff
+    description: The gifts, the programs and the giving settings.
+    # Nobody signs up on a site: staff give each account its role.
+    default: false
+    grants:
+      "giving.*": all
+      "karni_payments.payment:view": all
+      "preferences.*:change": all
+apps:
+  giving:
+    entities:
+      # What a gift can support: staff keep the list (Programs). The gift form offers the
+      # active ones, and a gift with no program goes where it is needed most.
+      Program:
+        fields:
+          name: "str:120"
+          description: "text?"
+          active: bool
+          position: int
+        search: [name]
+        order: [position, name]
+        access: {read: public, write: granted}
+      # One gift, as the gift form saves it (the inbox: newest first, by status). A monthly
+      # gift's later charges are gifts of their own, each naming the first (renewal_of).
+      Donation:
+        fields:
+          frequency: "choice:once|monthly"
+          program: "fk:Program?"
+          amount: money
+          first_name: "str:60"
+          last_name: "str:60"
+          email: email
+          anonymous: bool
+          status: "state:pending>paid|pending>failed|paid>thanked|paid>refunded|thanked>refunded"
+          payment: "fk:karni_payments.Payment?"
+          renewal_of: "fk:Donation?"
+          receipt_sent_at: "datetime?"
+          notes: "text?"
+        search: [first_name, last_name, email]
+        order: -created_at
+        audit: [status, notes]
+        bounds: {amount: {min: 1}}
+        access: {read: granted, write: granted, create: public}
+pages:
+  - Donation: [list, detail]
+  - Program: [list, form]
+navigation:
+  app:
+    - Donation: {label: Gifts, icon: list, requires: "giving.donation:view"}
+    - Program: {label: Programs, icon: tag, requires: "giving.program:change"}
+dashboard:
+  - {key: giving.new_gifts, title: Gifts to thank, kind: stat, entity: Donation,
+     filters: {status: paid}, link: "/giving/donations?donations.status=paid",
+     description: "Paid, not thanked yet", order: 1}
+seed:
+  Program: 4
+  Donation: 30

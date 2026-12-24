@@ -1,13 +1,8 @@
 ---
-description: "karni-storage (experimental): files a row owns, kept in a private S3-compatible bucket or on disk and downloaded only through the row's own viewset, with provider presets for AWS, R2, MinIO, Spaces, B2 and GCS, direct uploads with a confirm step, thumbnails and @karni/storage-ui."
+description: "karni-storage: files a row owns, kept in a private S3-compatible bucket or on disk and downloaded only through the row's own viewset, with provider presets for AWS, R2, MinIO, Spaces, B2 and GCS, direct uploads with a confirm step, thumbnails and @karni/storage-ui."
 ---
 
 # Protected files (karni-storage)
-
-!!! warning "Experimental"
-    The karni-storage module and `@karni/storage-ui` are
-    [experimental](stability.md#experimental-names): their names may change in
-    a minor release, with a CHANGELOG entry.
 
 Some files belong to a row and must stay with it: a contract's scan, a
 patient's form, a product's supplier price list. Anyone who can read the row
@@ -112,6 +107,24 @@ On a bucket the url is the signed URL. On local storage it is the download
 path with a signed `?sig=`, valid for the same time, and only while the file
 is the same one: replacing the file invalidates the link (`STORE019`).
 `@karni/storage-ui` does this for you.
+
+### A file your own code hands out
+
+A file someone paid for, or a ticket behind a link, is not handed out by its
+row's viewset: your code decides, then calls `serve`:
+
+```python
+from karni_storage.views import serve
+
+def download(request, token):
+    grant = check_the_token(token)  # your rule: the order is paid, the limit not reached
+    return serve(grant.file.name, filename="Planner pages.pdf")
+```
+
+It answers as the row endpoint does: a short-lived signed URL in the bucket
+(a redirect) with S3, else the file streamed, never cached by the browser,
+as an attachment unless `attachment=False`. A missing file is a 404
+(`STORE018`). The shop recipe's digital products use it.
 
 ## Where the files live
 
@@ -240,6 +253,10 @@ same access check. Until the task has run the answer is a 404 (`STORE017`).
 size is added. `thumbnails=False` on a field turns them off.
 
 ## The React side
+
+!!! warning "Experimental"
+    `@karni/storage-ui` is [experimental](stability.md#experimental-names): a name may
+    change in a minor release, with a CHANGELOG entry.
 
 `@karni/storage-ui` is a package of its own, so `@karni/ui` stays free of
 any S3 knowledge. It composes `@karni/ui`'s `FileUpload` and plugs into

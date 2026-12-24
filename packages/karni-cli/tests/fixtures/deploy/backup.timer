@@ -1,0 +1,14 @@
+# When the backups of clinic_hours run: every night, at a moment within half an hour of 03:00
+# (the server's time), and at the next start when the server was off then.
+# `karni make deploy systemd-nginx` wrote this file, and it is yours to edit. deploy.sh
+# installs it as /etc/systemd/system/<app>-backup.timer and enables it.
+[Unit]
+Description=@APP@ backup, every night
+
+[Timer]
+OnCalendar=*-*-* 03:00:00
+RandomizedDelaySec=30min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

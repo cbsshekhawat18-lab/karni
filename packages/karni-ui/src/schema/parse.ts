@@ -33,11 +33,14 @@ import type {
   FieldGroupDef,
   FieldGroupsDef,
   FieldKind,
+  KarniAccessRule,
+  MoneyRef,
   OperationDef,
   ParsedSchema,
   RelatedDef,
   RelationRef,
   ResourceSchema,
+  RowActionDef,
   TreeRef,
 } from "./types";
 
@@ -46,6 +49,7 @@ import type {
 export interface KarniRelationExtension {
   resource?: string;
   many?: boolean;
+  label?: string;
 }
 
 export interface SchemaObject {
@@ -200,6 +204,8 @@ interface PropertyInfo {
   tree?: TreeRef;
   taxonomy?: string;
   protectedFile?: true;
+  money?: MoneyRef;
+  person?: true;
 }
 
 function normalizeType(schema: SchemaObject): { type: string | undefined; nullable: boolean } {
@@ -217,13 +223,18 @@ function normalizeType(schema: SchemaObject): { type: string | undefined; nullab
 function relationFromExtension(schema: SchemaObject): RelationRef | undefined {
   const ext = schema["x-karni-relation"];
   if (isRecord(ext) && typeof ext.resource === "string" && ext.resource.length > 0) {
-    return { resource: ext.resource, many: ext.many === true };
+    const label = ext.label;
+    return {
+      resource: ext.resource,
+      many: ext.many === true,
+      ...(typeof label === "string" && label !== "" ? { label } : {}),
+    };
   }
   return undefined;
 }
 
 /**
- * Experimental. The `x-karni-tree` extension (`{"parent": "parent", "ordered": bool}`)
+ * The `x-karni-tree` extension (`{"parent": "parent", "ordered": bool}`)
  * of a tree model's component schema or of a relation pointing at one, when well formed.
  */
 export function parseTreeExtension(raw: unknown): TreeRef | undefined {
@@ -236,6 +247,19 @@ export function parseTreeExtension(raw: unknown): TreeRef | undefined {
 function stringList(value: unknown): string[] | undefined {
   if (!Array.isArray(value)) return undefined;
   return value.filter((item): item is string => typeof item === "string");
+}
+
+/**
+ * `x-karni-money` (`{"currency": "EUR"}` or `{"currency_field":
+ * "price_currency"}`), when well formed: the field is an amount of money.
+ */
+export function parseMoneyExtension(raw: unknown): MoneyRef | undefined {
+  if (!isRecord(raw)) return undefined;
+  const currency = raw["currency"];
+  const currencyField = raw["currency_field"];
+  if (typeof currency === "string" && currency !== "") return { currency };
+  if (typeof currencyField === "string" && currencyField !== "") return { currencyField };
+  return undefined;
 }
 
 /** `x-karni-transitions` (state → next states) and `x-karni-initial`, when well formed. */
@@ -397,6 +421,9 @@ function analyzeProperty(doc: OpenApiDocument, raw: SchemaObject): PropertyInfo 
 
   const storage = resolved["x-karni-storage"] ?? raw["x-karni-storage"];
   if (isRecord(storage) && storage["protected"] === true) info.protectedFile = true;
+  const money = parseMoneyExtension(resolved["x-karni-money"] ?? raw["x-karni-money"]);
+  if (money !== undefined) info.money = money;
+  if ((resolved["x-karni-user"] ?? raw["x-karni-user"]) === true) info.person = true;
 
   // drf-spectacular nullable/blank enums: oneOf [XEnum, BlankEnum?, NullEnum?].
   const composition = resolved.oneOf ?? resolved.anyOf;
@@ -560,9 +587,12 @@ function mergeField(
   if (tree !== undefined && relation !== undefined) field.tree = tree;
   const taxonomy = responseInfo?.taxonomy ?? requestInfo?.taxonomy;
   if (taxonomy !== undefined && relation !== undefined) field.taxonomy = taxonomy;
+  const money = responseInfo?.money ?? requestInfo?.money;
+  if (money !== undefined) field.money = money;
   if (responseInfo?.protectedFile === true || requestInfo?.protectedFile === true) {
     field.protected = true;
   }
+  if (responseInfo?.person === true || requestInfo?.person === true) field.person = true;
 
   return field;
 }
@@ -615,10 +645,50 @@ export function parseDashboard(raw: unknown): DashboardDef | undefined {
   };
 }
 
+// row actions (x-karni-actions)
+
+/**
+ * The `x-karni-actions` extension of a list operation: each
+ * declared row action's `from`, `to`, `field`, `by` and `requires`.
+ */
+export function parseRowActions(raw: unknown): Record<string, RowActionDef> | undefined {
+  if (!isRecord(raw)) return undefined;
+  const found: Record<string, RowActionDef> = {};
+  for (const [name, value] of Object.entries(raw)) {
+    if (!isRecord(value)) continue;
+    const strings = (list: unknown): string[] =>
+      Array.isArray(list) ? list.filter((item): item is string => typeof item === "string") : [];
+    found[name] = {
+      from: strings(value["from"]),
+      to: typeof value["to"] === "string" ? value["to"] : null,
+      field: typeof value["field"] === "string" ? value["field"] : null,
+      by: isRecord(value["by"]) ? (value["by"] as KarniAccessRule) : null,
+      requires: strings(value["requires"]),
+    };
+  }
+  return Object.keys(found).length > 0 ? found : undefined;
+}
+
+/**
+ * Whether the declared row action `name` may run on `row` now:
+ * `true` or `false` from its `from` states, `undefined` when the schema
+ * declares no such action (the caller then falls back on its own rule).
+ */
+export function rowActionOpen(
+  schema: Pick<ResourceSchema, "rowActions"> | undefined,
+  name: string,
+  row: Readonly<Record<string, unknown>>,
+): boolean | undefined {
+  const action = schema?.rowActions?.[name];
+  if (action === undefined) return undefined;
+  if (action.field === null || action.from.length === 0) return true;
+  return action.from.includes(String(row[action.field]));
+}
+
 // reverse relations (x-karni-related)
 
 /**
- * Experimental. The `x-karni-related` extension of a list operation: the
+ * The `x-karni-related` extension of a list operation: the
  * reverse relations whose rows ResourceDetail's `related` tabs list. A
  * malformed entry is dropped.
  */
@@ -646,7 +716,7 @@ export function parseRelated(raw: unknown): RelatedDef[] | undefined {
 // field groups and column sets (x-karni-field-groups, x-karni-column-sets)
 
 /**
- * Experimental. The `x-karni-field-groups` extension of a list operation. A
+ * The `x-karni-field-groups` extension of a list operation. A
  * group without a label or a field is dropped, and so is a field already in
  * an earlier group.
  */
@@ -665,7 +735,7 @@ export function parseFieldGroups(raw: unknown): FieldGroupsDef | undefined {
 }
 
 /**
- * Experimental. The `x-karni-column-sets` extension of a list operation. A set
+ * The `x-karni-column-sets` extension of a list operation. A set
  * without a name or a column is dropped. `default` falls back to the first set.
  */
 export function parseColumnSets(raw: unknown): ColumnSetsDef | undefined {
@@ -803,7 +873,7 @@ export function parseOpenApi(input: unknown): ParsedSchema {
     if (importOp !== undefined) {
       operations.import = operationDef(doc, `${path}import/`, "post", importOp);
     }
-    // Tree models (experimental): tree/ under the list path, the rest under the item path.
+    // Tree models: tree/ under the list path, the rest under the item path.
     const treeItem = paths[`${path}tree/`];
     if (isRecord(treeItem) && isRecord(treeItem.get)) {
       operations.tree = operationDef(doc, `${path}tree/`, "get", treeItem.get);
@@ -812,7 +882,7 @@ export function parseOpenApi(input: unknown): ParsedSchema {
     if (isRecord(accessItem) && isRecord(accessItem.get)) {
       operations.access = operationDef(doc, `${path}access/`, "get", accessItem.get);
     }
-    // Taxonomies (experimental): facets/ under the list path.
+    // Taxonomies: facets/ under the list path.
     const facetsItem = paths[`${path}facets/`];
     if (isRecord(facetsItem) && isRecord(facetsItem.get)) {
       operations.facets = operationDef(doc, `${path}facets/`, "get", facetsItem.get);
@@ -873,6 +943,8 @@ export function parseOpenApi(input: unknown): ParsedSchema {
     }
 
     const parsedResource: ResourceSchema = { resource, operations, fields };
+    const label = listOp["x-karni-label"];
+    if (typeof label === "string" && label.trim() !== "") parsedResource.label = label.trim();
     const dashboard = parseDashboard(listOp["x-karni-dashboard"]);
     if (dashboard !== undefined) parsedResource.dashboard = dashboard;
     const tree = parseTreeExtension(responseSchema?.["x-karni-tree"]);
@@ -883,6 +955,8 @@ export function parseOpenApi(input: unknown): ParsedSchema {
     if (fieldGroups !== undefined) parsedResource.fieldGroups = fieldGroups;
     const columnSets = parseColumnSets(listOp["x-karni-column-sets"]);
     if (columnSets !== undefined) parsedResource.columnSets = columnSets;
+    const rowActions = parseRowActions(listOp["x-karni-actions"]);
+    if (rowActions !== undefined) parsedResource.rowActions = rowActions;
     resources[resource] = parsedResource;
   }
 

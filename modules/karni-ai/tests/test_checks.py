@@ -76,3 +76,33 @@ def test_nothing_is_checked_when_the_app_is_not_in_the_project() -> None:
             assert checks.run_checks() == []
         finally:
             apps.unset_available_apps()
+
+
+def test_the_checks_pass_where_karni_ai_is_installed_but_not_an_app() -> None:
+    """karni-ai in the environment, not in INSTALLED_APPS: its check says nothing.
+
+    A fresh interpreter, because this suite has karni_ai's models loaded already:
+    a check that imported them before asking whether the app is installed made
+    `karni check` fail in every such project.
+    """
+    import subprocess
+    import sys
+
+    script = """
+import django
+from django.conf import settings
+settings.configure(
+    INSTALLED_APPS=["django.contrib.contenttypes", "django.contrib.auth"],
+    DATABASES={"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": ":memory:"}},
+    KARNI_AI_PROVIDER="",
+)
+django.setup()
+from karni_ai.checks import run_checks
+from karni_ai.prompts import prompt_tasks
+print(run_checks(), sorted(prompt_tasks()))
+"""
+    done = subprocess.run(
+        [sys.executable, "-c", script], capture_output=True, text=True, timeout=120, check=False
+    )
+    assert done.returncode == 0, done.stderr
+    assert done.stdout.strip() == "[] ['classify', 'rewrite', 'summarise']"

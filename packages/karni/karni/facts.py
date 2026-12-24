@@ -1,4 +1,4 @@
-"""Experimental. The project as plain facts: models, viewsets, roles, features, modules, seeders.
+"""The project as plain facts: models, viewsets, roles, features, modules, seeders.
 
 ``manage.py karni_facts`` prints :func:`project_facts` as JSON, and
 ``karni spec export`` turns it into a ``karni.yaml``. The facts say what the
@@ -42,7 +42,8 @@ from django.utils.functional import Promise
 
 __all__ = ["COUNT_KINDS", "count_rows", "project_apps", "project_facts"]
 
-#: The settings a spec's ``features``, ``roles`` and ``navigation`` come from, and the key type.
+#: The settings a spec's ``features``, ``roles``, ``navigation`` and ``dashboard`` come from,
+#: and the key type.
 FEATURE_SETTINGS: tuple[str, ...] = (
     "KARNI_2FA",
     "KARNI_EMAIL_OTP",
@@ -50,6 +51,7 @@ FEATURE_SETTINGS: tuple[str, ...] = (
     "KARNI_TERMS",
     "KARNI_USER_GRANTS",
     "KARNI_NAVIGATION",
+    "KARNI_DASHBOARD_TILES",
     "KARNI_API_CACHE",
     "KARNI_API_CACHE_TTL",
     "KARNI_API_VERSION",
@@ -57,7 +59,7 @@ FEATURE_SETTINGS: tuple[str, ...] = (
     "KARNI_ACCOUNTS_DEFAULT_ROLES",
     "KARNI_PK",
 )
-#: Experimental. What :func:`count_rows` counts (see its docstring).
+#: What :func:`count_rows` counts (see its docstring).
 COUNT_KINDS: tuple[str, ...] = ("all", "set", "empty", "longer", "in")
 
 
@@ -93,7 +95,7 @@ def _base_root() -> Path:
 
 
 def project_apps() -> list[AppConfig]:
-    """Experimental. The project's own app configs (see the module docstring)."""
+    """The project's own app configs (see the module docstring)."""
     chosen = getattr(settings, "KARNI_FACTS_APPS", None)
     if chosen is not None:
         return [apps.get_app_config(label) for label in chosen]
@@ -256,10 +258,30 @@ def _access(viewset: type) -> dict[str, Any]:
         found = {"read": declared.read.describe(), "write": declared.write.describe()}
         if declared.create is not declared.write:
             found["create"] = declared.create.describe()
+        if declared.delete is not declared.write:
+            found["delete"] = declared.delete.describe()
+        if declared.assign is not None:
+            found["assign"] = declared.assign.describe()
         return found
     if isinstance(declared, Unscoped):
         return {"unscoped": declared.reason}
     return {"missing": True}
+
+
+def _row_actions(viewset: type) -> dict[str, Any]:
+    """The viewset's ``row_actions``: name -> ``{from, to, field, by}`` (``by`` described)."""
+    from karni.api.actions import RowAction
+
+    found: dict[str, Any] = {}
+    for name, item in (getattr(viewset, "row_actions", None) or {}).items():
+        if isinstance(item, RowAction):
+            found[str(name)] = {
+                "from": list(item.from_),
+                "to": item.to,
+                "field": item.field,
+                "by": item.by.describe() if item.by is not None else None,
+            }
+    return found
 
 
 def _cache(viewset: type) -> dict[str, Any] | None:
@@ -294,6 +316,7 @@ def _viewsets() -> list[dict[str, Any]]:
                 "access": _access(viewset),
                 "search_fields": [str(name) for name in getattr(viewset, "search_fields", ())],
                 "cache": _cache(viewset),
+                "row_actions": _row_actions(viewset),
             }
         )
     return found
@@ -311,10 +334,15 @@ def _modules() -> list[dict[str, Any]]:
         except (ImportError, AttributeError):
             defaults = {}
         keys = [key for key in defaults if key.startswith(prefix)]
+        # A value the environment replaced (karni.conf FROM_ENVIRONMENT): the written one.
+        written = dict(getattr(settings, "KARNI_SETTINGS_FROM_ENVIRONMENT", None) or {})
         found.append(
             {
                 "name": name,
-                "settings": {key: _safe(getattr(settings, key, defaults[key])) for key in keys},
+                "settings": {
+                    key: _safe(written.get(key, getattr(settings, key, defaults[key])))
+                    for key in keys
+                },
                 "defaults": {key: _safe(defaults[key]) for key in keys},
             }
         )
@@ -325,11 +353,12 @@ def _seeders() -> dict[str, Any]:
     from karni.seeding import seeders
 
     found = seeders().items()
-    return {model._meta.label: seeder.Meta.__dict__.get("count") for model, seeder in found}
+    # getattr: a seeder's Meta may subclass the generated one (Meta.after) and inherit count
+    return {model._meta.label: getattr(seeder.Meta, "count", None) for model, seeder in found}
 
 
 def project_facts() -> dict[str, Any]:
-    """Experimental. Everything ``karni spec export`` reads, as JSON-safe data."""
+    """Everything ``karni spec export`` reads, as JSON-safe data."""
     from karni.conf import base
 
     user = get_user_model()
@@ -347,6 +376,19 @@ def project_facts() -> dict[str, Any]:
         ],
         "viewsets": _viewsets(),
         "settings": declared,
+        # the core contracts installed (features.people, .events, .timeline, .preferences,
+        # .notify)
+        "contracts": [
+            name
+            for name, app in (
+                ("people", "karni.people"),
+                ("events", "karni.outbox"),
+                ("timeline", "karni.timeline"),
+                ("preferences", "karni.preferences"),
+                ("notify", "karni.notify"),
+            )
+            if apps.is_installed(app)
+        ],
         "databases": sorted(settings.DATABASES),
         "shipped_roles": shipped_roles,
         "modules": _modules(),
@@ -356,7 +398,7 @@ def project_facts() -> dict[str, Any]:
 
 
 def _seed_bulk_threshold() -> int:
-    """Experimental. Rows per model from which karni seed inserts in bulk, for karni plan."""
+    """Rows per model from which karni seed inserts in bulk, for karni plan."""
     from karni.bulk_seeding import bulk_threshold
 
     return bulk_threshold()
@@ -415,7 +457,7 @@ def _unreachable(alias: str) -> str | None:
 
 
 def count_rows(requests: list[Mapping[str, Any]]) -> dict[str, Any]:
-    """Experimental. Row counts for ``karni plan``: one count per request, ``None`` when it fails.
+    """Row counts for ``karni plan``: one count per request, ``None`` when it fails.
 
     Each request is ``{"model": "app.Model"}``, plus ``"field"`` and
     ``"kind"`` to count part of the rows: ``all`` (every row), ``set`` (rows

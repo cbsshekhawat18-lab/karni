@@ -21,6 +21,19 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("ThemeProvider", () => {
+  it('only="light" stays light whatever is stored or the system prefers, with no toggle', () => {
+    mockSystem(true);
+    localStorage.setItem(THEME_STORAGE_KEY, "dark");
+    render(
+      <ThemeProvider only="light">
+        <ThemeToggle />
+      </ThemeProvider>,
+    );
+    expect(document.documentElement).not.toHaveClass("dark");
+    expect(document.documentElement.style.colorScheme).toBe("light");
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
   it("follows the system until the user chooses", () => {
     mockSystem(true);
     render(<ThemeProvider />);

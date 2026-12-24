@@ -666,7 +666,10 @@ class _Extractor:
         if row is None:
             if not create:
                 return
-            row = rows[key] = {str(model.get("key", "slug")): key}
+            key_field = str(model.get("key", "slug"))
+            # A key read from the key field itself (a year) is that field's parsed value.
+            read = values.get(key_field) if key_rule.get("from") == "field" else None
+            row = rows[key] = {key_field: key if read in (None, "") else read}
         if spec.get("position") and "position" in model["fields"]:
             row.setdefault("position", index)
         for field_name, constant in (spec.get("set") or {}).items():

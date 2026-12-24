@@ -1,4 +1,4 @@
-"""Experimental. ``karni plan``: what ``karni build`` would change, from a spec and the project.
+"""``karni plan``: what ``karni build`` would change, from a spec and the project.
 
 The plan compares two specs in the normal form of :mod:`karni_cli.spec.normal`:
 the spec written in ``karni.yaml``, and the spec the project has now, which
@@ -13,8 +13,8 @@ field that becomes required, a choice or state dropped, another kind), a
 relation pointed at another entity, a module removed, an entity's key type
 switched (out of scope for ``karni build``), an entity moved to another
 database, an entity made a tree or flat again or its siblings' order dropped
-(``tree``, experimental), a taxonomy removed or pointed at another tree (its
-tags go, experimental), and access widened (writes from a role to every signed-in user or
+(``tree``), a taxonomy removed or pointed at another tree (its
+tags go), and access widened (writes from a role to every signed-in user or
 to everyone, reads to everyone, a role's grant from its own rows to all).
 ``karni build`` (app-builder item A3) refuses them without
 ``--allow-destructive``. Each risky change names the rows it affects, as a
@@ -26,7 +26,7 @@ keeping its rows. A field removed and a field of the same type added to one
 entity, without ``was``, is shown as a removal with the hint that it is
 probably a rename.
 
-Volume (experimental): a ``seed`` count at the bulk threshold (the project's
+Volume: a ``seed`` count at the bulk threshold (the project's
 ``KARNI_SEED_BULK_THRESHOLD``, default :data:`SEED_BULK_THRESHOLD`) is
 seeded in bulk by ``karni build`` (``karni.bulk_seeding``), and its change
 says so with the expected time class: ``+ Booking: 200000, 200,000 rows in
@@ -61,7 +61,7 @@ from karni_cli import project as project_mod
 from karni_cli.builder import layout
 from karni_cli.generators.fields import is_user_target
 from karni_cli.project import CliError
-from karni_cli.spec import export, navigation, schema
+from karni_cli.spec import dashboard, export, navigation, schema
 from karni_cli.spec.catalog import DEFAULT_CACHE_TTL, MODULES, module_setting
 from karni_cli.spec.normal import normalise, role_name
 from karni_cli.spec.validate import validate_text
@@ -82,9 +82,9 @@ __all__ = [
     "seed_time_class",
 ]
 
-#: Experimental. The version of the ``--json`` output. It moves only for a breaking change.
+#: The version of the ``--json`` output. It moves only for a breaking change.
 PLAN_VERSION: Final = 1
-#: Experimental. Where the JSON Schema of ``karni plan --json`` is published.
+#: Where the JSON Schema of ``karni plan --json`` is published.
 PLAN_SCHEMA_URL: Final = "https://cbsshekhawat18-lab.github.io/karni/assets/karni-plan.schema.json"
 Area = Literal[
     "app",
@@ -100,13 +100,14 @@ Area = Literal[
     "seed",
     "tests",
 ]
-#: Experimental. The areas of a plan, in the order it lists them.
+#: The areas of a plan, in the order it lists them.
 AREAS: Final[tuple[str, ...]] = get_args(Area)
-#: Experimental. What a change does, and its mark in the text output.
+#: What a change does, and its mark in the text output.
 ACTIONS: Final = {"add": "+", "change": "~", "rename": "~", "remove": "-"}
 RowStatus = Literal["counted", "offline", "unreachable", "not needed"]
-#: Experimental. The target of the menu's change in the pages area: the setting it writes.
+#: The target of the menu's change in the pages area: the setting it writes.
 MENU: Final = "KARNI_NAVIGATION"
+TILES: Final = "KARNI_DASHBOARD_TILES"
 
 _RELATIONS: Final = ("fk", "o2o", "m2m")
 #: Field kinds whose length argument a shorter value must fit, with the default length.
@@ -122,7 +123,9 @@ _FEATURE_SETTINGS: Final = {
 #: A text column becoming a markdown one, or back: the same column, only its rendering changes.
 _TEXT_SWAPS: Final = frozenset({("text", "markdown"), ("markdown", "text")})
 #: Entity options whose change writes a migration (the others live in class Karni or the viewset).
-_MIGRATED: Final = frozenset({"order", "pk", "external", "table", "database", "tree", "taxonomies"})
+_MIGRATED: Final = frozenset(
+    {"order", "pk", "external", "table", "database", "tree", "taxonomies", "unique"}
+)
 _OPTIONS: Final = (
     "pk",
     "external",
@@ -143,12 +146,19 @@ _OPTIONS: Final = (
     "scope_paths",
     "aggregate",
     "cache",
+    "bounds",
+    "unique",
+    "targets",
+    "frozen",
+    "delete",
+    "moves",
+    "actions",
 )
 
 
 @dataclass(frozen=True)
 class Count:
-    """Experimental. Rows to count for a risky change: a request to ``manage.py karni_rows``.
+    """Rows to count for a risky change: a request to ``manage.py karni_rows``.
 
     ``kind`` is one of :data:`karni.facts.COUNT_KINDS`: ``all``, ``set``,
     ``empty``, ``longer`` (``arg``: the length) or ``in`` (``arg``: values).
@@ -170,7 +180,7 @@ class Count:
 
 @dataclass
 class Change:
-    """Experimental. One change of a plan (see the module docstring)."""
+    """One change of a plan (see the module docstring)."""
 
     area: str
     action: str
@@ -214,23 +224,27 @@ class Change:
 
 @dataclass(frozen=True)
 class Managed:
-    """Experimental. What karni build manages in a project, as ``.karni/build.json`` records it.
+    """What karni build manages in a project, as ``.karni/build.json`` records it.
 
     ``entities`` are the ``app.Entity`` labels whose code Karni writes,
     ``pages`` the pages it writes (``app.Entity:list``, ``about:blank``) and
     ``adopted`` the Karni-owned files and blocks handed to the project with
     ``karni build --adopt``. A change on anything else that already exists is
     not managed. Something new (an entity, a page, a module) is managed.
+    ``recipe_pages`` are the code pages the next build writes from the recipe
+    ``karni new --recipe`` named (its ``[[routes]]`` at ``/<name>``):
+    adding one is managed.
     """
 
     entities: frozenset[str] = frozenset()
     pages: frozenset[str] = frozenset()
     adopted: frozenset[str] = frozenset()
+    recipe_pages: frozenset[str] = frozenset()
 
 
 @dataclass
 class Plan:
-    """Experimental. What ``karni build`` would change, and how the row counts went."""
+    """What ``karni build`` would change, and how the row counts went."""
 
     file: str
     changes: list[Change] = field(default_factory=list)
@@ -359,7 +373,7 @@ class _RowCountsOut(_Out):
 
 
 class _PlanOut(_Out):
-    """Experimental. The output of karni plan --json."""
+    """The output of karni plan --json."""
 
     version: Literal[1] = Field(description="The version of this output: 1.")
     file: str = Field(description="The spec file, as given.")
@@ -371,7 +385,7 @@ class _PlanOut(_Out):
 
 
 def json_schema() -> dict[str, Any]:
-    """Experimental. The JSON Schema of ``karni plan --json``, as published at :data:`PLAN_SCHEMA_URL`."""
+    """The JSON Schema of ``karni plan --json``, as published at :data:`PLAN_SCHEMA_URL`."""
     from karni_cli.spec.schema import _tidy
 
     return {
@@ -379,7 +393,7 @@ def json_schema() -> dict[str, Any]:
         "$id": PLAN_SCHEMA_URL,
         "title": "karni plan --json",
         "description": (
-            "Experimental. What karni build would change. Generated by python -m "
+            "What karni build would change. Generated by python -m "
             "karni_cli.spec.plan. Never edit it by hand."
         ),
         **_tidy(_PlanOut.model_json_schema()),
@@ -792,7 +806,7 @@ def _roles(ctx: _Context) -> None:
 
 
 def tested(entity: dict[str, Any]) -> bool:
-    """Experimental. Whether karni build writes an API test for ``entity`` (in normal form).
+    """Whether karni build writes an API test for ``entity`` (in normal form).
 
     A table another system owns, or one on another database, gets none: the
     test database holds neither.
@@ -819,8 +833,10 @@ def _entity_line(label: str, entity: dict[str, Any], pk: str) -> str:
             options.append(key)
         elif key == "aggregate":
             options.append(f"aggregate {_aggregate_text(value)}")
-        elif key in ("groups", "column_sets", "scope_paths"):
+        elif key in ("groups", "column_sets", "scope_paths", *_RULE_MAPS):
             options.append(f"{key} {', '.join(value)}")
+        elif key == "unique":
+            options.append(f"unique {_unique_text(value)}")
         elif key == "global_search":
             options.append(f"{key} {_search_text(value)}")
         else:
@@ -919,7 +935,7 @@ def _entities_and_fields(ctx: _Context) -> None:
 
 
 def _taxonomy_risk(old: Any, new: Any) -> str | None:
-    """Experimental. Why a ``taxonomies`` change loses tags, or ``None`` when it only adds keys.
+    """Why a ``taxonomies`` change loses tags, or ``None`` when it only adds keys.
 
     A key that goes away, or points at another tree, drops its many-to-many
     and every tag it holds.
@@ -932,7 +948,7 @@ def _taxonomy_risk(old: Any, new: Any) -> str | None:
 
 
 def _tree_risk(old: Any, new: Any, label: str) -> tuple[str | None, tuple[Count, ...]]:
-    """Experimental. ``(reason, counts)`` for a ``tree`` change. ``reason`` ``None``: not risky.
+    """``(reason, counts)`` for a ``tree`` change. ``reason`` ``None``: not risky.
 
     Making an entity a tree or flat again changes its table, its delete and
     its API, so both are risky. Between ``true`` and ``ordered`` only dropping
@@ -971,10 +987,17 @@ def _options(
                 "switching the key type of a table that holds rows is out of scope, so karni "
                 "build will not apply it"
             )
+        elif key == "unique" and _new_unique(old, new):
+            risky = True
+            reason = "rows that already share the new unique values stop the migration"
         elif key == "database" and not after.get("external") and not before.get("external"):
             risky = True
             reason = f"the rows stay on {old or 'default'}, karni build does not move them"
-        shown = {"aggregate": _aggregate_text, "global_search": _search_text}.get(key, _show)
+        shown = {
+            "aggregate": _aggregate_text,
+            "global_search": _search_text,
+            "unique": _unique_text,
+        }.get(key, _show)
         ctx.add(
             Change(
                 "entities",
@@ -988,6 +1011,30 @@ def _options(
         )
         if key in _MIGRATED or (key == "global_search" and _search_indexes_change(before, after)):
             ctx.migrate(label)
+
+
+#: Rule keys (karni.rules) shown by their keys in a plan line: ``bounds quantity, price``.
+_RULE_MAPS: Final = ("bounds", "targets", "frozen", "moves", "actions")
+
+
+def _unique_text(value: Any) -> str:
+    """``unique``'s entries in words: ``slot+member (status = not cancelled), user``."""
+    shown: list[str] = []
+    for entry in value or []:
+        if isinstance(entry, dict):
+            text = "+".join(entry.get("fields") or [])
+            where = entry.get("where")
+            if where:
+                text += f" ({_show(where)})"
+            shown.append(text)
+        else:
+            shown.append("+".join(entry))
+    return ", ".join(shown) or "none"
+
+
+def _new_unique(old: Any, new: Any) -> bool:
+    """Whether ``unique`` gains an entry: a new index the existing rows must satisfy."""
+    return any(entry not in (old or []) for entry in new or [])
 
 
 def _search_indexes_change(before: dict[str, Any], after: dict[str, Any]) -> bool:
@@ -1166,7 +1213,7 @@ def _pages(ctx: _Context) -> None:
 
 
 def _navigation(ctx: _Context) -> None:
-    """The menu (experimental): ``KARNI_NAVIGATION`` as ``navigation:`` gives it, in the settings block."""
+    """The menu: ``KARNI_NAVIGATION`` as ``navigation:`` gives it, in the settings block."""
     old, new = ctx.current.get("navigation"), ctx.desired.get("navigation")
     if old == new:
         return
@@ -1179,6 +1226,19 @@ def _navigation(ctx: _Context) -> None:
         ctx.add(Change("pages", "remove", MENU, navigation.summary(old)))
     else:
         ctx.add(Change("pages", "add" if old is None else "change", MENU, navigation.summary(new)))
+
+
+def _dashboard(ctx: _Context) -> None:
+    """The home tiles: ``KARNI_DASHBOARD_TILES`` as ``dashboard:`` gives them."""
+    old, new = ctx.current.get("dashboard"), ctx.desired.get("dashboard")
+    if old == new:
+        return
+    if new is not None and ctx.facts.get("settings", {}).get(TILES) == new:
+        return
+    if new is None:
+        ctx.add(Change("pages", "remove", TILES, dashboard.summary(old)))
+    else:
+        ctx.add(Change("pages", "add" if old is None else "change", TILES, dashboard.summary(new)))
 
 
 def _entity_names(data: dict[str, Any]) -> list[tuple[str, str]]:
@@ -1208,15 +1268,15 @@ def _show_page(name: str, kinds: list[Any], counted: str) -> str:
     return ", ".join(shown) or "none"
 
 
-#: Experimental. Rows per entity from which ``karni seed`` inserts in bulk, unless the
+#: Rows per entity from which ``karni seed`` inserts in bulk, unless the
 #: project's facts say otherwise (mirrors ``karni.bulk_seeding.BULK_THRESHOLD``).
 SEED_BULK_THRESHOLD: Final = 1000
-#: Experimental. The bulk path's rows per second, for the time class (``karni.bulk_seeding``).
+#: The bulk path's rows per second, for the time class (``karni.bulk_seeding``).
 SEED_ROWS_PER_SECOND: Final = 4000
 
 
 def seed_time_class(rows: int) -> str:
-    """Experimental. How long seeding ``rows`` takes in words (``karni.bulk_seeding.time_class``)."""
+    """How long seeding ``rows`` takes in words (``karni.bulk_seeding.time_class``)."""
     seconds = rows / SEED_ROWS_PER_SECOND
     if seconds < 15:
         return "seconds"
@@ -1322,7 +1382,7 @@ def _own(ctx: _Context, managed: Managed) -> None:
             label = renamed_back.get(label, label) if action == "remove" else label
             app = label.split(".", 1)[0]
             change.managed = (new(label) or known(label)) and free(layout.seeds_file(app))
-        elif area == "pages" and target == MENU:
+        elif area == "pages" and target in (MENU, TILES):
             change.managed = free(layout.SETTINGS_BLOCK)
         elif area == "pages":
             change.managed = _page_managed(change, ctx, managed, resolve_new, old_pages)
@@ -1337,7 +1397,7 @@ def _page_managed(
 ) -> bool:
     if any(block in managed.adopted for block in layout.ROUTES_BLOCKS):
         return False
-    if change.target == "navigation":
+    if change.target in ("navigation", TILES):
         return True
     name = change.target
     ident = resolve(name, "") if name[:1].isupper() else name
@@ -1345,6 +1405,8 @@ def _page_managed(
     after = schema.page_kind_names(
         next((k for e in ctx.desired["pages"] for n, k in e.items() if n == name), [])
     )
+    if change.action == "add" and "code" in after and name in managed.recipe_pages:
+        return True  # the recipe's own page, which the next build writes (karni new --recipe)
     if change.action == "add" and ("code" in after or ("dashboard" in after and name == "home")):
         return False  # the project's page (code), or the scaffold's home page (dashboard)
     dropped = [kind for kind in schema.page_kind_names(before) if kind not in after]
@@ -1359,7 +1421,7 @@ def plan_project(
     file: str,
     managed: Managed | None = None,
 ) -> Plan:
-    """Experimental. The plan for ``spec`` against the project ``facts`` describe (no counts yet).
+    """The plan for ``spec`` against the project ``facts`` describe (no counts yet).
 
     ``managed``: what karni build manages (:class:`Managed`, from
     ``.karni/build.json``). Each change is then marked managed or not.
@@ -1397,6 +1459,7 @@ def plan_project(
     _entities_and_fields(ctx)
     _pages(ctx)
     _navigation(ctx)
+    _dashboard(ctx)
     for app in ctx.migrations:
         ctx.add(Change("migrations", "add", app))
     _seed(ctx)
@@ -1421,7 +1484,7 @@ Counter = Callable[[list[dict[str, Any]]], dict[str, Any]]
 
 
 def manage_counter(root: Path, *, docker: bool | None = None, service: str = "django") -> Counter:
-    """Experimental. A counter that asks ``manage.py karni_rows`` in the project."""
+    """A counter that asks ``manage.py karni_rows`` in the project."""
 
     def count(requests: list[dict[str, Any]]) -> dict[str, Any]:
         proc = project_mod.run_manage(
@@ -1443,7 +1506,7 @@ def manage_counter(root: Path, *, docker: bool | None = None, service: str = "dj
 
 
 def apply_counts(plan: Plan, counter: Counter | None) -> Plan:
-    """Experimental. Fill each risky change's ``rows`` from ``counter`` (``None``: offline)."""
+    """Fill each risky change's ``rows`` from ``counter`` (``None``: offline)."""
     wanted = [change for change in plan.changes if change.risky and change.counts]
     if not wanted:
         plan.row_counts = "not needed"

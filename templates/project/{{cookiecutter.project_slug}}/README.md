@@ -17,6 +17,26 @@ staff create the accounts.
 requests a public form collects.
 {%- else %} There is no React staff app: staff work in the admin.
 {%- endif %}
+{%- elif cookiecutter.kind == "game" -%}
+{%- set game = cookiecutter.project_slug.replace("_", "-") -%}
+A game (`kind = "game"` in pyproject.toml): the game is the front
+door. Its client is `game/{{ game }}/`, its own npm package on
+[@karni/game](https://github.com/cbsshekhawat18-lab/karni/tree/main/modules/karni-game/ui),
+served at `/play/{{ game }}/`. Its server side is the
+[karni-game](https://github.com/cbsshekhawat18-lab/karni/tree/main/modules/karni-game)
+module at `/api/game/`: the game declared in `content/game.yaml` (`karni load
+content/game.yaml`), its server hooks in `games/game.py`, and its players,
+boards and wallets in the admin.
+{%- if cookiecutter.staff_app == "yes" %} The staff app in `frontend/` is for staff.
+{%- else %} There is no React staff app: staff work in the admin.
+{%- endif %}
+{%- elif cookiecutter.kind == "app+game" -%}
+An app with a game in it (`kind = "app+game"` in pyproject.toml):
+a REST API and the React app in `frontend/` for signed-in users, whose page
+`/game` hosts the game (`frontend/src/game/`, on
+[@karni/game](https://github.com/cbsshekhawat18-lab/karni/tree/main/modules/karni-game/ui)).
+Its server side is the karni-game module at `/api/game/`, declared in
+`content/game.yaml`, with its server hooks in `games/game.py`.
 {%- elif cookiecutter.kind == "site+app" -%}
 A public website and an app (`kind = "site+app"` in pyproject.toml): a site app
 of Django views and templates on the [karni-site](https://github.com/cbsshekhawat18-lab/karni/tree/main/modules/karni-site)
@@ -45,6 +65,9 @@ This boots:
 | `beat`     | Celery beat (django-celery-beat DB scheduler)   | none                   |
 {%- if cookiecutter.staff_app == "yes" %}
 | `frontend` | Vite dev server (React + TS), proxies `/api` and `/health` to django | http://localhost:5173 |
+{%- endif %}
+{%- if cookiecutter.kind == "game" %}
+| `game`     | Vite dev server of the game, proxies `/api` to django | http://localhost:5174/play/{{ cookiecutter.project_slug.replace("_", "-") }}/ |
 {%- endif %}
 
 Verify the stack (Postgres, Redis and Celery all checked):
@@ -77,7 +100,7 @@ writes `src/karni-theme.css`, and `KARNI_THEME_CSS` serves it to the admin too.
 
 ```sh
 cd frontend
-npm install     # needs npm 11 or later. On npm 10 (Node 20 and 22): npx npm@11 install
+npm install     # Node 20.19+ and npm 10.8+, from package-lock.json
 npm run dev     # http://localhost:5173, proxies /api and /health to Django
 npm run build   # tsc + vite build into frontend/dist
 npm run lint    # ESLint with the karni/* enforcement rules
@@ -90,6 +113,12 @@ compose publishes Django on it. For its container, docker compose sets
 `KARNI_API_PROXY=http://django:8000`, which wins over `KARNI_DEV_PORT`.
 `karni serve --local --port 8030` prints how to point the dev server at that
 port: `cd frontend && KARNI_API_PROXY=http://127.0.0.1:8030 npm run dev`.
+
+`package-lock.json` pins every package but @karni/ui, which the first `npm
+install` resolves and adds. Commit the lock it writes. Without a lock, npm
+before 11.6 can crash while it resolves Vite's optional peers (`Cannot read
+properties of null (reading 'edgesOut')`), so keep it: after removing it, run
+the next install with npm 11.6 or later (`npx --yes npm@11 install`).
 {%- endif %}
 
 ## Using a local Karni checkout
@@ -122,10 +151,17 @@ when `karni new` found a local @karni/ui). The container ignores
 `frontend/`. Moving the checkout means updating both `frontend/package.json`
 and that mount, or running `karni new` again.
 
-Without Docker, run everything on the host. Install the project's own
-dependencies into the venv first (`pip install -e . pytest pytest-django`:
-that is what brings `psycopg` for a host PostgreSQL, and pytest for
-`karni test`). Point `.env` at local services
+Without Docker, run everything on the host. `karni new` made `.venv` with
+the project's own dependencies (`psycopg` for a host PostgreSQL), its dev
+group (pytest for `karni test`) and karni-cli, so `karni` and
+`.venv/bin/karni` work here. If it could not (offline, or `--no-venv`), make
+it yourself:
+
+```sh
+python3 -m venv .venv && .venv/bin/pip install -e . pytest pytest-django karni-cli
+```
+
+Point `.env` at local services
 (`DATABASE_URL=sqlite:///db.sqlite3`, `REDIS_URL=redis://127.0.0.1:6379/0`,
 or `KARNI_CACHE=locmem` to run without Redis at all), and settings.py loads it
 automatically (variables you already exported win, and `KARNI_DOTENV=false`
@@ -137,9 +173,11 @@ karni migrate && karni serve --local    # http://127.0.0.1:8000
 (cd frontend && npm run dev)            # http://localhost:5173, in a second shell
 ```
 
-**karni (Python).** For the host `.venv` (`karni serve --local`,
-`karni migrate`, ...), install the checkout next to the project's other
-dependencies:
+**karni (Python).** When `karni` itself runs from a checkout, `karni new`
+installs karni, karni-cli and the modules the project lists from that
+checkout, in editable mode. To do it by hand for the host `.venv`
+(`karni serve --local`, `karni migrate`, ...), install the checkout next to
+the project's other dependencies:
 
 ```sh
 uv venv && uv pip install -e /path/to/Karni/packages/karni -r pyproject.toml
@@ -209,8 +247,15 @@ docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
 Every container from the `prod` image runs `karni check --deploy` before its
 command, and refuses to start while a value is unsafe (E520).
 `KARNI_SKIP_DEPLOY_CHECK=1` starts it anyway in an emergency, logged on every
-start. The staff app in `frontend/` is built into the image and served by
+start.
+{%- if cookiecutter.kind == "game" %} Each game in `game/<slug>/` is built into the
+image and served by Caddy at `/play/<slug>/`, with the same security headers
+Django sends, and `/` goes to the game.
+{%- if cookiecutter.staff_app == "yes" %} So is the staff app in `frontend/`, at `/app/`.
+{%- endif %}
+{%- else %} The staff app in `frontend/` is built into the image and served by
 Caddy, with the same security headers Django sends.
+{%- endif %}
 
 [Deploying to a server](https://cbsshekhawat18-lab.github.io/karni/deploy/)
 covers DNS, TLS, the first superuser, updates without failed requests,

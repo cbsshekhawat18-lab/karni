@@ -15,7 +15,7 @@ wires it in so that it runs without project code:
 | [`assert_row_hidden`, `assert_admin_row_hidden`](#hidden-rows-the-row-scope-check) | one line proving a row outside a client's row scope behaves as "does not exist" on every API surface, and in the admin |
 | [`assert_pages`](#public-pages-assert_pages) | every page of a public site answers, has a title, a description and alt text, and links only to URLs that exist |
 | [`assert_schema_snapshot`](#schema-snapshot) | an accidental API break fails CI |
-| [`assert_module_manifest`](modules.md#checking-a-manifest) | a module's `karni.module.toml` matches its entry point, settings and models (experimental) |
+| [`assert_module_manifest`](modules.md#checking-a-manifest) | a module's `karni.module.toml` matches its entry point, settings and models |
 | [`karni.testing.factories`](#automatic-factories-karnitestingfactories) | a valid factory-boy factory for any model, with realistic values. `<app>/factories.py` overrides it |
 | [`karni.testing.performance`](#query-budgets-and-n1-karnitestingperformance) | the `query_budget` fixture, per-endpoint budgets that raise, the N+1 scaling check |
 | the `karni` pytest plugin | loaded automatically (`pytest11` entry point) wherever `karni` is installed |
@@ -142,6 +142,16 @@ request, so one object serves all of them:
 self.assert_crud(PhotoViewSet, "staff", payload={"image": my_upload})
 ```
 
+### A value that comes back different
+
+`create: sent status='pending' but stored 'reviewed'` means the server replaced
+a value the check sent. Usually the model computes the field (in `save()`, a
+property or a signal), and then the field should be `editable=False`: the API
+does not take it as input and `assert_crud` does not send it. The failure says
+so, and names the other causes: a serializer or a `perform_create` /
+`perform_update` that sets the field, or a signal handler that writes it after
+the save.
+
 ### A role that may not write
 
 When the declaration refuses create, update and delete to the role, the run
@@ -172,9 +182,6 @@ or `tags:m2m:Tag?` in `karni make model`), pass the related rows in
 `payload=`, or run as a role that may reference them.
 
 ### A read-only resource
-
-!!! warning "Experimental"
-    `assert_crud`'s `read_only` argument is [experimental](stability.md#experimental-names).
 
 For an [external model](models.md#external-tables-views-and-a-second-database)
 that is not writable (`class Karni: external = True` without `writable =
@@ -344,6 +351,7 @@ from pathlib import Path
 import pytest
 from django.test import Client
 from karni.testing import assert_pages, load_content
+from karni_site.sitemaps import declared_pages
 from pytest_django import Settings
 
 PAGES = [
@@ -362,13 +370,16 @@ def site_content(db: None, settings: Settings, tmp_path: Path) -> None:
 
 @pytest.mark.django_db
 def test_every_page_passes_the_page_checks(client: Client) -> None:
-    assert_pages(client, PAGES)
+    assert_pages(client, [*PAGES, *declared_pages()])
 ```
 
 `karni make site` writes this test with `"/"` in `PAGES`, and `karni make
 view` adds each new page's URL above the marker. A path with a capture, such
 as `/services/<slug:slug>/`, needs a real URL, so the command leaves it to
-you. The rows such a page shows come from the site's real content:
+you. A view with a known set of addresses and no model declares them with
+[`@pages`](public-site.md#pages-behind-a-capture-without-a-model-experimental),
+and `declared_pages()` adds them (a page test written before 0.6.0 passes
+`PAGES` alone: add `*declared_pages()` to it). The rows such a page shows come from the site's real content:
 `load_content` loads `content/site.json` (what `karni design extract`
 writes) the way `karni load` does, before each test. It reads a relative
 path from the project root (`BASE_DIR`, else the folder above the settings
@@ -493,9 +504,12 @@ The generated schema is compared with `tests/openapi.snapshot.json`
 32-bit on PostgreSQL and 64-bit on SQLite, so a snapshot written on one
 matches CI on the other). A
 difference fails, listing breaking changes (removed and changed paths) first.
+A parameter is compared by its location and name, so a new optional filter is
+an addition and a new required parameter is a breaking change.
 A missing snapshot is written and the test passes, except under CI, where it
 fails, because a snapshot that was never committed protects nothing. To
-accept an intended change, run `KARNI_UPDATE_SNAPSHOTS=1 karni test`, then
+accept an intended change, run `KARNI_UPDATE_SNAPSHOTS=1 karni test` (or
+`pytest --karni-update-snapshots`; the failure message names both), then
 commit the file. A `karni make` command that changes the API (`karni make
 viewset`, `karni make form`, `karni make serializer`, `karni make model` for
 a model a viewset serves, or with `--with viewset`) says so when the project
@@ -753,6 +767,12 @@ The same context manager is importable as `karni.testing.query_budget(n,
 
 ### 3. The scaling check
 
+!!! warning "Experimental"
+    The scaling settings are [experimental](stability.md#experimental-names):
+    `KARNI_SCALING_ROWS`, `karni.performance.Scaling`, `query_scaling` and the
+    time fields of `ScalingResult` may change in a minor release, with a
+    CHANGELOG entry.
+
 A budget cannot see an N+1 in a test with one row. The scaling check can: for
 every routed project `BaseViewSet` it measures
 
@@ -760,7 +780,7 @@ every routed project `BaseViewSet` it measures
 - `retrieve` of a row with **2** related rows per to-many relation the
   serializer renders, and of one with **12**,
 - `aggregate`, for a viewset with an [aggregation](aggregations.md)
-  (experimental), with **2** rows and with **12**, grouped by its first
+ , with **2** rows and with **12**, grouped by its first
   declared group with `top=1`, stacked by the second one when there is one,
 
 and fails if the query count grows. Rows come from the automatic factories
@@ -802,8 +822,8 @@ Outcomes other than pass/fail are explicit:
       ...
   ```
 
-The row counts move, and a viewset can carry a time budget (experimental:
-`KARNI_SCALING_ROWS`, `karni.performance.Scaling` and `query_scaling`):
+The row counts move, and a viewset can carry a time budget
+(`KARNI_SCALING_ROWS`, `karni.performance.Scaling` and `query_scaling`):
 
 ```python
 # config/settings.py: every viewset compares 2 rows with 50
@@ -836,7 +856,7 @@ number of seconds is [E477](errors.md#e477). `karni context` lists every
 
 The pieces are public for project tests: `scaling_cases()` (the
 `ScalingCase`s found), `check_scaling(case) -> ScalingResult` (`small`,
-`large`, `grows`, `skipped`, `message()`, and experimental `rows`,
+`large`, `grows`, `skipped`, `message()`, and `rows`,
 `seconds`, `budget`, `endpoint`, `too_slow`, `slow_message()`), and the
 constants `SCALING_SMALL = 2`, `SCALING_LARGE = 12` (the defaults).
 

@@ -10,7 +10,13 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { openApiFixture, openApiFixtureWithAuthMode } from "../../tests/msw/openapi";
-import { parseColumnSets, parseFieldGroups, parseOpenApi } from "./parse";
+import {
+  parseColumnSets,
+  parseFieldGroups,
+  parseOpenApi,
+  parseRowActions,
+  rowActionOpen,
+} from "./parse";
 import type { FieldDef, ResourceSchema } from "./types";
 
 function fieldOf(schema: ResourceSchema, name: string): FieldDef {
@@ -146,7 +152,7 @@ describe("parseOpenApi — handwritten fixture", () => {
     expect(tags.relationValueType).toBe("integer");
   });
 
-  it("marks a protected file field from x-karni-storage (experimental)", () => {
+  it("marks a protected file field from x-karni-storage", () => {
     const doc = structuredClone(openApiFixture) as unknown as {
       components: { schemas: Record<string, { properties?: Record<string, object> }> };
     };
@@ -370,7 +376,7 @@ describe.each(SNAPSHOTS)("parseOpenApi — generated testapp snapshot, $keys key
       expect(event.operations.list?.queryParams).not.toContain("id__gte");
       expect(event.operations.list?.queryParams).toContain("venue");
 
-      // x-karni-related (experimental): the venue's events, filtered by ?venue=.
+      // x-karni-related: the venue's events, filtered by ?venue=.
       expect(parsed.resources["venues"]?.related).toEqual([
         {
           name: "events",
@@ -537,7 +543,7 @@ describe("parseOpenApi — a StateField's lifecycle", () => {
   });
 });
 
-describe("parseOpenApi — wide models (experimental)", () => {
+describe("parseOpenApi — wide models", () => {
   // A MarkdownField, a blank email, and the list operation's layout extensions.
   const doc = {
     openapi: "3.0.3",
@@ -648,5 +654,52 @@ describe("parseOpenApi — wide models (experimental)", () => {
     });
     expect(parseColumnSets({ sets: [{ name: "", columns: ["a"] }] })).toBeUndefined();
     expect(parseColumnSets(null)).toBeUndefined();
+  });
+});
+
+describe("x-karni-actions (row actions declared in karni.yaml)", () => {
+  const actions = parseRowActions({
+    ship: {
+      from: ["paid"],
+      to: "shipped",
+      field: "status",
+      by: { role: ["staff"] },
+      requires: ["tracking"],
+    },
+    note: { from: [], to: null, field: null, by: null, requires: [] },
+  });
+
+  it("reads each action's states, field, rule and required fields", () => {
+    expect(actions?.["ship"]).toEqual({
+      from: ["paid"],
+      to: "shipped",
+      field: "status",
+      by: { role: ["staff"] },
+      requires: ["tracking"],
+    });
+    expect(parseRowActions(undefined)).toBeUndefined();
+  });
+
+  it("says whether an action runs on a row now, and nothing for one it does not declare", () => {
+    const schema = { rowActions: actions };
+    expect(rowActionOpen(schema, "ship", { status: "paid" })).toBe(true);
+    expect(rowActionOpen(schema, "ship", { status: "pending" })).toBe(false);
+    expect(rowActionOpen(schema, "note", { status: "pending" })).toBe(true);
+    expect(rowActionOpen(schema, "refund", { status: "paid" })).toBeUndefined();
+  });
+});
+
+describe("parseOpenApi — x-karni-label", () => {
+  it("takes what people call the rows from the list operation, and nothing when it is absent", () => {
+    const parsed = parseOpenApi({
+      paths: {
+        "/api/faqs/": {
+          get: { "x-karni-resource": "faqs", "x-karni-label": "Questions (FAQ)", responses: {} },
+        },
+        "/api/tags/": { get: { "x-karni-resource": "tags", responses: {} } },
+      },
+    });
+    expect(parsed.resources["faqs"]?.label).toBe("Questions (FAQ)");
+    expect(parsed.resources["tags"]?.label).toBeUndefined();
   });
 });

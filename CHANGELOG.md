@@ -9,6 +9,1817 @@ Breaking changes and deprecations are recorded in machine-readable form in
 `docs/migrations/<version>.md`. The TOML file is what `karni upgrade` reads to
 apply codemods and list the manual steps. This file is the human summary.
 
+## 0.8.0 (2026-12-23)
+
+### Highlights
+
+- **A public site from a design.** `karni import design` reads a designer's single HTML
+  file, moves inline event handlers into the site's script file, and `karni design models
+  --apply` writes the models from the content map in one step. A client reviews the copy
+  in a `.docx` file from `karni content export`, and `karni content import` reads it back.
+  [Import a design](docs/public-site.md#import-a-design),
+  [models from the map](docs/design-content.md#models-from-the-map).
+- **A simple admin and one sign-in.** `karni add admin-simple` gives the people who run a
+  site a plain admin, `KARNI_ADMIN_MENU` groups the side menu, and a new site signs in
+  once for the admin and the staff app (`KARNI_AUTH_MODE=session`).
+  [The simple admin](docs/admin.md#the-simple-admin),
+  [one sign-in](docs/public-site.md#one-sign-in-experimental).
+- **Owners, editors and viewers, and safer sign-in.** A block can be kept for the owner,
+  five wrong passwords lock a sign-in name for 15 minutes, roles can be made to use 2FA,
+  and any audited row can go back to an older version.
+  [Owner, editor and viewer](docs/public-site.md#owner-editor-and-viewer),
+  [sign-in safety](docs/accounts.md#sign-in-safety).
+- **Forms that deliver, and donations.** `karni check --deploy` fails when forms email
+  staff and no mail server is set, `karni mail test` sends a test message, forms take a
+  captcha and a privacy line. The `donation` recipe and `{% karni_gift %}` take one-time
+  and monthly gifts through karni-payments.
+  [Forms that deliver](docs/public-site.md#forms-that-deliver-experimental),
+  [the donation recipe](docs/recipes/donation.md).
+- **Deploy, backups and launch on a plain server.** `karni deploy vps` puts a site on a
+  server over ssh, several sites share one server with Let's Encrypt certificates got
+  for them, and `karni deploy move` takes a site with its data to another server.
+  `karni publish nginx` writes the same security headers for nginx, `karni backup` and
+  `karni restore --check` run nightly backups without Docker and prove they restore,
+  and `karni launch --domain` runs the launch checklist as checks.
+  [Deploy without Docker](docs/deploy.md#without-docker-systemd-and-nginx),
+  [several sites on one server](docs/deploy.md#several-sites-on-one-server-experimental),
+  [launching a public site](docs/site-launch.md).
+- **Memory and setup.** What one site costs in memory, measured, with
+  `KARNI_VALIDATE = "checks"` to keep Pydantic out of web workers. `karni new` makes the
+  project's `.venv`, and a project holds karni and its modules on one version line
+  (`karni.W521`). [Memory per site](docs/memory.md),
+  [the project's .venv](docs/quickstart.md#the-projects-venv-experimental).
+- **White label and instant navigation.** `KARNI_WHITE_LABEL` makes a site name only
+  itself, and `KARNI_SITE_INSTANT_NAV` swaps pages in place without a full load.
+  [White label](docs/public-site.md#white-label-experimental),
+  [instant navigation](docs/public-site.md#instant-navigation-experimental).
+- **Browser AI.** `useAIPrompt()` in `@karni/ai-ui` runs small tasks on the browser's
+  on-device model, with the project's server as the fallback. [Browser AI](docs/browser-ai.md).
+- **Shorter output for agents.** `karni --quiet` and `karni --json` work for every
+  command. [Short output](docs/agents.md#short-output-quiet-and-json).
+- **Sites in several languages.** Menus, sitemap.xml and the SEO checks follow each
+  language, and `karni.E971` names a language code that would break the admin.
+  [Languages](docs/admin.md#languages).
+- **Games and translated content come next.** 0.8.0 adds no game features. The next game
+  milestones and translated content are planned for 0.9.0:
+  [the plan](docs/roadmap/games-and-languages.md).
+- **Upgrading from 0.7.0:** [migrating to 0.8](docs/migrations/0.8.md) lists what an
+  existing project sees and what to do. `karni upgrade --dry-run` shows it for your project.
+
+### All changes
+
+- **Fixed (experimental): changing a `SearchField`'s sources no longer breaks `migrate`.**
+  `makemigrations` (and so `karni make migration`) wrote an `AlterField` for a generated
+  field whose definition changed, and Django refuses to run one ("Modifying GeneratedFields
+  is not supported"). Karni's `makemigrations` and `migrate` commands now use
+  `karni.migration_autodetector.KarniAutodetector`, which writes `RemoveField` then
+  `AddField` when the expression, output field or `db_persist` of a generated field
+  changes. The index or constraint that names the column (the GIN index of a `SearchField`)
+  is removed first and added back after. A `unique_together` entry that names the field is
+  set aside and restored the same way (without it SQLite refused to drop the column and
+  PostgreSQL dropped the unique constraint for good). A change to `verbose_name` or
+  `help_text` stays an `AlterField` and keeps the column. `karni_makemigrations --renames`
+  now also drops and re-adds that index with the column. Escape hatch: `autodetector` on
+  the command class, see [fields](docs/fields.md#changing-a-generated-field).
+
+- **Fixed: a `KarniModelAdmin` subclass registered by hand keeps the model's `AdminMeta`.**
+  Rule K103 says to use `AdminMeta` or subclass `KarniModelAdmin`, but only the derived
+  admin read `AdminMeta`, and only it got the inlines other models declare with
+  `inline_on`. Now every Karni admin takes them when it is built: each `AdminMeta` option
+  (`list_display`, `per_page`, `read_only`, `extra`, ...) and the `inline_on` inlines the
+  class does not set itself, where a parent class or a mixin of it counts as the class.
+  The classmethods `admin_meta_options(model)` and `derive_inlines(model)` are the hooks
+  (return `{}` or `[]` to keep an admin class off them). Every derived admin is configured
+  as before. Admins that change: karni-charts' saved charts list the columns and search
+  the fields `Chart.AdminMeta` names. `inlines` in `AdminMeta.extra` now replaces the
+  `inline_on` ones, as `karni.admin.inlines` always said, and `build_model_admin()` without
+  `inlines` adds the declared ones. The class `build_model_admin()` returns no longer
+  holds the `AdminMeta` values as class attributes: its admins do.
+
+- **Added: `AdminMeta.mixins`**, classes or dotted paths put in front of the derived admin,
+  so a model adds methods or templates to its admin (a block under the form, its own
+  `save_model`) without registering one by hand. A path that cannot be imported, an entry
+  that is not a class, or mixins that cannot be combined stop startup with `E306`. See
+  [the admin](docs/admin.md#adding-behaviour-adminmetamixins).
+
+- **Fixed: `karni.admin` listed before `django.contrib.admin` no longer fails startup**
+  with `AlreadyRegistered`. Karni runs Django's admin autodiscovery first in that order,
+  so every app's `admin.py` registers before Karni derives the rest.
+
+- **Fixed: the admin guide's first step names a model of the project.** *Add your first
+  record* linked the first model in the home page's order the user could add to, which on
+  a site project is auth's Groups. It now links the first such model of the project's own
+  apps, the apps whose code lives in the project folder, so never Django's, Karni's or a
+  module's, or a third-party app's. A user who may add to none of the project's models
+  gets the step without a link, and a project with no model of its own keeps the old
+  choice.
+
+- **Changed: a new project holds karni and its modules at one version line,
+  and a check says when they drift.** `karni new` wrote `karni`, `karni-site` and every
+  module bare, so installing an extra for `karni-ai` in a 0.5 project moved karni to 0.6,
+  and a server installing from the same `pyproject.toml` got whatever was newest that day.
+  The template now writes `karni>=0.8,<0.9` (the line of the karni-cli that made the
+  project, as the packages' own ranges do, taken from the CLI's version when the project is
+  made and never written in the template). `karni add <module>` writes the module at the
+  range the project holds karni at, says so, and when the newest release is on a later line
+  says to run `karni upgrade` (it never upgrades karni itself). A project that lists them
+  bare keeps working: `karni add` uses the line of its `[tool.karni] baseline`, `karni
+  doctor` has a `versions` line that says how to pin, and `karni upgrade` writes the range
+  of the release it moves to for karni and every module (also when it has no code change to
+  make). New check `karni.W521`: karni, karni-cli (when installed) and every first-party
+  module must be on one line, each one off it is named. A checkout installed in editable
+  mode, or a `.dev` or `+local` version, is not compared. Silence it with
+  `SILENCED_SYSTEM_CHECKS`. See [stability](docs/stability.md#holding-a-project-on-a-version-line).
+
+- **Fixed: the admin list asked PostgreSQL for the table's size twice per request, and the
+  query warning blamed a middleware for it.** On PostgreSQL every admin list screen ran
+  `SELECT reltuples::bigint FROM pg_class WHERE oid = to_regclass(%s)` twice, once for the
+  filtered count and once for the unfiltered total (`karni.admin.listing`, both inside
+  `ChangeList.get_results`). The size is now read once per list screen
+  (`karni.admin.listing.remembered_sizes`) and kept only that long, so nothing is stale
+  between requests or tests. The dev query log (`karni.queries`) named the innermost project
+  frame, which on an admin request was a project middleware that only calls `get_response`.
+  It now names the frame that ran the query: the closest project or Karni frame to the
+  database call, such as `karni.admin.listing:94 in table_rows`. A project frame that called
+  Karni code is still named when it is not a pass-through, and a serializer field still wins.
+
+- **Added: blocks no template shows any more are marked, listed and removed
+  (karni-site).** A block whose `{% editable %}` or `{% editable_image %}` left the
+  templates stayed in the admin's *Page content* like a live block, so a client could edit
+  text no page shows. The list now has an *in a template* column and filter, and an
+  orphan's form says that a change there changes nothing visitors see. `python manage.py
+  karni_site_orphans` lists them (a dry run by default), `--delete` removes those nobody
+  edited and `--include-edited` the edited ones too. `karni check` prints `SITE025`, a
+  warning that never fails the run. Orphans are found by reading the templates
+  (`karni_site.orphans`), never by rendering a page: a key a template builds while its page
+  renders is *not seen* and never called an orphan, and `KARNI_SITE_CODE_BLOCKS` names the
+  keys your own code stores.
+
+- **Added: `karni.E971` and `karni.W971` find a `LANGUAGES` code Django cannot
+  describe at startup.** A code with a `locale/<code>/` folder but no entry in
+  `django.conf.locale.LANG_INFO` (`fil`, for one) makes django-unfold's user menu raise
+  `KeyError: 'Unknown language code fil.'`, and the menu is on every admin page, whether or
+  not `UNFOLD["SHOW_LANGUAGES"]` is on: each admin page answered 500. The check asks Django
+  itself (`get_language_info`, with its fallback of `de-at` to `de`) for each code and names
+  each one it cannot describe, with the `LANG_INFO` entry to add. It is an error
+  (`karni.E971`) when `django.contrib.admin` is installed, because the admin breaks, and a
+  warning (`karni.W971`) otherwise. See [admin](docs/admin.md#languages).
+
+- **Fixed: every admin page has a favicon.** No admin page declared an icon, so browsers
+  asked for `/favicon.ico` and got a 404 on every page. `karni_settings()` now sets
+  `UNFOLD["SITE_FAVICONS"]`: the icon of `KARNI_ADMIN_LOGO` when it is set, else a neutral
+  admin icon Karni ships (`karni/admin-icon.svg`, which follows the browser's light or dark
+  scheme), on the login page too. A project's own `UNFOLD["SITE_FAVICONS"]` wins, and `[]`
+  declares none.
+
+- **Fixed: menus, sitemap.xml and `karni check --seo` on a site in several languages
+  (karni-site).** Under `i18n_patterns`, `{% get_menu %}` cached one menu with the links of
+  whichever language asked first and marked the current page against them. A seeded menu
+  followed its seed again each time a visitor of another language came (a write and a
+  cache flush per request, its titles flipping between languages), and a language's home
+  page (`/fr/`) counted as a section, so it was marked active on every page of that
+  language. A menu is now cached per language, its links, row titles and current page are
+  that language's, the language's home is home, and the seed is read and followed in the
+  default language only. sitemap.xml listed the default language's addresses only, so
+  `karni check --seo` failed every translated page with `SITE018` and advised
+  `get_absolute_url()`: every section now lists each language's address (Django's
+  `Sitemap.i18n`), and the advice names the cause it finds. `SITE011` and `SITE013` compared
+  titles and descriptions across languages: they compare within one language. A
+  one-language site, or one without `i18n_patterns`, is unchanged. Blocks, menu item titles
+  and page titles still hold one text each, the same in every language, and neither the
+  pages nor the sitemap carry hreflang alternates.
+
+- **Added: `KARNI_ADMIN_MENU`, the admin's side menu in groups.** Each group has a title,
+  an optional icon and items: app labels, model labels or `"@project"` (the project's own
+  apps), in the order written. Each user sees the entries they may open, role grants
+  included, and no empty group. What the menu does not name is hidden, except from
+  superusers, who find it in a last group, *Other*. A label that names nothing is the
+  warning `karni.W301`, and a project's own `UNFOLD["SIDEBAR"]` still wins (`karni.W302`
+  says so while the setting is set). `None`, the default, keeps the list of every app. See
+  [the side menu](docs/admin.md#the-side-menu).
+
+- **Added: karni-site's `KARNI_SITE_ADMIN_MENU`, and a new site project uses it.** The
+  project's apps (*Content*), the site's pages (*Site*), then users and roles (*People*), so
+  a client no longer sees task results, schedules or tokens beside the content: those show
+  to superusers only. `karni new --kind site` writes `KARNI_ADMIN_MENU =
+  KARNI_SITE_ADMIN_MENU` in the settings, and an existing site project adds that line.
+
+- **Added: `AdminMeta.can_add = False` and `can_delete = False`**, for a model whose rows
+  code makes. Nobody adds or deletes its rows in the admin, superusers and every role
+  included: no Add button, the add page is a 403 and there is no import, no Delete button,
+  the delete page is a 403 and there is no bulk delete (soft or hard). Its inlines follow:
+  no blank row to add from and no delete box. Changing rows and export stay, and the API
+  is unchanged. Unlike a role grant, which says who may, these say that nobody does. An
+  admin class may set `karni_can_add` or `karni_can_delete` back to `True`. See
+  [rows the system makes](docs/admin.md#rows-the-system-makes-can_add-and-can_delete).
+
+- **Added: `KARNI_SITE_EDITOR_GRANTS` extends the editor role (karni-site).** Letting
+  karni-site's `editor` change the project's own content meant replacing the whole role in
+  `KARNI_ROLES` and copying its grants, because `karni_site.roles.editor_grants()` reads a
+  model and cannot be called while settings load. The new setting is plain data,
+  `{"website.article:*": "all"}`, merged over the role's own grants when the role is built.
+  A grant the role cannot give (a model or an action the project does not have, a scope the
+  model cannot carry) is left out, so the roles still sync after `migrate`, and `karni
+  check` names it with `SITE026`, as it does a setting that adds nothing because
+  `KARNI_ROLES` replaces the role (which still wins) or `KARNI_SITE_EDITOR_ROLE` is `None`.
+
+- **Added (experimental): karni-ai's providers and usage log for jobs other than
+  extraction.** karni-ai ships one job, extraction, but a project's own job (a plain
+  translation service) had no place for its parameters, could not log its calls under its
+  own name, and could only report tokens. `StructuredRequest.metadata` carries a job's
+  parameters to its provider, passed as given and never read by Karni (the shipped
+  providers ignore it). `AICall.kind` names the job (`extraction` for karni-ai's own,
+  `log_call(kind=...)` for yours) beside the three kinds of source, and `Usage.unit` (with
+  `AICall.unit`) says what the counts are: `tokens` by default, `characters` or any unit the
+  provider names. A price in `KARNI_AI_PRICES` prices one unit (`"unit"`, tokens by
+  default), and the token budgets count tokens only (`spent(unit=...)` counts another). The
+  migration `karni_ai.0002_call_kind_and_unit` adds both columns: earlier calls are
+  extractions counted in tokens. The extraction endpoint's answer is unchanged.
+
+- **Changed: `assert_crud`'s "sent X but stored Y" failure says what to do.** A field the model
+  computes (in `save()`, a property or a signal) should be `editable=False`, so the API does
+  not take it as input and the check does not send it. The message also names the other causes:
+  a serializer or `perform_create` / `perform_update` that sets the field, and a signal handler
+  that writes it after the save. The OpenAPI snapshot failure (`E608`) already says how to
+  accept the change (`KARNI_UPDATE_SNAPSHOTS=1 karni test` or `pytest --karni-update-snapshots`)
+  and has since the testing utilities were added, so only a test now pins that. See
+  [testing](docs/testing.md#a-value-that-comes-back-different).
+
+- **Fixed: the block form no longer turns the rest of the admin page bold and italic
+  (karni-site).** The help under a block's text field named the tags a client may type as
+  markup (`<b>`, `<em>`, `<a href>`), and the admin prints help as HTML, so the three tags
+  stayed open: the labels, the values and the buttons below rendered bold, italic and as
+  a link. The help now shows the tag names as text. `BlockForm.text_help()` returns it,
+  for a form of your own to say something else.
+
+- **Changed: with `KARNI_ADMIN_MENU`, the admin's home page and the guide show the side
+  menu's groups.** The side menu hid the technical tables from a client, but the home page
+  below it and the guide's *What each section is for* still listed every app the user
+  may open. Both now show the same groups, in the same order, with the same entries as
+  the side menu shows that user, and a superuser keeps everything, the rest under
+  *Other*. One function builds the groups for all three
+  (`karni.admin.menu.grouped_app_list`). Hiding an entry changes no permission: its pages
+  open from their addresses as before. Without `KARNI_ADMIN_MENU`, or with an
+  `UNFOLD["SIDEBAR"]` of the project's own, the home page is unchanged. See
+  [the side menu](docs/admin.md#the-side-menu).
+
+- **Changed: a name is stable once it is used for real, and the experimental mark
+  is shown once per feature** ([stability](docs/stability.md#experimental-names)).
+  Real use counts: a real project built on Karni (recorded without its name) or an
+  example, a recipe, the scaffold or a module in this repository. The mark is in three
+  places only: the feature's line in `docs/stability.md`, one note at the top of each
+  docs section that describes it, and the docstring of its public entry points. It is
+  no longer on helpers, settings, CLI help, error texts or table rows, and the OpenAPI
+  descriptions, the reference and the generated pages no longer print it.
+  `scripts/check_experimental.py` (with `scripts/experimental.toml`) checks the rule,
+  in CI and in karni-cli's tests. No name changes, no behaviour changes.
+- **Stable now: the features used for real.** The promise covers them from this
+  release on: sign-in with an ID token, sign-in with a code sent by email, terms
+  acceptance, demo mode, integer primary keys (with the `API:` and `KEYS:` lines of
+  `karni context`), per-user grants, search across models, the app spec and `karni
+  build`, aggregations, saved charts (karni-charts), page blocks, field groups and
+  column sets, names, links and rights on resource pages, AI extraction (karni-ai;
+  `@karni/ai-ui` stays experimental), `karni.mail`, `karni.placeholder`, the module
+  catalog (`karni remove` stays experimental), tree models and the tree scope,
+  navigation from data (named menus stay experimental), taxonomies, suggestions from
+  code, context slices and the check cache, karni-reports and karni-storage (their
+  React packages stay experimental), karni-payments' test checkout page, API
+  versions, health checks (`/healthz`, `/readyz`) and `manage.py karni_publish_web`.
+  The manifests of karni-ai, karni-charts, karni-reports and karni-storage and the
+  built-in feature manifests say `stable`. The full list with each name is in
+  [stability](docs/stability.md#experimental-names), under "Stable since 0.8.0".
+- **Stays experimental, each with its reason in the list** (and every feature new in 0.8.0
+  whose entry says experimental): the game side, the
+  built-in recipes, the family and its screens, the /new-app flow, clarifying
+  questions, external tables and a second database, pages behind a capture without a
+  model, the 0.6.0 family foundation (family events, timeline, notifications,
+  preferences, people), karni-commerce and `@karni/commerce-ui`, home tiles per role,
+  row rules and row actions, catalogues, money and page titles, karni-payments'
+  signals, volume seeding, the scaling settings, query plans, `@karni/ai-ui`,
+  `@karni/reports-ui`, `@karni/storage-ui`, `ResourceBoard`, `ResourceCalendar` and
+  `karni remove`.
+- **Changed: the reference's statuses.** `experimental` means one thing, the
+  experimental tier. A capability that keeps the promise but that no project or
+  example uses yet is `tested`. A capability used by a private project shows "a real
+  project (private)" as its evidence.
+- **Fixed: docs/stability.md listed several experimental features under "Stable
+  since 0.4.1".** Suggestions from code, the tooling for large projects, karni-reports,
+  karni-storage, karni-commerce, karni-game, `@karni/game`, API versions and health
+  checks had been added below that heading by mistake. Each is now where it belongs.
+- **Fixed: karni declares `packaging`, which `karni.versions` imports.** It was
+  installed only because another dependency brings it, so a change there could have
+  broken `karni check` at start-up.
+- **Fixed: the browser tests of `@karni/game` keep their screenshots in the package's
+  own cache folder** (`node_modules/.cache/shots`, or `KARNI_SHOTS`), not in a folder
+  under the home directory.
+- **Fixed: `karni design analyze` proposed a model for inner pages that only share a
+  layout.** A page hero and section heads made a charity site's support, volunteer and
+  contact pages "detail pages" of one model, with a yes/no field for each section a page
+  has. Detail pages now also need element trees at least 70% alike, and pages that share
+  only a layout are named on one line ("Shared layout, no model"). Page sections that
+  share a head and hold different things (a `<section>` or a `div.section`) are no list
+  either. A yes/no field is proposed only for a short badge in a `<span>` ("New",
+  "Vegan"): a paragraph, heading or block some items have is an optional field.
+- **Changed: `karni design analyze` names models from their content and proposes them
+  for three items or a known pattern.** A layout class (`clear`, `row3`, `sec`) never
+  names a model, so `Clear`, `Clear2` and a bare `Item` are gone: the list's class, a
+  strip of pictures (`Photo`), the short heading before the list or the page names it.
+  A list of one or two items is page copy, unless it is questions and answers
+  (`<details><summary>`: a `Faq` model with `question` and `answer`), news or story
+  cards (an `<article>` with a heading, a picture and text), or a page per row. A
+  form's `<select>` options are proposed as a list staff manage (`name`, `slug`,
+  `position`, read from the design's options). Table rows of a label and a value are
+  named `...Fact`. `news` stays `news` (`News`, not `New`).
+- **Added (experimental): a confidence for every model `karni design analyze`
+  proposes, and `--min-confidence`.** Each model gets a score from 0 to 1 with its
+  reasons on one line (how alike its rows are, how many rows, how many fields vary).
+  Models below `--min-confidence` (default 0.5) stay out of the commands and the map,
+  with their child models and the fields that point at them, and are named on one
+  line. The map records `"confidence"` per model, and `--json` adds `min_confidence`,
+  `low_confidence` and `shared_layout`. `analyze(score=...)` replaces the score. A
+  test fixture holds an invented charity site with the structure of the real ones.
+
+- **Fixed: `karni load` matches rows on a model's one unique field.** A model keyed by a
+  unique integer (`year = models.IntegerField(unique=True)`) and no `class Karni:
+  natural_key` failed with `E805`, because the natural key was looked for only among
+  slug, char and email fields and the load fell back to the primary key. A model's one
+  unique field of another type (`unique=True`, or a `UniqueConstraint` on that one field
+  without a condition other than the live-row one) is now its natural key, for loads,
+  imports and exports. A declared `natural_key` still wins. With two such fields and no
+  declaration nothing is guessed, and the load error names both and asks for the
+  declaration. `karni make model --natural-key <field>` writes `class Karni:
+  natural_key = "<field>"`, and child rows keyed by their position (`--key position
+  --order position` with one required foreign key, as `karni design analyze` prints for
+  child rows) get `LiveUniqueConstraint(fields=["<parent>", "position"])` in their `Meta`.
+  `karni design extract` writes a key read from the key field itself (`"key": {"from":
+  "field", "field": "year"}`) as that field's value (`2026`, not `"2026"`), and no longer
+  reports it as two values that disagree. See
+  [content loading](docs/content-loading.md#how-rows-are-matched).
+
+- **Added (experimental): `karni design models` makes the models from the content map.**
+  The agent retyped every `karni make model` command `karni design analyze` printed, added
+  the fields of the decisions it kept with `--force`, and the models drifted from
+  `content/design-map.json`. `karni design models` prints one line per model and field
+  change, and `--apply` writes them through the `karni make model` generator (a top-level
+  model's key as `class Karni: natural_key`, a child's with a unique parent and position),
+  then makes and runs the migration (`--no-migrate` to skip). A second run changes nothing.
+  A field the map no longer has is removed only with `--allow-remove`, and a statement
+  changed by hand since it was generated is reported and kept:
+  `.karni/design-models.json` keeps a sha256 of each generated statement. Fields whose
+  decision is still open wait until it is answered. The `site-from-design` procedure and
+  analyze's next step use it: for the school design in the tests the steps between
+  analyze and extract go from 6 commands to 1. See
+  [models from the map](docs/design-content.md#models-from-the-map).
+- **Fixed: a design given from a temporary folder left a path that broke the next
+  import.** `karni new --here --design /tmp/x` recorded `../../../../tmp/x` in
+  `.karni/design.json` and in the content map. `karni import design` and `karni new
+  --design` now copy the design into the project's `design/` folder and record
+  `design` (the map records `../design`), so a re-import runs from the copy. The copy
+  leaves out `.git`, `node_modules` and the like and any file over 20 MB, and the
+  report says what it copied and what it left out. Nothing is copied when the folder
+  is `design/` already. `--no-copy-design` keeps the folder where it is and records
+  its absolute path, and `karni design analyze --map` writes an absolute path for a
+  folder outside the project.
+- **Fixed: the tests `karni make form` writes read the initial state from the model.**
+  They compared the new row's status with the first state named at generation time, so
+  changing the model's states afterwards (subscribed, unsubscribed) broke them. They
+  now compare with `Model().status`.
+- **Fixed: the form tag keeps the design's layout.** `karni import design` and `karni make
+  form` print a `{% karni_form %}` that now carries what a 2-column grid depends on:
+  `row_classes="message: field full"` (the whole class of a field's element where it
+  differs from the others), `actions_class` (the element around the button, so a button
+  in a grid is not stretched) and `before=`, `before_button=` and `after=` (the design's
+  notes inside the form that are not fields, such as a consent note, with their
+  markup). The notes are written by the import with their position, so no hand edit is
+  needed. A value written in the template is HTML, a variable is escaped.
+- **Added: `choice:value=Label|...` in the field DSL.** `karni make model` and `karni make
+  form` give the choice that label (`TextChoices` member `VALUE = "value", "Label"`), and
+  the import prints the choice tokens with the labels of the design's `<option>` text
+  for a select whose labels Django would not make from the values.
+- **Added: the printed tag sets `choose=` from the design's empty first option** ("Choose
+  an area"). **`karni check` warns (SITE031, `karni explain SITE031`) when `placeholders=`
+  names a select, a radio group or a checkbox**, which have no placeholder and showed
+  nothing before.
+- **Added: `area:list:VolunteerArea` in `karni make form`.** A choice staff manage in the
+  admin in one command: the list model (`name`, `slug`, `position`, ordered by position),
+  its public-read viewset, a ForeignKey to it, and the imported design's own `<option>`
+  texts as `content/lists.json` for `karni load`. A list that exists is reused.
+- **Fixed: a logo and small images get smaller copies near their displayed size.** `karni
+  import design` made no copies of an image narrower than 320 pixels, so a 192 pixel logo
+  shown at 40 failed `karni check --seo` (SITE016). A picture shown much smaller than its
+  file now also gets a copy at twice its shown width. Uploaded images get copies at 64 and
+  128 pixels too (`KARNI_SITE_IMAGE_WIDTHS`), and SITE016 skips an SVG, which has no
+  pixels to save.
+- **Added: an inline `<svg>` logo is kept.** `karni import design --editable` writes it as
+  `img/logo.svg`, shows it as an `<img>` inside `{% site_image "logo" %}`, and the footer's
+  copy of any logo is an `{% editable_image %}` of its own.
+- **New (experimental): `karni --quiet` and `karni --json`, for every command.** They go
+  before the command. `--quiet` prints one line per step and every warning and error with
+  its code: a generator says `wrote 22 file(s): 19 created, 3 modified` instead of a line
+  per file, `karni design analyze` prints a line per model and per decision and then the
+  `karni make model` commands, and `karni import design` leaves out the wiring it did and
+  the files it copied. `--json` prints one JSON object, `{command, ok, exit_code, codes,
+  data or lines}`. A command's own `--quiet` (`check`, `doctor`) or `--json` (`rules`,
+  `design analyze`, `explain` and others) is the same switch, and its JSON is the
+  envelope's `data`. A command without its own JSON gives its text as `lines` and says so
+  in `note`. `--json` refuses the commands that run until stopped or ask questions (new
+  code C014). Without the flags the output is as before, but for the next change. The generated
+  AGENTS.md tells agents to use `--quiet` (run `karni rules sync`). docs/agents.md, "Short
+  output".
+- **Changed: `karni new --design` prints the next step of the site-from-design procedure
+  once.** It printed every remaining step, which `karni rules --procedure
+  site-from-design` prints again when the agent gets there. It now prints step 4 and
+  points to that command for steps 5 to 12, with the project's design folder and site app.
+  No other command printed procedure text.
+- **Measured: what `--quiet` saves.** `scripts/benchmarks/tokens/output.py` runs eight
+  commands on four design fixtures with and without `--quiet`. docs/benchmarks/tokens.md,
+  "Command output with and without `--quiet`", has the numbers. All eight commands on
+  the four fixtures print about 16,989 tokens (4 characters a token) without it and
+  12,335 with it, 27% less. Before this change they printed 21,529, so 43% less with
+  `--quiet`. `karni new --design` alone went from 10,959 to 6,419, and to 2,844 with
+  `--quiet`.
+- **Fixed: `karni upgrade` in a folder with no environment of its own starts from the
+  project's baseline.** It asked the interpreter karni-cli runs on for the installed karni,
+  which is the CLI's own, so a project with `[tool.karni] baseline = "0.7.0"` was reported as
+  "0.8.0 -> 0.8.0" and every 0.8.0 entry was skipped. When the project has no `.venv`, no
+  activated virtualenv and no compose service, `karni upgrade` now starts from the baseline
+  and says so in one line.
+- **Fixed: `karni import design --editable` makes the links of a `<nav>` a menu when
+  a button, a dropdown or a heading sits beside them.** Before, those links became
+  one block with the links' markup inside it. The longest run of links that share one
+  markup is now a menu, and a link that differs keeps its text as a block of its own.
+  A menu is named from its navigation's `aria-label` or `id` (`main`, `giving`), not
+  `header-2`. A menu the last import named keeps its name, so the client's changes
+  to it stay.
+- **Fixed: two wrong guesses of `karni import design --editable`.** A text with a
+  number and words beside the email link ("Effective December 6, 2026") became the
+  site's address. An address now needs a street and its number, a flat or box number,
+  or a postcode, and a date is never one. Pages the content map put in one model
+  from the top of the design shared block keys under that model's name
+  (`way.main.…`). A key now starts with its page's name, and only a model's detail
+  pages in one folder share keys under the model's name.
+- **Fixed: `karni import design --editable` leaves no visible text out of the admin.**
+  The texts of a `<select>`'s options are blocks. A `data-` attribute that repeats
+  a block's text (`data-amount="25"` on the button that shows `$25`) is reported
+  as C153, because after an edit in the admin the script would use the old value.
+  Where it can, the import writes the attribute from the block in the template,
+  so an edit changes both.
+- **New (experimental): `karni make model --admin simple`.** It writes a list a
+  non-technical team edits: the model inherits the new `karni.models.OrderedModel` (a
+  `position` that a new row fills with the next number, so rows are added last), orders by
+  `position`, names fields in plain words (`link_url` is "link address", `image` is
+  "picture") with a help line for `*_alt` and `published`, and sets `AdminMeta.simple =
+  True`, which turns off the date drill-down and import/export and lets the team drag rows
+  into order. Three real sites wrote the same settings and the same place-last code by
+  hand. `karni design models` does not take the option yet: run `karni make model
+  --admin simple` for such a list, or set `AdminMeta.simple = True` on a model it wrote.
+  See [admin](docs/admin.md#a-simple-admin-for-a-team).
+- **New: `karni seo seed`, and a warning for a menu link added twice.** `karni seo seed`
+  (`manage.py karni_site_seo_seed`) writes a "Page titles and descriptions" row for every
+  page that has none, from the title and description its template gives, so a client finds
+  each page in the admin. A page with a row of its address or its URL name, a page that is
+  not indexed and a page whose address takes arguments are left alone, a second run writes
+  nothing, and it writes like `karni seed` unless `--dry-run` is given. A menu follows its
+  seed template, so a data migration that adds a link the seed already has shows it twice:
+  `karni check` now prints `SITE027` (a warning, never a failure) for a migration or
+  `seeds.py` that creates a `MenuItem` with the title of a seed link, and `karni rules` and
+  [the public site page](docs/public-site.md#adding-a-link-to-a-live-site) say to add the
+  link to the seed or in the admin.
+- **Added: the simple admin, `karni add admin-simple` (experimental).** One settings
+  dict, `KARNI_ADMIN_SIMPLE`, makes the admin plain for the people who run a site: a side
+  menu in plain words with a badge of new rows, a dashboard of jobs and new rows (from
+  `Karni.dashboard`, so a form's messages count) in place of the Getting started panel, a
+  sign-in page with the site's name, words and picture, list headings in the menu's words,
+  no date drill-down, and "Add new" buttons. Its colours are the design tokens, which a
+  site's `karni-theme.css` sets from the design. On a site project, `karni add
+  admin-simple` starts the dict from karni-site's `KARNI_SITE_ADMIN_SIMPLE`, where *Words &
+  pictures on pages* lists blocks by page name. A new site project still starts with
+  `KARNI_ADMIN_MENU = KARNI_SITE_ADMIN_MENU` and adds the simple admin with this command.
+  The side menu takes `"@inbox"` and mapping items (`{"model", "title", "icon", "query",
+  "badge"}`). A job or inbox entry that names no installed model is `karni.W303`,
+  and an inbox filter its model cannot apply `karni.W304`.
+  `karni remove admin-simple` takes the dict out. See docs/admin.md, "The simple admin".
+- **`karni check` says that `karni check --seo` exists.** A clean run of a project that
+  uses karni-site prints one line on stderr: `--seo` renders every page and checks titles,
+  descriptions, images and links (`SITE010` to `SITE018`), so SEO problems are found before
+  a deploy and not after. Karni did not run the quick part inside `karni check`: every SEO
+  check needs the rendered pages, so it would add a crawl to each run. `-q` and `--seo`
+  leave the line out.
+- **New (experimental): the copy reviewed in a document.** `karni content export --docx`
+  (or `--md`) writes every block a page shows, page by page, to a document a client edits:
+  each block is a locked box whose hidden tag is its key, with the key in grey above it, and
+  a picture is its file name and alt text. `karni content import FILE --dry-run` reads the
+  reviewed file back and prints a change per block (`[-old-]{+new+}`), keys the site does not
+  have (`SITE041`), blocks changed on the site since the export (`SITE042`, left alone unless
+  `--force`) and notes for a person (`SITE043`). Without `--dry-run` the changes are applied
+  in one transaction, one history entry per block, and the cache is cleared. The `.docx` is
+  written and read with the standard library. Codes `SITE040` to `SITE046`.
+- **New: the admin marks a block when the design has newer text than a staff edit.** The
+  edit stays, the template's new text waits in `Block.newer_html` (migration
+  `karni_site.0003`), *Compare with the design* shows both texts and the words that differ
+  and takes the design's text or keeps the page's, and `karni check` counts such blocks
+  (`SITE045`).
+- **Added: a site's roles are owner, editor and viewer, and a block can be kept for
+  one** (site report 5, item 3). karni-site declares `owner` (everything) and `viewer`
+  (reads the inbox and exports it) beside `editor` (`KARNI_SITE_OWNER_ROLE`,
+  `KARNI_SITE_VIEWER_ROLE`). `{% editable "give.bank" role="owner" %}` (and
+  `{% editable_image %}`) keeps a block for that role (`Block.role`, migration
+  `karni_site.0004`): everyone else sees it read-only and a save by them is refused
+  (`SITE060`). An owner's change waits for a
+  confirmation through karni-approvals: the admin opens a page where the owner types
+  their password again, or another owner approves it, and every owner is emailed
+  (`KARNI_SITE_OWNER_CONFIRM`). `karni check` adds `SITE061` to `SITE064`, and
+  `karni make form` on a site lets the owner and viewer read the inbox's status and
+  notes. karni-approvals gains `approval_when`, `approver_roles` as a method of the
+  row, `approval_confirm = "maker"`, `services.confirm` and `withdraw` (`APR008`),
+  `PendingChange.roles` (migration 0003) and `KARNI_APPROVALS_NOTIFY_APPLIED`.
+  `KarniWriteDeferred` takes `admin_view`, the admin page that opens next.
+- **Added: sign-in safety** (site report 5, item 3). Five wrong passwords for one
+  sign-in name in 15 minutes lock it for 15 minutes, even for the right password
+  (`KARNI_SIGNIN_LOCKOUT_ATTEMPTS`, `KARNI_SIGNIN_LOCKOUT_MINUTES`): the admin's sign-in
+  page says so and `login/` answers 403 `E237`. A password reset by email opens the
+  lock. `karni_settings()` now sets `AUTHENTICATION_BACKENDS` to
+  `karni.accounts.signin.LockoutModelBackend` (Django's `ModelBackend` with the check),
+  unless the project sets it, and `karni.W238` says when no backend enforces the lock.
+  `KARNI_2FA_REQUIRED_ROLES` names roles that must use TOTP: the admin sends them to a
+  setup page with a QR code, the API refuses them with `E238` until they have, and
+  `karni.W237` warns in production while `KARNI_2FA` is off. A site project names the
+  owner role, and karni-site depends on `karni[2fa]`, which adds `segno`. The admin now
+  asks for the TOTP code after the password (before, only the API did), and has
+  "Forgotten your password?" pages that email a link
+  (`KARNI_ADMIN_PASSWORD_RESET`). `request_password_reset` takes `link=`.
+- **Added: restore this version, and a preview of a block's unsaved change** (site
+  report 5, item 3). The History tab of every audited model offers *Restore this
+  version* on each older version: it shows what would change, then restores with one
+  ordinary save, so the history records it and approvals and role rules apply as to any
+  edit (`karni.audit.versions`, `restorable_fields`). In karni-site a text block's form
+  has *Preview on the page*, which renders the page that shows the block with the
+  unsaved text, as a visitor sees it, and saves nothing (`karni_site.preview`).
+- **New (experimental): the `donation` recipe.** `karni new "<Name>" --recipe donation`
+  builds a charity's site: a gift page where a donor gives once or every month, to a
+  program or where the need is greatest, with preset amounts or their own and the
+  choice to stay anonymous. Stripe takes the payment, its signed webhook marks the gift
+  paid, and the donor gets a receipt (text and HTML) with the organization's EIN, a
+  typed setting (Settings, Giving). Each later monthly charge is a gift of its own with
+  its own receipt. Staff read the gifts in the admin inbox and the staff app. Until the
+  payment keys are set, the page says online giving is coming soon and links to the
+  other ways to give. See [the donation recipe](docs/recipes/donation.md).
+- **New (experimental): `{% karni_gift %}`, a gift planner in a design's own markup.**
+  Frequency buttons, preset amounts beside the visitor's own, the fields of a public
+  form and a live summary, each part with its class argument as `{% karni_form %}` has.
+  The form saves the row through the viewset, then sends the visitor to the payment.
+  Without a ready payment provider it renders the coming-soon state and a link to the
+  other ways to give, never a button. Errors: `SITE070`. See
+  [gift forms](docs/public-site.md#gift-forms).
+- **New (experimental): repeating payments in karni-payments.** `create_checkout(...,
+  interval="month", description=...)` opens a Stripe subscription. Each later charge is
+  a new succeeded Payment that names the first (`metadata["renewal_of"]`), announced
+  with `payment_status_changed`. Razorpay refuses an interval with `PAY010`. A
+  provider's `ready()` says whether a payment can be taken now (the keys and the SDK).
+  A checkout may return to `KARNI_SITE_URL` and the request's own origin.
+  `/api/payments/` gains a read-only `interval` ("" for a one-time payment) and an
+  `interval` filter, both additions to a project's schema snapshot.
+- **New (experimental): a site recipe.** `recipe.toml` takes `urls`, the Django
+  includes of the recipe's own pages, which the first build places at config/urls.py's
+  `# karni:urls` marker. A recipe of kind `site` goes with `--kind site` and
+  `--no-staff-app`.
+- **Fixed: `karni build` writes the extra a module option needs.** `payments: {provider:
+  stripe}` in karni.yaml now gives the dependency `karni-payments[stripe]`, so the
+  Stripe SDK is installed. Before, a project with the keys set failed at checkout with
+  `PAY003`.
+- **Fixed: a site project keeps karni.yaml's own roles.** A new project of kind `site`
+  replaced `KARNI_ROLES` with `staff` alone, so a role the spec declared was dropped
+  and `karni plan` never matched. It now leaves out only the sign-up roles Karni ships
+  (`user`, `customer`). Existing projects keep their line: change it by hand to keep a
+  role of your own.
+- **Fixed: a new optional query parameter is no longer a breaking change in the schema
+  snapshot.** `assert_schema_snapshot` compares an operation's parameters by location
+  and name. Before, a new filter inserted in the list was reported as a changed list
+  and counted as breaking (`E608`). A new required parameter is still breaking.
+- **New: `karni publish nginx`, and a server's own changes are kept (experimental).**
+  On a server with nginx and systemd, the files nginx serves itself (static files,
+  the staff app, the games) had only `nosniff`, not the Content-Security-Policy, HSTS
+  and the other headers Caddy gets in the compose stack. `manage.py karni_publish_web
+  --server nginx` (`karni publish nginx`) writes them, from the same function, as
+  `karni-headers.conf`, and the vhost of `karni make deploy systemd-nginx` includes it
+  in each such location. The vhost now serves the staff app at `/app/` (each release
+  builds and publishes it) and, for a domain of two labels, sends `www.<domain>` to the
+  domain (`--www`, `--no-www`). `deploy.sh` keeps a copy of each unit and vhost it
+  installs: a file changed on the server by hand since stops the deploy before any
+  change, with the diff and `C900`, where it used to be written over. `deploy.sh
+  --check` shows every file's state, `--force` replaces the change and keeps the
+  server's copy. A header value with a `$` is `E512`. An existing `deploy/` folder gets
+  this with `karni make deploy systemd-nginx --force`.
+- **New: `karni backup`, `karni restore --check`, and nightly backups without Docker
+  (experimental).** A server without Docker had no backups: the compose stack's backup
+  service was the only scheduler. `karni make deploy systemd-nginx` now writes a
+  `backup.timer` that runs the same backup every night (`manage.py karni_backup run`,
+  installed and enabled by `deploy.sh`, `--no-backups` leaves it out). A systemd timer,
+  not Celery beat: a one-process server runs no beat, and a timer still runs while the
+  site is down and catches up a night the server was off. `KARNI_BACKUP_RSYNC_TARGET`
+  copies each backup off the server with rsync, with the same retention, beside the
+  S3 bucket. `karni restore --check` restores the newest backup into a scratch
+  database and renders the pages the sitemap lists against it with the page test's
+  checks (`/readyz` without a public site), then drops it. A failure is `E525`.
+  `karni backup` and `karni restore` run `manage.py karni_backup`, and on the server
+  `deploy.sh --backup` and `--restore-check` do the same. A restore with a `pg_restore`
+  of a newer major version than the server (17 into 16) failed at its first line, `SET
+  transaction_timeout`: it now leaves out the session settings the server does not
+  have, and says which. A `KARNI_RESTORE_CHECK_DATABASE_URL` that names the live
+  database is refused before anything runs, so neither of the check's drops can reach
+  it, and the PostgreSQL tools get no input: one that wants a password it was not
+  given fails at once instead of waiting for one.
+- **New: several sites on one server, `karni deploy vps` and `karni deploy move`
+  (experimental).** A second site on a server shared nothing safely: each deploy
+  needed its own port-80 setup, a certificate got by hand, a database created by hand,
+  and a Redis database picked by hand. `karni deploy vps root@<address>` streams the
+  project to the server over ssh (no `.git`, no `.env`) and runs its `deploy/deploy.sh`
+  there. `deploy.sh` now writes the first `.env` with a new secret key, admin path and
+  database password, creates the PostgreSQL role and database, keeps each site's port
+  and Redis database in `/etc/karni/sites` (`C911`, `C914`), and with `--certs certbot`
+  (the default) gets the certificates from Let's Encrypt through one port-80 server all
+  sites share (`karni-acme.conf`, `C910`). Until the domain points to the server, the
+  site answers at `https://<address>:<port>/` with a certificate for the address
+  (`C913`); the deploy after it points there serves the domain, sends `www.` to it and
+  sends the address to it. `karni deploy move FROM TO` backs the site up on FROM, copies
+  the backup and the `.env` (so the admin path stays) to TO, deploys there and restores
+  it (`deploy.sh --restore`). The locations of the vhost moved to `nginx-locations.conf`.
+  An existing `deploy/` folder gets this with `karni make deploy systemd-nginx --force`,
+  and `--certs manual` keeps a certificate you provide.
+- **Added: [memory per site](docs/memory.md).** What a gunicorn worker of a new site,
+  site with a staff app and app holds after start and after its first requests, what
+  it imports, the settings that lower it, why preload does not help, and how to count
+  the sites a 1 GB server holds, with the measured numbers.
+- **Added (experimental): `KARNI_VALIDATE = "checks"`.** The settings are validated by
+  the system checks (`manage.py check`, `migrate`, `runserver` and the deploy gate)
+  instead of in every process at start, so a web worker never loads Pydantic: about
+  7 MB less per worker. The default still validates at start.
+- **Fixed: Karni's throttles loaded Pydantic into every web worker.** They read the
+  rate format from the settings validation module, which imports Pydantic. The format
+  now lives in `karni.conf.rates`, and `karni.conf.validation.THROTTLE_RATE_RE` still
+  names it. A test now fails when a worker starts with Pillow, openpyxl, boto3,
+  WeasyPrint, factory_boy or Faker loaded.
+- **Added (experimental): `karni new` makes the project's own `.venv`.** It installs
+  the project, its dev group and karni-cli in it, with uv when uv is on PATH and with
+  `python -m venv` and pip otherwise. Run from a Karni checkout, it installs Karni's
+  packages from that checkout. So `.venv/bin/karni` works in a new project without
+  another step. `--no-venv` or `KARNI_NEW_VENV=0` skips it. When the install fails,
+  for example with no network, the project is still complete and `karni new` prints
+  `karni.C852` with the commands to run later. See
+  [quickstart](docs/quickstart.md#the-projects-venv-experimental).
+- **Added: `karni new --python 3.14`.** It picks the Python of the `.venv` (with uv, a
+  version uv can fetch, otherwise a `python3.14` on PATH, else `karni.C106`). The
+  version also goes into the project's Dockerfile.
+- **Changed: the project's Dockerfile takes `ARG PYTHON_VERSION`.** `karni new` sets
+  it to the version of the `.venv` (`--python`, else the Python that runs karni).
+  Both stages use `python:${PYTHON_VERSION}-slim`.
+- **Changed: the AGENTS.md rule "if karni is unavailable, stop" looks in
+  `.venv/bin/karni` first.** Run `karni rules sync` to update a project's AGENTS.md.
+- **Changed: the stack line of each kind says "Python 3.12+",** and CI runs the
+  quickstart on Python 3.14 too. The karni CLI image sets `KARNI_NEW_VENV=0`, since
+  the image is its own environment. CI sets it too, except in the quickstart job,
+  which runs the page as a user does. The benchmark scripts pass `--no-venv`.
+- **New: `karni import design` and `karni new --design` take a single-file design.** A
+  designer's one HTML file whose pages are `<section class="page" id="...">` switched by
+  `location.hash`, with its photos as `data:` URIs (in `<img src>`, in the CSS, or in a
+  script's map such as `var IMGS = {team: "data:..."}` with `<img data-img="team">`), is
+  split into the project's `design/` folder first: a file per page with `#page` links as
+  links to files, each page's title and description from the script's maps, the images as
+  files (one per distinct image), the styles as `css/site.css` and the scripts as
+  `js/site.js` without the page switching, and with each top-level statement that reaches
+  for one page's element guarded. Then the import reads that folder as before.
+  `karni design analyze <file>` splits the same way. `design/.karni-split.json` lists what
+  the split wrote, so the next version replaces only that. New code C150 when a file cannot
+  be split. See [A single-file design](docs/public-site.md#a-single-file-design).
+- **Changed: `karni import design` moves inline event handlers into the site's script
+  file.** An `onclick`, `onchange`, `oninput`, `onsubmit` or any other `on*` attribute
+  of the design was kept under `{% csp_hash attribute %}`, which needs `'unsafe-hashes'`
+  in the policy. Now its code goes into `static/<app>/handlers.js` (loaded by
+  `base.html`) and the element gets `data-on-<event>="<the code>"`: a listener on the
+  document runs it with `this` the element and `event` the event, and `return false`
+  cancels it, as before. The report lists each handler with its file and line (C151). A
+  handler that reads a name only an inline handler sees (`value`, `form`) or handles an
+  element's `load` or `error` stops the import (C152) instead of being left where the
+  policy refuses it. `--keep-handlers` keeps such a handler as it was. See
+  [inline event handlers](docs/public-site.md#inline-event-handlers).
+
+- **New (experimental): forms that deliver.** `karni check --deploy` fails with
+  `karni.SITE050` when the project's forms email staff (`notify_recipients`, every
+  `karni make form --notify`) and production has no mail server: `EMAIL_URL` unset, so
+  every notification went to SMTP at localhost and was lost without a word.
+  `karni mail test <address>` (`manage.py karni_mail_test`) sends one message through
+  `EMAIL_URL` and prints where it went or the server's reason (`E522`), and `--probe`
+  only connects. `KARNI_SITE_CAPTCHA` (`turnstile` or `hcaptcha`, keys from the
+  environment) puts a captcha on every `{% karni_form %}`: only a page with a form gets
+  the provider's sources in its Content-Security-Policy, and the form view checks each
+  answer before anything is saved (`SITE051` to `SITE053`, the providers' test keys fail
+  the deploy check). Every form ends with a privacy line linked to the site's privacy
+  page, which `privacy="off"` on a tag or `KARNI_SITE_FORM_PRIVACY = False` removes
+  (`SITE054`). `karni make form` takes the design's sent message (`data-success`, or the
+  text of its status element) into the printed tag's `success=`.
+- **Changed: a form shows a privacy line when the site has a privacy page.** A site that
+  wrote its own note under a `{% karni_form %}` shows two until it removes its note or
+  writes `privacy="off"` on the tag: `karni check` names each such template (`SITE054`).
+- **New (experimental): `karni launch --domain example.org`.** It runs the site launch
+  checklist ([docs/site-launch.md](docs/site-launch.md)) as checks: the environment file,
+  `ALLOWED_HOSTS` and `CSRF_TRUSTED_ORIGINS`, DNS and the certificate of the domain and
+  its www name, the live robots.txt and sitemap, settings or web server lines that would
+  override the launch, `karni check --deploy`, and `manage.py karni_site_launch` (form
+  email, robots.txt and the sitemap as launched, placeholder text the pages still show,
+  empty site details and the settings `KARNI_SITE_LAUNCH_SETTINGS` names). With nothing
+  missing it writes `KARNI_SITE_ALLOW_INDEXING=True`, `SECURE_HSTS_SECONDS=31536000` and
+  `KARNI_SITE_URL` in the environment file, and `--undo` puts the previous values back.
+  `--dry-run` lists what is missing and changes nothing (`C890` to `C897`, `SITE055` to
+  `SITE058`). It never restarts or deploys anything.
+- **Added: `karni add staff-app` (experimental).** A site made with `--no-staff-app`
+  gets its staff app in place: `frontend/` from the project template, the compose
+  service, the design's theme moved to `frontend/src/karni-theme.css` (where the
+  staff app and the admin both read it), and the production stack at `/app/` when
+  its files are as `karni new` wrote them. It runs again safely. A `frontend/` folder
+  that is not a staff app stops it (C920). Until now this meant making a throwaway
+  project and copying its `frontend/`.
+- **Fixed: `npm ci` refused a new project's `frontend/package-lock.json`.** The lock
+  leaves out `@karni/ui`, whose version is the project's. `karni new` (and `karni
+  add staff-app`) now run `npm install --package-lock-only`, which writes it in and
+  installs nothing, and say in one line when npm or the network is missing.
+- **Changed: a site's staff app wears the design's brand and is light only
+  (experimental).** The logo, the name and the favicon of `{% site_defaults %}` replace
+  the placeholder square, the project's name and `favicon.svg`, and `karni import
+  design` writes them again after each import. `<ThemeProvider only="light">` and
+  `karniTheme({ only: "light" })` make a light-only app with no theme switch.
+- **Changed: `karniTheme()` loads the theme script as a file** (`assets/karni-theme-<hash>.js`),
+  not an inline script, so a staff app served outside Caddy under `script-src 'self'`
+  paints in the user's theme. Django's policy keeps the old script's hash for apps
+  built before.
+- **Added: menu entries named after the models (experimental).** The schema's list
+  operations carry `x-karni-label` (the model's `verbose_name_plural`), and the
+  scaffold's layout names each resource's page with `useRouteLabel()`: `/faqs` reads
+  "Questions (FAQ)", not "Faqs". The label is a display hint: `assert_schema_snapshot`
+  leaves it out on both sides (as it does `x-karni-money`), so an existing snapshot
+  still matches.
+- **Changed: one sign-in for a site (experimental).** A new site defaults to
+  `KARNI_AUTH_MODE=session` (in `.env.example`, `.env.prod.example` and as the
+  settings' default), so signing in to the admin signs in to the staff app at `/app/`
+  and back, and signing out of one signs out of both. `<AuthProvider>` asks `/me/`
+  again when the window regains focus (`recheckOnFocus={false}` turns it off). An app
+  keeps `jwt`, and an existing site keeps its mode: set `KARNI_AUTH_MODE=session` to
+  opt in. `karni add staff-app` says which mode the project uses.
+- **Added: instant navigation between a site's pages (experimental).**
+  `KARNI_SITE_INSTANT_NAV = True` (off by default) has `{% karni_seo %}` add
+  `karni_site/nav.js`, a static file the Content-Security-Policy allows as it is. A link
+  to another page of the site is fetched while the pointer rests on it, and a click swaps
+  the title, the description, the canonical link, the share tags, the JSON-LD and the
+  body in place. Back and Forward work, and any error loads the page as usual. The API,
+  the staff app, files, other origins, `download` and `target` links, `data-no-swap`
+  and `KARNI_SITE_INSTANT_NAV_SKIP` (SITE080) load as usual. `page:leave` and
+  `page:load` fire on `document`, and `forms.js` binds the forms of each new page.
+- **Added: `KARNI_WHITE_LABEL` (experimental).** Off by default, and the generator tag
+  stays on by default. On, a site names only itself: no generator tag, neutral form
+  classes, ids and hidden field (`site-form`, `<form>-form`, `form-next`), data
+  attributes under `KARNI_SITE_DATA_PREFIX` (`data-form-*`, the ones a design import
+  wrote included), the scripts under the site's own static folder
+  (`/static/site/forms.js`, `KARNI_SITE_STATIC_DIR`, served by
+  `karni.whitelabel.AliasFinder`), and an admin sign-in screen without the tool's name
+  or mark. With instant navigation on too, no page's HTML, headers or file names hold it.
+  The gift planner follows it: `gift.js` loads from the site's folder and reads the
+  prefix from its script tag's `data-prefix`, as `forms.js` does, and its parts' default
+  classes are `gift-frequency`, `gift-amounts` and so on.
+- **Added (experimental): karni-ai prompt tasks, run by the browser's on-device model
+  (Chrome's Prompt API) with the server as fallback.** `useAIPrompt(task)` in
+  `@karni/ai-ui` runs a small task (`summarise`, `rewrite`, `classify`, or a project's own)
+  on the on-device model when `LanguageModel.availability()` answers `available`, and
+  posts it to the new `POST /api/ai/prompt/` (`task`, `input`, an optional `schema`)
+  otherwise. The answer is `{text, data, provider}` on both paths. `responseConstraint`
+  gives a structured answer and a Zod `schema` validates it on both paths. It takes an
+  `AbortSignal`, streams with `onText`, and destroys its sessions on unmount.
+  `useBrowserAI()` answers `{availability, download, progress}`, with `unsupported` where
+  the browser has no `LanguageModel` (feature detection only), and `download()` runs only
+  from a user's click. `KarniAIProvider` sets `preferBrowser` and `allowServerFallback`
+  (both on by default), `languages` and local `tasks`. On the server the browser names a
+  task and never sends a system prompt: the tasks are `karni_ai.prompts` and
+  `KARNI_AI_PROMPT_TASKS`, listed at `GET /api/ai/prompt/tasks/`, and `KARNI_AI_PROMPTER`
+  swaps the class that runs them. A server call uses the configured provider, is logged
+  as an `AICall` of kind `prompt` with its tokens and cost, counts towards the monthly
+  budgets and has its own throttle scope, `ai.prompt` (60 an hour). New codes: `AI017`
+  (no such task), `AI018` (the input or the schema is refused), `AI019` (a bad
+  `KARNI_AI_PROMPT_TASKS` entry, in `karni check`) and `AI020` (no model may answer in
+  the browser with the fallback off). `@karni/ai-ui` now has `zod` as a peer dependency,
+  as `@karni/ui` does. The fallback sends the user's text to the project's provider: see
+  [Browser AI](docs/browser-ai.md).
+- **Security: the npm lockfiles carry the fixed releases of `vite`, `dompurify`,
+  `cross-spawn`, `minimatch` and `glob`.** Every lockfile in the repository (`@karni/ui`,
+  the module UIs, the examples and the scaffold's frontend) was updated within its
+  declared ranges; no `package.json` range changed. A new project made with `karni new`
+  starts from the updated scaffold lockfile; an existing project updates its own with
+  `npm update vite dompurify cross-spawn minimatch glob`.
+- **Changed: CI stops a Python job after 150 minutes** (45 for the core-only job)
+  instead of GitHub's 6-hour default, and a test still running after 10 minutes prints
+  every thread's stack, so a hang names its test. The production-stack job tries
+  starting the stack up to three times when port 80 or 443 is still held on the
+  runner, and logs what holds it.
+
+## 0.7.0 (2026-11-26)
+
+- **Changed (experimental): `karni new --kind game` makes a game first.** Karni makes web
+  apps and web games as peers on one base, and a project is an app, a game or both. The
+  game kind's project has the game as its front door: the game in `game/<slug>/`, its own
+  npm package on `@karni/game` with its rules in `src/rules/` and their tests in `tests/`
+  (`npm test`), served at `/play/<slug>/` (and `/` goes there) by its Vite dev server in
+  development (the `game` service of `docker-compose.yml`, port 5174) and by the production
+  web front from its build. The API, the admin and karni-game's server side (the `games`
+  app, `content/game.yaml`) are as before, and there is no React staff app unless
+  `--staff-app` asks for one. `npm run package` builds the same game for each portal. The
+  game's `package.json` names no author, and `.gitignore` keeps each game's installs,
+  builds, portal packages and test output out of git.
+
+- **Added (experimental): `karni new --kind app+game`**, an app with a game in it, what
+  `--kind game` made in 0.6.0 (the game on a page of the React app, `frontend/portal/` for
+  the portals). `karni add game` turns an app into an `app+game`. A project that records
+  `kind = "game"` with 0.6.0's layout (the game in `frontend/`, no `game/<slug>/` folder)
+  is read as `app+game`: nothing in it moves, its build, tests and `karni check` are as
+  before, `karni context` says to record the new name, and `karni rules sync` writes its
+  agent files for an app with a game. `docs/migrations/0.7.md` says how to record it, or
+  how to move the game out of the app.
+
+- **Added: the production web front serves the games.** A project with `game/<slug>/`
+  folders gets a `games` stage in its Dockerfile (each game built with `npm ci`, or `npm
+  install` until it has a lock), `/play/*` in the Caddyfile `karni make deploy compose`
+  writes (the build only, with the security headers Django sends and hashed assets cached
+  for a year), and, from `karni make deploy systemd-nginx`, a `location /play/` in the
+  nginx vhost with each release building the games (Node.js 20.19 or later on the server,
+  unless a game's `dist/` comes with the project) and a rollback publishing its own builds.
+
+- **Added: `manage.py karni_publish_web --front PATH=DIR`** (repeatable), and `fronts` in
+  `karni.deploy.web.publish`: another built front end published at a path of the web root,
+  kept like the staff app's build (an earlier build's files stay a week). The release step
+  publishes each game with it.
+
+- **Added: `karniGame({ devBase })` in `@karni/game/vite`**: where `vite dev` serves the
+  game, the path the project serves its build at (`/play/<slug>/`). A build keeps the
+  relative base.
+
+- **Fixed: the generated game draws inside its world only**, so a fall into a gap no longer
+  shows in the letterbox on a tall phone screen.
+
+- **Docs: [Apps and games](docs/apps-and-games.md)**, what each kind installs, what an app and
+  a game share, the layout of a game-first project and how a game is served. The kinds
+  table, the README, the docs home, the game pages and the deploy guide follow it, and
+  `examples/hybrid-demo` records the kind `app+game`.
+
+- **Added: `@karni/game/sim`, the simulation contract of a game's rules (experimental).** A
+  game's rules are plain state, a `step` over fixed ticks, inputs as data and the seeded
+  generator of `@karni/game`, with no clock and no `Math.random`. `defineSim` declares them,
+  `createSim` runs them and `createRecorder` keeps the seed and the ticks where the input
+  changed. `replay` and `verify` run a recording again and check it reaches its state hash
+  and score, and `hashState` is a 64-bit hash of canonical text that is the same on every
+  machine. `toRunRecord` and `fromRunRecord` fit a recording into the `run` of the score API
+  with no server change. `createSimLoop` runs a sim on the loop's fixed step. The test kit is
+  `runHeadless`, `checkDeterminism` and `fuzz` (random inputs for N ticks, with the invariants
+  the rules declare). The purity check, `findImpurities` and `karni-game check-rules` (also
+  `checkRules` in `@karni/game/build`), fails on `Date`, `performance`, `Math.random`, the
+  page, the network and timers in `src/rules/`, and a `karni-allow` marker with a reason
+  allows one use. The entry has a gzip size budget of 7200 bytes, tested. The example game's
+  rules moved to `example/block-hopper/src/rules/` on the contract, and its rewarded
+  continue is now an input. Docs: [Simulation and replay](docs/game-sim.md).
+
+- **Added: `@karni/game/scenes` and `@karni/game/ui`, scenes and the UI kit (experimental).** The scene
+  stack has `push`, `pop` and `replace`, overlays that pause the scene below, fade transitions that
+  are instant under reduced motion, hooks for enter, exit, pause, resume, update and draw, and
+  services handed in so no scene imports a global. `createEntityList` is an ordered list with tags
+  and removal that is safe during a loop, and `createStore` keeps settings and progress on the
+  save layer with a debounced write. The UI kit is a DOM layer above the canvas: `createUi` with
+  dialogs, confirm, screens and toasts, `openSettings` (volumes, mute, reduced motion, a
+  colour-safe palette and key remapping over `input.bind`), `openPause` wired to the loop's pause
+  reasons, `createTouchButtons` that feed the input layer, `showBootFailure` and `guardBoot` for a
+  start that throws, `createDevOverlay` (development builds only) and a strings table for every
+  word. Dialogs trap and restore focus, label themselves for screen readers and stay inside a
+  phone width, and the tests run axe in jsdom and, with colour contrast, in headless Chromium at
+  desktop and phone width in light and dark. The gzip size budgets are 2600 bytes for `scenes` and
+  9800 for `ui`, tested. The example game has a title scene, a play scene, a pause overlay and a
+  settings dialog on them. Docs: [Scenes](docs/game-scenes.md) and [Game UI](docs/game-ui.md).
+
+- **Added: `@karni/game/draw`, a light 2D layer on Canvas 2D (experimental).** `createRenderer`
+  draws named layers in order over `createView`: world layers through a camera with parallax,
+  screen layers in game units, a clip to the game area and culling of what is off screen.
+  `createCamera` follows a point or a box with a dead zone, an offset and smoothing, stays in
+  bounds, shakes and zooms. The painter draws shapes, text in a `textStyle` that lays out each
+  string once (with wrapping), and sprites cut from an image or a sheet (`createSprite`,
+  `sheetFrames`), turned, scaled or flipped. `defineClips` and `createAnimator` play frame
+  animation. `createTweens` moves number properties with sixteen easing functions (separate
+  exports), delays, repeats and there-and-back, and `damp` follows a value the same way at any
+  frame rate. `createParticles` keeps its particles in a pool and `createPool` is that pool for
+  anything else. Shake and particles scale down when the browser asks for less motion. No
+  WebGL, no scene graph beyond layers, no entity system. See docs/game-draw.md.
+
+- **Added: `@karni/game/collide`, kinematic collision (experimental).** Overlap and contact
+  tests for axis-aligned boxes and circles, segment and sweep tests, `castRay`, `moveBox` (slides
+  against solid boxes, never passes through a thin one, one-way ledges with drop-through, a
+  broad phase of the game's own as an option) and `createTriggers` (enter, stay and exit per
+  zone). No rigid-body physics. See docs/game-collide.md.
+
+- **Added: `loop.timeScale` and `loop.hitStop(ms)` on `createLoop`.** Slow motion keeps the fixed
+  step's size and runs fewer steps, so a seeded simulation stays deterministic. A hit-stop
+  freezes updates for real milliseconds while `render` goes on, and keeps a press made during it
+  for the first update after.
+
+- **Changed: Block Hopper, the example game, draws with `/draw` and moves with `/collide`**, and
+  a second example scene, Crate Climb, shows the camera, parallax, animated sprites, particles,
+  tweens, the box mover, trigger zones, hit-stop and slow motion. Both are played in headless
+  Chromium by the smoke run.
+
+- **Budgets:** each new entry point has a gzip size budget checked by a test on a minified build
+  (7.1 KB for `/draw`, 2.2 KB for `/collide`), a test checks that the per-frame paths of the
+  built bundles make no garbage, and a browser benchmark (2000 sprites, 1500 particles, 200
+  tweens and 50 bodies on the mover at 60 Hz, desktop and phone size) fails when the 95th
+  percentile of a frame's work passes 12 ms.
+
+- **Added: `@karni/game/assets` and `@karni/game/sfx`, assets and sound (experimental).** The
+  asset loader takes a manifest of images, fonts, sounds and data files in named groups and loads a
+  group with progress that never goes back, retries with a wait, a timeout and a readable
+  `AssetLoadError` for a boot failure screen. `unload` closes bitmaps, removes fonts and reports the
+  memory freed. Fonts are ready before the first text, and a file from a host that is not allowed is
+  refused. The Vite preset reads the `assets/` folder as the manifest (`virtual:karni-game/assets`),
+  writes an optional types file for exact names, makes a WebP copy of each PNG and JPEG through the
+  project's own `sharp` (or an encoder you pass) and keeps the original as the fallback, and writes
+  `karni-assets.json`: `checkPackage` fails a group over its size budget (2 MiB by default). The sound
+  module renders tones, sweeps, noise and arpeggios from plain specs, plays one-shots with pitch and
+  volume variation and a voice limit, loops music with a crossfade, and ducks it. Ramps run on the
+  audio clock, so a pause holds them, and nothing sounds before the first gesture. The audio layer
+  gained `Sound.gain`, `onUnlock` and `decode`. The smoke harness has a frame-time budget (p95 40 ms,
+  max 500 ms, scaled by `frameMultiplier` or `KARNI_SMOKE_FRAME_MULTIPLIER`) and `cpuThrottle`. The
+  gzip budgets are 3400 bytes for `assets` and 3100 for `sfx`, tested. The example game has a loading
+  scene, two stages whose art loads and unloads, and every sound from `sfx`. Fixed: a dialog taller
+  than the screen scrolls its body while the title and buttons stay in view. Docs:
+  [Assets](docs/game-assets.md) and [Sound](docs/game-sound.md).
+
+- **Added: sprites from an asset group.** `createSprite` and `sheetFrames` of `@karni/game/draw`
+  take an image of `@karni/game/assets` as it comes (`assets.image(group, name)`, with its source
+  and size). A sprite sheet and its frame data load as one group, and a sprite cut from a group
+  that was unloaded draws nothing, so a game draws a shape instead. Block Hopper's block, coins
+  and stage backdrops are drawn this way, and its HUD text has an outline. Docs:
+  [Drawing](docs/game-draw.md#sprites-from-an-asset-group) and [Assets](docs/game-assets.md).
+
+- **Added: `portal.canShowRewarded()`.** It is true when a rewarded ad can be asked for: the
+  portal is ready, its SDK has rewarded ads and none is playing. A build with no SDK (web,
+  itch.io) has none, so a game shows its "watch an ad" button only then. Block Hopper's game
+  over is now a panel of the UI kit at the foot of the screen (the score, the board, Hop again
+  and the continue when an ad can play), where the text was drawn over the block on a phone in
+  portrait, and its touch buttons step aside while the pause menu or that panel is up.
+
+- **Added: game starters, and the runner (experimental, M6).** `karni new "<Name>" --kind game
+  --genre runner` writes a complete one-tap runner, made as "Sky Dash", on every layer of
+  `@karni/game` and on karni-game: a seeded endless track on `@karni/game/sim` moved with
+  `collide` (every gap one a jump clears at the speed there, a second jump in the air, one
+  continue a run as an input), loading, title, play, pause, game-over and shop scenes with the
+  UI kit's panels, settings, pause and touch buttons, drawing on `draw` (seven layers with
+  parallax, sprites painted in code, particles, two trails and two hats), every sound from
+  `sfx`, save slots for progress and today's run, the daily run on the server's seed with its
+  own board, a shop paid in the server's coins, coins for an ad, and an ad continue through a
+  reward of no coins that the server caps at three a day. Its server side is in the project:
+  `content/game.yaml`, a run check in `games/game.py` on both boards (a score its own run claims
+  and a run of that length can reach) and six server tests, one of them proving that one player
+  never reads or changes another's saves, scores or wallet. The game's own tests (the rules,
+  determinism, a fuzz run, a replayed run), its purity check and a smoke run in headless
+  Chromium by touch and by keys within its frame budget pass on the first run. A colour-safe
+  palette on the Okabe-Ito set, with outlines in the colour-safe setting. `--genre blank`, the
+  default, is the game `--kind game` writes on its own, and `--genre` alone implies `--kind
+  game`. `karni starters list` (`--match "<one line>"`, `--json`) ranks the starters as `karni
+  recipes list` ranks recipes, and `karni starters show <genre>` lists the files one writes. A
+  starter is data and templates in the package that owns it (karni-game ships the runner in
+  `karni_game/starters/`), found through the `karni.starters` entry points, so a package of
+  your own adds one. New codes: C480 (no starter of that genre, naming the genres and what to
+  install), C481 (`--genre` with another kind, `--recipe` or `--design`), C482 (a starter that
+  cannot be read). CI's starters job builds each starter from scratch and runs every check of
+  it. Docs: [Game starters](docs/game-starters.md), and the walk-through in
+  [docs/game.md](docs/game.md#one-command-to-a-playable-game).
+
+- **Docs: Karni is a framework for web apps and web games.** The description on every surface
+  (docs/seo/description.txt, copied by `scripts/check_description.py --write`), the tagline ("The
+  Django + React framework where your coding agent writes only your app or your game"), the
+  README's What is Karni, the docs home, the FAQ and llms.txt say that apps and games are two peers
+  on one base, and @karni/game's package description names the 0.7.0 layer.
+
+- **Fixed: `SENTRY_DSN` works with sentry-sdk 3.** sentry-sdk 3 removed `send_default_pii`,
+  which Karni passed, so a project that installed the new major failed at start-up with a DSN
+  set. `karni.conf.sentry` now passes what the installed SDK takes: the one switch on
+  sentry-sdk 2, and on sentry-sdk 3 a `data_collection` that keeps out what version 2 kept out
+  (the signed-in user, cookies, prompts and answers of AI calls, the bodies of outgoing
+  requests), although version 3 collects them by default. `karni.conf.sentry.privacy_options`
+  returns those options; to choose your own, call `sentry_sdk.init` yourself with `SENTRY_DSN`
+  unset.
+
+## 0.6.0 (2026-11-20)
+
+- **Changed: `karni seed` in a project built from a recipe writes realistic demo data.** The
+  shop, booking, CRM, LMS, marketplace and data-portal recipes now ship their own
+  `<app>/seeds.py` (new for booking, CRM and marketplace) with invented, real-sounding names:
+  products in categories that fit them, courses with lessons that belong to them, companies
+  with contacts on their own domain, bookable spaces with slots that match, sellers with
+  their own listings, and measures with values in their range. Related fields agree (an
+  order costs its listing's price, a deal's contact works at the deal's company). The same
+  `--seed` gives the same rows, the counts in each `karni.yaml` `seed:` line are exact, and a
+  larger count repeats names with a number instead of clashing. Each recipe has a
+  `tests/test_seeds.py` that checks this. The shop's quantities and stock no longer drift
+  between two runs with one seed.
+- **Added: `karni.seeding.cycled(names, index, suffix=...)`**, the name at a position of a list
+  that repeats, tagged `Name 2`, `Name 3` on later passes.
+
+- **A new project's frontend installs with plain `npm install` on npm 10 and
+  11.** The crash that made the docs ask for `npx --yes npm@11 install` is an
+  npm bug that Vite 8's optional peers reach. `{"devDependencies": {"vite":
+  "^8.3.4"}}` alone crashes, and the minimatch override, `engines`, `.npmrc`
+  and `@karni/ui` play no part. npm before 11.6 builds a tree without a lock
+  by resolving every optional peer, and Vite 8's optional peers lead through
+  `@vitejs/devtools` and `@vitejs/devtools-vitest` to vitest, whose own
+  optional peers each pin one vitest version. When those packages are out of
+  step on the registry, npm replaces a node while it still walks it and
+  crashes with `Cannot read properties of null (reading 'edgesOut')`
+  (npm/cli#8261, fixed in npm 11.6.0 and not in npm 10). On Node 20 that was
+  the case from 15 to 30 October 2026, while `@vitest/browser-webdriverio`
+  4.1.12 lagged vitest 4.1.12. After that window npm 10.8.2, 10.9.9 and
+  10.9.10 installed the scaffold again, and its own `engines` (`"npm":
+  ">=11"` with `engine-strict`) was what stopped them. The scaffold now ships
+  `frontend/package-lock.json`, which pins every package but `@karni/ui`, and
+  npm installs what a lock pins without resolving those peers.
+  `scripts/template_lock.py` writes the lock on Node 20, and a test fails
+  when it disagrees with the scaffold's package.json. `@karni/ui` stays out
+  of the lock, so a new project still gets the newest `@karni/ui` in its
+  range, and the production image runs `npm ci` once the project's lock
+  lists it (`npm install` before that).
+- **npm 10.8 is the floor.** `engines` in the scaffold and in
+  `examples/medintel` asks for npm 10.8 (the npm Node 20.19 bundles) instead
+  of npm 11, `karni doctor` flags an npm below 10.8, and `karni new`,
+  `karni check`, the README, the quickstart, the FAQ and the migration notes
+  say plain `npm install`. CI runs the quickstart page on Node 22 (npm 10.9)
+  as well as Node 20 (npm 10.8) and Node 24. `karni upgrade` changes an
+  earlier project's `"npm": ">=11"` to `"npm": ">=10.8"`
+  ([migration note](docs/migrations/0.6.md#the-frontend-installs-with-plain-npm-install)).
+
+- **A one-click shop demo.** `examples/shop-demo` is the shop recipe as `karni new
+  "Shop Demo" --recipe shop` builds it, deployed by `render.yaml` at the repository root
+  as one free Render web service: the API, the admin and the React app from one
+  container, SQLite and a file cache on the instance, Celery tasks inside the request.
+  The image installs the released `karni`, `karni-payments` and `@karni/ui`. With
+  `DEMO_MODE` on, the sign-in pages show the demo login (`demo@example.com` /
+  `karni-password`), only that account writes and it cannot change its password, email
+  or roles, sign-up is closed, and the data goes back to `karni seed --seed 42` at boot
+  and every 24 hours, in one transaction under a lock that one worker takes. The
+  README has a Deploy to Render button, [docs/demo.md](docs/demo.md) says how it runs
+  and what the free plan limits, and a CI job runs the demo's tests and starts it with
+  production settings behind the deploy gate. No framework change: the demo uses the
+  project's `MIDDLEWARE`, the `AuthGuard` slot and the admin's `login_template`.
+
+- **The shop demo is live.** [karni-shop-demo.onrender.com](https://karni-shop-demo.onrender.com/) runs the Blueprint on
+  Render's free plan. The README links it as "Live demo", and docs/demo.md says what the
+  first deploy showed.
+
+- **Tests skip when their dependency is missing.** Tests that run git skip with "needs git on
+  PATH" when git is missing, and the PostgreSQL backup round trip skips when `DATABASE_URL`
+  points at a server that is not listening. Before, they failed.
+
+- **Added: rules a karni.yaml can say (experimental).** An entity takes `bounds` (the
+  lowest and highest value of a number or a date, with `$now` and `$today`), `unique`
+  (fields unique among the live rows, with a `where` filter: a partial unique index
+  SQLite and PostgreSQL enforce), `targets` (the rows a relation may point at, with `$me`
+  and `$<field>` so two relations agree), `frozen` (fields that never change, or not in a
+  state), `delete` (`when` and `blocked_by`), `moves` (what a move into a state
+  `requires`, `needs` and `stamps`) and `actions` (row actions). `access` takes `delete`,
+  `assign` (who may set the owner to another user) and the read word `where:<field>`,
+  and `owned:` paths may follow a reverse relation. Each key is the `class Karni` option
+  of the same name (`karni.rules`), checked in `save()`, `clean()` and `delete()`, and
+  the API answers 400 naming the field (`E990`, `E991`, `E993` to `E996`, a delete 409).
+  `karni spec validate` checks the keys (`C760` to `C767`) and `karni check` the options
+  (`E998`). A move's `notify` emails the user it names once the move commits, from
+  templates the project edits (`<app>/email/<entity>_<state>_subject.txt`), and the
+  booking and marketplace recipes use it for a booking confirmed or cancelled and an order
+  paid, shipped or delivered. See [docs/rules.md](docs/rules.md).
+- **Added: row actions (experimental).** `row_actions = {"ship": RowAction(from_="paid",
+  to="shipped", by=Owned("listing__seller__user"))}` on a viewset declares a named
+  `POST <resource>/<id>/<name>/` with the states and roles where it is legal. It is
+  refused elsewhere with a 409 (`E997`), safe to call twice, routed by Karni when it only
+  moves the state, and published as `x-karni-actions` and `x-karni-action` so a UI shows
+  the right buttons. `karni check` warns about one whose method is not written yet
+  (`W136`).
+- **Added: `Access(delete=..., assign=...)` and `Where(Matching(...))` (experimental).**
+  `delete` governs `destroy` (default: `write`). `assign` names who may set an owner
+  field to another user: anyone else who sends one gets a 403 (`E135`). `Matching`
+  reads rows on a flag without a new predicate.
+- **Changed: a written row must stay inside the caller's write scope.** This is a
+  security fix. A create or an update is checked against its own predicate's rows in the
+  save's transaction, so a listing posted into someone else's shop under
+  `write=Owned("seller__user")` is now a 403 (`E134`) and nothing is saved. See the
+  [migration note](docs/migrations/0.6.md#a-written-row-must-stay-inside-the-callers-write-scope).
+- **Fixed: the booking, CRM, LMS, marketplace and data-portal recipes keep their business
+  rules.** Each declares them in its `karni.yaml`, with a `tests/test_rules.py` that sends
+  the request an audit of the recipe sent and gets the refusal: one booking per member
+  and slot, no booking of a started slot, a booking's slot fixed (a changed slot used to
+  end in a 500), pay once and only while pending, a refund on a cancelled paid booking; a
+  deal's contact of its company, no negative value, a lost reason, managers delete and
+  reassign; drafts hidden, enrolments once and only in a published course, lessons only in
+  your own course and read by its students; one shop per person, listings only in your
+  own shop, no order of a paused or your own listing, quantity at least 1 and fixed, ship,
+  deliver and refund as actions, the refund voiding the payout; one indicator per
+  dataset, place, topic and year. Their seeds keep the rules (a payout for every paid
+  order, demo students enrolled once). A project built from one before 0.6.0 takes the
+  rules by hand: see the [migration note](docs/migrations/0.6.md#rules-a-karniyaml-can-say-and-the-recipes-that-use-them).
+- **Changed: test factories and `assert_crud` follow the rules.** Generated values stay
+  inside `bounds`, a required relation with a `targets` rule gets a row that fits it, a
+  flag whose move needs a related row gets one, `assert_crud` leaves owner fields to the
+  server and keeps frozen fields, and `karni seed` reads `$now` as its anchor, draws again
+  on a duplicate, and takes `Seeder.Meta.after` for an order no foreign key gives.
+- **Added (experimental): the people contract, `karni.people`.** One `Person` per human and
+  one `Organisation` per company for every part of a project, with `Membership` and
+  `Address`. `KARNI_PEOPLE = True` installs it, and `karni build` writes that when
+  karni.yaml points at `people.Person` (`fk:people.Person`, `o2o:people.Person`,
+  `people.Organisation`, `people.Membership`, `people.Address`). `people.resolve()` finds
+  or creates a person by account or email (one email is one person), and an account is
+  linked to its person only once its email is verified. Parts contribute person facts
+  (SQL expressions from `count_of`, `sum_of`, `latest_of`, `exists_of`), merge hooks and
+  erase hooks in their own `people.py`. `people.duplicates()`, `people.merge_plan()` and
+  `people.merge()` (every foreign key, one-to-one and generic reference moved in one
+  transaction and one audit batch, refused with `E250` to `E252`), and `people.erase()`
+  for a person's request to delete their data. Family events `people.person.created`,
+  `linked`, `merged`, `erased` and `people.organisation.created`, `merged`, declared on
+  the bus by `karni.people.events` and also sent as signals with the same payload and
+  event id. `/api/people/` (with `me/`, `?facts=`, `merge-plan/`, `merge/`,
+  `duplicates/`, `erase/`), `/api/organisations/`, `/api/people-memberships/` and
+  `/api/people-addresses/` answer the roles granted on them, and `merge` and `erase` are
+  explicit actions. Admin pages with merge and erase actions, cross-model search, and a
+  shared seed pool (`people.pool()`). The contract is versioned (`karni.people.CONTRACT =
+  1`). Error codes `E250` to `E259`. See [people](docs/people.md).
+- **Added: family events with an outbox (experimental).** One app reacts to another
+  without importing it. `karni.events` gains `declare` (an event named
+  `<prefix>.<record>.<moment>`, versioned, with its payload fields), `publish` (inside the
+  writer's transaction: the event and one delivery per subscriber are written to the new
+  core app `karni.outbox`) and `subscribe` (by name, so a subscriber whose publisher is not
+  installed is never called). After the commit, `KARNI_EVENTS_DISPATCHER` (a Celery task)
+  runs each subscriber in its own transaction. A failure is retried with backoff up to
+  `KARNI_EVENTS_MAX_ATTEMPTS`, then marked failed. A beat entry every minute sends what a
+  down broker refused, and delivered events are pruned after
+  `KARNI_EVENTS_RETENTION_DAYS`. Delivery is at least once, and `once()` keeps a subscriber
+  idempotent. The admin lists events and deliveries with a Retry action,
+  `karni.outbox.health.check_outbox` counts failed and stuck deliveries, `karni check`
+  lists the events and their subscribers, `karni trace` shows each delivery, and
+  `karni.testing` gains `capture_events`, `deliver_now` and `assert_events_declared`.
+  karni-payments publishes `payments.payment.succeeded`, `payments.payment.failed` and
+  `payments.refund.succeeded`. Add `"karni.outbox"` to `INSTALLED_APPS` to use it: a
+  project without it gains no tables. Every earlier name of `karni.events` is unchanged.
+  New codes: E450 to E456 and W450. See [docs/family-events.md](docs/family-events.md).
+- **Added (experimental): the timeline contract, `karni.timeline`.** One stream of moments
+  per person and per record for every part of a project. `TimelineEntry` (kind, title
+  written at the time, body, actor, person, source, the family event's id, data) and
+  `TimelineLink` (any record, by content type and id). An event whose declaration names a
+  title (`declare(..., timeline="Ticket closed: {topic}")`, or a mapping with `title`,
+  `body`, `subjects` and `kind`) writes an entry after the commit through a core
+  subscriber, once per event and person. `timeline.record()` writes one by hand and does
+  nothing when the app is not installed. `GET /api/timeline/?person=`, `?organisation=`
+  or `?subject=<app_label.model>:<id>` lists entries newest first with a cursor, and an
+  entry shows only to a caller who may read its person and every linked record, through
+  each model's list endpoint (one query per model on the page). A person merge moves
+  entries and links, an erase deletes them, `KARNI_TIMELINE_RETENTION_DAYS` prunes them.
+  Admin page, `KARNI_TIMELINE_*` settings. Add `"karni.timeline"` to `INSTALLED_APPS` with
+  `karni.people` and `karni.outbox`. The people events `people.person.linked`, `merged`
+  and `people.organisation.merged` name timeline titles. karni-payments' events carry the payer's person when the payment's user is
+  linked to one, and `payments.payment.succeeded` names a timeline title. New codes: E460
+  to E463 and W460. karni.yaml's `features: {timeline: true}`, or a recipe whose
+  `requires` names `timeline`, installs it with the people and events contracts it needs.
+  See [timeline](docs/timeline.md).
+- **Added (experimental): several recipes in one project.** karni.yaml lists the parts in
+  `app.recipes`. `karni recipes add <name>` merges a recipe's karni.yaml into the project's
+  and runs `karni build`, which writes the recipe's own files by the stub rule, migrates and
+  seeds only its new tables; `karni recipes remove <name>` takes a part out (and deletes
+  its files the project never changed), and `karni new
+  --recipe a --recipe b` starts with several. The merge keeps one currency
+  (`app.currency`, which a bare `money` field reads), mounts each part's pages under
+  `apps.<label>.route` (`/<label>`), adds up the family roles `admin` and `customer`, and
+  refuses before writing anything: an app label or recipe taken (`C442`), a role without
+  its `<prefix>-` or taken (`C443`), a route two apps share or a family page's (`C444`), a
+  module option two parts set differently (`C445`), a requirement the project cannot meet
+  (`C446`), a recipe's `conflicts` (`C447`). recipe.toml takes `version`, `requires`
+  (`people>=1`, `events>=1`, a module: each is installed with the part, and `admin` gets
+  the explicit people grants) and `conflicts`. Each part's fragment and the sha256 of each
+  file it wrote are kept in `.karni/recipes/<name>/`, and `karni recipes upgrade` replaces
+  the part's files the project did not change and reports the others. The build writes
+  `frontend/src/karni/parts.ts`, which calls each part's `register()`. The booking and CRM
+  recipes follow the family rules (`bookings-staff`, `crm-manager`, `crm-rep`, routes
+  `/bookings` and `/crm`). See [several recipes in one project](docs/family.md).
+- **Deprecated: `app.recipe` in karni.yaml.** Write `app.recipes: [<name>]`. The old key is
+  read as a list of one, with a `KarniDeprecationWarning`, until 1.0, and `karni upgrade`
+  rewrites it. See the [migration note](docs/migrations/0.6.md#a-project-lists-its-recipes-in-apprecipes).
+- **Added (experimental): the preferences contract, `karni.preferences`.** What a business
+  changes without code, behind one Settings API. `Details` holds the business's name, legal
+  name, address, phone, contact email, the sender of its emails, logo, time zone, language,
+  currency and how money shows it. Each part declares a settings section as a Pydantic model
+  in its own `preferences.py` (`@preferences.section("bookings")`), its connections in
+  `connections.py` (`preferences.connection(name, needs=[...], default=..., describe=...)`,
+  active when what it needs is installed and its switch is on) and its email kinds. A move's
+  email from `moves.<state>.notify` is listed without one, follows its switch and comes from
+  the details' sender. A part reads with one call and a typed default
+  (`preferences.value("bookings.refund_notice_hours", 0)`), installed or not.
+  `KARNI_PREFERENCES_LOCKED` fixes a value for the deployment (read only on the page, a
+  change is a 409) and `KARNI_PREFERENCES_DEFAULTS` gives where one starts. Every change is
+  audited. `/api/preferences/` answers the Settings page (details, a section per part, the
+  Connections and Emails tabs, each with `can_change`), takes changes per part, lists the
+  history, and `/api/preferences/public/` gives the public details. Admin pages,
+  `preferences.override()` for tests, `karni.preferences.CONTRACT = 1`. karni.yaml's
+  `features: {preferences: true}`, or a recipe whose `requires` names `preferences`, installs
+  it, and the build writes the project's name and currency as the details' defaults. The
+  booking recipe has a refund notice and the `bookings.family_events` connection, the CRM a
+  stale deal list and the `crm.deal_timeline` connection. New codes: E320 to E325. See
+  [preferences](docs/preferences.md).
+- Test suite: a conftest fixture puts Celery's current app back after every test. A test that built an app with `create_celery_app` left it current and `/readyz` failed in later tests, which made four `test_health_probes.py` tests fail in every full run. `test_retries_are_queued_through_the_dispatcher_outside_eager_mode` also took its "previous" app after the new one was already current.
+- **The shop recipe, milestone 1 (experimental).** A storefront open to visitors under
+  `/shop` (home, catalogue with search, category and price filters, sort and pages,
+  product page), a cart for visitors and customers that joins at sign-in, guest or
+  signed-in checkout, the order page and the person's orders, and a staff home with
+  orders, parcels and stock. The cart, checkout and orders are karni-commerce's: the shop
+  sells its products through an adapter (`shop/sellables.py`) and keeps its own parcels
+  (Shipment: processing, shipped with a tracking number, delivered). Stock is held at
+  checkout through `karni.capacity`, taken on payment and given back on a failed,
+  cancelled or late order. Roles `admin`, `shop-manager`, `shop-staff` and `customer`.
+  Emails by kind, and signals under their family names. docs/recipes/shop.md is a guide.
+
+- **Recipe pages and routes (experimental).** A recipe lists its React pages as
+  `[[routes]]` in recipe.toml, and the first `karni build` registers them in
+  `frontend/src/routes.tsx`. A file `karni new` wrote counts as a stub while it is
+  unchanged (`scaffold` in `.karni/build.json`).
+
+- **Public pages (experimental).** The scaffold's layout shows a route with
+  `staticData: { public: true }` to visitors, and puts `TermsGate` behind the sign-in guard.
+
+- **@karni/ui (experimental):** `ResourceGrid` (a resource's rows as cards, with search,
+  sort, filters and pages), `formatMoney` and `usePageMeta`.
+
+- **karni (experimental):** `karni.mail.send_templated` (karni-site's notify now uses it)
+  and `karni.placeholder.placeholder_image`, also in `karni.seeding`.
+
+- **karni-payments (experimental):** the test provider's checkout page
+  (`KARNI_PAYMENTS_TEST_CHECKOUT_PAGE`, on while `DEBUG`), and the signals
+  `payment_status_changed`, `refund_created` and `refund_status_changed`. The test
+  provider never reuses a checkout session a stored payment has.
+
+- **karni-commerce, a new module (experimental).** One cart, checkout and order path for
+  anything a project sells (`karni add commerce`, needs karni-payments). An app registers
+  a `Sellable` adapter per kind in its `sellables.py`, and commerce calls it without
+  importing the app. Orders hold money states only, with readable numbers
+  (`KARNI_COMMERCE_NUMBER`), the buyer's user, email and name, several payments
+  (`OrderPayment`), refunds by line or amount (`OrderRefund`), a free order settled at
+  once and a late payment given back. The checkout validator checks an order's payment
+  against the order. Signals in `karni_commerce.events`, emails by kind, what the selling
+  app reports about the goods (`karni_commerce.fulfilment`), and `@karni/commerce-ui`:
+  `CartPage`, `MiniCart`, `AddToCart`, `CheckoutPage`, `OrderPage`, `MyOrders`. See
+  docs/commerce.md.
+
+- **@karni/ui (experimental):** `AccountPage` with sections the installed parts
+  register (`registerAccountSection`) and `SignInPage` (a code or a password, then a safe
+  `next`). Tables and details show money in its currency: a `MoneyField` publishes
+  `x-karni-money` in the schema (left out of schema snapshots). An id, a year or a number
+  people quote reads without a thousands separator. `FileUpload` shows a picture of an
+  image file, stored or chosen, so a form shows the record's photo.
+
+- **karni (experimental):** `send_templated(kind=...)` with `KARNI_MAIL_DISABLED_KINDS`,
+  and `karni.mail.silenced()` for demo data and imports. `Seeder.Meta.after` names the
+  models a seeder reads with no foreign key to them, and `karni spec export` reads a
+  seeder's count through `Meta` inheritance.
+
+- **karni-cli (experimental):** a recipe's own pages at `/<name>` count as managed on the
+  build that writes them, so `karni new --recipe` ends with `karni plan` empty.
+
+- **Shop recipe, back office:** a staff home of tiles per role (orders to fulfil, revenue
+  today, in 7 and 30 days with a chart, stock running low, latest orders, best sellers),
+  Orders first in the menu, the staff's order page (refund all or part, by items back into
+  stock or by an amount, cancel, notes to staff or to the customer, the parcel shipped with
+  its tracking number, the history), orders placed by hand, customers, products changed in
+  bulk and imported from a CSV, a low-stock level per product and backorders. The shipments
+  table names each order by its number and links to it. A product page says its short
+  description once.
+
+- **karni-commerce (experimental):** the staff's view of an order
+  (`GET /api/orders/{id}/staff/`), notes (`OrderNote`, migration `0002`), orders placed by
+  hand (`POST /api/orders/manual/`, `KARNI_COMMERCE_MANUAL_HOLD_MINUTES`, the
+  `commerce.payment_request` email), items to put on them (`Sellable.search_fields`),
+  customers by email behind a seam (`KARNI_COMMERCE_CUSTOMERS`), the order's money history,
+  and the home tiles `commerce.revenue`, `commerce.revenue_chart` and
+  `commerce.latest_orders`. `@karni/commerce-ui` adds `StaffOrders`, `StaffOrderPage`
+  (with `registerOrderPanel`), `NewOrderPage`, `CustomersPage` and `CustomerPage`.
+
+- **karni (experimental):** home tiles per role (`karni.tiles`, `GET /api/dashboard/`, code
+  tiles in `<app>/dashboard.py`, karni.yaml's `dashboard:` written to
+  `KARNI_DASHBOARD_TILES`, `C643`). `class Karni: label` names a related row, and a relation
+  to the user model is marked `x-karni-user`. `/me/` lists the permission keys the user
+  holds. `SeedContext.account()` makes a demo login per role. A module's
+  `FROM_ENVIRONMENT` settings take their environment variable over a value written before
+  `karni_settings()`, so `KARNI_PAYMENTS_PROVIDER=test` in `.env` switches karni.yaml's
+  provider. karni-payments' test provider confirms a refund on a local try.
+
+- **@karni/ui (experimental):** `DashboardTiles` (with `registerTile` and
+  `registerTileKind`), names instead of ids for related rows and people (`relationLabel`,
+  `personName`) with links a project registers (`registerRecordLink`), New, Edit, Delete and
+  Import shown only to roles that may (the `can` rule read from `/me/`), an Import button on
+  every list, `bulkEdit` on ResourceTable, and `rowActions` read from `x-karni-actions`
+  (`rowActionOpen`). ResourceDetail asks for its record once the schema is in. A new
+  project's Tailwind scans every `@karni/*` package. A list's toolbar wraps on a phone.
+
+- **karni-commerce (experimental):** options on a cart line (`Sellable.clean_options`,
+  `option_key`, `details`, `choices`), so two sizes of one item are two lines and an order
+  line keeps its options in words. Coupons (percent, amount, free shipping, minimum spend,
+  dates, uses in all and per person, limits by kind, item and the adapters' coupon keys),
+  shipping zones and methods (flat rate, free above an amount, local pickup) and tax rates
+  by country and region, priced once by `karni_commerce.pricing.quote` for the cart, the
+  checkout page (`POST carts/current/quote/`) and the order. Prices with or without tax
+  (`KARNI_COMMERCE_PRICES_INCLUDE_TAX`), `KARNI_COMMERCE_SHIPPING` and `KARNI_COMMERCE_TAX`
+  as escape hatches. The order stores its discount, shipping, tax and tax lines, and a
+  refund by lines gives back what the lines cost. `@karni/commerce-ui` adds the coupon box,
+  shipping methods and tax at checkout (`defaultCountry`), order totals, and
+  `CouponsPage`, `ShippingPage` and `TaxRatesPage` (`registerCouponLimit`). Each Add to
+  cart button names its item for screen readers.
+
+- **Shop recipe:** attributes and variations with their own SKU, price, stock and picture,
+  picked on the product page; reviews by customers whose parcel arrived, approved by staff,
+  with the average on cards and pages; a wishlist; related and recently viewed products;
+  coupons, shipping and tax pages for the manager; demo data for each.
+
+- **@karni/ui:** `ChangeHistory` says each change in words (field labels, money in its
+  currency, state labels, "Status changed from Paid to Part refunded"), with `record`,
+  `historyHeadline` and `historyValueText`. `DataChart` thins its x-axis labels to the
+  width it is drawn (`xLabelStep`). A card on a phone gives long values room and wraps an
+  email at its dots, never inside a word (`softBreaks`). `useResourceSchemaIfKnown`.
+- **Added: `ResourceBoard`, `ResourceCalendar` and tree counts in `@karni/ui`** (experimental).
+  `ResourceBoard` shows a resource as columns by a state field with a count and a money sum per
+  column, and moves a card by drag, keyboard or a menu only where `x-karni-transitions` and
+  `x-karni-actions` allow it, rolling back with the server's message on a refusal.
+  `ResourceCalendar` shows a resource with a start and an end as a day, week, month or list view
+  (a list at phone width) with free and full slots, a business time zone, a click to create, and
+  drag or keyboard moves and resizes when the caller may. `TreeView` and `TreeSelect` take
+  `countField` for a number per node and `searchKeepsAncestors` for search results shown under
+  their ancestors. No new dependency.
+
+- **karni.mail:** a part declares each email with `register_kind` (title, audience, merge
+  fields, whether it can be switched off) in its `messages.py`, and `kinds()` lists them.
+  `KARNI_MAIL_SOURCE` names where a business's changes are kept (`template`, `enabled`,
+  `sender`): an edited email wins over the files and renders with a restricted engine, the
+  declared merge fields only, as plain values, and no tag that loads code or another
+  template. The account emails (sign-in code, password reset, email checks) go through it
+  as `accounts.*` kinds that are never switched off.
+
+- **karni-commerce:** invoices numbered when an order is paid (`KARNI_COMMERCE_FIRST_INVOICE`),
+  with a printable invoice and packing slip (`GET /api/orders/document/`), as PDF through
+  karni-reports when it is installed; abandoned carts (`GET /api/carts/abandoned/`, a cart's
+  `touched_at` and `email`); sales reports by date, item and coupon with CSV
+  (`GET /api/orders/reports/`, a registry a selling app adds to, `karni_commerce.order:report`);
+  a quote for an order placed by hand (`POST /api/orders/manual/quote/`); the Checkout
+  settings (guest checkout, the terms, invoices, staff emails, when a cart is abandoned);
+  settings and emails a business edits behind `karni_commerce.preferences_seam`
+  (`/api/preferences/`, the family preferences contract's names and shape) and
+  `/api/email-templates/`. A fulfilment entry may carry a link. Every order email is
+  declared with its merge fields and comes from the sender in the details.
+
+- **karni-storage:** `serve(name)` hands out a protected file to code that checked access
+  itself.
+
+- **@karni/ui:** `SettingsPage` (the details, a tab per settings section, every email with
+  its switch) and `EmailTemplateEditor` (subject, text, merge fields, preview, back to the
+  default).
+
+- **@karni/commerce-ui:** `ReportsPage`, `AbandonedCartsPage`, `OrderDocumentPage`, invoice
+  and download links on the order pages, a coupon and a shipping method with the totals on
+  `NewOrderPage`, checkout's guest and terms options, `useBusiness`, and `Money` in the
+  business's currency display. `CommercePaths` gains `invoice` and `packingSlip`.
+
+- **Shop recipe:** settings without code (details, checkout, stock and catalogue, every
+  email's text), digital products delivered by a signed link with a download limit, reports
+  by date, item, category, coupon and stock with CSV, invoices and packing slips, abandoned
+  carts, and the shop's name and address from Settings. A product with variations reads its
+  stock from them everywhere, and a different figure for it is refused. The demo seeds 26
+  orders, its reviews meet karni.yaml's count, two printable files and three carts left
+  behind.
+- **Demo mode.** `karni.demo` (experimental, in core because it has no service and no
+  memory cost) is the rules of a public demo as settings. `KARNI_DEMO_ACCOUNTS` lists one
+  demo account per role, each with a label and a sentence about what it can do. Only those
+  accounts write, and none can change its own password, email or roles or delete itself,
+  while sign-in, refresh, sign-out and accepting the terms stay open. The data goes back to
+  `karni seed` with a fixed seed at boot when old and every `KARNI_DEMO_RESET_HOURS` hours,
+  by one worker under a lock, safe on SQLite. `manage.py karni_demo_boot` migrates, then
+  seeds or resets, and `GET /api/demo/` lists the accounts for `DemoNotice`,
+  `DemoSignInPrompt` and `useDemo` in `@karni/ui`. Escape hatches: `KARNI_DEMO_OPEN_PATHS`,
+  `KARNI_DEMO_LOCKED_PATHS`, `KARNI_DEMO_WRITE_RULE`, `KARNI_DEMO_SEEDER`,
+  `KARNI_DEMO_KEEP_APPS`. New codes `karni.E950` to `E954`. `examples/shop-demo` lost its
+  own `demo/` app and uses this (two demo accounts now, a staff and a customer), with the
+  same `render.yaml` variables. It needs `karni>=0.6.0` and `@karni/ui` 0.6.0, so the live
+  demo stays as it is until the release and a redeploy.
+  [docs/demo-mode.md](docs/demo-mode.md) lists every setting and how to move from a copied
+  `demo/` app. No public name was renamed.
+- **Added (experimental): the family rules, `part-imports-part`, `part-role-prefix` and `part-route` (K315).**
+  `karni check` fails a part that imports another part or names its app label (a model string, a
+  permission, a URL name, a template tag, a migration dependency, a frontend import), a part after the
+  first with a role that is not `<prefix>-<role>`, and a part whose base route is a family page's or
+  another app's or whose generated page is routed outside it. They read `.karni/recipes/` and
+  karni.yaml, so a project without parts is unaffected, and they check the built project, not only
+  the merge. The contracts are not parts and stay allowed. The allow marker also takes `//`.
+  See [the family](docs/family.md).
+- **Changed (experimental): the shop is a part of the family.** Its karni.yaml has
+  `app.currency` and money fields without a code (payments' currency follows), no family page in
+  `pages`, its storefront at `/shop` and `/shop/catalogue` and its back office's own screens under
+  `/shop` (`/shop/products`, `/shop/customers`, `/shop/reports` and the others). The cart, checkout
+  and orders stay at `/cart`, `/checkout` and `/orders` (karni-commerce's), the account, sign-in and
+  Settings at `/account`, `/signin` and `/settings` (Karni's). recipe.toml has `version` and
+  `requires` (payments, commerce, storage, people, events, timeline, preferences), and the shop
+  declares the connection `shop.parcel_timeline`. `frontend/src/shop/index.ts` is registered from
+  `parts.ts`. The shop joins the family pairs. See [the shop recipe](docs/recipes/shop.md).
+- **Changed (experimental): karni-commerce's settings are the preferences contract's.** The seam
+  `karni_commerce.preferences_seam`, the `Setting` model (migration `0005_drop_setting`) and
+  commerce's `/api/preferences/` are gone: commerce and the shop read `karni.preferences`, whose
+  API serves the Settings page. `KARNI_MAIL_SOURCE` defaults to `karni_commerce.mail.MailSource`.
+  `karni.preferences` lists every `karni.mail.register_kind` message on Settings, Emails (with who
+  gets it, and refusing to switch off one that is not switchable, `E323`), and its details have a
+  tax number (migration `0002_details_tax_number`). `karni.mail.DefaultSource` reads the switches
+  and the sender from `karni.preferences` while it is installed. The build locks the details'
+  currency to `app.currency` (`KARNI_PREFERENCES_LOCKED`). @karni/ui's `SettingsPage` reads the
+  contract: one Emails tab with the switches and the editor, a Connections tab and the logo.
+- **Added (experimental): a code page under an app's route, and family pages in a menu.**
+  `pages` takes `shop.reports: code` for the page at `/shop/reports`, and `navigation` may name a
+  family page the project's modules and contracts provide (`orders` with commerce, `settings` with
+  preferences) without listing it in `pages`. The merge carries `dashboard` tiles, a required module
+  brings the modules its manifest requires, and `app.currency` answers the payments currency.
+- **Fixed: the email editor's preview shows real values.** It renders with the business's details
+  and the latest record the email would be about (the last paid order, the last parcel sent), or
+  the values the email declares while there is none, never `[business.name]`
+  (`karni.mail.sample_context`, `register_kind(sample=..., samples=...)`).
+- **Fixed: the shop's sales by category count a sale once.** A product in a category and in one
+  inside it counted twice in the parent's row, and a product in two trees twice in the totals. Each
+  row now counts a sale once, the totals count each sale once, and the report says that a
+  category's row includes the categories in it (the Includes column names them).
+- **Fixed: seeding gives the same rows whatever other parts a project holds.** Each model now
+  draws from its own random stream (the seed and its label), a nullable relation to a model the run
+  does not seed stays empty (a demo booking no longer points at a payment the shop's checkout
+  made), and `SeedContext.pool(model)` gives the rows a run seeded, so a seeder reads the users it
+  seeded and not the demo logins another part adds during the run. A seed gives other rows than
+  before this change, and the same rows on every run.
+- **Fixed (experimental): `karni plan` reads a project of parts as it was built.** `manage.py
+  karni_facts` names the core contracts installed (`contracts`), so the export has
+  `features.people` and the others and keeps a role's grants on their models
+  (`people.*:merge`, `preferences.*:change`). In a project of parts, a family page (`/cart`,
+  `/settings`) is not a page of karni.yaml, and a page of the project's own under an app's route
+  is its code page. karni-commerce no longer offers itself for every karni.yaml that says
+  "orders".
+- **Added (experimental): commerce sells for every part of the family.** Every order names its
+  person (`Order.person`, `karni.people.resolve` at checkout and for an order placed by hand or by
+  an app, migration `0006_order_person` gives earlier orders theirs from their email, `karni.COM001`
+  while people is not installed, and listing `commerce` in karni.yaml turns people on). Commerce
+  gives the person facts `orders`, `total_spent`, `last_order` and `first_order`, and erases a
+  person's name, email, addresses and note from their orders on request. An order may be paid by
+  a deposit first (`Sellable.allows_deposit` and `deposit`, `Order.deposit`, migration
+  `0007_order_deposit`, `pay: "deposit"` at checkout and on an order placed by hand): the deposit
+  makes it `part_paid` and takes its lines, the buyer gets the balance link
+  (`commerce.balance_due`, `POST /api/orders/{id}/balance-link/`) and pays the rest from the
+  order's page, and a part-paid order may be cancelled. A sellable may hold for less than the
+  project's hold (`Sellable.hold_minutes`, the shortest hold of an order's lines wins, `COM003` below
+  one minute). An order whose total is zero is paid when it is placed, whatever it sells.
+  `karni_commerce.testing.assert_sellable` checks a part's adapter on the order path (`COM002`),
+  and the shop's products run it. The order moves are family events (`commerce.order.placed`,
+  `paid`, `part_paid`, `cancelled`, `refunded` and `commerce.invoice.issued`) and entries on the
+  buyer's timeline, the shop's parcel entries too. `GET /api/orders/kinds/` lists the kinds sold
+  (`Sellable.label`). A refund the policy allows nothing of says so.
+- **Changed (experimental): the staff's customers are the project's people.**
+  `GET /api/orders/customers/` lists the people who bought, with commerce's facts, and
+  `GET /api/orders/customer/` takes `?person=<id>` beside `?email=`. `KARNI_COMMERCE_CUSTOMERS`
+  and `karni_commerce.customers`, added earlier in this release, are gone: a project that keeps its
+  customers elsewhere overrides the two viewset actions.
+- **Added (experimental): @karni/commerce-ui's order panels serve any part.** A panel names the
+  kinds of line it is about (`kinds`) and gets those lines, `registerBuyerOrderPanel` adds one to
+  the buyer's order page, and `panelRegistry()` makes one for a page of your own. `PayChoice`
+  offers the deposit at checkout and on `NewOrderPage`, which takes every kind the project sells
+  with a kind filter (the shop's page no longer limits it to products). The buyer's order page
+  asks for the deposit or the balance, and the staff's shows them and sends the balance link.
+- **Added (experimental): notifications, the `karni.notify` contract.** Each part declares its
+  message kinds in its `messages.py` with `karni.mail.register_kind`, now with `channels=`
+  (`"email"`, `"inbox"` or both, `E445` for another) and `replace=False` for a default a part's
+  own declaration wins over. `notify.send(kind, to=..., context=...)` sends a declared kind
+  (`E440` for one nobody declared) to users, people, addresses or the holders of a role
+  (`notify.holders`, `E443` for anything else):
+  one email to each address that wants it, and a `Notification` in the inbox of each recipient
+  with an account (an address reaches an account once that account verified the email). The
+  inbox API: `GET /api/inbox/` (filters, pages, `E444`), `inbox/unread/`,
+  `inbox/<id>/read/` and `unread/`, `inbox/read-all/`, with notifications kept
+  `KARNI_NOTIFY_RETENTION_DAYS` (180) and pruned daily. A person turns a switchable kind off for
+  themselves per channel (`GET` and `PATCH /api/inbox/choices/`, `E441`). A marketing kind
+  (`transactional=False`) carries a signed unsubscribe link and the `List-Unsubscribe` one-click
+  headers, and an address that left it gets no more of it from any part
+  (`/api/notify/unsubscribe/`, a GET never unsubscribes, `E442` for a token this project did not
+  sign). The sender and the reply-to come from the business's details. `notify.on_event` sends a
+  kind when a family event is published, once per event. `karni.notify.source.NotifySource` is
+  the default `KARNI_MAIL_SOURCE`: `send_templated(..., kind=...)` keeps its call and gains the
+  switches, the unsubscribes, the edited text and the inbox, and a kind nobody declared still goes
+  by email only. Each move's email (`moves.<state>.notify`) is a kind with merge fields, so a
+  business edits it and it goes to the inbox too (`KARNI_NOTIFY_MOVE_CHANNELS`). `features.notify`
+  in karni.yaml and `requires = ["notify>=1"]` in recipe.toml install it, and a role may grant
+  `notify.emailtemplate`. `karni.W440` warns about a kind on channels the project does not send
+  on. See docs/notify.md.
+- **Changed (experimental): the emails a business edits live in `karni.notify`.** karni-commerce's
+  `EmailTemplate`, its `/api/email-templates/` viewset and `karni_commerce.email_templates` moved
+  to `karni.notify` (`notify.EmailTemplate`, `karni.notify.editor`), with the same API shape, so
+  the `EmailTemplateEditor` works as before. Commerce's migration 0008 copies every edit with its
+  dates and authors (`karni.notify.adopt`), and stops with `E446` when edits exist and the contract
+  is not installed. Editing needs `notify.emailtemplate:change`. `karni_commerce.mail.MailSource`
+  is now an alias of `NotifySource`, and commerce's settings fragment no longer sets
+  `KARNI_MAIL_SOURCE`. The shop requires `notify>=1` and its `shop-manager` edits the emails. See
+  docs/migrations/0.5.md.
+- **Changed (experimental): commerce's emails land in the inbox too.** With `karni.notify`
+  installed, each kind karni-commerce declares (`commerce.order_paid`, `new_order`,
+  `order_cancelled`, `order_refunded`, `order_note`, `payment_request` and `balance_due`) goes to
+  the email and to the inbox of the account that verified the address
+  (`karni_commerce.messages.CHANNELS`): the buyer's confirmation and balance to pay, and the
+  staff's new order. A person turns either off for themselves, and `KARNI_NOTIFY_CHANNELS =
+  ["email"]` keeps the inbox out.
+- **Added (experimental): karni-game, the server side of a game.** A new module (`pip install
+  karni-game && karni add game`, `path("api/game/", include("karni_game.urls"))`) for any game a
+  project hosts: a player on the people contract (a guest with a token the server issues, upgraded
+  to an account with `POST upgrade/`, which merges the guest's person and keeps their saves,
+  scores, balances, items, progress and streak), versioned cloud saves with a server version
+  counter (409 with the server's copy on a stale write), a size limit and save migrations per
+  game, leaderboards per game with all-time, daily and weekly periods on the game's clock,
+  plausible ranges, runs kept for review, run checks and flagged runs staff accept or reject, a
+  `played_at` trusted inside `KARNI_GAME_PLAYED_AT_WINDOW` for a score played offline, a
+  soft-currency wallet with a ledger (a row lock and a conditional update, never below 0, capped),
+  rewards declared on the server (daily, mission, achievement, match, staff, and ad, verified by
+  the portal's signed callback by default or client-claimed with a low cap), cosmetics and a shop,
+  real-money items as the karni-commerce kind `game_item` when it is installed, daily content (a
+  daily seed per game, streaks with a grace rule, a daily board), achievements and missions from
+  the counters a game reports, remote config and feature flags in one boot call, analytics checked
+  against the game's schema and published as `game.analytics.tracked`, rate limits and retry keys
+  (`intent`) on every write (a guest's issue and an analytics batch included), portal builds on
+  other origins with tokens only (`KARNI_GAME_CORS_ORIGINS`, never cookies), the admin and the
+  roles `game-manager` and `game-moderator`, and a contract for a realtime server of the project's
+  own (an HS256 player token, a signed results report). The HTTP contract is docs/game-api.md, the
+  guide docs/game.md. Codes `GAME001` to `GAME038`.
+- **Added (experimental): `karni new --kind game`.** A project with karni-game wired, a `games`
+  app for the game's server hooks, the game declared in `content/game.yaml` (`karni load`), a
+  public `/game` page that hosts the game on `@karni/game` (the app's API client as its transport,
+  the build's portal adapter), and `karniGame()` in the Vite config. The kind is recorded in
+  pyproject.toml and stated by `karni context` and the agent files. A project made without it
+  names neither karni-game nor `@karni/game`.
+- **Added (experimental): `@karni/game`, the browser side of the game add-on**
+  (`modules/karni-game/ui`). An ESM package with no runtime dependency, tree-shaken export by
+  export. `createPortal` wraps a portal adapter (Poki, CrazyGames, GameDistribution, Y8, a no-op
+  `noPortal` and a `fakePortal` for development) with an init time limit, paired gameplay
+  events, an interstitial cooldown, a reward only on the SDK's completed event and mute and
+  pause events around each ad (`linkPortal`). `createLoop` (a dt clamp, a fixed step with a step
+  cap, named pauses), `pauseOnHidden`, `createView` (a pixel-ratio cap lower on touch, a
+  letterboxed virtual resolution), `createInput` (held, pressed and released per action, a
+  first-gesture hook) with `createVirtualStick`, `createAudio` (master, music and effects, the
+  player's, ad's and portal's mutes apart), `createStorage` and `createSave` (a probe with a
+  memory fallback, versioned saves with migrations, a corrupt save kept aside), `createRng` and
+  the date seeds. `createGameClient` speaks the karni-game API: a guest that works offline and
+  upgrades to an account, save slots with a conflict rule, scores, boards, wallet, shop,
+  rewards, daily content, achievements, config and analytics, through a queue with intents,
+  and the same calls on the device with no server. `@karni/game/vite` (`karniGame()`: a
+  relative base, the build's one adapter behind `virtual:karni-game/portal`, a dev flag, a
+  single-file build), `@karni/game/build` and the `karni-game` command (per-portal packages from
+  one portal table, checked for hosts, other portals' SDKs, debug hooks, secret-shaped tokens,
+  size and ids in source, and zipped), Phaser, PixiJS and React Three Fiber adapters, and
+  `@karni/game/smoke`, a browser smoke harness with a corrupt-storage boot. Block Hopper, an
+  example game, is played in headless Chromium by CI. See docs/game-client.md.
+- **Changed (experimental): `@karni/game` speaks karni-game's final contract.** A score carries
+  `played_at` (sent again without it on `GAME036`), a guest is asked for with an intent kept
+  until its answer (a lost answer never makes a second guest), an analytics batch carries its
+  intent, `404 GAME037` is an empty slot (a 404 without a code keeps the device's copy), and
+  `adReward(key, show)` plays an ad reward by its `trust` (claimed after the ad, or its intent
+  handed to the portal's callback). A portal build names the game API with
+  `KARNI_GAME_API_URL` (or `karniGame({ apiUrl })`, `karni-game package --api-url`), reads it
+  as `gameApiUrl` of `virtual:karni-game/portal` and calls it with tokens, and the package
+  checks allow its host (`--allow-host` for another).
+- **Changed (experimental): `karni new --kind game` writes a game you can play.** A small
+  platformer as the project's own code in `frontend/src/game/` (its rules as plain functions
+  replayed from a seed and an input log, the canvas on @karni/game's loop and input, the session
+  that reports a finished run as a score, progress, a save and analytics, and the page's panels:
+  the wallet and the shop, the daily check-in, the board and the achievements), a guest who keeps
+  their progress by signing in with a code sent by email (`KARNI_EMAIL_OTP = True`, then
+  `POST upgrade/`), and `frontend/portal/`, the same game alone for the game portals (`npm run
+  game:package`, the game API from `KARNI_GAME_API_URL`, the portals' origins in
+  `KARNI_GAME_CORS_ORIGINS`). The app keeps its own base (`karniGame({ relativeBase: false })`),
+  where the relative base had broken its routes under `/app/`, and the page fits
+  `karni/max-page-lines`, which `karni check` had failed on a new game project. Found by playing a
+  new project end to end in a browser.
+- **Docs: build games is a main feature.** README.md and the docs home list it next to the
+  others (`karni new --kind game`, karni-game, @karni/game and the game API), the features
+  page has a section for it, the kinds table in docs/public-site.md and `karni new --kind`'s
+  help name the `game` kind, and `examples/hybrid-demo` is an app with a game inside it, with
+  a CI job.
+- **Fixed (experimental): @karni/game, found by playing a new game project end to end.** A
+  press made in a frame that ran no fixed step reaches the next step (on a 120 Hz screen with a
+  step of 1/60 every other tap was lost): the loop's `afterFrame`, Pixi's `afterTick` and
+  `useEndInputFrame(input, fixed)` clear input edges only after a frame that ran a step
+  (`FixedStep.lastSteps`). A device with no copy of a slot asks the save list first, so a new
+  player's empty slot is never a 404 in the console. `signInGuest()` signed in, with no guest on
+  the device, is the account's own player, where it made a stray guest for every member of an
+  app. `karni-game package` reports a missing portal id in one line with exit code 1, and a fresh
+  checkout type-checks before a build.
+- **Added: `karni make deploy systemd-nginx`, a deploy without Docker.** It writes
+  `deploy/`: `deploy.sh`, systemd units for gunicorn (and the Celery worker and beat,
+  `--no-celery` leaves them out), an nginx vhost, the server's `env.example` and a README.
+  Run on the server, `deploy.sh` copies the project into a new release under
+  `<root>/releases/`, installs its dependencies into the release's own virtual
+  environment, runs `karni_check --deploy`, `migrate` and `collectstatic`, switches
+  `<root>/current` atomically, restarts the units and waits for `/readyz` on gunicorn's
+  socket, then installs the vhost and reloads nginx only after `nginx -t` passes. When the
+  test fails it puts the previous vhost back, or unhooks its own when there was none, and
+  the other sites on the server keep working. It touches only its own paths, writes
+  `<root>/shared/.env` once from `env.example` and never writes over it, keeps the newest
+  `--keep` releases, and `--rollback` switches back to the newest earlier release that
+  answered its health check (`--list` shows them). A run that fails stops with a message,
+  and two runs at once are refused. New target, nothing changes for `compose`
+  ([docs](docs/deploy.md#without-docker-systemd-and-nginx)).
+
+- **Fixed: a karni-site menu follows its seed template, as the docs said.** A menu that
+  `{% get_menu "header" seed="..." %}` made followed nothing after its first render, so a
+  new link in the seed never appeared and a renamed view left an item that pointed nowhere
+  (`SITE007`). Now, as an editable block follows its template's text, each item the seed
+  made and nobody changed takes the seed's new text, target and place, an item whose link
+  left the seed goes, and a new link becomes an item. An item someone changed in the admin,
+  added or deleted stays as it is, and so does a menu made in the admin. Unchanged, a seed
+  costs no query. A seed that stops rendering keeps the menu as stored.
+  `KARNI_SITE_MENU_FOLLOW_SEED = False` seeds once as before, and
+  `karni_site.menus.sync_menu()` follows a seed from code. karni-site's migration 0002 adds
+  `Menu.seeded` and `MenuItem.seed_key`
+  ([migration note](docs/migrations/0.6.md#seeded-menus-follow-their-seed)).
+
+- **Added: `manage.py karni_site_seed`, a site's defaults stored in a deploy, not on a
+  visit.** A page's first render was a visitor's request, which stored each new
+  `{% editable %}` block, the menu its seed gives and the site's details, with a
+  change-history entry for each (33 blocks on a page were 66 inserts). The command renders
+  every page once, as `karni check --seo` finds them, stores what the templates give and
+  follows what changed, and fails with `SITE024` when a page answers a server error
+  (`--keep-going` reports them). It seeds whatever `KARNI_SITE_SEED_ON_RENDER` says, so a
+  site that turns that off writes nothing on a visit. The release step of `karni make deploy
+  compose` and `deploy.sh` of `karni make deploy systemd-nginx` run it in a project with
+  karni-site. Storing a template's default now leaves no change-history entry, on a visit
+  as in a deploy, through the new `karni.audit.capture.unrecorded(reason)`: an edit by a
+  person is recorded as before. A new block's place no longer costs a count query
+  ([migration note](docs/migrations/0.6.md#a-sites-defaults-are-stored-in-the-deploy-and-leave-no-history)).
+
+- **Fixed: a site closed to search engines says so on every page, not in robots.txt alone.**
+  With `KARNI_SITE_ALLOW_INDEXING` off (or outside `DJANGO_ENV=prod` by default), only
+  robots.txt changed, and a proxy such as a CDN can put its own `Allow: /` in front of that
+  file. Every response Django sends now carries `X-Robots-Tag: noindex, nofollow`, added by
+  karni-site's redirect middleware (already in every site's `MIDDLEWARE`, and a view's own
+  header is kept), and `{% karni_seo %}` writes `<meta name="robots" content="noindex,
+  nofollow">`. The new `KARNI_SITE_ROBOTS_TAG` holds the directives, `""` sends neither.
+  `karni check --seo` checks the pages as an open site serves them, so a development copy
+  is judged as production will be
+  ([migration note](docs/migrations/0.6.md#a-closed-site-says-noindex-on-every-page)).
+
+- **Fixed: karni-site's deployment settings are read from the environment.**
+  `KARNI_SITE_URL`, `KARNI_SITE_ALLOW_INDEXING`, `KARNI_SITE_QUEUE_RENDITIONS`,
+  `KARNI_SITE_SEED_ON_RENDER`, `KARNI_SITE_ROBOTS_TAG` and `KARNI_SITE_NOTIFY_FROM` were
+  plain defaults, so a value in `.env` or `.env.prod` changed nothing. They are now read
+  with django-environ, as Karni's own settings and the other modules' are, with the same
+  defaults, and settings.py still wins. docs/settings.md names each variable. The
+  production examples both `karni make deploy` targets write list them for a project with
+  karni-site, with `KARNI_SITE_URL` set to the domain.
+
+- **Added: `KARNI_SINGLE_PROCESS`, one switch for a small server without Redis or Celery.**
+  Running without them took `KARNI_CACHE=locmem`, `KARNI_SITE_QUEUE_RENDITIONS=False` and a
+  single worker, and `karni check --deploy` still failed on `karni.W501`, while `/readyz`
+  failed on the broker and a queued task tried to reach one. With
+  `KARNI_SINGLE_PROCESS=True` (in the environment, or in settings.py above
+  `karni_settings()`: it is read during the call), the cache defaults to `locmem`, Celery
+  tasks run in the process (`CELERY_TASK_ALWAYS_EAGER`, broker `memory://`), `/readyz` and
+  `/health/ready/` leave the broker and the worker out, and `karni.W501` is quiet while
+  `WEB_CONCURRENCY` is 1 (it names the variable when it is more). Each default applies only
+  where the project has no value of its own. Image copies keep working, made in the
+  process. `karni make deploy systemd-nginx --single-process` writes the switch, one
+  gunicorn worker with threads and no worker or beat unit
+  ([docs](docs/deploy.md#a-small-server-one-process)).
+
+- **Added: `KARNI_STATIC_STORAGE`, fingerprinted static files.** Production used Django's
+  plain `StaticFilesStorage`, so a file's name never changed and long caching was unsafe.
+  `KARNI_STATIC_STORAGE=manifest` selects `karni.storage.static.ManifestStaticStorage`:
+  `collectstatic` writes each file under a name that carries its content's hash and
+  rewrites stylesheets' `url(...)` to them, and `{% static %}` names them in tags,
+  attributes and `data-*` attributes alike. Unlike Django's manifest storage, a name the
+  manifest does not hold gets its plain name and a warning instead of a failed page, and a
+  `url(...)` to a missing file is kept as written instead of stopping `collectstatic`. The
+  default stays `plain`. A new site project's production env examples (compose and
+  systemd-nginx) set `manifest`, and the generated Caddyfile and nginx vhost let browsers
+  keep fingerprinted names for a year and plain ones for an hour at most. An unknown value
+  fails with `E510`
+  ([docs](docs/deploy.md#14-static-and-media-files),
+  [migration note](docs/migrations/0.6.md#static-files-under-fingerprinted-names)).
+
+- **Added (experimental): `@pages`, the known pages of a view behind a capture.** A view
+  such as `/topics/<slug:slug>/` with a small, fixed set of addresses and no model had no
+  rows for sitemap.xml, so `karni check --seo` reported each linked page as left out
+  (`SITE018`), and the page test needed each URL by hand. `@pages({"slug": "tides"}, ...)`
+  from `karni_site.sitemaps`, or `@pages(lambda: [...])` built from the data the view reads,
+  declares them: they join sitemap.xml's `pages` section (exclusions and the admin's hidden
+  pages still apply), `karni check --seo` requests them, and `declared_pages()` gives them to
+  the page test. A new site's `tests/test_pages.py` passes
+  `[*PAGES, *declared_pages()]` to `assert_pages`, and `karni make view --path` with a
+  capture says so. A declaration that is not an address of the view fails with `SITE019`
+  ([docs](docs/public-site.md#pages-behind-a-capture-without-a-model-experimental)).
+
+- **Added: `karni new --here`, and `karni doctor` without a staff app.** `karni new`
+  always made a `<slug>/` folder. `--here` writes the project into the current folder,
+  which must be empty but for version control and editor files (`.git`, `.DS_Store`,
+  `.idea`, `.vscode`): a folder made for the project, or one cloned from an empty
+  repository. A folder that holds anything else is refused with `C850`, and `--here` with
+  `--output-dir` with `C106`. The next steps leave out the `cd`. `karni doctor` checked
+  Node, npm and the `@karni/ui` manifest for `frontend/` in every project, so a site made
+  with `--no-staff-app` was told to run `npm install`. Without `frontend/package.json` it
+  now says those checks do not apply.
+- **Added (experimental): the family screens.** @karni/ui gains the screens a project of parts
+  shares: `FamilyLayout` (the storefront's frame for `area: "store"` routes, the back office with
+  the app menu, the search box, the inbox bell and the account menu for the rest, the home and
+  `area: "family"` routes per audience), `FamilyHome` (each staff role's tiles from every part,
+  the public home a part registers with `registerPublicHome`, and an empty state that says what
+  to install), `PeoplePage` and `PersonPage` (`/people`, `/people/<id>`: a column and a figure
+  per person fact, a tab per part with `registerPersonTab`, addresses and organisations, Merge
+  and Erase for who holds the explicit grants), `Timeline` (paging, a filter by kind,
+  `registerTimelineKind`, the change history beside it), `InboxBell`, `InboxPage` and
+  `EmailChoices`, `SearchPage` (results part by part, keyboard first), `MyAddresses`,
+  `SignUpForm` (a "New account" tab on `SignInPage`), `registerFamily`, `useAudience`,
+  `useBusiness` and `useSiteName`. `GlobalSearch` groups its hits by part and links to every
+  result (`allResultsHref`). @karni/commerce-ui gains `registerLineRenderer` (a kind's lines on
+  the cart, checkout and both order pages), `FamilyOrdersPage`, `FamilyOrderPage`,
+  `PersonOrders` (the person page's Orders tab), `register()` and `registerCommercePaths`, and
+  the staff's order page links the buyer to their person page.
+- **Added (experimental): `karni build` writes the family pages, the layout and the home.** In a
+  project of parts, `frontend/src/karni/` holds the sign-in, account, search, inbox, settings,
+  people, cart, checkout and order pages whose provider the project holds, registered in
+  `routes.tsx`'s Karni block, and one layout and one home. The scaffold's `layout.tsx` and
+  `pages/home.tsx` become re-exports of them while they are what `karni new` wrote. `parts.ts`
+  registers the family's sections and karni-commerce's before each part. The people list is
+  "Customers" in a project whose only part sells. A part ships none of these: the shop recipe's
+  thin page files, layout and home are gone, its storefront is the public home and its
+  customers are `/people`. `customer` gets `people.address: own` with the people contract.
+- **Added (experimental): named menus.** `KARNI_NAVIGATION` may be a mapping of named menus
+  (`{"app": [...], "public": [...], "account": [...]}`), `GET /api/navigation/?menu=` answers one
+  (a name the project does not declare answers no entries), `useNavigation({ menu })` reads one,
+  and `karni check` compares every menu. `navigation:` in karni.yaml takes the same mapping, and
+  `karni recipes add` merges menus menu by menu. The shop's storefront header is its `public`
+  menu, and the CRM and booking recipes list their pages in the app menu.
+- **Added (experimental): what the family screens need from the API.** `GET /api/search/` names
+  each group's `part` and `part_label`, `GET /api/people/<id>/` answers `can` (`merge`, `erase`),
+  and `GET /api/orders/?person=<id>` lists one person's orders.
+- **Fixed (experimental): what the first look in a browser found in the shared screens.**
+  `ResourceBoard` and `ResourceCalendar` keep their cards' hidden labels inside their scroll
+  boxes, so the page never scrolls sideways, at any width. A
+  calendar event without a name of its own is named by an expanded relation (a slot's resource),
+  else by the resource in words, never by its key, its time gutter keeps "12:00 AM" on one line,
+  and its period takes its own line on a narrow toolbar. The commerce pages: the checkout keeps
+  the quantity beside a line a kind draws its own way, "Pay the balance (US$49.20)" has no
+  stray spaces, and "Your orders" lines up in columns. The person detail with `can` is its own
+  schema component (`PeoplePersonDetail`), karni-commerce's app reads "Commerce", and a merged
+  menu never labels a part's group with a page's name (the booking part groups as "Bookings").
+- **Fixed (experimental): a timeline entry shows money the project's way.** A `timeline=`
+  option names its money fields (`"money": {"amount": "currency"}`), the entry's title and body
+  read "$127.54", not "127.5400 usd", and `<Timeline>` draws it with the business's currency
+  display. karni-payments, karni-commerce and the recipes declare their amounts.
+  `timeline.skip_when(name, check)` leaves an event off the timeline: with karni-commerce, a
+  payment for an order writes no entry of its own (the order's entry says it), and a payment
+  with no order keeps its entry.
+- **Added: family events without a worker in development.** With `DEBUG` on, or
+  `KARNI_EVENTS_INLINE=true`, a published event is delivered right after the commit, in the
+  process, so a timeline entry or an inbox message shows up with no Celery worker. Production
+  keeps the outbox and the worker.
+- **Fixed (experimental): a person's inbox switches list only what they can receive.**
+  `karni.mail.register_kind(..., requires=)` says who can receive a kind (read like a menu
+  entry's `requires`), `karni.notify.receives(user, kind)` answers it, and
+  `GET /api/inbox/choices/` lists a customer no staff kinds. Commerce's new order and the shop's
+  low stock are the staff's.
+- **Fixed (experimental): `ResourceBoard` orders its columns the way the state machine flows.**
+  From the initial state along the transitions, each state as far along as its longest way in,
+  closed states last, the declared order of the choices only breaking ties.
+- **Fixed (experimental): `ResourceCalendar` opens where the events are.** The day and week
+  views open scrolled to the hour of the period's earliest event, else to `workdayStart` (new,
+  default 8:00), once per period. An event that ends at midnight ends at the bottom of its day
+  instead of drawing upside down, and one that crosses midnight shows on both days.
+- **Fixed (experimental): what a staff check of the person page found.** The merge preview names
+  the other record by its email too (a duplicate often has the same name), and a timeline entry
+  gives no link to the page already shown (the person's own page after a merge).
+- **Changed: one release, 0.6.0.** What was to be 0.5.2 ships with the family, commerce,
+  notifications, the shared screens and the game add-on as 0.6.0: every Python and npm package
+  is 0.6.0, the modules ask for `karni>=0.6,<0.7` and `@karni/ui` `^0.6.0`, a new project's
+  `@karni/ui` range is `^0.6.0`, the changelog data is `karni/changelog/0.6.0.toml` with its
+  two codemods under `upgrades/v0_6`, and the upgrade notes are docs/migrations/0.6.md.
+
+## 0.5.1 (2026-11-12)
+
+- **Fixed: `karni new` in a terminal stopped with an AssertionError at the project-kind
+  question when Typer 0.29 was installed** (released 9 and 11 November 2026). Typer 0.29
+  bundles its own click and refuses the separate click package's `Choice` in
+  `typer.prompt`. karni checks the answer itself now, on every Typer version: an answer
+  that is not a kind is asked again. Agents, scripts and `karni new --kind` never ask,
+  and were not affected. karni-cli no longer imports click.
+- **Fixed: the `docs/cli.md` generator failed on Typer 0.29** (`'TyperOption' object has
+  no attribute 'type'`). It reads a parameter's type from click where there is one and
+  from Typer's annotation otherwise, so the page is the same on Typer 0.27 and 0.29.
+- **Licence.** `LICENSE` and its package copies name the copyright owner, Chandrabhan
+  Shekhawat, Gigai Kripa Services; a `NOTICE` file carries the same line, and the npm
+  packages name their author.
+- **Dependencies.** @karni/ui's dependency group (marked 18.1.3 among them) and the
+  development tools of the UI packages are updated.
+
 ## 0.5.0 (2026-11-07)
 
 - **Documentation refresh.** A new README and docs home (the /new-app flow, the recipes and modules, a quickstart checked on a clean machine, one diagram), a [features page](docs/features.md) that `scripts/gen_reference.py` keeps complete, every package page on PyPI and npm in one shape, and the docs site in the look of the Karni page on gigaikripaservices.com.
@@ -2182,10 +3993,6 @@ apply codemods and list the manual steps. This file is the human summary.
   author, still appears once per project, never in CI, and
   `karni config set suggest_tools false` silences it. The README, the AI
   guide and a new project's README mention it as optional.
-- **AI visibility baseline.** `scripts/ai-visibility-check.md` records the
-  first run (2026-10-22): Karni appeared in 0 of 10 questions with web
-  search and 0 of 10 without, and a search for its own name found no Karni
-  page yet.
 
 - **Plainer wording across the docs, error codes, CLI help and agent files.**
   The documentation, the error code explanations and fixes, `karni --help`,

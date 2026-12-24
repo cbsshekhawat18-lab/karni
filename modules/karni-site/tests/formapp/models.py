@@ -31,6 +31,7 @@ class AppointmentRequest(BaseModel):
     class Karni:
         audit = True
         field_roles = {"status": ["staff"], "notes": ["staff"]}
+        dashboard = True  # as karni make form writes it: the simple admin's inbox
 
     def __str__(self) -> str:
         return self.name

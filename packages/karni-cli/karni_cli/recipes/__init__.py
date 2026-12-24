@@ -4,9 +4,18 @@ A recipe is a folder::
 
     <name>/
       recipe.toml   what it is: name, title, purpose, use_when, usually_changed
-      karni.yaml    the spec, with app.recipe naming the recipe
+      karni.yaml    the spec fragment merged into a project (karni_cli.recipes.compose)
       files/        optional: the recipe's own domain code, seeds and tests, each at the
-                    path it takes in the project (files/shop/models.py is shop/models.py)
+                    path it takes in the project (files/shop/models.py is shop/models.py),
+                    and its own React pages and components under files/frontend/src/
+
+``recipe.toml`` may list ``[[routes]]``: a path of the React app and the page
+of ``files/frontend/src/`` that serves it, and whether a visitor sees it
+without signing in (``public``). The first build registers each one in
+``frontend/src/routes.tsx`` (:mod:`karni_cli.recipes.apply`). A recipe for a
+site lists ``urls`` instead: the Django includes of its own pages
+(``'path("give/", include("giving.urls"))'``), which the first build places
+at config/urls.py's ``# karni:urls`` marker, as it places a module's.
 
 :class:`RecipeToml` is the format of ``recipe.toml`` (published as
 ``docs/assets/karni-recipe.schema.json``, regenerate it with
@@ -52,12 +61,20 @@ from importlib.resources.abc import Traversable
 from pathlib import Path
 from typing import Annotated, Any, Final
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    ValidationError,
+    field_validator,
+)
 
 __all__ = [
     "BLANK",
     "ENTRY_POINT_GROUP",
     "FILES_DIR",
+    "FRONTEND_SRC",
     "MATCH_LIMIT",
     "MATCH_THRESHOLD",
     "NAME",
@@ -66,10 +83,12 @@ __all__ = [
     "RECIPE_SCHEMA_URL",
     "SPEC_FILE",
     "STOPWORDS",
+    "VERSION",
     "Loaded",
     "Match",
     "Recipe",
     "RecipeError",
+    "RecipeRoute",
     "RecipeToml",
     "app_name",
     "blank_spec",
@@ -78,34 +97,39 @@ __all__ = [
     "karni_owned",
     "load",
     "match",
+    "overlap",
     "parse",
     "read_folder",
     "words",
 ]
 
-#: Experimental. The entry point group third-party recipes are found in.
+#: The entry point group third-party recipes are found in.
 ENTRY_POINT_GROUP: Final = "karni.recipes"
-#: Experimental. The file that says what a recipe is.
+#: The file that says what a recipe is.
 RECIPE_FILE: Final = "recipe.toml"
-#: Experimental. The recipe's spec.
+#: The recipe's spec.
 SPEC_FILE: Final = "karni.yaml"
-#: Experimental. The folder of the recipe's own files, at their paths in the project.
+#: The folder of the recipe's own files, at their paths in the project.
 FILES_DIR: Final = "files"
-#: Experimental. The name of the blank start. No recipe takes it.
+#: Where a recipe's React files go in the project: its pages are named from here.
+FRONTEND_SRC: Final = "frontend/src"
+#: The name of the blank start. No recipe takes it.
 BLANK: Final = "blank"
-#: Experimental. How many recipes :func:`match` returns at most.
+#: How many recipes :func:`match` returns at most.
 MATCH_LIMIT: Final = 3
-#: Experimental. The lowest score :func:`match` returns: one word of a ``use_when`` phrase,
+#: The lowest score :func:`match` returns: one word of a ``use_when`` phrase,
 #: or two words of the purpose.
 MATCH_THRESHOLD: Final = 2
-#: Experimental. Where the JSON Schema of ``recipe.toml`` is published.
+#: Where the JSON Schema of ``recipe.toml`` is published.
 RECIPE_SCHEMA_URL: Final = (
     "https://cbsshekhawat18-lab.github.io/karni/assets/karni-recipe.schema.json"
 )
-#: Experimental. The longest purpose, as for a module's manifest.
+#: The longest purpose, as for a module's manifest.
 PURPOSE_MAX: Final = 80
-#: Experimental. What a recipe's name looks like.
+#: What a recipe's name looks like.
 NAME: Final = r"^[a-z][a-z0-9_-]*$"
+#: What a recipe's version looks like: numbers and dots, e.g. 1.0.0.
+VERSION: Final = r"^\d+(\.\d+){0,2}$"
 
 _STOPWORDS_TEXT: Final = """
     a about all an and any app application apps are as at be build built but by can could
@@ -114,7 +138,7 @@ _STOPWORDS_TEXT: Final = """
     them then there these this to tool up us use want we what where which who will with
     would you your
 """
-#: Experimental. Words that say nothing about which app is meant. They never count in
+#: Words that say nothing about which app is meant. They never count in
 #: :func:`match`.
 STOPWORDS: Final = frozenset(_STOPWORDS_TEXT.split())
 
@@ -123,11 +147,51 @@ _Line = Annotated[str, StringConstraints(min_length=1, pattern=r"^[^\n]+$")]
 
 
 class RecipeError(ValueError):
-    """Experimental. A recipe that cannot be used: the message names the folder and each problem."""
+    """A recipe that cannot be used: the message names the folder and each problem."""
+
+
+class RecipeRoute(BaseModel):
+    """A ``[[routes]]`` entry: a path of the React app and the recipe's page for it."""
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    path: str = Field(
+        pattern=r"^/([A-Za-z0-9_.-]+|\$[a-z][A-Za-z0-9_]*)(/([A-Za-z0-9_.-]+|\$[a-z][A-Za-z0-9_]*))*$",
+        description="The route, as TanStack Router writes it: /cart, /shop/$slug.",
+    )
+    page: str = Field(
+        pattern=r"^[a-z0-9_-]+(/[a-z0-9_-]+)*$",
+        description="The page that serves it: a file of the recipe's files/frontend/src/, "
+        "without .tsx (pages/store/cart), whose default export is the page.",
+    )
+    public: bool = Field(
+        False,
+        description="true: a visitor sees the page without signing in (staticData.public). "
+        "Default: the app's sign-in guard applies.",
+    )
+    data: dict[Annotated[str, StringConstraints(pattern=r"^[a-z][A-Za-z0-9]*$")], str | bool] = (
+        Field(
+            default_factory=dict,
+            description="More staticData of the route for the recipe's own layout to read, e.g. "
+            '{area = "store"}. The recipe declares their types (StaticDataRouteOption).',
+        )
+    )
+
+    @property
+    def file(self) -> str:
+        """The page's path in the project."""
+        return f"{FRONTEND_SRC}/{self.page}.tsx"
+
+    @property
+    def component(self) -> str:
+        """The name the routes file imports the page under: pages/store/cart is StoreCartPage."""
+        parts = [part for part in self.page.split("/") if part != "pages"]
+        stem = "".join(word.capitalize() for part in parts for word in re.split(r"[-_]", part))
+        return stem if stem.endswith("Page") else f"{stem}Page"
 
 
 class RecipeToml(BaseModel):
-    """Experimental. ``recipe.toml``: what a recipe is, and when to start from it."""
+    """``recipe.toml``: what a recipe is, and when to start from it."""
 
     model_config = ConfigDict(extra="forbid", strict=True)
 
@@ -151,10 +215,48 @@ class RecipeToml(BaseModel):
         description="What people usually change in the spec after starting from it, in plain "
         'words, e.g. ["the product fields", "the currency"].',
     )
+    version: Annotated[str, StringConstraints(pattern=VERSION)] | None = Field(
+        None,
+        description="The recipe's own version, e.g. 1.0.0, recorded when a project "
+        "adds it and compared by karni recipes upgrade. Default: karni-cli's version.",
+    )
+    requires: list[str] = Field(
+        default_factory=list,
+        description="Core contracts and modules the recipe needs, each with an "
+        'optional version range: ["people>=1", "events>=1", "storage"]. Adding the recipe '
+        "switches each contract on and lists each module.",
+    )
+    conflicts: list[str] = Field(
+        default_factory=list,
+        description="Recipes and modules the recipe cannot share a project with.",
+    )
+
+    @field_validator("requires")
+    @classmethod
+    def _requirements(cls, value: list[str]) -> list[str]:
+        from karni_cli.recipes.compose import parse_requirement
+
+        for text in value:
+            parse_requirement(text)
+        return value
+
+    routes: list[RecipeRoute] = Field(
+        default_factory=list,
+        description="The React pages of the recipe's files and their paths: the first karni "
+        "build registers each in frontend/src/routes.tsx.",
+    )
+    urls: list[
+        Annotated[str, StringConstraints(pattern=r'^path\(\s*["\'][^"\']*["\']\s*,\s*include\(')]
+    ] = Field(
+        default_factory=list,
+        description="The Django URL includes of the recipe's own site pages, e.g. "
+        '\'path("give/", include("giving.urls"))\': the first karni build places each at '
+        "config/urls.py's # karni:urls marker.",
+    )
 
 
 def json_schema() -> dict[str, Any]:
-    """Experimental. The JSON Schema of ``recipe.toml``, as published at :data:`RECIPE_SCHEMA_URL`."""
+    """The JSON Schema of ``recipe.toml``, as published at :data:`RECIPE_SCHEMA_URL`."""
     from karni_cli.spec.schema import _tidy
 
     body = _tidy(RecipeToml.model_json_schema())
@@ -164,7 +266,7 @@ def json_schema() -> dict[str, Any]:
         "$id": RECIPE_SCHEMA_URL,
         "title": "recipe.toml",
         "description": (
-            "Experimental. What a Karni recipe is: a ready-made karni.yaml and when to start "
+            "What a Karni recipe is: a ready-made karni.yaml and when to start "
             "from it. Generated by python -m karni_cli.recipes. Never edit it by hand."
         ),
         **body,
@@ -173,7 +275,7 @@ def json_schema() -> dict[str, Any]:
 
 @dataclass(frozen=True)
 class Recipe:
-    """Experimental. One recipe: its ``recipe.toml``, where it came from, and its files."""
+    """One recipe: its ``recipe.toml``, where it came from, and its files."""
 
     name: str
     title: str
@@ -185,9 +287,17 @@ class Recipe:
     folder: Traversable = field(repr=False)
     #: The recipe's own files under ``files/``, as the paths they take in the project.
     files: tuple[str, ...] = ()
+    #: ``recipe.toml``'s version (empty: none), requires and conflicts.
+    version: str = ""
+    requires: tuple[str, ...] = ()
+    conflicts: tuple[str, ...] = ()
+    #: The React routes the first build registers (``[[routes]]``).
+    routes: tuple[RecipeRoute, ...] = ()
+    #: The Django includes the first build places in config/urls.py (``urls``).
+    urls: tuple[str, ...] = ()
 
     def spec(self) -> str:
-        """Experimental. The recipe's ``karni.yaml``, as written."""
+        """The recipe's ``karni.yaml``, as written."""
         return self.folder.joinpath(SPEC_FILE).read_text(encoding="utf-8")
 
     def to_dict(self, *, spec: bool = False) -> dict[str, Any]:
@@ -199,13 +309,18 @@ class Recipe:
             "usually_changed": list(self.usually_changed),
             "source": self.source,
             "files": list(self.files),
+            "version": self.version or None,
+            "requires": list(self.requires),
+            "conflicts": list(self.conflicts),
+            "routes": [route.path for route in self.routes],
+            "urls": list(self.urls),
             "spec": self.spec() if spec else None,
         }
 
 
 @dataclass
 class Loaded:
-    """Experimental. Every recipe found, by name, and the problems of those left out."""
+    """Every recipe found, by name, and the problems of those left out."""
 
     recipes: dict[str, Recipe] = field(default_factory=dict)
     problems: list[str] = field(default_factory=list)
@@ -216,7 +331,7 @@ class Loaded:
         return self.recipes.get(name)
 
     def require(self, name: str) -> Recipe | None:
-        """Experimental. The recipe ``name`` (``None`` for the blank start).
+        """The recipe ``name`` (``None`` for the blank start).
 
         :raises CliError: ``C421`` when it is there but cannot be used, ``C420``
             when there is none of that name (naming the closest names).
@@ -244,7 +359,7 @@ class Loaded:
 
 @dataclass(frozen=True)
 class Match:
-    """Experimental. A recipe ranked for a request: its score and the words that gave it."""
+    """A recipe ranked for a request: its score and the words that gave it."""
 
     recipe: Recipe
     score: int
@@ -255,7 +370,7 @@ class Match:
 
 
 def parse(text: str, source: str) -> RecipeToml:
-    """Experimental. ``recipe.toml``'s text checked against :class:`RecipeToml`.
+    """``recipe.toml``'s text checked against :class:`RecipeToml`.
 
     :raises RecipeError: naming ``source`` and every problem, each with its key.
     """
@@ -303,9 +418,10 @@ _BUILD_FILES: Final = frozenset(
 
 
 def karni_owned(rel: str) -> bool:
-    """Experimental. Whether ``karni build`` owns the project path ``rel`` (so a recipe file cannot).
+    """Whether ``karni build`` owns the project path ``rel`` (so a recipe file cannot).
 
     ``<app>/karni/``, ``<app>/tests/karni/``, ``frontend/src/pages/karni/``,
+    ``frontend/src/karni/`` (``parts.ts``),
     ``.karni/``, karni.yaml, and the files with a ``karni:spec`` block.
     """
     parts = rel.split("/")
@@ -314,12 +430,12 @@ def karni_owned(rel: str) -> bool:
         or parts[0] == ".karni"
         or (len(parts) > 2 and parts[1] == "karni")
         or (len(parts) > 3 and parts[1:3] == ["tests", "karni"])
-        or rel.startswith("frontend/src/pages/karni/")
+        or rel.startswith(("frontend/src/pages/karni/", "frontend/src/karni/"))
     )
 
 
 def read_folder(folder: Traversable, *, name: str, source: str) -> Recipe:
-    """Experimental. The recipe in ``folder``, whose name must be ``name``.
+    """The recipe in ``folder``, whose name must be ``name``.
 
     :raises RecipeError: for a missing or invalid ``recipe.toml``, a name that
         is not ``name``, a missing ``karni.yaml``, or a file at a path karni build
@@ -343,6 +459,16 @@ def read_folder(folder: Traversable, *, name: str, source: str) -> Recipe:
             "files go where the project owns the code: <app>/models.py, viewsets.py, seeds.py "
             "and tests of its own."
         )
+    for route in found.routes:
+        if route.file not in files:
+            raise RecipeError(
+                f"{source}: routes: {route.path} names the page {route.page}, and the recipe has "
+                f"no {FILES_DIR}/{route.file}."
+            )
+    paths = [route.path for route in found.routes]
+    twice = sorted({path for path in paths if paths.count(path) > 1})
+    if twice:
+        raise RecipeError(f"{source}: routes: {', '.join(twice)} listed twice.")
     return Recipe(
         name=found.name,
         title=found.title,
@@ -352,11 +478,16 @@ def read_folder(folder: Traversable, *, name: str, source: str) -> Recipe:
         source=source,
         folder=folder,
         files=files,
+        version=found.version or "",
+        requires=tuple(found.requires),
+        conflicts=tuple(found.conflicts),
+        routes=tuple(found.routes),
+        urls=tuple(found.urls),
     )
 
 
 def builtin_root() -> Traversable:
-    """Experimental. Where the built-in recipes are: the folders of this package."""
+    """Where the built-in recipes are: the folders of this package."""
     return resources.files(__name__)
 
 
@@ -385,7 +516,7 @@ def _installed(problems: list[str]) -> Iterable[tuple[str, Traversable, str]]:
 
 
 def load(builtin: Traversable | Path | None = None, *, installed: bool = True) -> Loaded:
-    """Experimental. Every recipe: the built-in ones, then the installed ones.
+    """Every recipe: the built-in ones, then the installed ones.
 
     ``builtin`` replaces the folder of built-in recipes, and ``installed=False``
     leaves the entry points out. A recipe that cannot be used is left out, and
@@ -414,7 +545,7 @@ def load(builtin: Traversable | Path | None = None, *, installed: bool = True) -
 
 
 def app_name(project: Path | None) -> str:
-    """Experimental. The app's name for the blank start: the project's, else this folder's."""
+    """The app's name for the blank start: the project's, else this folder's."""
     if project is None:
         return Path.cwd().resolve().name
     from karni_cli.spec.export import _project_name
@@ -423,7 +554,7 @@ def app_name(project: Path | None) -> str:
 
 
 def blank_spec(app_name: str) -> str:
-    """Experimental. The blank start: a spec with the version and the app's name, nothing else."""
+    """The blank start: a spec with the version and the app's name, nothing else."""
     from karni_cli.spec import emit, schema
 
     header = [f"yaml-language-server: $schema={schema.SCHEMA_URL}"]
@@ -449,7 +580,7 @@ def _stem(word: str) -> str:
 
 
 def words(text: str) -> list[str]:
-    """Experimental. The words of ``text`` :func:`match` compares, in order, each once.
+    """The words of ``text`` :func:`match` compares, in order, each once.
 
     Lowercase, letters and digits only, the plural made singular, and the
     :data:`STOPWORDS` left out.
@@ -471,7 +602,7 @@ def match(
     limit: int = MATCH_LIMIT,
     threshold: int = MATCH_THRESHOLD,
 ) -> list[Match]:
-    """Experimental. The recipes that fit ``request`` best, by plain word overlap.
+    """The recipes that fit ``request`` best, by plain word overlap.
 
     Each word of the request scores 2 when a ``use_when`` phrase of the recipe
     has it, else 1 when its purpose has it. A word that is the recipe's own
@@ -485,22 +616,36 @@ def match(
     asked = words(request)
     ranked: list[Match] = []
     for recipe in recipes:
-        wanted = {word for phrase in recipe.use_when for word in words(phrase)}
-        described = set(words(recipe.purpose))
-        nouns = {w for phrase in recipe.use_when if len(words(phrase)) == 1 for w in words(phrase)}
-        nouns |= set(words(recipe.name))
-        score, matched = 0, []
-        for word in asked:
-            if word in nouns:
-                score += 4
-            elif word in wanted:
-                score += 2
-            elif word in described:
-                score += 1
-            else:
-                continue
-            matched.append(word)
+        score, matched = overlap(asked, recipe.name, recipe.purpose, recipe.use_when)
         if score >= threshold:
-            ranked.append(Match(recipe, score, tuple(matched)))
+            ranked.append(Match(recipe, score, matched))
     ranked.sort(key=lambda found: (-found.score, found.recipe.name))
     return ranked[:limit]
+
+
+def overlap(
+    asked: list[str], name: str, purpose: str, use_when: Iterable[str]
+) -> tuple[int, tuple[str, ...]]:
+    """How well a thing with a name, a purpose and use_when phrases fits a request.
+
+    ``asked`` is :func:`words` of the request. The rule is :func:`match`'s: 4 for
+    the thing's own noun, 2 for a word of a use_when phrase, 1 for a word of the
+    purpose. The game starters (:mod:`karni_cli.starters`) are ranked by it too.
+    """
+    phrases = list(use_when)
+    wanted = {word for phrase in phrases for word in words(phrase)}
+    described = set(words(purpose))
+    nouns = {w for phrase in phrases if len(words(phrase)) == 1 for w in words(phrase)}
+    nouns |= set(words(name))
+    score, matched = 0, []
+    for word in asked:
+        if word in nouns:
+            score += 4
+        elif word in wanted:
+            score += 2
+        elif word in described:
+            score += 1
+        else:
+            continue
+        matched.append(word)
+    return score, tuple(matched)

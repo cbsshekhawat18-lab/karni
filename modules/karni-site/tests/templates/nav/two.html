@@ -1,0 +1,5 @@
+{% extends "nav/base.html" %}{% load karni_site %}
+{% block lang %}fr{% endblock %}
+{% block title %}Two{% endblock %}{% block description %}The second page, with a form.{% endblock %}
+{% block content %}<h1>Page two</h1>
+{% karni_form "subscriber" button="Subscribe" success="You are on the list." %}{% endblock %}

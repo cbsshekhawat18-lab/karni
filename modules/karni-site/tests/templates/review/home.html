@@ -1,0 +1,7 @@
+{% extends "review/base.html" %}{% load karni_site %}{% block content %}
+<h1>{% editable "home.hero.title" %}Food for every <mark>neighbour</mark>{% endeditable %}</h1>
+<p>{% editable "home.hero.lead" %}We share <b>fresh</b> groceries every Saturday,
+  and <a href="/volunteer/" target="_blank">volunteers</a> make it work.{% endeditable %}</p>
+{% editable_image "home.hero.photo" %}<img src="/static/img/shelves.jpg" alt="Shelves of tins and fruit">{% endeditable_image %}
+<p>{% editable "home.visit.text" %}Saturdays 9 to 12.<br>Bring a bag.{% endeditable %}</p>
+{% endblock %}

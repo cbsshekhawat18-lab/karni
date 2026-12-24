@@ -5,8 +5,10 @@
   </picture>
 </p>
 
+<h3 align="center">The Django + React framework where your coding agent writes only your app or your game</h3>
+
 <p align="center">
-Karni is an open-source Django + React framework for building with AI coding agents. Your agent writes only your domain. The API, admin, permissions and React screens come from a package you upgrade, not code it rewrites in each project. One rule set covers every coding agent. The build fails when an agent hand-writes what Karni ships.
+Karni is an open-source Django + React framework for building web apps and web games with AI coding agents. Your agent writes only your domain or your game. The API, admin, permissions, React screens and game engine come from packages you upgrade. One rule set covers every coding agent. The build fails when an agent hand-writes what Karni ships.
 </p>
 
 <p align="center">
@@ -25,6 +27,13 @@ Karni is an open-source Django + React framework for building with AI coding age
   <b><a href="docs/recipes/index.md">Recipes</a></b>
 </p>
 
+<p align="center">
+  <b><a href="https://karni-shop-demo.onrender.com/">Live demo</a></b> (sign in as <code>demo@example.com</code> / <code>karni-password</code>, the first page can take a minute to wake) &nbsp;·&nbsp;
+  <a href="https://render.com/deploy?repo=https://github.com/cbsshekhawat18-lab/karni"><img alt="Deploy to Render" src="https://render.com/images/deploy-to-render-button.svg"></a>
+  <br>
+  The <a href="docs/demo.md">shop demo</a>: the shop recipe as one service, with a public demo login and a daily reset.
+</p>
+
 ## Why Karni exists
 
 Every web project starts with the same work: sign-in, a user model, the admin, permissions, CRUD endpoints, tables, forms, Docker and Celery. Only after that does the work on the product begin.
@@ -33,13 +42,13 @@ Coding agents write that setup faster, but they write it again in every project.
 
 ## What is Karni
 
-**The problem.** Every Django + React project needs the same code before it does anything of its own: serializers, permission classes, admin files, sign-in pages, tables and forms. A boilerplate copies it once. A coding agent writes it again in every project. Either way, a fix made upstream never reaches the copies.
+**The problem.** Every Django + React project needs the same code before it does anything of its own: serializers, permission classes, admin files, sign-in pages, tables and forms. A web game needs its own share: a loop, input, scenes and menus, saves, leaderboards, a wallet the player cannot edit, and a package for each game portal. A boilerplate copies that code once. A coding agent writes it again in every project. Either way, a fix made upstream never reaches the copies.
 
-**How Karni solves it.** That code ships as versioned packages: `karni` (Python), `@karni/ui` (React) and the `karni` command. `karni upgrade` moves a project to each new release, so a fix reaches every project that depends on Karni.
+**How Karni solves it.** That code ships as versioned packages on one base. Apps and games are peers: a project is an app, a game, or both ([apps and games](docs/apps-and-games.md)). The app side is `karni` (Python), `@karni/ui` (React) and the `karni` command. The game side is `karni-game` (the server) and `@karni/game` (the game in the browser), on the same accounts, admin, roles and deploy. `karni upgrade` moves a project to each new release, so a fix reaches every project that depends on Karni.
 
-**What you get.** You declare a model and who may access it. Karni gives you the REST API, the admin, role-based access, the React screens, the tests and the demo data.
+**What you get.** For an app, you declare a model and who may access it, and Karni gives you the REST API, the admin, role-based access, the React screens, the tests and the demo data. For a game, `karni new --kind game` gives you a small game you can play, scenes, a UI kit, drawing, collision, assets, sound and a seeded simulation to build it on, and a server that decides players, saves, scores and coins.
 
-**What you still write.** Your domain: your models, the rules for who may do what, and the logic and pages your product needs. AGENTS.md tells the agent the same, and `karni check` fails the build when it hand-writes what Karni ships.
+**What you still write.** Your domain or your game: your models, the rules for who may do what and the pages your product needs, or your game's rules, scenes and content. AGENTS.md tells the agent the same, and `karni check` fails the build when it hand-writes what Karni ships.
 
 ## Build an app from one line
 
@@ -76,7 +85,7 @@ check       ok
 Built: the project matches karni.yaml.
 ```
 
-On a developer laptop, `karni new --recipe shop` builds the shop from scratch on SQLite in 14.1 seconds, its tests and `karni check` included and the frontend install left out ([how fast is it](docs/recipes/index.md#how-fast-is-it)). The flow works without an agent too: every step is a command you can run yourself. The recording below builds a project command by command, then shows its welcome page, its admin and its React screens.
+On a developer laptop, `karni new --recipe shop` builds the shop from scratch on SQLite in 53.8 seconds, its tests and `karni check` included and the frontend install left out ([how fast is it](docs/recipes/index.md#how-fast-is-it)). The flow works without an agent too: every step is a command you can run yourself. The recording below builds a project command by command, then shows its welcome page, its admin and its React screens.
 
 <p align="center">
   <img alt="A terminal runs karni new, karni make model, migrate, seed and serve. Then the browser shows the welcome page, the admin listing the seeded events, and the React app's events table and detail view." src="https://raw.githubusercontent.com/cbsshekhawat18-lab/karni/main/docs/assets/karni-demo.gif" width="880">
@@ -140,11 +149,11 @@ Every feature, grouped by what you need. The [features page](docs/features.md) l
 **Start fast**
 
 - [`karni new`](docs/quickstart.md): a Django + React project, its settings in one call, Docker Compose and a Makefile
-- [Recipes](docs/recipes/index.md): six ready apps, from a shop to a data portal
+- [Recipes](docs/recipes/index.md): seven ready apps, from a shop to a charity's donations
 - [`karni.yaml`](docs/app-spec.md): the app in one small file, with `karni plan` and `karni build`
 - [Generators](docs/cli.md): `karni make app`, `make model`, `make page`
 - [Demo data](docs/seeding.md) with `karni seed`, and [real content](docs/content-loading.md) with `karni load`
-- [A public website](docs/public-site.md) next to the app, [from a designer's pages](docs/design-content.md)
+- [A public website](docs/public-site.md) next to the app, [from a designer's pages](docs/design-content.md) or one HTML file, with [forms that deliver](docs/public-site.md#forms-that-deliver-experimental) and [gift forms](docs/public-site.md#gift-forms)
 
 </td>
 <td width="50%" valign="top">
@@ -155,7 +164,7 @@ Every feature, grouped by what you need. The [features page](docs/features.md) l
 - [Typed fields](docs/fields.md) the database enforces: money, percent, phone, country
 - [States, capacity and no-overlap rules](docs/lifecycle-and-capacity.md) in the database
 - [`BaseViewSet`](docs/api.md) with a required `access` rule, applied to the queryset
-- [Accounts](docs/accounts.md): email sign-in, roles, per-user grants, two-factor
+- [Accounts](docs/accounts.md): email sign-in, roles, per-user grants, two-factor, [a lock-out after wrong passwords](docs/accounts.md#sign-in-safety)
 - [Change history](docs/change-history.md), [events](docs/events.md) and [scheduled tasks](docs/scheduling.md)
 
 </td>
@@ -182,6 +191,8 @@ Every feature, grouped by what you need. The [features page](docs/features.md) l
 - [Row scope and field visibility](docs/admin.md#row-scope) per role
 - [A permission matrix](docs/admin.md#permission-matrix) and the change history of each row
 - [Saved charts](docs/charts.md), defined and previewed in the admin
+- [The simple admin](docs/admin.md#the-simple-admin) for the people who run a site, and [a side menu in groups](docs/admin.md#the-side-menu)
+- [Restore an older version](docs/change-history.md#restore-this-version) of a row from its history
 
 </td>
 </tr>
@@ -197,7 +208,7 @@ Every feature, grouped by what you need. The [features page](docs/features.md) l
 
 **Modules**
 
-- [Payments, approvals, impersonation, a public site, charts, PDF reports, extraction and protected files](#modules), each added with one command
+- [Payments, approvals, impersonation, a public site, charts, PDF reports, extraction, browser AI and protected files](#modules), each added with one command
 
 </td>
 <td valign="top">
@@ -210,15 +221,32 @@ Every feature, grouped by what you need. The [features page](docs/features.md) l
 - [An MCP server](docs/agents.md#mcp) with the same commands as tools
 - [`karni check`](docs/enforcement.md) fails the build when code rebuilds what Karni ships
 - [Debugging](docs/debugging/why.md): `karni why`, `explain`, `trace`, `queries`
+- [Short output](docs/agents.md#short-output-quiet-and-json): `karni --quiet` and `karni --json` for every command
 
 </td>
 </tr>
 <tr>
-<td colspan="2" valign="top">
+<td valign="top">
+
+**Build games**
+
+- [`karni new --kind game`](docs/apps-and-games.md): a game first, a small game you can play at `/play/<slug>/`, its server, the admin and a package per game portal. `--kind app+game` puts the game on a page of an app
+- [Game starters](docs/game-starters.md): `karni new "Sky Dash" --kind game --genre runner` writes a complete one-tap runner (a seeded track, a daily run with its own board, a shop of trails and hats, an ad continue) with its tests, and `karni starters list --match` finds the starter for a request
+- [Apps and games](docs/apps-and-games.md): the kinds, what each one installs, and the base an app and a game share
+- [karni-game](docs/game.md): guest players who keep their progress when they sign in, cloud saves, leaderboards, a soft-currency wallet, daily content and achievements, all decided on the server
+- [@karni/game](docs/game-client.md): a canvas loop, input, audio, saves on the device, an offline queue, a [simulation contract](docs/game-sim.md) with replay, [scenes](docs/game-scenes.md), a [UI kit](docs/game-ui.md), [drawing](docs/game-draw.md), [collision](docs/game-collide.md), [assets](docs/game-assets.md) and [sound](docs/game-sound.md), adapters for Poki, CrazyGames, GameDistribution and Y8, and adapters for Phaser, PixiJS and React Three Fiber
+- [The game API](docs/game-api.md): the HTTP contract, for a client or a realtime server of your own
+- Next: platformer and puzzle starters with a level format, `game.yaml` with `karni build`, live operations, distribution and multiplayer, [planned for 0.9.0](docs/roadmap/games-and-languages.md)
+
+</td>
+<td valign="top">
 
 **Production**
 
 - [A production Docker Compose stack](docs/deploy.md): Caddy with automatic TLS, PostgreSQL, Redis, Celery and backups, booted and smoke-tested in CI
+- [A plain server with systemd and nginx](docs/deploy.md#without-docker-systemd-and-nginx): `karni publish nginx`, nightly `karni backup` and `karni restore --check`
+- [`karni launch --domain`](docs/site-launch.md): the site launch checklist, run as checks
+- [Memory per site](docs/memory.md), measured, with the settings that lower it
 - [Safe defaults](docs/security.md): security headers, and `karni check --deploy` before each start
 - [Tests in one line](docs/testing.md): `assert_crud` and `assert_isolated`
 - [`karni upgrade`](docs/stability.md): codemods for each release, under a written stability promise
@@ -239,6 +267,7 @@ A recipe is a ready `karni.yaml` plus the little domain code a spec cannot expre
 | [`lms`](docs/recipes/lms.md) | Courses with lessons in order, enrolments and each student's progress | `karni new "Course Hub" --recipe lms` |
 | [`marketplace`](docs/recipes/marketplace.md) | Sellers, listings, orders and the payout after the fee | `karni new "Market Hall" --recipe marketplace` |
 | [`data-portal`](docs/recipes/data-portal.md) | Datasets and indicators by region and sector, with saved charts | `karni new "Data Portal" --recipe data-portal` |
+| [`donation`](docs/recipes/donation.md) | A charity's site: one-time and monthly gifts to a program, receipts, the gifts in the admin | `karni new "Harbour Community Trust" --recipe donation` |
 
 <a id="modules"></a>A module is a separate package for anything with its own service or a real memory cost ([modules](docs/modules.md)).
 
@@ -247,11 +276,13 @@ A recipe is a ready `karni.yaml` plus the little domain code a spec cannot expre
 | [`karni-payments`](modules/karni-payments/README.md) | Hosted checkout, refunds and signature-verified webhooks for Stripe and Razorpay, with a test provider for CI | `pip install karni-payments && karni add payments` |
 | [`karni-approvals`](modules/karni-approvals/README.md) | A second person approves high-value changes before they are written, with a queue and an audit trail | `pip install karni-approvals && karni add approvals` |
 | [`karni-impersonation`](modules/karni-impersonation/README.md) | Safe "log in as user" for support staff: a banner, a time limit, both identities in the audit trail | `pip install karni-impersonation && karni add impersonation` |
-| [`karni-site`](modules/karni-site/README.md) | A public website whose every text, image and menu is editable in the admin, with forms and redirects | `pip install "karni-site[images]" && karni add site` |
+| [`karni-site`](modules/karni-site/README.md) | A public website whose every text, image and menu is editable in the admin, with forms, gift forms, roles and redirects | `pip install "karni-site[images]" && karni add site` |
 | [`karni-charts`](modules/karni-charts/README.md) | Charts defined and previewed in the admin, served under each resource's access | `pip install karni-charts && karni add charts` |
 | [`karni-reports`](modules/karni-reports/README.md) | A row printed to PDF from an HTML template in the background, served only to users who may see the row | `pip install karni-reports && karni add reports` |
-| [`karni-ai`](modules/karni-ai/README.md) | Rows for any resource read from text, a web page or a PDF by a language model, always through the import preview | `pip install "karni-ai[<provider>]" && karni add ai` |
+| [`karni-ai`](modules/karni-ai/README.md) | Rows for any resource read from text, a web page or a PDF by a language model, always through the import preview, and small tasks on the browser's on-device model | `pip install "karni-ai[<provider>]" && karni add ai` |
 | [`karni-storage`](modules/karni-storage/README.md) | Files a row owns, in S3 or an S3-compatible service, served only to whoever may read the row | `pip install "karni-storage[images]" && karni add storage` |
+| [`karni-commerce`](modules/karni-commerce/README.md) | One cart, checkout and order path for anything a project sells: products, seats, bookings | `pip install karni-commerce && karni add commerce` |
+| [`karni-game`](modules/karni-game/README.md) | The server side of a game: guest players, cloud saves, leaderboards, a soft-currency wallet, daily content, achievements | `pip install karni-game && karni add game` |
 
 ## Quickstart
 
@@ -266,15 +297,15 @@ karni build
 karni serve --local
 ```
 
-`karni-payments` is the module the shop's checkout uses. `karni new` stops before the build when it cannot reach a database. The `.env` line points the project at SQLite, and `karni build` makes the app: migrations, demo data, types, tests and `karni check`.
+`karni-payments` is the module the shop's checkout uses. `karni new` also makes the project's own `corner_shop/.venv` with the project installed in it (`--no-venv` skips it), and stops before the build when it cannot reach a database. The `.env` line points the project at SQLite, and `karni build` makes the app: migrations, demo data, types, tests and `karni check`.
 
 In a second terminal, in the same directory:
 
 ```sh
-cd corner_shop/frontend && npx --yes npm@11 install && npm run dev
+cd corner_shop/frontend && npm install && npm run dev
 ```
 
-Open `http://127.0.0.1:8000/admin/` for the admin and `http://localhost:5173/` for the React app. Sign in as `demo@example.com` with the password `karni-password`. `npx --yes npm@11` runs npm 11 for this one install, because the npm 10 that Node 20 and 22 bundle cannot install the frontend.
+Open `http://127.0.0.1:8000/admin/` for the admin and `http://localhost:5173/` for the React app. Sign in as `demo@example.com` with the password `karni-password`.
 
 PostgreSQL is Karni's default database, and the [quickstart guide](docs/quickstart.md) runs it with Docker. CI runs that page verbatim on every push. `karni doctor` checks your Python, Node, npm and database.
 

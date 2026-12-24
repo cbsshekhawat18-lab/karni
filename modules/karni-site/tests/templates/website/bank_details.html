@@ -1,0 +1,5 @@
+{% extends "website/base.html" %}{% load karni_site %}
+{% block title %}Give{% endblock %}
+{% block content %}<h1>{% editable "give.title" %}Ways to give{% endeditable %}</h1>
+<p class="bank">{% editable "give.bank" role="owner" %}Account 0000 1111 at the Invented Savings Bank{% endeditable %}</p>
+<p>{% editable_image "give.qr" role="owner" %}<img src="/static/qr.png" alt="A code to scan">{% endeditable_image %}</p>{% endblock %}

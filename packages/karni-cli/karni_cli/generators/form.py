@@ -66,6 +66,7 @@ from karni_cli.generators.core import (
 )
 from karni_cli.generators.fields import (
     FieldSpec,
+    choice_options,
     is_user_target,
     parse_fields,
     relation_name,
@@ -141,8 +142,32 @@ def form_name(raw: str) -> str:
     return name
 
 
+_LIST_TOKEN = re.compile(r"^([a-z][a-z0-9_]*):list:([A-Z][A-Za-z0-9]*)(\??)$")
+#: The fields of a list model staff manage (``area:list:VolunteerArea``).
+LIST_FIELDS: Final = ("name:str:80", "slug:slug:name", "position:int")
+LISTS_FILE: Final = Path("content") / "lists.json"
+
+
+def list_targets(tokens: list[str]) -> dict[str, str]:
+    """``{field: ListModel}`` for each ``name:list:Model`` token."""
+    found: dict[str, str] = {}
+    for token in tokens:
+        match = _LIST_TOKEN.match(token.strip())
+        if match:
+            found[match.group(1)] = match.group(2)
+    return found
+
+
 def form_fields(tokens: list[str]) -> list[FieldSpec]:
-    """The visitor's fields: the model DSL, limited to what a person types or picks."""
+    """The visitor's fields: the model DSL, limited to what a person types or picks.
+
+    ``area:list:VolunteerArea`` is a choice from a list staff manage: a foreign key to
+    that list model, which :func:`plan_lists` writes.
+    """
+    tokens = [
+        f"{m.group(1)}:fk:{m.group(2)}{m.group(3)}" if (m := _LIST_TOKEN.match(t.strip())) else t
+        for t in tokens
+    ]
     if not tokens:
         raise CliError(
             "karni make form needs the fields a visitor fills, e.g. name:str email:email "
@@ -224,6 +249,21 @@ def _admin_meta(specs: list[FieldSpec], line: int) -> list[str]:
     return lines
 
 
+#: The roles karni-site declares for a site that read a form's staff-only fields too:
+#: the owner (everything) and the viewer (reads the inbox).
+SITE_READERS = ("owner", "viewer")
+
+
+def site_readers(ws: Workspace, role: str) -> tuple[str, ...]:
+    """Who reads the inbox's status and notes: ``role``, and on a site the owner and viewer."""
+    from karni_cli.kinds import project_kind
+
+    kind = project_kind(ws.root)
+    if kind is None or not kind.site:
+        return (role,)
+    return tuple(dict.fromkeys((role, *SITE_READERS)))
+
+
 def plan_model(
     ws: Workspace, app: App, model: str, name: str, specs: list[FieldSpec], states: str, role: str
 ) -> None:
@@ -246,7 +286,8 @@ def plan_model(
         f"class {model}(BaseModel):",
         docstring(
             f"What a visitor sends with {{% karni_form {pystr(name)} %}} on the public site. "
-            f"Visitors fill the fields above {STATUS}. Only role {role!r} reads them.",
+            f"Visitors fill the fields above {STATUS}. Only role {role!r} reads them"
+            + (" (and the site's owner and viewer)." if site_readers(ws, role) != (role,) else "."),
             "    ",
             line,
         ),
@@ -281,7 +322,10 @@ def plan_model(
             ),
         ]
         imports.append(Import("karni.fields", "SearchField"))
-    roles = "(" + pystr(role) + ",)"
+    readers = site_readers(ws, role)
+    roles = (
+        "(" + ", ".join(pystr(slug) for slug in readers) + ("," if len(readers) == 1 else "") + ")"
+    )
     head = "        field_roles: ClassVar[dict[str, tuple[str, ...]]] = "
     entries = [f"{pystr(STATUS)}: {roles}", f"{pystr(NOTES)}: {roles}"]
     rule = head + "{" + ", ".join(entries) + "}"
@@ -581,6 +625,59 @@ def _design_forms(ws: Workspace) -> list[tuple[str, DesignForm, str]]:
     return found
 
 
+def _slug(text: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
+
+
+def design_options(ws: Workspace, field: str, kinds: Mapping[str, str]) -> list[tuple[str, str]]:
+    """``(value, label)`` of the imported design's select that fills ``field``, or ``[]``."""
+    found = _design_forms(ws)
+    best = best_match([form for _, form, _page in found], kinds) if found else None
+    if best is None:
+        return []
+    matches, _unmatched = match_fields(best, kinds)
+    control = next((m.design for m in matches if m.model == field), None)
+    item = next((f for f in best.fields if f.name == control), None)
+    return list(item.options) if item is not None else []
+
+
+def plan_lists(ws: Workspace, app: App, lists: Mapping[str, str], kinds: Mapping[str, str]) -> None:
+    """The list models of ``name:list:Model`` fields, their viewsets and the rows to load.
+
+    A list is a model with a ``name``, a ``slug`` (the key ``karni load`` matches on) and a
+    ``position``, read by anyone (``public-read``) and edited in the admin. Its rows are the
+    design's own ``<option>`` texts, written to ``content/lists.json`` for ``karni load``.
+    """
+    rows: dict[str, list[dict[str, Any]]] = {}
+    for field, model in lists.items():
+        text = ws.read(models_file(ws, app)) or ""
+        if not re.search(rf"^class {model}\(", text, re.MULTILINE):
+            model_gen.plan(ws, app, model, list(LIST_FIELDS), order="position", key="slug")
+            viewset_gen.plan(ws, app, model, access="public-read", search=[])
+            ws.note(f"list: {model} (name, slug, position) is edited in the admin, read by anyone")
+        options = design_options(ws, field, kinds)
+        if options:
+            rows[f"{app.label}.{model}"] = [
+                {"name": label, "slug": _slug(label), "position": index}
+                for index, (_value, label) in enumerate(options, start=1)
+            ]
+            ws.note(
+                f"list: {len(options)} rows of {model} from the design's options: "
+                f"karni load {LISTS_FILE.as_posix()} (after karni migrate)"
+            )
+        else:
+            ws.note(f"list: no design options found for {field}: add the {model} rows in the admin")
+    if not rows:
+        return
+    current = ws.read(LISTS_FILE)
+    try:
+        merged = json.loads(current) if current else {}
+    except ValueError:
+        merged = {}
+    merged.update(rows)
+    ws.write(LISTS_FILE, json.dumps(merged, indent=2, ensure_ascii=False) + "\n")
+
+
 def _editable(ws: Workspace) -> bool:
     """Whether the import made the site editable (``--editable``)."""
     record = _design_record(ws) or {}
@@ -741,7 +838,7 @@ def print_tag(ws: Workspace, app: App, raw_name: str, tokens: list[str]) -> None
 # the tests
 
 
-def _sample(spec: FieldSpec) -> str:
+def _sample(spec: FieldSpec, app_label: str) -> str:
     """A Python expression for a valid value of ``spec`` in a multipart post."""
     if spec.kind == "email":
         return pystr("ada@example.com")
@@ -762,8 +859,7 @@ def _sample(spec: FieldSpec) -> str:
     if spec.kind == "datetime":
         return pystr("2030-01-15T10:30")
     if spec.kind == "choice":
-        first = re.split(r"[|,]", ":".join(spec.args))[0].strip()
-        return pystr(first)
+        return pystr(choice_options(spec)[0][0])
     if spec.kind == "country":
         return pystr("US")
     if spec.kind == "file":
@@ -771,7 +867,7 @@ def _sample(spec: FieldSpec) -> str:
     if spec.kind == "image":
         return f"image_upload({pystr(spec.name)})"
     if spec.kind in {"fk", "m2m"}:
-        created = f"str(create({pystr(_relation_label(spec))}).pk)"
+        created = f"str(create({pystr(_relation_label(spec, app_label))}).pk)"
         return f"[{created}]" if spec.kind == "m2m" else created
     size = int(spec.args[0]) if spec.args and spec.args[0].isdigit() else 255
     named = spec.name in {"name", "full_name", "your_name"}
@@ -779,9 +875,10 @@ def _sample(spec: FieldSpec) -> str:
     return pystr(text[:size])
 
 
-def _relation_label(spec: FieldSpec) -> str:
+def _relation_label(spec: FieldSpec, app_label: str) -> str:
     """``app_label.Model`` for ``create()``: the DSL's target, qualified by the form's app."""
-    return relation_name(spec)
+    name = relation_name(spec)
+    return name if "." in name else f"{app_label}.{name}"
 
 
 def render_tests(
@@ -794,11 +891,12 @@ def render_tests(
     *,
     setting: str | None,
     role: str,
-    first_state: str,
 ) -> str:
     """The form's test module, ruff-clean in the project's layout."""
     route = default_route(model)
     verbose = humanize(name).lower()
+    # The initial state is read from the model, so editing the states later keeps the tests true.
+    initial = f"{model}().{STATUS}"
     required = [spec for spec in specs if not spec.optional]
     sample = required or specs
     email = _first(specs, {"email"})
@@ -816,7 +914,7 @@ def render_tests(
         "def valid() -> dict[str, Any]:",
         '    """A submission that passes every check (a new dict, and new files, each call)."""',
         "    return {",
-        *(f"        {pystr(spec.name)}: {_sample(spec)}," for spec in sample),
+        *(f"        {pystr(spec.name)}: {_sample(spec, app.label)}," for spec in sample),
         "    }",
         "",
         "",
@@ -834,7 +932,7 @@ def render_tests(
         "def test_anyone_may_send_it(client: Client) -> None:",
         "    response = client.post(API, valid())",
         "    assert response.status_code == 201, response.content",
-        f"    assert {model}.objects.get().{STATUS} == {pystr(first_state)}",
+        f"    assert {model}.objects.get().{STATUS} == {initial}",
         "",
         "",
         "def test_it_works_without_javascript(client: Client) -> None:",
@@ -876,7 +974,7 @@ def render_tests(
         "def test_visitors_cannot_set_the_staff_fields(client: Client) -> None:",
         f'    client.post(API, {{**valid(), "{STATUS}": "x", "{NOTES}": "set by a visitor"}})',
         f"    row = {model}.objects.get()",
-        f'    assert (row.{STATUS}, row.{NOTES}) == ({pystr(first_state)}, "")',
+        f'    assert (row.{STATUS}, row.{NOTES}) == ({initial}, "")',
         "",
         "",
         "def test_sending_is_rate_limited(client: Client, settings: Settings) -> None:",
@@ -941,9 +1039,11 @@ def plan(
     specs = form_fields(tokens)
     setting = setting_name(notify)
     spec = states_spec(states)
-    first_state = _states(STATUS, spec)[0][0]
+    _states(STATUS, spec)  # the same check the model's field makes (C370)
     if not re.match(r"^[A-Za-z0-9][A-Za-z0-9_.:-]*$", role):
         raise CliError(f"--role {role!r}: name a role (a group), e.g. staff.", code="C106")
+    lists = list_targets(tokens)
+    plan_lists(ws, app, lists, {s.name: s.kind for s in specs})
     plan_model(ws, app, model, name, specs, spec, role)
     search = searched(specs) if all(s.name != SEARCH for s in specs) else []
     access = "public-create" if role == viewset_gen.PUBLIC_READ_WRITER else f"public-create:{role}"
@@ -972,7 +1072,6 @@ def plan(
             specs,
             setting=setting,
             role=role,
-            first_state=first_state,
         ),
     )
     if ws.is_dir("frontend"):
@@ -1001,7 +1100,9 @@ def command(
         help=(
             "The fields a visitor fills, as name:type[:arg][?] (karni make model's DSL): str "
             "text email url phone int float decimal bool date datetime choice:a|b country file "
-            "image fk:Model m2m:Model. A trailing ? makes a field optional."
+            "image fk:Model m2m:Model, and list:Model (a choice from a list staff manage: the model, "
+            "its public-read viewset and the design's options as content/lists.json are written). "
+            "A trailing ? makes a field optional."
         ),
         show_default=False,
     ),
@@ -1054,6 +1155,10 @@ def command(
     {% karni_form "NAME" %} in a site template: the output names the
     imported design's <form> it replaces, with the arguments that keep its
     markup.
+
+    A choice staff manage in the admin: area:list:VolunteerArea writes that list model
+    (name, slug, position), a ForeignKey to it, and the imported design's own <option>
+    texts as content/lists.json, which karni load puts in the list.
 
     Example: karni make form contact name:str email:email subject:str
     message:text --notify ENQUIRY_RECIPIENTS

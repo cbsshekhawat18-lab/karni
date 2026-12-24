@@ -4,7 +4,9 @@ One line per fact: the project, how project commands would run (``.venv`` or
 a running compose service), the database and Redis the project's settings
 name and whether they answer (:mod:`karni_cli.services`), Node/npm (flagged
 below the floors in :mod:`karni_cli.toolchain`), the ``@karni/ui`` manifest
-behind ``karni context``'s COMPONENTS/HOOKS, whether the agent adapters are
+behind ``karni context``'s COMPONENTS/HOOKS (both skipped, and said so, in a
+project without ``frontend/package.json``, such as a site made with
+``--no-staff-app``), whether the agent adapters are
 fresh, and which history providers are installed / detect a store. It
 reports and never changes anything; the exit status is 0 unless the CLI
 itself fails.
@@ -27,7 +29,7 @@ from urllib.parse import urlsplit
 
 import typer
 
-from karni_cli import agent_data, envfile, services, tips, toolchain
+from karni_cli import agent_data, envfile, pins, services, tips, toolchain
 from karni_cli import history as history_mod
 from karni_cli import project as project_mod
 from karni_cli import suggest as suggest_mod
@@ -36,6 +38,10 @@ from karni_cli.commands.context import find_manifest
 from karni_cli.project import CliError, find_project
 
 _WIDTH = 12
+
+
+#: What doctor says of Node, npm and @karni/ui in a project without a staff app.
+NO_FRONTEND = "not checked: no frontend/package.json (no staff app, so no Node or @karni/ui needed)"
 
 
 def _line(label: str, text: str) -> str:
@@ -203,7 +209,7 @@ def _manifest(project: Path) -> str:
     if found is None:
         return (
             "@karni/ui manifest absent (COMPONENTS/HOOKS hidden). "
-            f"Run `npm install` in frontend/ with npm {toolchain.NPM_FLOOR} or later"
+            f"Run `npm install` in frontend/ with npm {toolchain.NPM_FLOOR_TEXT} or later"
         )
     return f"@karni/ui manifest: {_display(found, project)}"
 
@@ -240,7 +246,7 @@ def _history(project: Path) -> list[str]:
 
 
 def _suggestions(project: Path, service: str) -> list[str]:
-    """Experimental. The suggestions of ``karni suggest``, as doctor's lines (never an error)."""
+    """The suggestions of ``karni suggest``, as doctor's lines (never an error)."""
     try:
         try:
             core = suggest_mod.core_suggestions(project, service=service)
@@ -274,8 +280,13 @@ def doctor(
     database, redis = _services(project, service)
     _echo_lines("database", database)
     _echo_lines("redis", redis)
-    _echo_lines("node", _node())
-    typer.echo(_line("ui", _manifest(project)))
+    if (project / "frontend" / "package.json").is_file():
+        _echo_lines("node", _node())
+        typer.echo(_line("ui", _manifest(project)))
+    else:
+        typer.echo(_line("node", NO_FRONTEND))
+        typer.echo(_line("ui", NO_FRONTEND))
+    _echo_lines("versions", pins.doctor_lines(project))
     _echo_lines("adapters", _adapters(project))
     _echo_lines("history", _history(project))
     for line in _suggestions(project, service):

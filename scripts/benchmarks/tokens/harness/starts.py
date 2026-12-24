@@ -310,7 +310,7 @@ def build_karni() -> Start:
     env["KARNI_UI_SRC"] = str(paths.REPO_ROOT / "packages" / "karni-ui")
     staging = base / "staging"
     staging.mkdir()
-    _run(["karni", "new", PROJECT_NAME, "--kind", "app", "-o", str(staging)], env=env)
+    _run(["karni", "new", PROJECT_NAME, "--kind", "app", "--no-venv", "-o", str(staging)], env=env)
     project = base / "project"
     (staging / "bench_app").rename(project)
     _run(["npm", "install", "--no-audit", "--no-fund"], cwd=project / "frontend", env=_npm_env())

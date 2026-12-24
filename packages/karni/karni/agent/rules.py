@@ -76,7 +76,7 @@ class Procedure:
     steps: tuple[str, ...]
     outro: str = ""
     rules: tuple[str, ...] = field(default=())
-    #: Experimental. Facts the steps need, printed after them under :data:`REFERENCE_HEADING`,
+    #: Facts the steps need, printed after them under :data:`REFERENCE_HEADING`,
     #: one bullet each.
     reference: tuple[str, ...] = field(default=())
 
@@ -88,13 +88,13 @@ class Procedure:
         return data
 
 
-#: Experimental. The heading of a procedure's ``reference`` bullets.
+#: The heading of a procedure's ``reference`` bullets.
 REFERENCE_HEADING = "Reference:"
 
 
 @dataclass(frozen=True)
 class Topic:
-    """Experimental. A reference an agent looks up by name: ``karni explain <name>``."""
+    """A reference an agent looks up by name: ``karni explain <name>``."""
 
     name: str
     title: str
@@ -199,7 +199,8 @@ RULES: tuple[Rule, ...] = (
             "types + typed hooks from the API schema. `karni check` runs architecture and system "
             "checks. `karni context` prints the inventory. `karni make <type>` scaffolds. Runners "
             "like `karni test`, `karni shell`, `karni routes`, `karni worker`, "
-            "`karni schedule list` wrap manage.py/celery/pytest."
+            "`karni schedule list` wrap manage.py/celery/pytest. When `karni` is not on PATH, "
+            "the project's own is `.venv/bin/karni`."
         ),
         rationale="They run inside the right interpreter (project .venv or compose service).",
     ),
@@ -326,7 +327,14 @@ RULES: tuple[Rule, ...] = (
             "Granted() already reads. If you think you need one, you need an override on an "
             "existing Karni base instead. The tables, forms and detail views meant here are app "
             "screens. A public server-rendered site (K309) is the one place for hand-written "
-            "HTML pages, and its forms still post to a BaseViewSet."
+            "HTML pages, and its forms still post to a BaseViewSet. The deploy is not written "
+            "either: `karni make deploy compose` or `karni make deploy systemd-nginx` writes it "
+            "into the project, and a change for the server goes into those files, never onto "
+            "the server by hand (`deploy/deploy.sh --check` shows one, C900): `karni deploy vps` "
+            "runs it on a server, beside other sites, and `karni deploy move` moves a site. Nor "
+            "a backup "
+            "script: `karni backup` (a nightly systemd timer on a server without Docker) and "
+            "`karni restore --check` do that."
         ),
         rationale=(
             "Each of these ships in Karni with tested defaults and override points. A public "
@@ -439,7 +447,12 @@ RULES: tuple[Rule, ...] = (
             "change are `{% editable %}` and `{% editable_image %}` blocks, navigation is "
             '`{% get_menu "<name>" as items %}` looped in the design\'s markup, and the '
             "site's name, logo and contact details are `site`: never hard-coded, and never "
-            "a model or template tag of the project's own. The site's runtime (these tags, "
+            "a model or template tag of the project's own. "
+            "A menu follows its seed template: add a link to a live site in the template's seed "
+            "(or in the admin), never in a data migration that creates the same MenuItem (the "
+            "link would show twice, SITE027). `karni seo seed` writes the missing page-title "
+            "rows from the templates. "
+            "The site's runtime (these tags, "
             "`{% ifactive %}`, `{% csp_hash %}`, the error pages, redirects) is the karni-site "
             "module, never project code. Views read content through each "
             "model's default manager (`Model.objects`, so model scopes apply and soft-deleted "
@@ -448,11 +461,14 @@ RULES: tuple[Rule, ...] = (
             '[--notify SETTING]` and `{% karni_form "<name>" %}` in the page: it saves '
             "through a `BaseViewSet` with `create=Public()`, works without JavaScript, carries "
             "the CSRF token and a honeypot, and its script, rate limit and email come from "
-            "Karni. Never write a form view, a throttle or a form script for it. The site's "
-            "page test, "
+            "Karni. Never write a form view, a throttle, a form script or a captcha for it: a "
+            "captcha is `KARNI_SITE_CAPTCHA` with its keys in the environment, and `karni mail "
+            "test <address>` shows that the form email arrives. The site's page test, "
             "`<app>/tests/test_pages.py`, passes every page's URL to `assert_pages`: give a "
             "page whose path has a capture a real URL there. The React rules (K201, K202, "
-            "K206) apply to app screens only."
+            "K206) apply to app screens only. A site goes live with `karni launch --domain "
+            "<domain> --dry-run`, then without `--dry-run`: never by editing indexing, HSTS or "
+            "`KARNI_SITE_URL` by hand."
         ),
         rationale=(
             "A marketing site must be crawlable and faithful to the client's design, which the "
@@ -567,6 +583,43 @@ RULES: tuple[Rule, ...] = (
             "aggregations lists every parameter."
         ),
     ),
+    Rule(
+        code="K315",
+        category="architecture",
+        severity="error",
+        summary="Parts: never name another part.",
+        rule=(
+            "A project may hold several recipes (`app.recipes`), each one a part with its app "
+            "label as its prefix. A part's files (its app folder and `frontend/src/<prefix>/`) "
+            "never import another part's code and never name its app label: no `import crm`, "
+            'no `"crm.Deal"` in a foreign key, no `"crm.deal:own"`, no `"crm:deal-list"`, no '
+            '`apps.get_model("crm", ...)`, no migration dependency on it, no `{% include '
+            '"crm/..." %}`, no frontend import of another part\'s folder. Parts meet through the '
+            "contracts: `karni.people`, `karni.events` (publish and subscribe by event name), "
+            "`karni.timeline`, `karni.preferences`, `karni_commerce` and the modules the recipe "
+            "requires. A connection to another part is code in `<prefix>/connections.py` that "
+            "needs contracts and modules, never a recipe. Once a project holds a second part, "
+            "every role a part adds is named `<prefix>-<role>` (`bookings-staff`) except "
+            "`admin` and `customer`, and its pages live under its own base route "
+            "(`apps.<label>.route`), never a family page's route (`/`, `/signin`, `/account`, "
+            "`/search`, `/inbox`, `/settings`, `/people`, `/cart`, `/checkout`, `/orders`) and "
+            "never another app's. `karni check` reads karni.yaml and `.karni/recipes/` and fails "
+            "a role or route that breaks this, even after the merge accepted it."
+        ),
+        rationale=(
+            "Every part must work alone and stay removable (`karni recipes remove`). One import "
+            "or one foreign key to a sibling's model makes the pair inseparable and breaks the "
+            "third part that was never meant to know either."
+        ),
+        fix=(
+            "Replace the reference with a contract: a person through `karni.people`, an event "
+            "through `karni.events.publish` and a subscriber, a timeline entry through "
+            "`karni.timeline.record`. Opt out with `# karni: allow(part-imports-part): <reason>` "
+            "(`//` in TypeScript) only for a file that is meant to join two parts. Rename a role "
+            "`<prefix>-<role>`, or give the app its own `apps.<label>.route`, then `karni build`."
+        ),
+        enforced_by=("part-imports-part", "part-role-prefix", "part-route"),
+    ),
     # backend
     Rule(
         code="K101",
@@ -579,7 +632,7 @@ RULES: tuple[Rule, ...] = (
             "model should not have all four (e.g. an append-only log: "
             "`UUIDModel, TimestampedModel`). Declare `APIMeta` / `AdminMeta` only for "
             "fields that must be hidden, read-only or write-only. "
-            "`BigIntBaseModel` (experimental) is the same with an integer `id`, chosen per "
+            "`BigIntBaseModel` is the same with an integer `id`, chosen per "
             "model in its class line; `karni context` shows each model's key type."
         ),
         rationale=(
@@ -587,7 +640,7 @@ RULES: tuple[Rule, ...] = (
             "`BigIntBaseModel`), timestamps, soft delete, audit stamping and the "
             "managers the derived API/admin rely on. The exception is a table or view another "
             "system owns: a plain `models.Model` with `class Meta: managed = False` and `class "
-            "Karni: external = True` (experimental, `karni make model <Name> --external "
+            "Karni: external = True` (`karni make model <Name> --external "
             "--table <table>`), which Karni only reads unless `writable = True`."
         ),
         fix="Inherit karni.models.BaseModel or BigIntBaseModel (or compose its mixins).",
@@ -732,7 +785,9 @@ RULES: tuple[Rule, ...] = (
         ),
         fix=(
             "karni make model Product price:money:EUR stock:quantity country:country "
-            "email:email:unique (field types: karni make model --help)."
+            "email:email:unique (field types: karni make model --help). A list a "
+            "non-technical team edits and sorts by hand: add --admin simple (plain names, "
+            "drag to sort, new rows last)."
         ),
     ),
     # lifecycle and limited resources (karni.fields, karni.capacity, karni.constraints)
@@ -787,10 +842,15 @@ RULES: tuple[Rule, ...] = (
         summary="No ModelAdmin. Use AdminMeta.",
         rule=(
             "Do not register a plain `ModelAdmin`. Declare `AdminMeta` on the model (the "
-            "admin is derived), or subclass `karni.admin.KarniModelAdmin`."
+            "admin is derived, and `AdminMeta.mixins` adds methods or templates to it), or "
+            "subclass `karni.admin.KarniModelAdmin` (it keeps the model's `AdminMeta` for "
+            "what it does not set)."
         ),
         rationale="The derived admin stays consistent with the model and the API.",
-        fix="Delete the admin class and use AdminMeta, or subclass KarniModelAdmin.",
+        fix=(
+            "Delete the admin class and use AdminMeta (put added behaviour in a mixin listed "
+            "in AdminMeta.mixins), or subclass KarniModelAdmin."
+        ),
         enforced_by=("admin-convention",),
     ),
     Rule(
@@ -972,7 +1032,7 @@ RULES: tuple[Rule, ...] = (
 )
 
 
-#: Experimental. karni.yaml's access words and the rules most apps need (``karni explain
+#: karni.yaml's access words and the rules most apps need (``karni explain
 #: access``). The new-app procedure's reference sums them up in one bullet.
 ACCESS_LINES: tuple[str, ...] = (
     "Per entity in karni.yaml: access: {read: WHO, write: WHO, create: WHO}.",
@@ -982,8 +1042,13 @@ ACCESS_LINES: tuple[str, ...] = (
     "  role:<slug>     the users with a role the spec declares under roles",
     "  owned:<field>   the rows whose <field> is the user: a user fk, or a path (order__customer)",
     "  granted         what each role's grants allow (the default)",
+    "  where:<field>   in read: the rows whose boolean field is true, for anyone (drafts: "
+    "[where:published, owned:author, role:staff])",
     "read: lists, details and GET actions. write: changes, deletes and POST actions. "
-    "create: defaults to write.",
+    "create and delete: default to write. assign: who may set the owner to another user "
+    "(default: nobody).",
+    "A created or changed row must stay inside its own rule: with write: owned:seller__user a "
+    "listing in someone else's shop is refused (E134).",
     "owned:<field> in write or create, with <field> a user fk of the entity, also sets it to "
     "the signed-in user on create, and the API makes it read-only. Name it in owner: too.",
     "",
@@ -1008,11 +1073,13 @@ ACCESS_LINES: tuple[str, ...] = (
     "read (GET) or write (POST).",
     "The generated tests act as the roles access names: a rule only your code enforces (a "
     "perform_create that refuses staff) fails them. Declare it in access instead.",
+    "Business rules are keys of the entity too, never hand code: bounds, unique, targets, "
+    "frozen, delete, moves and actions (docs/rules.md).",
     "Anything else: access: code, then Access(...) in <app>/viewsets.py (docs/api.md, access "
     "control).",
 )
 
-#: Experimental. The references ``karni explain <name>`` prints.
+#: The references ``karni explain <name>`` prints.
 TOPICS: tuple[Topic, ...] = (
     Topic(
         name="access",
@@ -1153,26 +1220,35 @@ PROCEDURES: tuple[Procedure, ...] = (
             "exists.",
             "`karni design analyze <design folder> --app <site app> --map "
             "content/design-map.json` lists the content that repeats (cards, detail pages, "
-            "galleries, lists of links), the models and relations it proposes as `karni make "
-            "model` commands, and the decisions the markup cannot settle, and writes a draft "
-            "content map. Read it first: rename a model or field in its command and in the map "
-            "together, and delete from both what should stay in a template.",
+            "galleries, lists of links), the models and relations it proposes, and the "
+            "decisions the markup cannot settle, and writes a draft content map. Read it "
+            "first: the map is where the models come from, so rename a model or field there "
+            "and delete from it what should stay in a template. A design delivered as one HTML "
+            "file whose pages switch on the #hash: pass the file, and the command splits it "
+            "into the project's `design/` folder, the design folder from then on.",
             "`karni import design <design folder> --app <site app> --editable --map "
             "content/design-map.json` turns the pages into the site app: `base.html` with the "
             "shared header and footer, a template, view and route per page, the files under "
             "`static/<site app>/`, `{% ifactive %}` on the menu. Every text, image, menu and "
             "contact detail the client sees becomes editable in the admin, except what the map "
             "reads into rows: the loops render that from the rows, never from blocks. The "
-            "report names each `<form>`. Then `karni migrate` and `karni test`: the page test "
-            "covers every page. Change which structures the map holds later? Import again "
-            "before you edit the templates.",
-            "Answer every decision in the map. A hand-picked list or flag: keep the value, "
-            "remove its `decide` and add the field the decision names to that model's command. "
-            "One a query derives (every project of this service, the newest three): delete the "
-            "value from the map and query it in the view.",
-            "Run the `karni make model` commands in the order printed (models others point at "
-            "come first), then `karni make migration && karni migrate`. Staff edit the rows in "
-            "the admin as it is: write no viewset, serializer or admin class for them.",
+            "report names each `<form>` and each inline event handler (`onclick`) it moved "
+            "into `static/<site app>/handlers.js` (C151). One it cannot move stops it (C152): "
+            "define what it calls in the design's script and import again. Then `karni "
+            "migrate` and `karni test`: the page test covers every page. Change which "
+            "structures the map holds later? Import again before you edit the templates. A "
+            "C153 line the import could not fix names an attribute that repeats an editable "
+            "text: derive it from the block in the template.",
+            "Answer every decision in the map. A hand-picked list or flag: keep the value and "
+            "remove its `decide`. One a query derives (every project of this service, the "
+            "newest three): delete the value and its field from the map and query it in the "
+            "view.",
+            "`karni design models --apply` writes the map's models with `karni make model` "
+            "(models others point at first, each model's key as its natural key) and makes and "
+            "runs the migration. After any change to the map, run it again: it changes only "
+            "what changed, removes a field only with `--allow-remove`, and keeps what you "
+            "changed by hand. Staff edit the rows in the admin as it is: write no viewset, "
+            "serializer or admin class for them.",
             "`karni design extract <design folder> --map content/design-map.json -o "
             "content/site.json` writes the pages' real content and copies the images it names "
             "to `content/files/`. Fix what it reports (a missing image, two pages that disagree "
@@ -1298,7 +1374,7 @@ def procedures_by_name() -> dict[str, Procedure]:
 
 
 def topics_by_name() -> dict[str, Topic]:
-    """Experimental. :data:`TOPICS` by name."""
+    """:data:`TOPICS` by name."""
     return {topic.name: topic for topic in TOPICS}
 
 

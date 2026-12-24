@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import importlib
 import os
+import shutil
 import subprocess
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any, NoReturn
 
@@ -20,6 +22,8 @@ MODULES = (
     "karni-reports",
     "karni-ai",
     "karni-storage",
+    "karni-commerce",
+    "karni-game",
 )
 #: Set where every module is installed (CI's Python jobs): a test that needs a
 #: module fails without it instead of skipping, so the coverage cannot drop out.
@@ -46,6 +50,11 @@ def require_modules(*projects: str) -> None:
     if REQUIRE_MODULES:
         pytest.fail(f"{reason}. KARNI_REQUIRE_MODULES=1 requires every module.")
     pytest.skip(reason)
+
+
+#: For a test that runs git: skips, naming the cause, where git is not on PATH. A test that
+#: needs a commit supplies its own identity (``git -c user.name=... -c user.email=...``).
+requires_git = pytest.mark.skipif(shutil.which("git") is None, reason="needs git on PATH")
 
 
 @pytest.fixture
@@ -105,6 +114,16 @@ def _no_active_virtualenv(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(project_mod, "_running_interpreter", lambda: None)
 
 
+@pytest.fixture(autouse=True, scope="session")
+def _no_project_venv() -> Iterator[None]:
+    """`karni new` makes no .venv in the suite (no network, no install): test_new_venv.py
+    turns the step on with a fake runner. Session scope, so the module-scoped fixtures
+    that run `karni new` see it too."""
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setenv("KARNI_NEW_VENV", "0")
+        yield
+
+
 @pytest.fixture(autouse=True)
 def _no_compose_lookup(monkeypatch: pytest.MonkeyPatch) -> None:
     """`karni add` and `karni make site` read a module's guidance through the project
@@ -156,6 +175,13 @@ HISTORY_MARKER = "history_provider"
 #: build). They are slow, so they run only when -m names them: pytest -m recipes (CI's recipes
 #: job runs one per recipe).
 RECIPES_MARKER = "recipes"
+#: Tests marked with it build a game starter from scratch and run its checks (npm, a browser):
+#: pytest -m starters (CI's starters job).
+STARTERS_MARKER = "starters"
+
+#: Recipes only the family tests use (tests/test_family_build.py): their files are a project's
+#: code, collected by that project's own test run, never by this suite.
+collect_ignore_glob = ["recipes/*"]
 
 
 def pytest_configure(config: pytest.Config) -> None:
@@ -168,15 +194,20 @@ def pytest_configure(config: pytest.Config) -> None:
     config.addinivalue_line(
         "markers", f"{RECIPES_MARKER}: a recipe built from scratch, run only with -m recipes"
     )
+    config.addinivalue_line(
+        "markers", f"{STARTERS_MARKER}: a game starter built from scratch, only with -m starters"
+    )
 
 
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
-    if RECIPES_MARKER in str(config.getoption("markexpr") or ""):
-        return
-    skip = pytest.mark.skip(reason=f"a recipe built from scratch: run it with -m {RECIPES_MARKER}")
-    for item in items:
-        if item.get_closest_marker(RECIPES_MARKER) is not None:
-            item.add_marker(skip)
+    chosen = str(config.getoption("markexpr") or "")
+    for marker, what in ((RECIPES_MARKER, "a recipe"), (STARTERS_MARKER, "a game starter")):
+        if marker in chosen:
+            continue
+        skip = pytest.mark.skip(reason=f"{what} built from scratch: run it with -m {marker}")
+        for item in items:
+            if item.get_closest_marker(marker) is not None:
+                item.add_marker(skip)
 
 
 def _spawns_chronicle(args: Any) -> bool:

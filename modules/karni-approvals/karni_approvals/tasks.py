@@ -7,7 +7,7 @@ from typing import Any
 
 from celery import shared_task
 
-__all__ = ["notify_checkers", "notify_escalation", "sweep_pending"]
+__all__ = ["notify_applied", "notify_checkers", "notify_escalation", "sweep_pending"]
 
 logger = logging.getLogger(__name__)
 
@@ -23,6 +23,21 @@ def notify_checkers(pending_id: str) -> int:
         PendingChange.objects.filter(pk=pending_id).select_related("content_type", "maker").first()
     )
     if fn is None or pending is None or not pending.is_pending:
+        return 0
+    return int(fn(pending) or 0)
+
+
+@shared_task(name="karni_approvals.tasks.notify_applied")
+def notify_applied(pending_id: str) -> int:
+    """Run ``KARNI_APPROVALS_NOTIFY_APPLIED`` once a change is applied (``approval_confirm``)."""
+    from karni_approvals.models import PendingChange
+    from karni_approvals.notify import applied_notifier
+
+    fn = applied_notifier()
+    pending = (
+        PendingChange.objects.filter(pk=pending_id).select_related("content_type", "maker").first()
+    )
+    if fn is None or pending is None or pending.status != PendingChange.Status.APPROVED:
         return 0
     return int(fn(pending) or 0)
 

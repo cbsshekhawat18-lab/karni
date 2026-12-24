@@ -72,7 +72,7 @@ from karni_storage.tokens import (
     user_key,
 )
 
-__all__ = ["ConfirmView", "FileView", "UploadView", "basename", "inline"]
+__all__ = ["ConfirmView", "FileView", "UploadView", "basename", "inline", "serve"]
 
 #: Types a browser shows without running anything: served inline, the rest as attachments.
 _INLINE = ("image/", "audio/", "video/")
@@ -116,7 +116,7 @@ class _Limited(APIView):
 
 
 class FileView(_Limited):
-    """Experimental. ``GET <resource>/<id>/files/<field>/``: one row's protected file."""
+    """``GET <resource>/<id>/files/<field>/``: one row's protected file."""
 
     throttle_action = "download"
 
@@ -283,7 +283,7 @@ def _storage_name(target: Target, filename: str) -> str:
 
 
 class UploadView(_Limited):
-    """Experimental. ``POST <resource>/files/<field>/upload/``: where the browser sends a file."""
+    """``POST <resource>/files/<field>/upload/``: where the browser sends a file."""
 
     throttle_action = "upload"
 
@@ -350,7 +350,7 @@ class UploadView(_Limited):
 
 
 class ConfirmView(_Limited):
-    """Experimental. ``POST <resource>/files/<field>/confirm/``: check a direct upload."""
+    """``POST <resource>/files/<field>/confirm/``: check a direct upload."""
 
     throttle_action = "confirm"
 
@@ -432,3 +432,40 @@ def _head(client: Any, bucket: str, key: str) -> dict[str, Any] | None:
             return None
         raise
     return head
+
+
+def serve(name: str, *, attachment: bool = True, filename: str = "") -> Any:
+    """The protected file stored as ``name``, for code that decided itself
+    who may have it (a download a buyer paid for, a ticket with a link).
+
+    A short-lived signed URL in the bucket (a redirect) with S3, else the file
+    streamed, as the row endpoints serve it. Never cached by the browser.
+
+    :raises NotFound: ``STORE018`` when the file is missing from the storage.
+    """
+    shown = filename or basename(name)
+    if is_s3():
+        disposition = content_disposition_header(attachment, shown) or "inline"
+        url = protected_storage().url(
+            name,
+            parameters={"ResponseContentDisposition": disposition},
+            expire=int(conf.get("KARNI_STORAGE_URL_EXPIRY")),
+        )
+        redirect = HttpResponseRedirect(url)
+        redirect["Cache-Control"] = "private, no-store"
+        return redirect
+    try:
+        handle = protected_storage().open(name, "rb")
+    except FileNotFoundError:
+        raise NotFound(
+            coded("STORE018", "The file is missing from the storage."), "STORE018"
+        ) from None
+    response = FileResponse(
+        handle,
+        content_type=content_type_of(name, None),
+        as_attachment=attachment,
+        filename=shown,
+    )
+    response["X-Content-Type-Options"] = "nosniff"
+    response["Cache-Control"] = "private, no-store"
+    return response

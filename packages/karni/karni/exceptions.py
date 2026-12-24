@@ -92,6 +92,9 @@ class KarniWriteDeferred(KarniError):
     rolling back. ``payload`` is what the API answers with (HTTP ``status``,
     202 by default) and ``str(exc)`` is what the admin shows; the ``code``
     belongs to whoever deferred the write (``karni-approvals``: ``APR001``).
+    ``admin_view`` names an admin page (its URL name without the site's
+    namespace, reversed with ``admin_args``) the admin opens next instead of
+    the list, where the person finishes what the receiver started.
     """
 
     def __init__(
@@ -101,10 +104,14 @@ class KarniWriteDeferred(KarniError):
         code: str | None = None,
         payload: dict[str, Any] | None = None,
         status: int = 202,
+        admin_view: str | None = None,
+        admin_args: tuple[Any, ...] = (),
     ) -> None:
         super().__init__(message, code=code)
         self.payload: dict[str, Any] = payload if payload is not None else {}
         self.status = status
+        self.admin_view = admin_view
+        self.admin_args = admin_args
 
 
 def _with_link(code: str, text: str) -> str:

@@ -129,6 +129,16 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 
 **Fix.** Write `class Karni: audit = True` (or a list of field names) and `sensitive = [...]` with field names of the model.
 
+<a id="e008"></a>
+
+#### E008: unrecorded() has no reason
+
+*exception* · from `karni.audit.capture.unrecorded`
+
+**Why Karni objects.** A block of saves that leaves no change-history entry hides writes from the history, so it says why: what it writes that no person makes, as a lifted scope says why it lifts.
+
+**Fix.** Pass the reason: `with unrecorded("the template's default, stored on its first render"):`.
+
 ### 1xx · API: access, viewsets, serializers, pagination, budgets, expand
 
 <a id="e101"></a>
@@ -471,6 +481,46 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 
 **Fix.** Write dashboard = True, or a dict with the keys label, order, total, new_days, by, values, counts, recent, columns and date_field, naming fields of the model: e.g. dashboard = {'by': 'status', 'counts': {'Due today': {'due_on': 'today'}}, 'recent': 5}.
 
+<a id="e134"></a>
+
+#### E134: The written row is outside the caller's write scope
+
+*exception* · from `karni.api.viewsets.BaseViewSet.check_written_row (perform_create / perform_update)`
+
+**Why Karni objects.** An access rule such as Owned('seller__user') limits the rows a caller may change. A create or an update that leaves the row outside that rule (a listing in someone else's shop, a lesson in another instructor's course) would let the caller write rows that are not theirs, so it is refused with a 403 and nothing is saved.
+
+**Fix.** Point the row at something of yours (your shop, your course), or give the caller a role the rule admits.
+
+<a id="e135"></a>
+
+#### E135: Only some roles may set the owner of a row
+
+*exception* · from `karni.api.viewsets.BaseViewSet.perform_create / perform_update (Access(assign=...))`
+
+**Why Karni objects.** The owner field of a row (the member of a booking) is the caller. Access(assign=...) names who may set it to someone else (staff booking for a member, a manager reassigning a deal). Anyone else who sends another user is refused with a 403.
+
+**Fix.** Leave the owner field out (it becomes you), or ask someone the assign rule admits.
+
+<a id="e136"></a>
+
+#### E136: A row action is declared wrongly
+
+*exception* · from `karni.api.actions (RowAction, row_actions)`
+
+**Why Karni objects.** row_actions maps action names to RowAction(...), whose by= is an access predicate, and the states it names belong to the model's one StateField unless field= names another.
+
+**Fix.** Write row_actions = {'ship': RowAction(from_='paid', to='shipped', by=Owned(...))}, and name the StateField with field= when the model has two.
+
+<a id="w136"></a>
+
+#### W136: A row action has nothing to run yet
+
+*system check (warning)* · from `karni.api.actions.missing_methods; karni.checks.check_viewsets`
+
+**Why Karni objects.** A row action without to= is the viewset's own @action method of that name (pay opens a payment): Karni checks the state and who may, then runs it. Until the method exists no route answers the action. It is a warning so a project built from karni.yaml migrates and runs while the method is being written.
+
+**Fix.** Write the @action(detail=True, methods=['post']) method of that name in the project's viewset (&lt;app>/viewsets.py), or give the action a to= state.
+
 ### 2xx · Accounts
 
 <a id="e201"></a>
@@ -763,6 +813,46 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 
 **Fix.** Set KARNI_EMAIL_OTP = True (or KARNI_EMAIL_OTP=True in the environment) to offer sign-in with a code, or sign in with login/.
 
+<a id="e237"></a>
+
+#### E237: The account is locked after too many wrong passwords
+
+*API 400 response* · from `karni.accounts.signin.LockoutModelBackend; karni.accounts.api.views.LoginView`
+
+**Why Karni objects.** KARNI_SIGNIN_LOCKOUT_ATTEMPTS wrong passwords for one sign-in name inside KARNI_SIGNIN_LOCKOUT_MINUTES lock it for that many minutes. While it is locked even the right password is refused (403 with retry_after, and the admin's sign-in page says so). A name without an account locks the same way, so the answer tells nobody whether an account exists.
+
+**Fix.** Wait the minutes the answer names, or reset the password by email (the admin's 'Forgotten your password?' or POST password/reset/): a new password opens the lock. In code, karni.accounts.signin.unlock(email) opens it.
+
+<a id="w237"></a>
+
+#### W237: Roles need two-factor sign-in, but two-factor sign-in is off
+
+*system check (warning)* · from `karni.checks.check_signin_safety`
+
+**Why Karni objects.** With DEBUG off, KARNI_2FA_REQUIRED_ROLES names roles, but KARNI_2FA is False, so there is no code to ask for and the holders of these roles sign in with a password only. A site project names the owner role.
+
+**Fix.** Install karni[2fa] and set KARNI_2FA=True (a site project turns it on in production), or empty KARNI_2FA_REQUIRED_ROLES.
+
+<a id="e238"></a>
+
+#### E238: The role needs two-factor sign-in, and it is not set up
+
+*API 400 response* · from <code>karni.accounts.signin.setup_refusal (login/, social/&lt;provider&gt;/, otp/verify/)</code>
+
+**Why Karni objects.** The user holds a role in KARNI_2FA_REQUIRED_ROLES and has no confirmed TOTP device, so the API gives no session or token (403). The admin instead sends the user to its two-factor setup page.
+
+**Fix.** Sign in to the admin once and set up the authenticator app there, then sign in again. Or take the role off KARNI_2FA_REQUIRED_ROLES.
+
+<a id="w238"></a>
+
+#### W238: Sign-in lock-out is on, but no backend enforces it
+
+*system check (warning)* · from `karni.checks.check_signin_safety`
+
+**Why Karni objects.** The project sets AUTHENTICATION_BACKENDS itself and none of them is karni.accounts.signin.LockoutModelBackend, so wrong passwords are counted and no sign-in name is ever locked.
+
+**Fix.** Put 'karni.accounts.signin.LockoutModelBackend' first in AUTHENTICATION_BACKENDS in place of Django's ModelBackend (subclass it to combine it with a backend of your own), or set KARNI_SIGNIN_LOCKOUT_ATTEMPTS = 0 to turn lock-out off.
+
 <a id="e245"></a>
 
 #### E245: The signed-in user has not accepted the current terms
@@ -812,6 +902,106 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 **Why Karni objects.** terms/ and terms/accept/ are mounted only while KARNI_TERMS is set. A URLconf built while it was set answers 404 with this code once it is unset.
 
 **Fix.** Set KARNI_TERMS = {"version": "&lt;version>", "url": "&lt;where the terms are>"} to ask users to accept terms, or remove the client's call.
+
+<a id="e250"></a>
+
+#### E250: A merge of two people who both have an account
+
+*exception* · from `karni.people.merge (MergeRefused, HTTP 409)`
+
+**Why Karni objects.** A person is linked to at most one account. Merging two people who each have one would have to merge the accounts too: their passwords, roles and sign-ins, which only a person can decide.
+
+**Fix.** Merge the accounts first, by hand: deactivate or delete one account (or unlink it from its person), then merge the people.
+
+<a id="e251"></a>
+
+#### E251: A merge clash that only a merge hook can resolve
+
+*exception* · from `karni.people.merge (MergeRefused, HTTP 409), karni.people.merge_plan`
+
+**Why Karni objects.** Both records have a one-to-one row of the same model (two CRM profiles), or moving the dropped record's rows breaks a unique rule of their model (two bookings for one slot). Karni cannot know which row wins, so it refuses instead of guessing.
+
+**Fix.** Register a merge hook for the model named in the message, in its app's people.py: @people.merge_hook(Model) def merge(keep, drop): fold the dropped record's row into the kept one and delete it. Or skip the model with KARNI_PEOPLE_MERGE_SKIP.
+
+<a id="e252"></a>
+
+#### E252: A merge or an erase of records it does not take
+
+*exception* · from `karni.people.merge, karni.people.merge_plan, karni.people.erase`
+
+**Why Karni objects.** A merge takes two live records of the same kind (two people or two organisations) that are not the same row, and an erase takes a person. A deleted or already merged record has nothing left to merge.
+
+**Fix.** Pass two different live people (or organisations). To merge into a record that was merged already, merge into the record it points at (merged_into).
+
+<a id="e253"></a>
+
+#### E253: people.resolve() cannot run
+
+*exception* · from `karni.people.resolve, karni.people.get_resolver (KARNI_PEOPLE_RESOLVER)`
+
+**Why Karni objects.** One email is one person, so a person is found or created by an account or an email, never by a name alone. The resolver itself comes from KARNI_PEOPLE_RESOLVER.
+
+**Fix.** Pass user= (a signed-in user) or email=. Point KARNI_PEOPLE_RESOLVER at karni.people.services.Resolver or a subclass of it.
+
+<a id="e254"></a>
+
+#### E254: Another person has this email
+
+*API 400 response* · from `karni.people.models.Person.clean (the API and the admin)`
+
+**Why Karni objects.** Email is the identity of a person: one live person per email, kept in lower case, so every part finds the same person for the same address.
+
+**Fix.** Open the person who has the email instead, or merge the two people (people.merge, POST /api/people/&lt;id>/merge/).
+
+<a id="e255"></a>
+
+#### E255: The email of a person with an account changes through the account
+
+*API 400 response* · from `karni.people.models.Person.clean (the API and the admin)`
+
+**Why Karni objects.** A person linked to an account has the account's verified email. Changing it on the person alone would let anyone with write access point the person at an address nobody verified.
+
+**Fix.** Change the email through the account (the email change flow verifies the new address), or unlink the account first.
+
+<a id="e256"></a>
+
+#### E256: A value the people tables do not take
+
+*API 400 response* · from `karni.people.models (clean of Person, Address, Membership)`
+
+**Why Karni objects.** A person's time zone is an IANA name and its language a language tag, an address belongs to exactly one owner (a person or an organisation), and a person is a member of an organisation once.
+
+**Fix.** Use a time zone such as Europe/Paris and a language such as en or pt-BR; set exactly one of person and organisation on an address; change the existing membership instead of adding a second one.
+
+<a id="e257"></a>
+
+#### E257: A person fact, merge hook, erase hook or duplicate rule cannot be registered
+
+*exception* · from `karni.people.registry (register_fact, merge_hook, erase_hook, register_duplicate_rule, annotate_facts, duplicates)`
+
+**Why Karni objects.** Facts become annotations, filters and orderings on Person, so a fact's name must be an identifier that is not a Person field, and every contribution has one owner: a second registration under a taken name would silently replace the first.
+
+**Fix.** Name the fact after what it measures (orders, total_spent), give a second contribution its own name, or pass replace=True to swap one on purpose. Ask only for registered facts and rules (people.facts(), people.duplicate_rules()).
+
+<a id="e258"></a>
+
+#### E258: An account cannot be linked to this person
+
+*exception* · from `karni.people.link_account`
+
+**Why Karni objects.** An account is linked to a person only after its email is verified, only to the person with that email, and a person has one account. Otherwise anyone could take over a guest's orders by signing up with their address.
+
+**Fix.** Verify the account's email first (the verification link, a sign-in code or a provider that verified it), link it to the person with the same email, and merge the accounts by hand when the person has another one.
+
+<a id="e259"></a>
+
+#### E259: A people event that is not declared
+
+*exception* · from `karni.people.events.publish, karni.people.events.signal_for`
+
+**Why Karni objects.** The people contract's events are declared with their fields (karni.people.events.EVENTS), so every subscriber gets the same payload.
+
+**Fix.** Publish one of the declared events (people.person.created, linked, merged, erased, people.organisation.created, merged) with exactly its declared fields.
 
 <a id="e260"></a>
 
@@ -935,6 +1125,16 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 
 **Fix.** Point KARNI_ADMIN_BASE at an importable django.contrib.admin.ModelAdmin subclass (default 'unfold.admin.ModelAdmin').
 
+<a id="w301"></a>
+
+#### W301: KARNI_ADMIN_MENU names something that is not installed
+
+*system check (warning)* · from `karni.checks.check_admin_menu`
+
+**Why Karni objects.** Each item of a group is an installed app label, a model label or '@project'. A label that matches nothing shows nothing, so a typo would silently drop a section from the menu.
+
+**Fix.** Fix the label: an app's label (its AppConfig.label, usually the app's folder name) or 'app_label.ModelName'. Remove it if the app is gone.
+
 <a id="e302"></a>
 
 #### E302: AdminMeta.inline_on is invalid
@@ -944,6 +1144,16 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 **Why Karni objects.** inline_on names the foreign key under whose parent the model is shown inline.
 
 **Fix.** Name a ForeignKey field of the model: class AdminMeta: inline_on = 'event'.
+
+<a id="w302"></a>
+
+#### W302: KARNI_ADMIN_MENU is set, but UNFOLD['SIDEBAR'] replaces it
+
+*system check (warning)* · from `karni.checks.check_admin_menu`
+
+**Why Karni objects.** Karni draws the menu through UNFOLD['SIDEBAR']['navigation']. A SIDEBAR of the project's own wins, so the setting changes nothing.
+
+**Fix.** Keep one of the two: delete KARNI_ADMIN_MENU, or drop the project's UNFOLD['SIDEBAR'] (or set its 'navigation' to 'karni.admin.menu.sidebar_navigation').
 
 <a id="e303"></a>
 
@@ -955,6 +1165,16 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 
 **Fix.** Set KARNI_ADMIN_LOGO = 'karni' for Karni's mark, or {'light': '&lt;static path>', 'dark': ..., 'icon': ...} with at least 'light'. Leave it unset for a text header.
 
+<a id="w303"></a>
+
+#### W303: KARNI_ADMIN_SIMPLE names a model that is not installed
+
+*system check (warning)* · from `karni.checks.check_admin_menu`
+
+**Why Karni objects.** Each job and inbox entry of the simple admin's dashboard names a model ('app_label.ModelName'). A label that matches no installed model shows no button and no card, so a typo would silently drop it from the dashboard.
+
+**Fix.** Fix the label in KARNI_ADMIN_SIMPLE['jobs'] or ['inbox'] to an installed model, e.g. 'website.Contact'. Remove the entry if the model is gone. A job that is not a model's list takes a 'url' instead.
+
 <a id="e304"></a>
 
 #### E304: karni_makemigrations --renames is not a rename list
@@ -964,6 +1184,16 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 **Why Karni objects.** karni build passes the renames of the plan as JSON: {"models": [[app, old, new]], "fields": [[app, model, old, new]]}. Anything else cannot be written as a migration.
 
 **Fix.** Pass a JSON object with models and fields lists, or run karni build, which writes it.
+
+<a id="w304"></a>
+
+#### W304: A KARNI_ADMIN_SIMPLE inbox filter does not fit its model
+
+*system check (warning)* · from `karni.checks.check_admin_menu`
+
+**Why Karni objects.** An inbox entry's filter holds lookups of its model, as in Model.objects.filter(). A field the model does not have, or a value the field cannot hold, selects nothing, so the dashboard leaves the card out.
+
+**Fix.** Correct the field name or the value, e.g. {'model': 'website.Contact', 'filter': {'status': 'new'}}, or remove the filter for the model's own new rows.
 
 <a id="e305"></a>
 
@@ -975,6 +1205,16 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 
 **Fix.** Run manage.py makemigrations --merge for the app, then karni build again.
 
+<a id="e306"></a>
+
+#### E306: AdminMeta.mixins names something that is not a usable class
+
+*exception* · from `karni.admin.derive.admin_meta_mixins`
+
+**Why Karni objects.** The derived admin is built with these classes in front of it, so each entry must import to a class, and together they must combine with KarniModelAdmin into one class.
+
+**Fix.** List classes or dotted paths to classes: class AdminMeta: mixins = ['shop.admin_mixins.TotalsPanel']. Keep the mixins in a module that imports without errors, and give two mixins no base classes that conflict.
+
 <a id="e310"></a>
 
 #### E310: A module's manifest does not match the module
@@ -984,6 +1224,66 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 **Why Karni objects.** karni.module.toml is what karni modules, karni add, karni remove and the app spec read about a module. assert_module_manifest checks it parses, that the karni.modules entry point names the package, that its settings are the DEFAULTS fragment's, and that its models are the app's. Each listed line is one mismatch.
 
 **Fix.** Fix the manifest or the module as the line says: list every KARNI_&lt;NAME>_* setting of conf.DEFAULTS under [provides.settings] with its type, list the app's models under provides.models, and add [project.entry-points."karni.modules"] &lt;name> = "karni_&lt;name>" to pyproject.toml, then reinstall the module. docs/modules.md lists every key.
+
+<a id="e320"></a>
+
+#### E320: A preferences lock or default names nothing, or a value its field refuses
+
+*system check (error)* · from `karni.preferences.checks.check_preferences`
+
+**Why Karni objects.** KARNI_PREFERENCES_LOCKED and KARNI_PREFERENCES_DEFAULTS map a group (details, a section's key, connections, emails) to names and values. A name nobody declared is most likely a typo, and a value its field refuses would be refused on the Settings page too.
+
+**Fix.** Write {'details': {'name': ...}, '&lt;section>': {'&lt;field>': ...}, 'connections': {'&lt;name>': True}, 'emails': {'&lt;kind>': False}} with the names the message lists, and values each field takes.
+
+<a id="e321"></a>
+
+#### E321: A settings section cannot be registered
+
+*exception* · from `karni.preferences.section`
+
+**Why Karni objects.** A section is a subclass of karni.preferences.Section registered under its part's prefix, once. Every field needs a valid default, so a project that never opens Settings still works. details, connections and emails are kept for the Settings page.
+
+**Fix.** Subclass preferences.Section, give every field a default its constraints accept, and register it as @preferences.section('&lt;prefix>') once.
+
+<a id="e322"></a>
+
+#### E322: A connection or an email kind cannot be declared
+
+*exception* · from `karni.preferences.connection; karni.preferences.email`
+
+**Why Karni objects.** A connection is named '&lt;prefix>.&lt;what>', needs at least one contract or module, has a default of True or False and says in one sentence what it does. An email kind is named '&lt;prefix>.&lt;message>'. Each name is declared once.
+
+**Fix.** Correct the name, needs=, default= or describe= the message names, or pass replace=True to replace a declaration on purpose.
+
+<a id="e323"></a>
+
+#### E323: A preferences change has a field or a value it cannot take
+
+*API 400 response* · from `karni.preferences.save_details; karni.preferences.save_section; PATCH /api/preferences/`
+
+**Why Karni objects.** Details and sections take their declared fields only, and each value must pass its field's checks (a time zone name, an ISO currency code, a number in range, one of the choices).
+
+**Fix.** Send the fields the Settings page lists, with values the errors per field describe. null puts a section's field back to its default.
+
+<a id="e324"></a>
+
+#### E324: A preferences value is fixed by the deployment
+
+*API 400 response* · from `karni.preferences.save_details; karni.preferences.save_section; karni.preferences.switch`
+
+**Why Karni objects.** KARNI_PREFERENCES_LOCKED fixes this value for the deployment. Every read answers the lock, so a change would not hold. The API answers 409.
+
+**Fix.** Change KARNI_PREFERENCES_LOCKED in the deployment's settings, or leave the value as it is.
+
+<a id="e325"></a>
+
+#### E325: No such section, connection or email kind
+
+*exception* · from `karni.preferences.get; karni.preferences.switch; /api/preferences/`
+
+**Why Karni objects.** The name is not registered: the part that declares it is not installed, its preferences.py or connections.py was not imported, or the name is misspelt. preferences.value() never raises it: it returns the default it is given.
+
+**Fix.** Use a name GET /api/preferences/ lists, install the part, or read the value with preferences.value('&lt;section>.&lt;field>', default).
 
 <a id="e340"></a>
 
@@ -1307,6 +1607,216 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 
 **Fix.** Name resources from the response's resources list (the router prefixes, e.g. products), or declare class Karni: search on the model and route a BaseViewSet for it.
 
+<a id="e440"></a>
+
+#### E440: A message is sent as a kind nobody declared
+
+*exception* · from `karni.notify.send`
+
+**Why Karni objects.** A message kind is what Settings, Emails lists, what a person switches off and what a business edits. notify.send() sends declared kinds only, so every message the project sends can be found, switched and edited. karni.mail.send_templated() with an undeclared kind still sends its email, as it always did.
+
+**Fix.** Declare the kind in the part's messages.py with karni.mail.register_kind('&lt;prefix>.&lt;message>', title=..., template='&lt;app>/email/&lt;stem>', fields={...}), or correct the name to one GET /api/email-templates/ lists.
+
+<a id="w440"></a>
+
+#### W440: A message kind is declared on channels the project does not send on
+
+*system check (warning)* · from `karni.notify.checks.check_notify`
+
+**Why Karni objects.** KARNI_NOTIFY_CHANNELS lists the channels the project sends on. A kind whose channels are all left out of it goes nowhere, so its moment passes without a message.
+
+**Fix.** Add the channel to KARNI_NOTIFY_CHANNELS, or declare the kind with a channel the project sends on, or silence karni.W440 when that is what the project wants.
+
+<a id="e441"></a>
+
+#### E441: A person cannot switch or unsubscribe from this message kind
+
+*API 400 response* · from <code>karni.notify.choose; karni.notify.unsubscribe; PATCH /api/inbox/choices/&lt;kind&gt;/</code>
+
+**Why Karni objects.** A person's own switches cover the declared kinds that are switchable. A kind declared switchable=False (a sign-in code) always goes out. Unsubscribing is for marketing kinds (transactional=False): a receipt is switched off in the person's own switches, never by a link.
+
+**Fix.** Use a kind GET /api/inbox/choices/ lists, or switch a transactional kind off with notify.choose(user, kind, email=False) instead of notify.unsubscribe().
+
+<a id="e442"></a>
+
+#### E442: An unsubscribe link is not one this project signed
+
+*API 400 response* · from `karni.notify.read_token; /api/notify/unsubscribe/`
+
+**Why Karni objects.** The link in a marketing email carries a token signed with the project's SECRET_KEY, naming the address and the kind. A changed or cut token, or one signed under another secret, would let anyone unsubscribe anyone.
+
+**Fix.** Open the link from the email as it is. After a SECRET_KEY rotation, old links stop working: the person unsubscribes from a newer email or in their own switches.
+
+<a id="e443"></a>
+
+#### E443: A message is sent to something that is not a recipient
+
+*exception* · from `karni.notify.send; karni.notify.recipients`
+
+**Why Karni objects.** A message goes to a user (its email and its inbox), a person of karni.people (its email, and its account when it has one), an email address, or a list of them. Anything else has no address and no inbox.
+
+**Fix.** Pass to=[user], to=[person], to='someone@example.com' or a list of those.
+
+<a id="e444"></a>
+
+#### E444: An inbox request asks for a page that does not exist
+
+*API 400 response* · from `karni.notify.api.InboxView`
+
+**Why Karni objects.** GET /api/inbox/ pages the signed-in person's notifications from page 1. A page past the last one, or one that is not a number, has nothing to show.
+
+**Fix.** Ask for ?page= from 1 up to the page the previous answer's next named, or leave it out for the first page.
+
+<a id="e445"></a>
+
+#### E445: A message kind names a channel Karni does not send on
+
+*exception* · from `karni.mail.register_kind`
+
+**Why Karni objects.** A message kind goes to an email, the recipient's inbox in the app (karni.notify), or both. A misspelt channel would send the message nowhere.
+
+**Fix.** Pass channels=('email',), ('inbox',) or ('email', 'inbox').
+
+<a id="e446"></a>
+
+#### E446: Edited emails would be lost: karni.notify is not installed
+
+*exception* · from `karni.notify.adopt.adopt_edited_emails (karni-commerce's migration 0008)`
+
+**Why Karni objects.** The emails a business edits moved to the notifications contract. A part that kept them in its own table (karni-commerce did) copies each one to notify.EmailTemplate before it drops its table, and without karni.notify there is no table to copy to.
+
+**Fix.** Add 'karni.notify' to INSTALLED_APPS (features: {notify: true} in karni.yaml, or a recipe that requires notify>=1) and run migrate again.
+
+<a id="e450"></a>
+
+#### E450: An event is published that is not declared
+
+*exception* · from `karni.events.publish`
+
+**Why Karni objects.** A family event is an API between parts: subscribers read its declared fields and karni check lists it. An event published without a declaration, or with a version nobody declared, would reach subscribers with a payload no one agreed on.
+
+**Fix.** Declare it in the publishing app's events.py with declare('&lt;prefix>.&lt;record>.&lt;moment>', version=1, fields={...}) before publishing it, or publish a declared version.
+
+<a id="w450"></a>
+
+#### W450: A subscriber reads a version its event does not have
+
+*system check (warning)* · from `karni.outbox.checks.check_event_bus`
+
+**Why Karni objects.** Subscribers name the payload version they read. When the installed publisher declares other versions only, nothing is ever delivered to this subscriber.
+
+**Fix.** Move the subscriber to a declared version (@subscribe(name, version=N)) and adapt it to that payload, or keep the publisher publishing the old version too.
+
+<a id="e451"></a>
+
+#### E451: Family events need the karni.outbox app
+
+*system check (error)* · from `karni.outbox.checks.check_event_bus; karni.events.publish; karni.events.once`
+
+**Why Karni objects.** Subscribers are delivered from the outbox tables, written in the publisher's transaction. Without the app there is nowhere to write the event, so the subscribers would never be called.
+
+**Fix.** Add 'karni.outbox' to INSTALLED_APPS and run migrate.
+
+<a id="e452"></a>
+
+#### E452: An event declaration is malformed
+
+*exception* · from `karni.events.declare`
+
+**Why Karni objects.** A name is &lt;prefix>.&lt;record>.&lt;moment> in lower case, a version is a whole number from 1, fields are lower case names with a description each, and one part owns each name and version.
+
+**Fix.** Fix what the message names: declare('shop.order.paid', version=1, fields={'order': 'the order id', 'total': 'a decimal string'}). Declare a changed shape as the next version, next to the old one.
+
+<a id="e453"></a>
+
+#### E453: A published event's fields do not match its declaration
+
+*exception* · from `karni.events.publish; karni.events.once`
+
+**Why Karni objects.** Subscribers rely on the declared fields being there, and on plain JSON values: ids, states and amounts, never model instances, so no subscriber depends on another part's models.
+
+**Fix.** Pass exactly the declared fields (None for a value you do not have), ids instead of model instances (str(obj.pk)), and a person when the declaration names one.
+
+<a id="e454"></a>
+
+#### E454: A subscriber is malformed
+
+*exception* · from `karni.events.subscribe`
+
+**Why Karni objects.** A delivery row names its subscriber, and every process (web, worker) finds it by that name. A nested function or a lambda has no stable name, and two subscribers cannot share one.
+
+**Fix.** Define the subscriber at the top level of &lt;app>/listeners.py and decorate it with @subscribe('&lt;event name>', version=1), or pass a distinct name='...'.
+
+<a id="e455"></a>
+
+#### E455: KARNI_EVENTS_DISPATCHER cannot be used
+
+*system check (error)* · from `karni.outbox.checks.check_event_bus; karni.outbox.dispatch.load`
+
+**Why Karni objects.** After a commit, Karni calls the dispatcher with each event's id to hand it to a worker. A path that does not import, or names something that cannot be called, would leave every event waiting for the sweep.
+
+**Fix.** Name a function taking (event_id, *, countdown=0), as 'package.module.function', or remove the setting for the default (karni.outbox.dispatch.celery).
+
+<a id="e456"></a>
+
+#### E456: An assertion about family events failed
+
+*test failure* · from `karni.testing.events (capture_events, assert_events_declared)`
+
+**Why Karni objects.** The test expected an event to be published with given values, or an app's published events to be declared, and the code did otherwise.
+
+**Fix.** Read the events the message lists: publish the expected event inside the action's transaction, with the expected fields, and declare every event an app publishes.
+
+<a id="e460"></a>
+
+#### E460: A timeline= option of an event declaration is not valid
+
+*system check (error)* · from `karni.timeline.checks.check_timeline; karni.timeline.parse_option`
+
+**Why Karni objects.** An event's timeline= option writes the title of every entry the event makes. A template that reads attributes or fields the event does not declare would show more than the payload holds, or nothing.
+
+**Fix.** Write a title template with {field} for declared fields only (no attribute, index, conversion or format), or a mapping with the keys title, body, subjects ({field: 'app_label.model'}) and kind.
+
+<a id="w460"></a>
+
+#### W460: Events declare a timeline title and the outbox is not installed
+
+*system check (warning)* · from `karni.timeline.checks.check_timeline`
+
+**Why Karni objects.** Entries from family events are written by a subscriber, and subscribers are delivered through karni.outbox. Without it, no entry is written from events.
+
+**Fix.** Add 'karni.outbox' to INSTALLED_APPS and run migrate, or set KARNI_TIMELINE_FROM_EVENTS = False and write entries with timeline.record().
+
+<a id="e461"></a>
+
+#### E461: The timeline needs the people contract
+
+*system check (error)* · from `karni.timeline.checks.check_timeline`
+
+**Why Karni objects.** Every timeline entry may point at a person (people.Person), so karni.timeline cannot work without karni.people.
+
+**Fix.** Set KARNI_PEOPLE = True above karni_settings(globals()), or add 'karni.people' to INSTALLED_APPS, and run migrate.
+
+<a id="e462"></a>
+
+#### E462: timeline.record() was given an argument it cannot use
+
+*exception* · from `karni.timeline.record`
+
+**Why Karni objects.** An entry needs a kind (lower-case words joined by dots), a title, and a person or a subject to show on. A person is a people.Person, a subject a saved record, and data holds JSON values only.
+
+**Fix.** Pass kind='part.what', a title, person=&lt;Person or id> and/or subjects=[record or ('app_label.model', id)], and ids instead of model instances in data.
+
+<a id="e463"></a>
+
+#### E463: A timeline request names no record, or a malformed one
+
+*API 400 response* · from `karni.timeline.api.TimelineView`
+
+**Why Karni objects.** GET /api/timeline/ lists the timeline of exactly one person, organisation or record, and pages with the cursor it gave.
+
+**Fix.** Name exactly one of ?person=&lt;id>, ?organisation=&lt;id> or ?subject=&lt;app_label.model>:&lt;id>, and pass ?cursor= as the previous page's next.
+
 <a id="e470"></a>
 
 #### E470: A context slice names no app or model
@@ -1407,7 +1917,7 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 
 **Why Karni objects.** DRF keeps rate-limit counters in CACHES['default']. With DEBUG off, a locmem or dummy backend gives every worker its own counters, so the login, registration and password-reset limits are multiplied by the worker count.
 
-**Fix.** Point CACHES['default'] at a backend every worker shares (Redis, which Karni uses by default, or the database cache), or silence karni.W501 for a single-process deployment.
+**Fix.** Point CACHES['default'] at a backend every worker shares (Redis, which Karni uses by default, or the database cache). A deployment of one process declares it with KARNI_SINGLE_PROCESS=True and WEB_CONCURRENCY=1, which quiets the check.
 
 <a id="e502"></a>
 
@@ -1433,9 +1943,9 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 
 #### E504: Karni settings failed validation
 
-*exception* · from `karni.conf.validation.validate_settings (at startup)`
+*exception* · from `karni.conf.validation.validate_settings (at startup, or as a system check with KARNI_VALIDATE = "checks")`
 
-**Why Karni objects.** Settings are validated once at boot so a bad value fails the deploy, not the first request that reads it.
+**Why Karni objects.** Settings are validated once at boot so a bad value fails the deploy, not the first request that reads it. With KARNI_VALIDATE = "checks" the system checks validate them (manage.py check, migrate, runserver and the deploy gate) and each process skips the step at startup.
 
 **Fix.** Fix every setting the message lists. KARNI_VALIDATE = False skips validation (not recommended).
 
@@ -1475,7 +1985,7 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 
 *system check (error)* · from `karni.checks.check_call_time_settings`
 
-**Why Karni objects.** karni_settings() reads a few settings during the call to compute others: KARNI_AUTH_MODE, KARNI_2FA, KARNI_SOCIAL_AUTH and KARNI_SOCIAL_PROVIDERS decide INSTALLED_APPS and MIDDLEWARE, KARNI_FRONTEND_URL feeds CSRF_TRUSTED_ORIGINS, KARNI_AUTH_THROTTLE_RATES the throttle rates, KARNI_JSON_LOGS builds LOGGING, KARNI_CACHE builds CACHES and KARNI_STORAGE builds STORAGES. Assigned after the call, such a setting changes none of them, and the project would run with the settings computed from the old value. A KARNI_ADMIN_LOGO with no SITE_LOGO entry in UNFOLD (UNFOLD replaced after the call) shows no logo either.
+**Why Karni objects.** karni_settings() reads a few settings during the call to compute others: KARNI_AUTH_MODE, KARNI_2FA, KARNI_SOCIAL_AUTH and KARNI_SOCIAL_PROVIDERS decide INSTALLED_APPS and MIDDLEWARE, KARNI_FRONTEND_URL feeds CSRF_TRUSTED_ORIGINS, KARNI_AUTH_THROTTLE_RATES the throttle rates, KARNI_JSON_LOGS builds LOGGING, KARNI_CACHE builds CACHES, KARNI_STORAGE builds STORAGES and KARNI_SINGLE_PROCESS sets the cache, Celery's eager mode and the probes. Assigned after the call, such a setting changes none of them, and the project would run with the settings computed from the old value. A KARNI_ADMIN_LOGO with no SITE_LOGO entry in UNFOLD (UNFOLD replaced after the call) shows no logo either.
 
 **Fix.** Move the assignment above the `karni_settings(globals())` line, pass it as a keyword (`karni_settings(globals(), KARNI_AUTH_MODE='session')`) or set its environment variable in .env. For the logo, change UNFOLD in place instead of replacing it.
 
@@ -1489,6 +1999,16 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 
 **Fix.** Run pip install 'karni[social-token]', or empty KARNI_SOCIAL_TOKEN_PROVIDERS.
 
+<a id="e510"></a>
+
+#### E510: KARNI_STATIC_STORAGE names an unknown storage
+
+*exception* · from `karni.conf (KARNI_STATIC_STORAGE)`
+
+**Why Karni objects.** The static files' storage is chosen by name: `plain` keeps the names as written, `manifest` gives each file a name with a hash of its content, which a browser may keep for a year. Any other word names nothing.
+
+**Fix.** Set KARNI_STATIC_STORAGE to `plain` (the default), `manifest` or the dotted path of a storage class, or define STORAGES yourself in settings.py.
+
 <a id="w510"></a>
 
 #### W510: DEBUG is on in a deployment
@@ -1499,6 +2019,16 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 
 **Fix.** Run production with DJANGO_ENV=prod, which turns DEBUG off, or set DEBUG=False in the environment.
 
+<a id="e511"></a>
+
+#### E511: A front end cannot be published at that path
+
+*exception* · from `karni.deploy.web.front_path; manage.py karni_publish_web --front`
+
+**Why Karni objects.** karni_publish_web --front PATH=DIR publishes another built front end, a game's build for one, at a folder of the web root. PATH must be folder names of letters, digits, - and _ joined by / (play/sky-dash), outside the folders the staff app and the published files take, and the option needs both PATH and DIR.
+
+**Fix.** Give --front play/&lt;slug>=game/&lt;slug>/dist, as the release step does for each game. The message names the paths that are taken.
+
 <a id="w511"></a>
 
 #### W511: SECRET_KEY is weak or a development key
@@ -1508,6 +2038,16 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 **Why Karni objects.** SECRET_KEY signs sessions, password-reset and verification tokens and every signed value. The scaffold's `karni-insecure-dev-key` is public, and a short or plain key can be guessed. Either way anyone could forge them.
 
 **Fix.** Set SECRET_KEY in the production environment to a random value of at least 50 characters, for example the output of `python -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"`. Never commit it.
+
+<a id="e512"></a>
+
+#### E512: The security headers cannot be published for that web server
+
+*exception* · from `karni.deploy.web.nginx_headers; manage.py karni_publish_web --server`
+
+**Why Karni objects.** karni_publish_web writes the security headers Django sends as a snippet for the web server, so the files it serves itself get the same policy: Caddy's karni-headers.caddy or, with --server nginx, nginx's karni-headers.conf of add_header lines. nginx reads $name in any string as a variable and has no escape for it, so a header value with a $ cannot be written as an nginx line. --server takes caddy or nginx only.
+
+**Fix.** Take the $ out of the setting the message names (KARNI_CSP for the Content-Security-Policy), or write the snippet yourself with karni.deploy.web.security_headers(). Give --server caddy or --server nginx.
 
 <a id="w512"></a>
 
@@ -1617,7 +2157,37 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 
 **Why Karni objects.** A backup that fails quietly is found missing on the day it is needed, so the backup service reports the failure in its log, and its health check turns unhealthy until a backup succeeds.
 
-**Fix.** Read the line after E521: it names the step (pg_dump, pg_restore, psql, the media archive, S3) and its error. Check DATABASE_URL, that the client tools match the database's major version (the backup image's POSTGRES_VERSION), the free space in KARNI_BACKUP_DIR and, with KARNI_BACKUP_S3_BUCKET, the AWS_* credentials. Then run `docker compose -f docker-compose.prod.yml exec backup karni-backup run`.
+**Fix.** Read the line after E521: it names the step (pg_dump, pg_restore, psql, the media archive, S3) and its error. Check DATABASE_URL, that the client tools match the database's major version (the backup image's POSTGRES_VERSION), the free space in KARNI_BACKUP_DIR and, with KARNI_BACKUP_S3_BUCKET, the AWS_* credentials, with KARNI_BACKUP_RSYNC_TARGET that rsync reaches it (KARNI_BACKUP_RSYNC_SSH). Then run `docker compose -f docker-compose.prod.yml exec backup karni-backup run`, or `karni backup` (`sudo deploy/deploy.sh --backup` on a server without Docker).
+
+<a id="w521"></a>
+
+#### W521: karni, karni-cli and the modules are not on one version line
+
+*system check (warning)* · from `karni.versions.check_version_line`
+
+**Why Karni objects.** Karni's packages are released together, and a module's range on karni is its own minor. An install that left karni on 0.7 and a module on 0.6 (a bare name in pyproject.toml takes whatever is newest that day) runs code written for another release. The message names each package that is off karni's line. A checkout installed in editable mode, and a version with a .dev or +local part, are not compared.
+
+**Fix.** Install each package named at the range the message gives, and pin karni and the modules with that range in pyproject.toml so an install cannot drift (karni new writes it, karni upgrade writes it for a project that lists them bare). To move to a newer line, run karni upgrade. Add 'karni.W521' to SILENCED_SYSTEM_CHECKS where the mix is deliberate.
+
+<a id="e522"></a>
+
+#### E522: The test email was not delivered
+
+*exception* · from `karni.mailcheck.send_test; karni.mailcheck.probe (karni mail test)`
+
+**Why Karni objects.** karni mail test sends one message through the project's mail settings, the way password resets and form notifications go out. It fails when the mail server refuses the connection, the sign-in or the sender, does not answer, or when EMAIL_BACKEND is one that delivers nothing (console, locmem, dummy, file).
+
+**Fix.** Read the reason after E522. Set EMAIL_URL to the provider's SMTP address (smtp+tls://user:password@smtp.example.com:587, smtps:// for port 465) and DEFAULT_FROM_EMAIL to an address the provider lets the account send from, then run karni mail test you@example.com again with the same environment as the server (DJANGO_ENV=prod and .env.prod).
+
+<a id="e525"></a>
+
+#### E525: The restore check failed
+
+*exception* · from `karni.deploy.restore_check; karni restore --check, manage.py karni_backup restore-check`
+
+**Why Karni objects.** A backup that was never restored is a hope, not a backup. The restore check restores the newest backup (or the one named) into a scratch database, &lt;database>_restore_check, and its uploads into a temporary folder, then renders the site against them: every page /sitemap.xml lists, through the page test's checks (assert_pages), or /readyz in a project without a public site. It fails when the restore fails (the dump, the scratch database, the client tools) or when a page does not pass, and names which.
+
+**Fix.** For a restore that failed: the line names the step. The site's database role must be allowed to create the scratch database (ALTER ROLE &lt;role> CREATEDB), or set KARNI_RESTORE_CHECK_DATABASE_URL to a scratch database it may use. For a page that failed: the same page fails `karni test` with the restored rows, so fix it there; `--keep` keeps the scratch database to look at it.
 
 <a id="w530"></a>
 
@@ -2091,6 +2661,16 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 
 **Fix.** Give the user model the attribute (a field or a property holding a node of the tree, e.g. region), or give each user their nodes with user grants of the same scope (features: user_grants, then karni.accounts.grants.grant(..., targets=[...])). The check is silent while KARNI_USER_GRANTS is on, since the nodes come from the grants. Silence it with SILENCED_SYSTEM_CHECKS = ['karni.W620'] otherwise when something else gives the nodes on purpose.
 
+<a id="e620"></a>
+
+#### E620: cycled() was given an empty list of names
+
+*exception* · from `karni.seeding.cycled`
+
+**Why Karni objects.** cycled() picks a row's name from a fixed list and repeats the list with a number once it runs out. An empty list has no name to give.
+
+**Fix.** Pass at least one name, for example cycled(["Oak Table", "Pine Shelf"], index).
+
 <a id="w630"></a>
 
 #### W630: The database menu could not be read
@@ -2407,6 +2987,56 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 
 **Fix.** Fix the exception the traceback names (karni explain - explains a pasted traceback), then run karni queries again.
 
+<a id="e950"></a>
+
+#### E950: KARNI_DEMO_ACCOUNTS is invalid
+
+*system check (error)* · from `karni.demo.conf.accounts; karni.demo.checks.check_demo_mode`
+
+**Why Karni objects.** Each demo account is a dict with a login and optional label, can, roles, staff, superuser and password. Roles are a list of role names or 'all'. A login can be listed only once.
+
+**Fix.** Fix the entry the message names. Example: KARNI_DEMO_ACCOUNTS = [{'login': 'customer@example.com', 'label': 'Customer', 'roles': ['customer'], 'can': 'Place orders.'}].
+
+<a id="e951"></a>
+
+#### E951: karni_demo_boot refuses to run outside demo mode
+
+*exception* · from `manage.py karni_demo_boot`
+
+**Why Karni objects.** The boot command seeds the database with accounts that have a known password. That is right for a public demo and wrong for anything else, so it refuses while KARNI_DEMO_MODE is off and DEBUG is off.
+
+**Fix.** Set KARNI_DEMO_MODE=True (the environment variable DEMO_MODE=True works too) for the public demo. Do not run it against real data.
+
+<a id="e952"></a>
+
+#### E952: A demo setting names a function that cannot be imported
+
+*exception* · from `karni.demo.guard.check_request; karni.demo.reset.reseed`
+
+**Why Karni objects.** KARNI_DEMO_WRITE_RULE and KARNI_DEMO_SEEDER are dotted paths to a function. The path could not be imported.
+
+**Fix.** Fix the dotted path (module.function), or unset the setting to use Karni's own rule.
+
+<a id="e953"></a>
+
+#### E953: Demo mode is on and the write guard is not installed
+
+*system check (error)* · from `karni.demo.checks.check_demo_mode`
+
+**Why Karni objects.** KARNI_DEMO_MODE only changes behaviour through DemoWriteGuardMiddleware. Without it every visitor can write to the demo and to its accounts.
+
+**Fix.** Add 'karni.demo.middleware.DemoWriteGuardMiddleware' (and DemoResetMiddleware) to MIDDLEWARE after Karni's stack, and 'karni.demo' to INSTALLED_APPS.
+
+<a id="e954"></a>
+
+#### E954: Demo mode is turned off
+
+*API 400 response* · from `karni.demo.views.DemoInfoView`
+
+**Why Karni objects.** GET /api/demo/ answers only while KARNI_DEMO_MODE is on.
+
+**Fix.** Set KARNI_DEMO_MODE=True for the public demo, or remove the route from urls.py.
+
 <a id="e960"></a>
 
 #### E960: A FloatField holds money
@@ -2527,6 +3157,26 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 
 **Fix.** Write <code>not_money = {"field": "&lt;what it is&gt;"}</code>, <code>cascade = {"field": "&lt;why&gt;"}</code>, `append_only = True` or a list of existing timestamp columns.
 
+<a id="e971"></a>
+
+#### E971: LANGUAGES names a language Django has no LANG_INFO entry for
+
+*system check (error)* · from `karni.languages.check_languages`
+
+**Why Karni objects.** Django describes a language (its name, its name in that language, its direction) only for the codes of django.conf.locale.LANG_INFO. Any other code in LANGUAGES, even one with a locale/&lt;code>/ folder, makes {% get_language_info_list %} raise KeyError 'Unknown language code &lt;code>.'. The admin's user menu does it on every page, whether or not its language switch is on, so each admin page answers 500. The check names each such code.
+
+**Fix.** Register the language in settings.py: from django.conf.locale import LANG_INFO, then LANG_INFO.update({'fil': {'bidi': False, 'code': 'fil', 'name': 'Filipino', 'name_local': 'Filipino'}}) (bidi is True for a language written right to left). Or take the code out of LANGUAGES. The message shows the entry for the code.
+
+<a id="w971"></a>
+
+#### W971: LANGUAGES names a language Django has no LANG_INFO entry for, and there is no admin
+
+*system check (warning)* · from `karni.languages.check_languages`
+
+**Why Karni objects.** The same as karni.E971, in a project without django.contrib.admin: only a template of the project that lists the languages (get_language_info, get_language_info_list) raises KeyError 'Unknown language code &lt;code>.'.
+
+**Fix.** Register the language (the entry karni.E971 shows) or take the code out of LANGUAGES. Add 'karni.W971' to SILENCED_SYSTEM_CHECKS when no template describes the languages.
+
 <a id="e980"></a>
 
 #### E980: A StateField change the declared lifecycle does not allow
@@ -2626,6 +3276,86 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 **Why Karni objects.** StateField, CapacityField and NoOverlap rely on karni.models.GuardedModel for the loaded-state tracking, the conditional UPDATE, the transition history and the named conflicts. Without it saves would skip all of that silently.
 
 **Fix.** Inherit karni.models.BaseModel (which includes GuardedModel), or add karni.models.GuardedModel to the model's bases.
+
+<a id="e990"></a>
+
+#### E990: A value is outside the bounds of its field
+
+*exception* · from `karni.rules (class Karni: bounds); the API's serializer limits`
+
+**Why Karni objects.** class Karni: bounds gives a number, date or datetime field its lowest and highest value ($now and $today for dates). A value written new or changed outside them is refused before any SQL: from the API (a 400 on the field), the admin (a form error) and the ORM. A value that was stored before the rule existed is not checked again until it changes.
+
+**Fix.** Send a value inside the bounds the message names, or change the bound in class Karni (karni.yaml: bounds) if the rule is wrong.
+
+<a id="e991"></a>
+
+#### E991: A row with the same values already exists
+
+*exception* · from `karni.rules (class Karni: unique); karni.rules.UniqueRule`
+
+**Why Karni objects.** class Karni: unique makes the fields unique among the live rows (and, with where, among the rows that match it), with a partial unique index PostgreSQL and SQLite enforce. Karni checks it before the write (a 400 on the first field), and the index refuses a duplicate that two requests write at the same moment (a 409).
+
+**Fix.** Change one of the values, or cancel or delete the row that holds them first.
+
+<a id="e993"></a>
+
+#### E993: A relation points at a row its rule does not allow
+
+*exception* · from `karni.rules (class Karni: targets)`
+
+**Why Karni objects.** class Karni: targets says which rows a foreign key may point at: a row filter on the target, with $me (the signed-in user), $now, $today and $&lt;field> (a field of the row being written, so two relations agree). A key that points elsewhere is refused with a 400 on the field.
+
+**Fix.** Point the field at a row that matches the filter the message names (an active listing, a course of yours, a contact of the deal's company).
+
+<a id="e994"></a>
+
+#### E994: A field cannot change
+
+*exception* · from `karni.rules (class Karni: frozen)`
+
+**Why Karni objects.** class Karni: frozen names fields that are set on create and never change (true), or that cannot change while the stored row matches a row filter (a won deal's value). Changing one would break what was decided from it (a reserved place, a paid amount).
+
+**Fix.** Leave the field as it is, or create a new row (a new booking for another slot).
+
+<a id="e995"></a>
+
+#### E995: The row cannot be deleted now
+
+*exception* · from `karni.rules (class Karni: delete)`
+
+**Why Karni objects.** class Karni: delete keeps a row while related rows point at it (blocked_by) or while it is not in a deletable state (when). Deleting it would leave orphans or erase a record that money or people depend on. The API answers 409.
+
+**Fix.** Delete or move the related rows the message counts first, or move the row to a state where it may be deleted (cancel it).
+
+<a id="e996"></a>
+
+#### E996: A move into a state misses what it needs
+
+*exception* · from `karni.rules (class Karni: moves)`
+
+**Why Karni objects.** class Karni: moves says what a move into a state (or a boolean becoming true) requires: fields that must hold a value (a lost reason) and related rows that must exist (a lesson before publishing). The move is refused with a 400 naming the field.
+
+**Fix.** Send the field the message names with the move, or add the related row first.
+
+<a id="e997"></a>
+
+#### E997: A row action is not legal in the row's state
+
+*exception* · from `karni.api.actions (RowAction, the viewset's row_actions; karni.yaml: actions)`
+
+**Why Karni objects.** A row action (pay, cancel, ship) declares the states it may run from. Called in another state it is refused with a 409 naming the state and the legal ones. An action that moves the row (to=) and finds it already there answers 200 and changes nothing, so calling it twice is safe.
+
+**Fix.** Reload the row and offer only the actions x-karni-actions lists for its state.
+
+<a id="e998"></a>
+
+#### E998: A rule of class Karni is declared wrongly
+
+*system check (error)* · from `karni.rules.rules_of; karni.checks.check_rules`
+
+**Why Karni objects.** bounds, unique, targets, frozen, delete and moves must name fields and relations the model has, with values of the right kind, so a rule never silently checks nothing.
+
+**Fix.** Fix the declaration the message names (karni.yaml: the entity's key of that name).
 
 ## Suggestions (`SUG`)
 
@@ -2855,13 +3585,53 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 
 <a id="ai016"></a>
 
-### AI016: KARNI_AI_EXTRACTOR or KARNI_AI_FETCHER cannot be loaded
+### AI016: KARNI_AI_EXTRACTOR, KARNI_AI_FETCHER or KARNI_AI_PROMPTER cannot be loaded
 
-*exception* · from `karni_ai.extraction.get_extractor, karni_ai.sources`
+*exception* · from `karni_ai.extraction.get_extractor, karni_ai.sources, karni_ai.prompts.get_prompter`
 
-**Why Karni objects.** Both settings are escape hatches: dotted paths to a subclass of the class they replace.
+**Why Karni objects.** These settings are escape hatches: dotted paths to a subclass of the class they replace.
 
-**Fix.** Point KARNI_AI_EXTRACTOR at a karni_ai.extraction.Extractor subclass and KARNI_AI_FETCHER at a karni_ai.services.fetch.Fetcher subclass, or remove the setting.
+**Fix.** Point KARNI_AI_EXTRACTOR at a karni_ai.extraction.Extractor subclass, KARNI_AI_FETCHER at a karni_ai.services.fetch.Fetcher subclass and KARNI_AI_PROMPTER at a karni_ai.prompts.Prompter subclass, or remove the setting.
+
+<a id="ai017"></a>
+
+### AI017: No prompt task has this name
+
+*API 400 response* · from `karni_ai.prompts.Prompter.task (answered with HTTP 400)`
+
+**Why Karni objects.** POST /api/ai/prompt/ runs only the tasks registered on the server, so a browser never sends a system prompt of its own. The message lists the known tasks.
+
+**Fix.** Use a registered name (summarise, rewrite, classify), or register the task in KARNI_AI_PROMPT_TASKS with its instructions.
+
+<a id="ai018"></a>
+
+### AI018: The prompt's input or schema is refused
+
+*API 400 response* · from `karni_ai.prompts.Prompter (answered with HTTP 400), @karni/ai-ui useAIPrompt`
+
+**Why Karni objects.** The input is empty or longer than the task's max_input_chars (it is refused, never cut), or the schema is not a JSON Schema, is too long, is sent for a task that has its own, or is missing for a task that requires one (classify).
+
+**Fix.** Send a shorter input, or raise the task's max_input_chars in KARNI_AI_PROMPT_TASKS. Send a schema only to a task without its own, and always to classify (its allowed answers).
+
+<a id="ai019"></a>
+
+### AI019: A KARNI_AI_PROMPT_TASKS entry is not a valid task
+
+*system check (error)* · from `karni_ai.checks (and prompts.prompt_tasks)`
+
+**Why Karni objects.** Each entry is a task the browser may name: a lower-case name, non-empty instructions, an optional JSON Schema, and whole-number limits.
+
+**Fix.** Write {'&lt;name>': {'instructions': '...', 'schema': None, 'max_input_chars': 4000, 'max_output_tokens': 1000}}, or None to remove a built-in task.
+
+<a id="ai020"></a>
+
+### AI020: No model may answer the prompt in this browser
+
+*exception* · from `@karni/ai-ui useAIPrompt`
+
+**Why Karni objects.** The browser's on-device model is not available here (another browser, a phone, too little memory or disk, not downloaded yet) and the server fallback is turned off (allowServerFallback={false}).
+
+**Fix.** Leave allowServerFallback on, or check useBrowserAI().availability first and offer another way when it is not 'available'.
 
 ## APR (`APR`)
 
@@ -2935,6 +3705,16 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 
 **Fix.** Set requires_approval to True or a list of field names, approvals_required to a positive int, approver_roles / approval_escalation_roles to lists of KARNI_ROLES slugs, approval_timeout to a timedelta or hours, and approval_on_timeout to 'expire' or 'escalate'.
 
+<a id="apr008"></a>
+
+### APR008: The password typed to confirm a change is not the maker's
+
+*API 400 response* · from `karni_approvals.services.confirm`
+
+**Why Karni objects.** A model with approval_confirm = 'maker' lets the person who made a change confirm it alone, by typing their password again. The password tells them from someone else using their open session. A wrong one confirms nothing and the change waits.
+
+**Fix.** Type your own sign-in password on the confirmation page. Forgotten: reset it, then confirm. Or withdraw the change, or have another holder of the approver role approve it in the queue.
+
 ## CHART (`CHART`)
 
 <a id="chart001"></a>
@@ -2976,6 +3756,420 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 **Why Karni objects.** The x axis, the metric and value of the y axis and the z axis must be ones the source's aggregation declares (karni.aggregation). The message quotes the source's own refusal, with its E38x code.
 
 **Fix.** Choose a group, metric and value the source declares, or add them to the source model's class Karni: aggregate.
+
+## COM (`COM`)
+
+<a id="com001"></a>
+
+### COM001: karni-commerce is installed without the people contract
+
+*system check (error)* · from `karni_commerce.checks.people_installed (karni.COM001)`
+
+**Why Karni objects.** Every order names the person who bought it (Order.person, found or made by karni.people.resolve at checkout), so the customers list, the person facts and the timeline are the same person in every part. Without karni.people the order table cannot be created.
+
+**Fix.** Set KARNI_PEOPLE = True above karni_settings(globals()) in config/settings.py (karni build writes it when karni.yaml lists the commerce module, or features: {people: true}), then run migrate.
+
+<a id="com002"></a>
+
+### COM002: A sellable adapter does not keep the commerce contract
+
+*test failure* · from `karni_commerce.testing.assert_sellable`
+
+**Why Karni objects.** Commerce calls the adapter of every kind the same way: it holds a line at checkout, lets it go when the order is not paid, takes it when paid and gives it back on a refund. An adapter that prices, holds or releases wrongly sells the same seat twice or loses stock.
+
+**Fix.** Read the message: it names the hook and what it saw. Fix that hook of the adapter (docs/commerce.md, Selling something), then run the test again.
+
+<a id="com003"></a>
+
+### COM003: A sellable's hold is not a positive number of minutes
+
+*exception* · from `karni_commerce.sellables.hold_of (Sellable.hold_minutes)`
+
+**Why Karni objects.** Checkout keeps an order's items for the shortest hold of its lines, and an order not paid by then is cancelled. Zero or a negative number would cancel it before the buyer could pay.
+
+**Fix.** Return None (the project's KARNI_COMMERCE_HOLD_MINUTES) or a whole number of minutes from 1 from the adapter's hold_minutes(item, options).
+
+<a id="com004"></a>
+
+### COM004: A sellable adapter is registered wrongly
+
+*exception* · from `karni_commerce.sellables.register`
+
+**Why Karni objects.** Commerce finds an adapter by its kind, and a cart line and an order line store that kind as a short name. register() takes a Sellable subclass whose kind is letters, digits and _.
+
+**Fix.** Decorate a subclass of karni_commerce.sellables.Sellable with @register and set kind = "booking" (a short name, unique in the project).
+
+## GAME (`GAME`)
+
+<a id="game001"></a>
+
+### GAME001: karni-game is installed without the people contract
+
+*system check (error)* · from `karni_game.checks.people_installed (karni.GAME001)`
+
+**Why Karni objects.** A player is the game profile of a person (karni.people), so a guest who signs in keeps their progress and the person page, the merge and the erase see the player. Without karni.people the player table cannot be created.
+
+**Fix.** Set KARNI_PEOPLE = True above karni_settings(globals()) in config/settings.py (karni build writes it when karni.yaml lists the game module), then run migrate.
+
+<a id="game002"></a>
+
+### GAME002: The request names no player
+
+*exception* · from `karni_game.api (HTTP 401)`
+
+**Why Karni objects.** Every save, score, wallet and progress call belongs to one player, found from the request alone: a signed-in account, or a guest's token. No endpoint takes a player's id from the client, so another player's progress is never reachable.
+
+**Fix.** Sign in, or call POST /api/game/guest/ once and send its token in the X-Player-Token header (KARNI_GAME_TOKEN_HEADER).
+
+<a id="game003"></a>
+
+### GAME003: The guest token is unknown or revoked
+
+*exception* · from `karni_game.players.player_for_token (HTTP 401)`
+
+**Why Karni objects.** A guest token is issued once and kept as a hash. It is revoked when the guest is upgraded to an account (its progress is the account's then) and when staff revoke it.
+
+**Fix.** Drop the stored token. Sign in to the account it was upgraded to, or issue a new guest with POST /api/game/guest/.
+
+<a id="game004"></a>
+
+### GAME004: The account has no person yet: its email is not verified
+
+*exception* · from `karni_game.players.player_for_user (HTTP 403)`
+
+**Why Karni objects.** An account is linked to a person only once its email is verified (the people contract), so nobody takes over another person's progress by signing up with their address. A player belongs to a person.
+
+**Fix.** Verify the account's email (the verification link or a sign-in with an email code), then call again. Until then the game can keep playing as a guest.
+
+<a id="game005"></a>
+
+### GAME005: Guest play is off
+
+*exception* · from `karni_game.api.GuestView (HTTP 403)`
+
+**Why Karni objects.** The project's Settings, Games section has allow_guests off, so only signed-in accounts play.
+
+**Fix.** Sign in first, or turn allow_guests on (preferences game.allow_guests).
+
+<a id="game006"></a>
+
+### GAME006: No active game has this slug
+
+*exception* · from `karni_game.api (HTTP 404)`
+
+**Why Karni objects.** Each path under /api/game/&lt;game>/ names a Game row by its slug. A game that is not active answers as if it did not exist.
+
+**Fix.** Use the slug of a game in the admin (Karni games, Games), or turn it active. karni load puts a game declared in a content file in the database.
+
+<a id="game007"></a>
+
+### GAME007: The save is larger than the game allows
+
+*exception* · from `karni_game.saves.write (HTTP 413)`
+
+**Why Karni objects.** A save is read and written whole on every sync, so each game caps its size (max_save_bytes in its settings, at most KARNI_GAME_MAX_SAVE_BYTES).
+
+**Fix.** Keep less in the save (derive what can be derived), or raise the game's max_save_bytes in its settings.
+
+<a id="game008"></a>
+
+### GAME008: The save changed on the server: a stale write
+
+*exception* · from `karni_game.saves (HTTP 409)`
+
+**Why Karni objects.** Every write names the version it started from (base_version). Another device wrote since, so this write would lose that one's progress. The server's version counter decides, not a device's clock.
+
+**Fix.** Read the server's copy in the answer's save, choose or combine, and write again with base_version set to its version.
+
+<a id="game009"></a>
+
+### GAME009: The save's schema version is not one the server knows
+
+*exception* · from `karni_game.saves.migrate (HTTP 400)`
+
+**Why Karni objects.** schema_version is the shape of the save's data. The server migrates an older save up to the game's save_schema_version, and cannot read a newer one: the client is ahead of the server.
+
+**Fix.** Raise the game's save_schema_version (and register the migration to it) before shipping a client that writes the new shape.
+
+<a id="game010"></a>
+
+### GAME010: A save migration is missing
+
+*exception* · from `karni_game.saves.migrate`
+
+**Why Karni objects.** The game saves a newer schema than a stored save, and each step from one schema version to the next is a function the project registers. A missing step would hand the client data of a shape it does not read.
+
+**Fix.** Register the step in &lt;app>/game.py: @hooks.save_migration("&lt;game>", n) on a function that takes the data of version n and returns the data of n + 1.
+
+<a id="game011"></a>
+
+### GAME011: Not a slot name, or no free slot
+
+*exception* · from `karni_game.saves (HTTP 400)`
+
+**Why Karni objects.** A slot is named in the path (a lowercase letter or digit, then up to 39 more, _ or -), and each game keeps at most max_slots slots per player.
+
+**Fix.** Use a slot name such as main or slot-2, or write to a slot the player has.
+
+<a id="game012"></a>
+
+### GAME012: No active board has this key in the game
+
+*exception* · from `karni_game.scores.find_board (HTTP 404)`
+
+**Why Karni objects.** A score goes to one board of one game, named by its key in the path. A board that is not active answers as if it did not exist.
+
+**Fix.** Use the key of one of the game's boards (GET /api/game/&lt;game>/ lists them), or turn the board active in the admin.
+
+<a id="game013"></a>
+
+### GAME013: The score is outside the board's plausible range
+
+*exception* · from `karni_game.scores.submit (HTTP 400)`
+
+**Why Karni objects.** A client can send any number, so each board names the lowest and the highest score a real run can make (min_value, max_value), and refuses the rest.
+
+**Fix.** Send the score the run made. When real runs go beyond the range, widen the board's min_value or max_value.
+
+<a id="game014"></a>
+
+### GAME014: The run is missing, too large, or does not check out
+
+*exception* · from `karni_game.scores.submit (HTTP 400)`
+
+**Why Karni objects.** A board may ask every score for its run (the seed and the input log a deterministic game replays), a daily board for a run on the day's seed, and the project's run check may refuse a run.
+
+**Fix.** Send run: {seed, inputs, duration_ms} with the score, use today's seed (GET /api/game/&lt;game>/daily/) on a daily board, and keep the run under KARNI_GAME_MAX_RUN_BYTES.
+
+<a id="game015"></a>
+
+### GAME015: Too many requests of this kind
+
+*exception* · from `karni_game.throttling.PlayerRateThrottle (HTTP 429)`
+
+**Why Karni objects.** Writes are limited per player (KARNI_GAME_RATES), so a script cannot flood the boards, the wallet or the events.
+
+**Fix.** Wait retry_after seconds (the Retry-After header) and send it again, or raise the scope's rate in KARNI_GAME_RATES.
+
+<a id="game016"></a>
+
+### GAME016: Not enough of the currency
+
+*exception* · from `karni_game.wallet.change (HTTP 409)`
+
+**Why Karni objects.** A balance never goes below 0. The wallet row is locked and written with a conditional update, so two purchases at once never spend the same coins.
+
+**Fix.** Earn more first: the answer has balance and needed.
+
+<a id="game017"></a>
+
+### GAME017: The reward is not available now
+
+*exception* · from `karni_game.rewards (HTTP 409)`
+
+**Why Karni objects.** Each reward says how often a player may have it: once a day for a daily reward, per_day claims in one of the game's days, and cooldown seconds between two.
+
+**Fix.** Ask again at next_at (the answer has it), or raise the reward's per_day or lower its cooldown.
+
+<a id="game018"></a>
+
+### GAME018: The client does not claim this reward
+
+*exception* · from `karni_game.rewards (HTTP 403)`
+
+**Why Karni objects.** Only an ad reward of trust client is claimed by the client. A daily reward comes with the check-in, a mission's and an achievement's with their progress, a match's with the realtime server's report, and an ad reward of trust callback only when the portal's server calls back, signed.
+
+**Fix.** Use the path the reward's kind has (docs/game-api.md, Rewards). For an ad reward of trust callback: POST rewards/&lt;key>/intent/ and hand the intent to the portal.
+
+<a id="game019"></a>
+
+### GAME019: A server-to-server request does not verify
+
+*exception* · from `karni_game.signatures.HmacVerifier (HTTP 403)`
+
+**Why Karni objects.** A portal's callback and a realtime server's report change balances and boards, so each is signed with a shared secret over its exact body, with a timestamp that stops a replay.
+
+**Fix.** Sign the raw body: X-Karni-Timestamp and X-Karni-Signature: sha256=&lt;HMAC-SHA256 of '&lt;timestamp>.' + body> with the secret in KARNI_GAME_PORTALS or KARNI_GAME_SERVER_SECRET, and keep the clocks within KARNI_GAME_SIGNATURE_TOLERANCE seconds.
+
+<a id="game020"></a>
+
+### GAME020: The intent token is not valid
+
+*exception* · from `karni_game.rewards.from_callback (HTTP 400)`
+
+**Why Karni objects.** An ad reward's callback names the player and the reward by the intent this server signed (POST rewards/&lt;key>/intent/), valid for KARNI_GAME_AD_INTENT_SECONDS.
+
+**Fix.** Hand the portal a fresh intent before each ad, and send it back unchanged.
+
+<a id="game021"></a>
+
+### GAME021: No such item for sale
+
+*exception* · from `karni_game.shop (HTTP 404)`
+
+**Why Karni objects.** The shop sells the game's active items that have a currency and a price.
+
+**Fix.** Use the key of an item GET shop/ lists with a price, or give the item a currency and a price in the admin.
+
+<a id="game022"></a>
+
+### GAME022: The player owns the item already
+
+*exception* · from `karni_game.shop (HTTP 409)`
+
+**Why Karni objects.** A cosmetic is owned once, so a second purchase would take currency for nothing.
+
+**Fix.** Equip it instead (POST items/&lt;item>/equip/).
+
+<a id="game023"></a>
+
+### GAME023: The player does not own the item
+
+*exception* · from `karni_game.shop (HTTP 409)`
+
+**Why Karni objects.** Only an item the player owns is worn.
+
+**Fix.** Buy it first (POST shop/&lt;item>/buy/), or earn it.
+
+<a id="game024"></a>
+
+### GAME024: A progress event the game does not count
+
+*exception* · from `karni_game.progress.report (HTTP 400)`
+
+**Why Karni objects.** Progress is counters the game reports, and the server unlocks from them. A counter no active achievement or mission counts, or an amount past the game's max_progress_step, would let a client invent progress or jump to a goal.
+
+**Fix.** Report the counters the game's achievements and missions name (GET achievements/ and missions/ list them), in amounts from 1 to max_progress_step. The answer's index names the event.
+
+<a id="game025"></a>
+
+### GAME025: An analytics event the game does not declare
+
+*exception* · from `karni_game.config.track (HTTP 400, or 202 with rejected)`
+
+**Why Karni objects.** Analytics events go through the family events to the project's own analytics, so each game declares the events it sends and their props (analytics in its settings). An undeclared event or prop, a wrong type or a long text is refused, so a client cannot fill the analytics with anything.
+
+**Fix.** Declare the event in the game's settings: analytics: {"level_done": {"level": "int"}}, and send at most 10 props of those types.
+
+<a id="game026"></a>
+
+### GAME026: A game's settings do not validate
+
+*exception* · from `karni_game.models.Game.clean (karni_game.settings.GameSettings)`
+
+**Why Karni objects.** A game's settings (its time zone, save limits, streak grace, analytics schema) are read on every call. A value the server cannot use is refused when it is saved, not when a player meets it.
+
+**Fix.** Read the message: it names each field and what it takes (docs/game.md, Game settings).
+
+<a id="game027"></a>
+
+### GAME027: Multiplayer is not set up
+
+*exception* · from `karni_game.multiplayer.secret (HTTP 503)`
+
+**Why Karni objects.** A realtime server verifies the player token and signs its reports with the secret it shares with the project. Without one, no token could be trusted.
+
+**Fix.** Set KARNI_GAME_SERVER_SECRET in the environment (a long random string) and give the same value to the realtime server.
+
+<a id="game028"></a>
+
+### GAME028: The guest cannot be upgraded to this account
+
+*exception* · from `karni_game.players.upgrade (HTTP 409)`
+
+**Why Karni objects.** An upgrade merges a guest's person into the account's person, and the guest's progress into the account's player. It needs a guest token, a guest (not an account already), and two people the people contract can merge.
+
+**Fix.** Send the guest's token in X-Player-Token (or guest_token) with a signed-in, verified account. The message names the reason a merge was refused.
+
+<a id="game029"></a>
+
+### GAME029: The player is banned from the boards
+
+*exception* · from `karni_game.scores.submit, karni_game.multiplayer (HTTP 403)`
+
+**Why Karni objects.** Staff banned the player (Game moderator, ban): their scores no longer count, they are on no board and get no realtime token. Their saves and wallet stay theirs.
+
+**Fix.** Staff unban the player in the admin or with POST /api/game-players/&lt;id>/unban/.
+
+<a id="game030"></a>
+
+### GAME030: karni_game.urls is not included
+
+*system check (error)* · from `karni_game.checks.run_checks`
+
+**Why Karni objects.** The game API (guest tokens, saves, scores, the wallet) is mounted by one include line. Without it the client's calls answer 404.
+
+**Fix.** Add path("api/game/", include("karni_game.urls")) to config/urls.py, before path("api/", include("karni.api.urls")).
+
+<a id="game031"></a>
+
+### GAME031: A real-money item is sold through the cart
+
+*exception* · from `karni_game.shop.buy (HTTP 400)`
+
+**Why Karni objects.** Real money goes through karni-commerce (the sellable kind game_item), with its checkout, payments and refunds. A soft currency never buys it.
+
+**Fix.** Add it to the cart: POST /api/carts/current/lines/ with kind game_item and the item's id, signed in. The item is the player's once the order is paid.
+
+<a id="game032"></a>
+
+### GAME032: A game hook is registered wrongly
+
+*exception* · from `karni_game.hooks (save_migration, run_check)`
+
+**Why Karni objects.** A save migration is one step from a schema version (a whole number from 1) to the next, and each game has one step per version and one run check per board, so the server knows which code runs.
+
+**Fix.** Register one function per step (@hooks.save_migration("&lt;game>", 1)) and per board (@hooks.run_check("&lt;game>", "&lt;board>")), or pass replace=True to swap one.
+
+<a id="game033"></a>
+
+### GAME033: The intent was used already with another request
+
+*exception* · from `karni_game.intents.once (HTTP 409)`
+
+**Why Karni objects.** An intent names one action, so a retry of a score, a claim or a purchase never counts twice. A second action under the same intent would be lost.
+
+**Fix.** Make a new intent (a UUID) for each new action, and send the same body when you retry one.
+
+<a id="game035"></a>
+
+### GAME035: A match report names what the game does not have
+
+*exception* · from `karni_game.multiplayer.report (HTTP 400)`
+
+**Why Karni objects.** A report is recorded whole or not at all, so each row must name a player the server knows (the token's sub), an active board of the game with a whole-number value, and active rewards of kind match.
+
+**Fix.** Read index in the answer: it is the row. Send the player's id from the token, and the keys of the game's boards and match rewards.
+
+<a id="game036"></a>
+
+### GAME036: A score's played_at is outside the window the server trusts
+
+*exception* · from `karni_game.scores.played_time (HTTP 400)`
+
+**Why Karni objects.** A score played offline names when it was played, so it lands on that day's and week's boards and a daily board takes that day's seed. The device's clock is trusted only that far back (KARNI_GAME_PLAYED_AT_WINDOW) and a minute ahead, so a changed clock cannot reach an old or a future board.
+
+**Fix.** Send queued scores sooner, send this one without played_at (it counts now), or widen KARNI_GAME_PLAYED_AT_WINDOW.
+
+<a id="game037"></a>
+
+### GAME037: The player has no save in this slot
+
+*exception* · from `karni_game.saves.empty (HTTP 404)`
+
+**Why Karni objects.** A slot the player never wrote, or deleted, has no save. The code tells it from a path that does not exist, so a client knows to start the slot (base_version 0).
+
+**Fix.** Write the slot with base_version 0, or read GET saves/ for the slots the player has.
+
+<a id="game038"></a>
+
+### GAME038: Other origins may call the game API, and the browser cannot send its token
+
+*system check (error)* · from `karni_game.checks.run_checks`
+
+**Why Karni objects.** A portal build of a game runs on the portal's domain and calls the game API with a token (X-Player-Token, or an account's JWT), never cookies. The browser sends the token's header only when CORS_ALLOW_HEADERS names it. Cookies never sign in across origins: the game views drop the session for such a call.
+
+**Fix.** Set CORS_ALLOW_HEADERS = (*default_headers, "x-player-token") (from corsheaders.defaults), or empty KARNI_GAME_CORS_ORIGINS.
 
 ## IMP (`IMP`)
 
@@ -3150,6 +4344,16 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 **Why Karni objects.** Providers can deliver a webhook before the checkout that created the payment is committed. The task retries instead of dropping the event.
 
 **Fix.** Usually nothing: the retry succeeds. If it keeps failing, the payment was created outside Karni (or in another environment sharing the webhook): check the provider ids in the message.
+
+<a id="pay010"></a>
+
+### PAY010: The payment provider cannot charge a payment again every interval
+
+*exception* · from `karni_payments.services.create_checkout (interval=...)`
+
+**Why Karni objects.** A checkout with an interval (a monthly gift, a subscription) needs a provider that opens subscriptions. This one opens one-time checkouts only, so nothing was created.
+
+**Fix.** Use a provider whose recurring is True (stripe, or test locally), open a one-time checkout (interval=''), or set recurring = True on your own PaymentProvider subclass once its create_checkout reads payment.interval.
 
 ## REPORT (`REPORT`)
 
@@ -3371,7 +4575,7 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 
 *system check (error)* · from `karni_site.checks_seo`
 
-**Why Karni objects.** Search engines treat pages with the same title as copies of one another and may show only one. Visitors cannot tell the results apart either. It usually means a template's title was written once for every page of a kind.
+**Why Karni objects.** Search engines treat pages with the same title as copies of one another and may show only one. Visitors cannot tell the results apart either. It usually means a template's title was written once for every page of a kind. On a site in several languages (i18n_patterns) pages are compared within one language: /en/contact/ and /fr/contact/ may both be "Contact".
 
 **Fix.** Give each page its own title. For pages of one view, let the row name it (class Karni: seo = {"title": "name"}, or {% block title %}{{ object.title }}{% endblock %}), or set it per page in the admin.
 
@@ -3391,7 +4595,7 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 
 *system check (error)* · from `karni_site.checks_seo`
 
-**Why Karni objects.** A description shared by several pages says nothing about any one of them, and search engines may ignore it. A detail page that repeats its card's text, or a layout's default left in place, is the usual cause.
+**Why Karni objects.** A description shared by several pages says nothing about any one of them, and search engines may ignore it. A detail page that repeats its card's text, or a layout's default left in place, is the usual cause. On a site in several languages (i18n_patterns) pages are compared within one language.
 
 **Fix.** Write a description per page, or let each row give its own (class Karni: seo = {"description": "intro"}).
 
@@ -3441,9 +4645,9 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 
 *system check (error)* · from `karni_site.checks_seo`
 
-**Why Karni objects.** sitemap.xml tells search engines which pages exist. A page the site links to that the sitemap leaves out is found late or not at all, and an address in the sitemap that does not answer 200 (or asks not to be indexed) wastes the crawl.
+**Why Karni objects.** sitemap.xml tells search engines which pages exist. A page the site links to that the sitemap leaves out is found late or not at all, and an address in the sitemap that does not answer 200 (or asks not to be indexed) wastes the crawl. On a site in several languages (i18n_patterns) karni_site's sections list every language's address, and each language's pages are checked against them.
 
-**Fix.** Include karni_site's URLs (path("", include("karni_site.urls")) in config/urls.py, which karni make site writes). Give a model's rows get_absolute_url() and the public filter they need (class Karni: sitemap), and leave out an address that is not a page with KARNI_SITE_SITEMAP_EXCLUDE.
+**Fix.** Include karni_site's URLs (path("", include("karni_site.urls")) in config/urls.py, which karni make site writes). Give a model's rows get_absolute_url() and the public filter they need (class Karni: sitemap), name the URL pattern of a page, and leave out an address that is not a page with KARNI_SITE_SITEMAP_EXCLUDE. A sitemap section of your own (KARNI_SITE_SITEMAPS) on a site in several languages needs i18n = True, and its rows a get_absolute_url() built with reverse(). The message says which applies.
 
 <a id="site019"></a>
 
@@ -3451,7 +4655,7 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 
 *exception* · from `karni_site.seo_tags`
 
-**Why Karni objects.** {% karni_seo %} takes nothing and ends with {% endkarni_seo %}. {% image %} takes the image, then name=value pairs, alt among them. class Karni: sitemap is True, False or a dict of filter, exclude, lastmod, changefreq and priority, on a model with get_absolute_url(). class Karni: seo maps title, description, image and type to fields.
+**Why Karni objects.** {% karni_seo %} takes nothing and ends with {% endkarni_seo %}. {% image %} takes the image, then name=value pairs, alt among them. class Karni: sitemap is True, False or a dict of filter, exclude, lastmod, changefreq and priority, on a model with get_absolute_url(). class Karni: seo maps title, description, image and type to fields. @pages on a view gives the captures of each of its addresses.
 
 **Fix.** Write it as the message shows. The karni-site README has an example of each.
 
@@ -3494,6 +4698,286 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 **Why Karni objects.** karni_site.notify.notify_recipients(row, setting="NAME", ...) emails the addresses in settings.NAME, and to=[...] emails fixed addresses. It needs exactly one of the two. A setting that does not exist is a typo or a missing line, and the email would never go out. An empty list only logs a warning.
 
 **Fix.** Pass setting= or to=. For a setting, add NAME = env.list("NAME", default=[]) to config/settings.py and NAME=team@example.com to .env (karni make form --notify NAME writes both).
+
+<a id="site024"></a>
+
+### SITE024: A page fails while karni_site_seed renders it
+
+*exception* · from `karni_site.management.commands.karni_site_seed`
+
+**Why Karni objects.** manage.py karni_site_seed renders every page of the site once, in a deploy, so the blocks, menus and site details its templates give are stored before the first visitor. A page that answers a server error (500) with the new code and the migrated database would fail for every visitor too, and its defaults are not stored.
+
+**Fix.** Open the page the message names with `karni serve` (or read the error the command printed) and fix the view or the template. --keep-going reports the failing pages without failing the run.
+
+<a id="site025"></a>
+
+### SITE025: Blocks no template shows any more
+
+*system check (warning)* · from `karni_site.orphans (karni check)`
+
+**Why Karni objects.** A block is stored the first time a page renders its {% editable %} or {% editable_image %}. When the tag leaves the template, the row stays, and the admin's Page content still lists it, so a client can edit text that no page shows. karni check reads the templates and prints the blocks whose key no template names. It is a warning: it never fails the run.
+
+**Fix.** List them with `python manage.py karni_site_orphans` and remove them with --delete (--include-edited for the ones someone edited). A key that code of your own stores through karni_site.blocks.text() or image() goes in KARNI_SITE_CODE_BLOCKS.
+
+<a id="site026"></a>
+
+### SITE026: KARNI_SITE_EDITOR_GRANTS adds a grant the editor role cannot give
+
+*system check (error)* · from `karni_site.roles.check_grants`
+
+**Why Karni objects.** KARNI_SITE_EDITOR_GRANTS adds grants to the editor role karni-site declares. An entry whose model or action the project does not have (a typo, a model renamed or removed), or whose scope the model cannot carry ('own' without an owner field), is left out of the role so that the roles still sync after migrate, and the editor does not get it. The setting also adds nothing when KARNI_SITE_EDITOR_ROLE is None, or when KARNI_ROLES names the editor role, which replaces the module's whole role.
+
+**Fix.** Write each grant as 'app_label.model:action' (the model's label as the admin's addresses show it, /admin/website/article/ is 'website.article', an action the model has, '*' for either part) with a scope ('all', 'own', 'related:&lt;key>', 'custom:&lt;name>', 'tree:&lt;path>'). When KARNI_ROLES has the editor role, put the grants there, or take the role out of KARNI_ROLES.
+
+<a id="site027"></a>
+
+### SITE027: A migration or seed creates a menu item its seed template has
+
+*system check (warning)* · from `karni_site.menu_checks (karni check)`
+
+**Why Karni objects.** A menu follows its seed template: a link added to the template appears in the menu by itself, and the seed makes the item. A data migration or seeds.py that creates the same MenuItem as well makes the link show twice. karni check reads the seed templates of {% get_menu %} and the project's migrations and seeds.py for a MenuItem they create with the title of a link the seed has. It is a warning: it never fails the run, and it cannot see a title built at run time.
+
+**Fix.** Add the link to the seed template (the menu takes it on the next render), or add it in the admin's Menus. Remove the item the migration creates, and delete the duplicate row on the live site in the admin.
+
+<a id="site031"></a>
+
+### SITE031: {% karni_form %} gives a placeholder to a field that has none
+
+*system check (warning)* · from `karni_site.form_checks.ignored_placeholders`
+
+**Why Karni objects.** A placeholder shows inside an input or a textarea. A select, a group of radio buttons or a checkbox has none, so placeholders="area: Choose an area" on one is never shown. A design's select has its own first option instead (the empty &lt;option value="">Choose an area&lt;/option>). karni check prints the warning and never fails because of it.
+
+**Fix.** Write choose="Choose an area" for the empty first option of every select in the form (karni make form prints it from the design), and remove the placeholder of that field.
+
+<a id="site040"></a>
+
+### SITE040: A review file cannot be written or read
+
+*exception* · from `karni_site.management.commands.karni_site_content_import`
+
+**Why Karni objects.** karni content export writes the site's blocks to a .docx or Markdown file, and karni content import reads it back. The import reads a .docx (a zip of XML parts) or a .md file that the export wrote. A file of another kind, a damaged archive, a part larger than 25 MB or a file without blocks cannot be read. The export stops when the file is there already (it may be a reviewed copy) or when the site has no blocks yet: a page stores its blocks on its first render.
+
+**Fix.** Import the file the export wrote, after the review, saved as .docx (not .doc or .pdf). Pass -o or --force to the export to write another file or replace it, and run `python manage.py karni_site_seed` first on a site whose pages were never rendered.
+
+<a id="site041"></a>
+
+### SITE041: The review file and the site have different blocks
+
+*system check (warning)* · from `karni_site.review.content`
+
+**Why Karni objects.** Each block in the file names its key. A key the site does not have (a block whose tag left the template, or a key typed by hand) is not read. A block the export gave that the file no longer has (its box was deleted) is left as it is on the site. A block whose kind changed (a picture in the file where the site has text) is not read either.
+
+**Fix.** Nothing changes for these blocks. When a reviewer meant a change there, make it in the admin's Page content, or export again and send the new file for review.
+
+<a id="site042"></a>
+
+### SITE042: A block changed in the review file and on the site since the export
+
+*system check (warning)* · from `karni_site.review.content`
+
+**Why Karni objects.** The export records a digest of each block's text. A block whose text in the file differs from that record was changed by the reviewer. When the site's text also differs from it, someone edited the block after the export, and taking the file's text would undo that edit. The import leaves the block alone and shows both.
+
+**Fix.** Compare the two texts the import printed and make the change in the admin, or run the import again with --force to take the file's text for every such block.
+
+<a id="site043"></a>
+
+### SITE043: The review file has notes for a person
+
+*system check (warning)* · from `karni_site.review.content`
+
+**Why Karni objects.** A reviewer writes more than new text: a note in a picture's box ("use the photo of the team"), a changed picture name, a comment, a picture pasted into a text box, text outside every box. The import cannot turn these into a change, so it prints each with its block and applies nothing for it. A picture pasted into a picture's box is taken as its new image; one that is not an allowed image type is a note.
+
+**Fix.** Read each note and make the change in the admin: upload the picture, change the text. The import printed the block key of each.
+
+<a id="site044"></a>
+
+### SITE044: The review file lost the record of the export
+
+*system check (warning)* · from `karni_site.review.content`
+
+**Why Karni objects.** The export keeps a record of the text it gave each block (a hidden part of the .docx, the block lines of the Markdown). Some editors drop it when they convert a file. Without it a text that differs from the site counts as the reviewer's change, even where the site changed after the export, so the import could undo an edit made since.
+
+**Fix.** Read the dry run's changes before applying them. To keep the record, ask the reviewer to edit and save the file in a word processor that keeps .docx parts, or export again and import soon after.
+
+<a id="site045"></a>
+
+### SITE045: The design has newer text than a staff edit
+
+*system check (warning)* · from `karni_site.blocks (admin, karni check)`
+
+**Why Karni objects.** A block someone edited keeps their text when the template's text changes, so a designer's new copy never overwrites a client's edit. The new text is stored beside the edit (Block.newer_html), and the admin's Page content marks the block: the design has newer text. karni check counts these blocks.
+
+**Fix.** Open the block in the admin and press Compare with the design: it shows both texts and the words that differ. Take the design's text, or keep the page's text, which clears the mark. The list's action takes the design's text for many blocks at once.
+
+<a id="site046"></a>
+
+### SITE046: A reviewed block loses markup the review file cannot carry
+
+*system check (warning)* · from `karni_site.review.content`
+
+**Why Karni objects.** A review file carries bold, italic, links, line breaks and the highlight marker. A block whose HTML has other markup (a span with a class, a superscript) is exported as its text. When the reviewer changes that block, its new HTML is made from the file and that markup is gone. The import marks such a block.
+
+**Fix.** After the import, open the block in the admin and put the markup back, or move that markup out of the {% editable %} tag into the template, around the tag.
+
+<a id="site050"></a>
+
+### SITE050: A form emails staff, but production has no mail server
+
+*system check (warning)* · from `karni_site.deploy_checks.check_form_email (deploy)`
+
+**Why Karni objects.** A project that calls karni_site.notify.notify_recipients (karni make form --notify) tells staff about each submission by email. Without EMAIL_URL, Django sends to an SMTP server at localhost:25, which a web server rarely runs: the queued email fails in the worker or the web process, nobody is told, and the submission waits unseen in the admin. karni check --deploy fails on it, so the site is not launched so.
+
+**Fix.** Set EMAIL_URL (smtp+tls://user:password@smtp.example.com:587) and DEFAULT_FROM_EMAIL in .env.prod, then send a test with karni mail test you@example.com. A server that really relays through its own SMTP server sets EMAIL_URL=smtp://localhost:25. A project that sends no email on purpose adds 'karni.SITE050' to SILENCED_SYSTEM_CHECKS.
+
+<a id="site051"></a>
+
+### SITE051: The form captcha is set up wrongly
+
+*system check (error)* · from `karni_site.captcha.provider; karni_site.captcha.problems`
+
+**Why Karni objects.** KARNI_SITE_CAPTCHA turns a captcha on for every {% karni_form %}: 'turnstile' (Cloudflare Turnstile), 'hcaptcha', or a dotted path to a karni_site.captcha.Provider. The widget needs the public site key and the form view needs the secret key to check each answer. A name Karni does not know or a missing key would stop every form from being sent, so karni check fails first.
+
+**Fix.** Write a provider Karni knows, or empty KARNI_SITE_CAPTCHA to turn the captcha off. Set KARNI_SITE_CAPTCHA_SITE_KEY and KARNI_SITE_CAPTCHA_SECRET in the environment (.env for development, .env.prod for production), from the provider's dashboard. Never write a key in settings.py or another file of the repository.
+
+<a id="site052"></a>
+
+### SITE052: The form captcha uses the provider's test keys in production
+
+*system check (warning)* · from `karni_site.deploy_checks.check_captcha_keys (deploy)`
+
+**Why Karni objects.** Cloudflare and hCaptcha publish keys for tests that accept every visitor (or none). They are right in development and in tests. In production they let every script through, so the captcha protects nothing.
+
+**Fix.** Create a site in the provider's dashboard for the site's domain and set its own KARNI_SITE_CAPTCHA_SITE_KEY and KARNI_SITE_CAPTCHA_SECRET in .env.prod.
+
+<a id="site053"></a>
+
+### SITE053: The form captcha's provider did not answer
+
+*exception* · from `karni_site.captcha.verify (logged)`
+
+**Why Karni objects.** The form view asks the provider whether the visitor's answer is good before anything is saved. When the provider cannot be reached in KARNI_SITE_CAPTCHA_TIMEOUT seconds, or answers something that is not JSON, the form is not sent (the visitor sees the 'failed' text and may try again) and the log gets this line. Nothing is saved without a checked answer.
+
+**Fix.** Check that the server reaches the provider over https (a firewall that blocks outgoing traffic, a DNS failure) and the provider's status page. Raise KARNI_SITE_CAPTCHA_TIMEOUT for a slow network.
+
+<a id="site054"></a>
+
+### SITE054: The forms' privacy line has no page to link, or a form has two
+
+*system check (error)* · from `karni_site.forms.privacy_url; karni_site.checks`
+
+**Why Karni objects.** Every {% karni_form %} ends with a privacy line that links to the site's privacy page (KARNI_SITE_FORM_PRIVACY). The page is KARNI_SITE_PRIVACY_URL, else the URL named privacy, privacy_policy or privacy-policy. A setting that names no page stops the form from rendering. A site without such a page shows no line, and karni check says so. A template that already writes its own privacy note next to the tag would show it twice.
+
+**Fix.** Set KARNI_SITE_PRIVACY_URL to the privacy page's path or URL name, or add the page (karni make view privacy). For a form that keeps the design's own note, write privacy="off" on its tag, or remove the note. KARNI_SITE_FORM_PRIVACY = False turns the line off for every form.
+
+<a id="site055"></a>
+
+### SITE055: Before launch: nobody would receive the form email
+
+*system check (error)* · from `karni_site.launch.form_email (karni launch)`
+
+**Why Karni objects.** A form that emails staff (notify_recipients()) needs a setting that lists the recipients, a mail server that takes the connection, and a sender at the site's domain. An empty recipients setting sends nothing, a server that does not answer loses each message, and a sender at another domain is marked as spam or refused.
+
+**Fix.** Set the recipients setting and EMAIL_URL in the environment file, and DEFAULT_FROM_EMAIL to an address at the domain. <code>karni mail test &lt;address&gt;</code> sends one email and says where it went.
+
+<a id="site056"></a>
+
+### SITE056: Before launch: robots.txt or the sitemap is not what search engines need
+
+*system check (error)* · from `karni_site.launch.robots_and_sitemap (karni launch)`
+
+**Why Karni objects.** With indexing allowed and KARNI_SITE_URL at the domain, robots.txt lets crawlers in and names the sitemap, and the sitemap lists every page at https://&lt;domain>/. A robots.txt or sitemap of the project's own, a URL setting at another host, or a view that fails, gives search engines the wrong pages or none.
+
+**Fix.** Open /robots.txt and /sitemap.xml with `karni serve` and fix the view, the template or the setting the message names. KARNI_SITE_ROBOTS_DISALLOW keeps single paths out without closing the site.
+
+<a id="site057"></a>
+
+### SITE057: Before launch: a page still shows placeholder text
+
+*system check (error)* · from `karni_site.launch.placeholders (karni launch)`
+
+**Why Karni objects.** A design often holds blanks to fill in: sample text, a note such as TBD, [your name], an address at example.com, or a line that asks visitors to email for the payment details. karni launch reads the words of every page the site serves and matches them against KARNI_SITE_LAUNCH_PLACEHOLDERS.
+
+**Fix.** Replace the text in the admin (Page content) or in the template the page names. An entry that matches real text on this site is the project's to remove: set KARNI_SITE_LAUNCH_PLACEHOLDERS to a copy of karni_site.launch.PLACEHOLDERS without it.
+
+<a id="site058"></a>
+
+### SITE058: Before launch: the site's details or a setting it needs are empty
+
+*system check (error)* · from `karni_site.launch.site_details (karni launch)`
+
+**Why Karni objects.** Templates show the site's name and email from Site settings, and a project may show details of its own from settings: payment details, a phone number. An empty value shows nothing where the page promises it.
+
+**Fix.** Fill the site's name and email in the admin (Site settings). Set each setting the message names in the environment file. KARNI_SITE_LAUNCH_SETTINGS lists the settings the launch requires.
+
+<a id="site060"></a>
+
+### SITE060: Only the role a template keeps a block for changes it
+
+*API 400 response* · from `karni_site.guard.refuse`
+
+**Why Karni objects.** {% editable "giving.bank" role="owner" %} keeps the block for the holders of that role (and superusers): giving and bank details must not change because someone else typed into them. The admin shows the block read-only to everyone else, and a save or delete by a signed-in person without the role is refused before any SQL, from the admin, an API of the project's own or code.
+
+**Fix.** Ask a holder of the role to make the change, or give the person the role in the admin's People. Code that must write the block runs as nobody (karni.middleware.current_user(None)). To let every editor change it, take role= off the tag.
+
+<a id="site061"></a>
+
+### SITE061: Blocks are kept for a role, but karni-approvals is not installed
+
+*system check (warning)* · from `karni_site.guard.problems (karni check)`
+
+**Why Karni objects.** A change to a block a template keeps for a role waits for a confirmation through karni-approvals, and every holder of the role is emailed. Without the module the role still decides who changes the block, but a holder's change is written at once and nobody hears about it. It is a warning: it never fails the run.
+
+**Fix.** Run `karni add approvals`, then `karni migrate`, and keep the Celery worker running.
+
+<a id="site062"></a>
+
+### SITE062: A block is kept for a role nobody declared
+
+*system check (error)* · from `karni_site.guard.problems (karni check)`
+
+**Why Karni objects.** role= on {% editable %} or {% editable_image %} names a role slug that neither KARNI_ROLES nor an installed module declares (a typo, a renamed role), so nobody but a superuser could change the block.
+
+**Fix.** Name a declared role (karni-site declares owner, editor and viewer, see KARNI_SITE_OWNER_ROLE), or declare the role in KARNI_ROLES.
+
+<a id="site063"></a>
+
+### SITE063: KARNI_SITE_OWNER_CONFIRM is not 'maker' or 'checker'
+
+*system check (error)* · from `karni_site.guard.problems (karni check)`
+
+**Why Karni objects.** It says who confirms a change to a block kept for a role. 'maker': the person who made it types their password again (a site with one owner), or another holder approves it. 'checker': another holder of the role must approve it.
+
+**Fix.** Set KARNI_SITE_OWNER_CONFIRM to 'maker' or 'checker', or remove it for 'maker'.
+
+<a id="site064"></a>
+
+### SITE064: The owner role cannot see fields of a form's inbox
+
+*system check (warning)* · from `karni_site.guard.problems (karni check)`
+
+**Why Karni objects.** The owner role is everything, but a form model's Karni.field_roles hides its status and notes from every role it does not name, and forms made before 0.8 name only 'staff'. An owner would see the messages without their status or notes. It is a warning: it never fails the run.
+
+**Fix.** Add 'owner' (and 'viewer', for the role that reads the inbox) to each entry: field_roles = {'status': ('staff', 'owner', 'viewer'), 'notes': ('staff', 'owner', 'viewer')}. karni make form writes that on a site.
+
+<a id="site070"></a>
+
+### SITE070: {% karni_gift %} names a form that cannot take a gift
+
+*exception* · from `karni_site.gifts (the tag, GiftForm.interval, GiftForm.other_ways)`
+
+**Why Karni objects.** A gift form charges the amount a visitor chooses, so its model needs an amount field a visitor fills. A frequency choice must name how often the payment repeats (once, monthly, yearly), and other_ways must lead to a page, or the coming-soon state would point nowhere. The page fails while it is written, not when a visitor pays.
+
+**Fix.** Give the model an amount (amount: money in karni.yaml, or a MoneyField), use choice values such as once and monthly for the frequency, and write other_ways as a URL name (website:other_ways) or a path. Other field names: subclass karni_site.gifts.GiftForm (amount_field, frequency_field) and name it in KARNI_SITE_GIFT_CLASS.
+
+<a id="site080"></a>
+
+### SITE080: KARNI_SITE_INSTANT_NAV_SKIP holds something that is not a path from the root
+
+*system check (error)* · from `karni_site.instantnav.check_skip`
+
+**Why Karni objects.** With KARNI_SITE_INSTANT_NAV on, karni_site/nav.js swaps the site's pages in place, except the links whose path starts with one of the paths it is given: the API, the staff app, static and media files, then KARNI_SITE_INSTANT_NAV_SKIP. A path there that does not start with '/' (or a string in place of the list) matches no link, so the links it was meant for are still swapped.
+
+**Fix.** Make KARNI_SITE_INSTANT_NAV_SKIP a list of paths from the site's root, each starting with '/': ['/downloads/']. A single link can carry data-no-swap instead.
 
 ## STORE (`STORE`)
 
@@ -3799,6 +5283,16 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 
 **Fix.** Start the database (`karni serve -d` runs the compose stack with PostgreSQL), or point DATABASE_URL in .env at one that runs (cp .env.example .env first). DATABASE_URL=sqlite:///db.sqlite3 needs no server. The message names the address and the driver's error. KARNI_DB_CHECK=false skips the check.
 
+<a id="c014"></a>
+
+### C014: --json cannot run a command that runs until stopped or asks questions
+
+*karni command* · from `karni --json (serve, shell, mcp, worker, beat, createsuperuser, manage)`
+
+**Why Karni objects.** karni --json holds everything a command prints and prints one JSON object when it ends. These commands run until they are stopped, or ask questions, so their output cannot wait for the end.
+
+**Fix.** Run the command without --json. karni --quiet runs it as it is.
+
 <a id="c101"></a>
 
 ### C101: The file karni make would write already exists
@@ -3915,9 +5409,9 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 
 *karni command* · from `karni context, karni rules sync, karni add site (pyproject.toml [tool.karni] kind)`
 
-**Why Karni objects.** `karni new` records the project's kind in pyproject.toml: site, app or site+app. The agent files and `karni context` state it with its stack, so a value Karni cannot read stops them instead of guessing.
+**Why Karni objects.** `karni new` records the project's kind in pyproject.toml: site, app, site+app, game or app+game. The agent files and `karni context` state it with its stack, so a value Karni cannot read stops them instead of guessing.
 
-**Fix.** Set kind = "site", "app" or "site+app" under [tool.karni] in pyproject.toml (or remove the line, and Karni infers the kind from the project), then run `karni rules sync`.
+**Fix.** Set kind = "site", "app", "site+app", "game" or "app+game" under [tool.karni] in pyproject.toml (or remove the line, and Karni infers the kind from the project), then run `karni rules sync`.
 
 <a id="c121"></a>
 
@@ -3988,6 +5482,46 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 **Why Karni objects.** Some options of the map take one of a few values: a relation's "by" (absent for a link to the row's page, "key" for the row's key, "title" for its title), a key's "from" (page, link, attr, field, position) and "link" ("path"). A value outside them would be read some other way without a word, so extract refuses it.
 
 **Fix.** Write one of the values the message lists, or leave the option out for its default. docs/design-content.md#the-content-map describes each.
+
+<a id="c150"></a>
+
+### C150: The single-file design cannot be split
+
+*karni command* · from <code>karni import design &lt;file&gt;, karni new --design &lt;file&gt;, karni design analyze &lt;file&gt;</code>
+
+**Why Karni objects.** A single HTML file is a whole site when its pages are sibling elements with class "page" and an id (&lt;section class="page" id="about">), shown by a script that reads location.hash. The split writes a file per page, the images and the CSS and JavaScript into the project's design/ folder, and replaces only what an earlier split wrote there (design/.karni-split.json lists it). The file has no such pages, it lives inside design/, or design/ holds files of its own.
+
+**Fix.** Pass the folder of a multi-page design instead, move the file out of design/, or move the files design/ holds elsewhere. Then run the command again.
+
+<a id="c151"></a>
+
+### C151: An inline event handler moved into the site's script file
+
+*karni command* · from `karni import design (a report line per handler, with its file and line)`
+
+**Why Karni objects.** The Content-Security-Policy runs no inline script, and an event handler attribute (onclick="setAmount(25)", onsubmit="return send(this)") is one. The import moves its code into static/&lt;app>/handlers.js, which base.html loads, and leaves data-on-&lt;event>="&lt;the code>" on the element: a listener on the document runs it with `this` the element and `event` the event, and `return false` cancels it, as the browser ran the inline handler. Nothing is wrong: the report says where each was.
+
+**Fix.** Nothing to do. To change a handler, edit handlers.js (the next import keeps an edited file) or the design, and import again. A handler is best moved into the design's own script as a listener when you next edit it.
+
+<a id="c152"></a>
+
+### C152: An inline event handler cannot move into the site's script file
+
+*karni command* · from `karni import design, karni new --design`
+
+**Why Karni objects.** A handler moves when every name it reads is declared by a script of the design or is the browser's (document, event, this). An inline handler also sees the element's own properties and its form's (value, form, checked, submit()), which code in a script file does not, and an element's load or error event can fire before a script file loads. Left inline, the policy refuses it, so the import stops instead of leaving a handler that cannot run.
+
+**Fix.** Change the handler in the design: write this.value for value, or call a function the design's script declares (listen for load and error in the design's script), then import again. Or pass --keep-handlers to keep it as written under {% csp_hash attribute %}, which allows it by its hash with 'unsafe-hashes'.
+
+<a id="c153"></a>
+
+### C153: An attribute repeats a text the admin can change
+
+*karni command* · from `karni import design --editable (a report line per attribute, with its file and line)`
+
+**Why Karni objects.** A data attribute beside an editable text holds the same value: data-amount="25" on the button that shows $25, or data-copy="111900659" on the Copy button beside the number. The text is a block the client edits in the admin, the attribute is not, so after an edit the page shows one value and its script uses the other. Where the attribute sits outside the block and the block is plain text, the import writes the attribute from the block ({% filter striptags|cut:'$'|force_escape %}{% editable %}...{% endeditable %}{% endfilter %}), so an edit changes both, and the report says so.
+
+**Fix.** Where the report says the template derives it, nothing to do. Otherwise derive the attribute from the block in the template the same way, or have the script read the element's text instead of the attribute.
 
 <a id="c199"></a>
 
@@ -4989,6 +6523,36 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 
 **Fix.** Fix the key the message names (docs/app-spec.md#recipes lists every key), or rename the recipe, then run karni recipes show &lt;name>.
 
+<a id="c480"></a>
+
+### C480: No starter of that genre
+
+*karni command* · from `karni new --genre, karni starters show (karni_cli.starters)`
+
+**Why Karni objects.** The starters are the blank start built into karni-cli and the karni.starters entry points of its environment: karni-game ships the runner. A genre whose package is not installed is not there.
+
+**Fix.** Run karni starters list for the genres (the message names them, and what to install for a known one), then karni new "&lt;Name>" --kind game --genre &lt;genre>.
+
+<a id="c481"></a>
+
+### C481: --genre with a kind or option it cannot go with
+
+*karni command* · from `karni new --genre (karni_cli.commands.new)`
+
+**Why Karni objects.** A starter is a game first: it writes game/&lt;slug>/ and the game's server side. It goes with --kind game only, and not with --recipe or --design, which make an app or a site.
+
+**Fix.** Add --kind game, or leave --genre out. An app with a game in it is --kind app+game.
+
+<a id="c482"></a>
+
+### C482: A starter cannot be used
+
+*karni command* · from `karni starters list, karni new --genre (karni_cli.starters)`
+
+**Why Karni objects.** A starter is a folder with a starter.toml (name, title, purpose, use_when, usually_changed) and a game/ folder, named by a karni.starters entry point. One that is not, or whose name another starter has already, is left out and reported.
+
+**Fix.** Fix the folder or the key the message names (docs/game-starters.md), then run karni starters show &lt;genre>.
+
 <a id="c440"></a>
 
 ### C440: karni new --recipe with an option it cannot go with
@@ -5007,7 +6571,87 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 
 **Why Karni objects.** The first karni build after karni new --recipe writes the recipe's own files (its domain code, seeds and tests) over the stubs it writes itself. It never writes over anything else: a file that holds code of the project's stops the build, and nothing is written.
 
-**Fix.** Move your code out of the way (rename the file), run karni build again, then put your code back into the recipe's file. To build without the recipe's files, delete "recipe" from .karni/build.json.
+**Fix.** Move your code out of the way (rename the file), run karni build again, then put your code back into the recipe's file. To build without the recipe's files, delete it from "recipes" in .karni/build.json.
+
+<a id="c442"></a>
+
+### C442: A recipe's app label, or the recipe itself, is in the project already
+
+*karni command* · from `karni recipes add and karni new --recipe a --recipe b (karni_cli.recipes.compose)`
+
+**Why Karni objects.** A part is one Django app, so its app label must be new to the project, and a recipe is added once. The merge stops before anything is written.
+
+**Fix.** Rename the project's app (apps.&lt;new label>, with was: on each entity), or remove the part that brought it (karni recipes remove &lt;name>). For a newer version of a part, run karni recipes upgrade &lt;name>.
+
+<a id="c443"></a>
+
+### C443: A recipe's role does not follow the family rules
+
+*karni command* · from `karni recipes add and karni new --recipe a --recipe b (karni_cli.recipes.compose)`
+
+**Why Karni objects.** admin and customer are the family roles every part shares. Every other role of a part must be new to the project, and once the project holds another part it is named &lt;prefix>-&lt;role> (its app label first: bookings-staff), holds no "*" (only admin does) and is not a default role (customer is). Two parts with a staff role would otherwise give one part's staff the other part's rows.
+
+**Fix.** Rename the role in the recipe's karni.yaml (and every role:&lt;slug> and every test that signs in with it), move a default role's grants to customer, or grant the role its own app's patterns instead of "*".
+
+<a id="c444"></a>
+
+### C444: A route two apps want, or a family page's
+
+*karni command* · from `karni spec validate, karni recipes add (karni_cli.spec.validate, karni_cli.recipes.compose)`
+
+**Why Karni objects.** Each app's pages live under its own apps.&lt;label>.route, and the family pages (home at /, signin, account, search, inbox, settings, people, cart, checkout, orders) belong to Karni and its contracts, never to a part. A part that lists home when the project has one, or a page another part lists, would take a route twice.
+
+**Fix.** Give the app a route of its own (apps.&lt;label>.route: /&lt;label>), and drop the family page from the recipe's pages.
+
+<a id="c445"></a>
+
+### C445: Two recipes set a module option differently
+
+*karni command* · from `karni recipes add and karni new --recipe a --recipe b (karni_cli.recipes.compose)`
+
+**Why Karni objects.** Each part's module options are merged into one modules: section. A value the project wrote itself wins. Two parts that ask for different values of an option the project did not write leave karni-cli nothing to choose by.
+
+**Fix.** Write the value you want under modules.&lt;module>.&lt;option> in karni.yaml, then add the recipe again.
+
+<a id="c446"></a>
+
+### C446: A recipe requires what the project cannot have
+
+*karni command* · from `karni recipes add and karni new --recipe (karni_cli.recipes.compose)`
+
+**Why Karni objects.** recipe.toml's requires names core contracts (people, events) and modules, each with an optional version range. A version of a contract this Karni does not have, or a name that is neither a contract nor a module karni-cli knows, cannot be met.
+
+**Fix.** Upgrade Karni and karni-cli (karni upgrade), install the module (pip install karni-&lt;name>), or use a version of the recipe made for this Karni.
+
+<a id="c447"></a>
+
+### C447: A recipe conflicts with a part or a module of the project
+
+*karni command* · from `karni recipes add and karni new --recipe a --recipe b (karni_cli.recipes.compose)`
+
+**Why Karni objects.** recipe.toml's conflicts names recipes and modules a part cannot share a project with. It is checked both ways: the new recipe's list and each installed part's.
+
+**Fix.** Remove the other part first (karni recipes remove &lt;name>), or leave the recipe out.
+
+<a id="c448"></a>
+
+### C448: The project does not hold that recipe
+
+*karni command* · from `karni recipes remove and karni recipes upgrade (karni_cli.recipes.compose)`
+
+**Why Karni objects.** Only a recipe app.recipes lists is a part of the project.
+
+**Fix.** Name a recipe app.recipes lists in karni.yaml.
+
+<a id="c449"></a>
+
+### C449: A part has no record to upgrade from
+
+*karni command* · from `karni recipes upgrade (karni_cli.recipes.parts)`
+
+**Why Karni objects.** .karni/recipes/&lt;name>/ holds the fragment a part was added with and the sha256 of each of its files. Without it, karni-cli cannot tell the recipe's files from the project's changes, so it changes nothing.
+
+**Fix.** Compare with karni recipes show &lt;name> --files and copy what you want by hand, or restore .karni/recipes/&lt;name>/ from version control.
 
 <a id="c460"></a>
 
@@ -5058,6 +6702,16 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 **Why Karni objects.** requires is public, authenticated or a permission pattern as in grants (app.entity:action, with * for a part), so role grants and per-user grants open the entry the way they open the API. A pattern that names an entity the spec does not have opens it for nobody.
 
 **Fix.** Write public, authenticated, or a pattern such as shop.product:view, or leave requires out: each page takes its requirement from its access.
+
+<a id="c643"></a>
+
+### C643: A dashboard tile names something the spec does not have
+
+*karni command* · from `karni spec validate and karni plan (karni_cli.spec.validate)`
+
+**Why Karni objects.** A dashboard: tile counts or lists the rows of an entity of the spec, for the roles of the spec, or places a tile an app declares in code by its key. An entity or a role the spec does not have would show nothing, and two tiles with one key would hide one.
+
+**Fix.** Name an entity of apps (Shipment, shop.Shipment) and roles of roles, give each tile its own key, or leave entity out to place a code tile (commerce.revenue).
 
 <a id="c700"></a>
 
@@ -5229,6 +6883,86 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 
 **Fix.** Write a name like v1 or 2026-11, or leave the key out for an unversioned API.
 
+<a id="c760"></a>
+
+### C760: An entity's bounds do not fit its fields
+
+*karni command* · from `karni spec validate (karni_cli.spec.rules)`
+
+**Why Karni objects.** bounds gives a number, date or datetime field its lowest and highest value. It names a field of the entity, takes min or max, a number for a number and a date, $now or $today for a date, and becomes class Karni: bounds (E990 when a write breaks it).
+
+**Fix.** Name a number, date or datetime field, e.g. bounds: {quantity: {min: 1}} or {expected_close: {min: $today}}.
+
+<a id="c761"></a>
+
+### C761: An entity's unique does not fit its fields
+
+*karni command* · from `karni spec validate (karni_cli.spec.rules)`
+
+**Why Karni objects.** unique lists fields whose values are unique together among the live rows, as a list or as {fields, where}. It becomes a partial unique index, so it names fields of the entity, its where filter takes fixed values only, and an external entity takes none.
+
+**Fix.** Write unique: [[slot, member]] or [{fields: [slot, member], where: {status: {not: cancelled}}}] with fields of the entity.
+
+<a id="c762"></a>
+
+### C762: An entity's targets name something that is not a foreign key
+
+*karni command* · from `karni spec validate (karni_cli.spec.rules)`
+
+**Why Karni objects.** targets maps a foreign key of the entity to a row filter the row it points at must match (E993 when a write breaks it).
+
+**Fix.** Name an fk or o2o field: targets: {listing: {active: true}}.
+
+<a id="c763"></a>
+
+### C763: An entity's frozen names a field it does not have
+
+*karni command* · from `karni spec validate (karni_cli.spec.rules)`
+
+**Why Karni objects.** frozen maps a field to true (never changes after create) or to a row filter (cannot change while the row matches it, E994).
+
+**Fix.** Name a field of the entity: frozen: {slot: true, value: {stage: won}}.
+
+<a id="c764"></a>
+
+### C764: An entity's delete rule does not fit
+
+*karni command* · from `karni spec validate (karni_cli.spec.rules)`
+
+**Why Karni objects.** delete takes when (a row filter the row must match to be deleted) and blocked_by (entities with an fk to this one whose live rows keep it). E995 refuses such a delete.
+
+**Fix.** Write delete: {when: {status: pending}, blocked_by: [Deal]}, naming an entity that points here (Entity.field when it has two fks to it).
+
+<a id="c765"></a>
+
+### C765: An entity's moves do not fit its states and fields
+
+*karni command* · from `karni spec validate (karni_cli.spec.rules)`
+
+**Why Karni objects.** moves maps a state of the entity's state field (or a boolean field becoming true) to requires (fields), needs (entities that point here) and stamps (date or datetime fields). E996 refuses a move that misses one.
+
+**Fix.** Write moves: {lost: {requires: [lost_reason], stamps: [closed_at]}} with a state the field declares and fields of the entity.
+
+<a id="c766"></a>
+
+### C766: An entity's actions do not fit its states or roles
+
+*karni command* · from `karni spec validate (karni_cli.spec.rules)`
+
+**Why Karni objects.** actions are row actions: from (the states it runs from), to (the state it moves to), by (who may, in access words) and field (the state field when there are two). They become the viewset's row_actions and x-karni-actions (E997 when called in another state).
+
+**Fix.** Name states of the entity's state field and access words of the spec: actions: {ship: {from: paid, to: shipped, by: owned:listing__seller__user}}.
+
+<a id="c767"></a>
+
+### C767: A row filter cannot be read
+
+*karni command* · from `karni spec validate (karni_cli.spec.rules)`
+
+**Why Karni objects.** A row filter is {path: value}: a field or a path through relations (ending in gt, gte, lt, lte, in or isnull), and a literal, $me, $now, $today, $&lt;field of the row> or {not: &lt;value>}. targets, frozen, delete, unique and blocked_by take one.
+
+**Fix.** Fix the path or the value the message names: {active: true}, {seller__user: {not: $me}}, {company: $company}.
+
 <a id="c780"></a>
 
 ### C780: The project's karni predates suggestions
@@ -5269,6 +7003,16 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 
 **Fix.** Add the page's route to frontend/src/routes.tsx (karni make page &lt;name> --kind blank starts one), then run karni build again. The routes are in the message.
 
+<a id="c852"></a>
+
+### C852: karni new could not make the project's .venv
+
+*karni command* · from `karni new (karni_cli.venv)`
+
+**Why Karni objects.** karni new ends by making the project's .venv and installing the project, its dev group and karni-cli into it, from the package index (or from the Karni checkout karni-cli runs from). Without a network, without the index, or without the interpreter --python names, that step fails. The half-made .venv is removed, so no command runs in a broken interpreter. The project itself is complete.
+
+**Fix.** Run the commands the message prints in the project once the network is back (they are the step karni new tried), or make the venv your own way (README.md, "Using a local Karni checkout"). karni new --no-venv, or KARNI_NEW_VENV=0, skips the step.
+
 <a id="c841"></a>
 
 ### C841: A feature's extra is in pyproject.toml but not installed
@@ -5299,6 +7043,126 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 
 **Fix.** Pass one of the declared roles the error lists, or declare the role in KARNI_ROLES (config/settings.py) first.
 
+<a id="c900"></a>
+
+### C900: A server file was changed by hand, and the deploy would undo it
+
+*karni command* · from `deploy/deploy.sh (karni make deploy systemd-nginx): a deploy, --rollback and --check`
+
+**Why Karni objects.** deploy.sh keeps a copy of each systemd unit and nginx vhost it installs, in &lt;root>/shared/installed/. A file on the server that differs both from that copy and from what deploy/ writes now was changed on the server since, by hand (a www. redirect added to the vhost, a timeout raised in a unit). Writing over it would lose that change without a word, so the deploy stops before it changes anything and shows the change as a diff. Before the first copy exists, the running release's deploy/ files stand for what the last deploy installed.
+
+**Fix.** Put the change into the file in deploy/ (the + lines of the diff, with @DOMAIN@, @ROOT@ and the like in place of the server's values), commit it and deploy again. Or run `sudo deploy/deploy.sh --force`, which replaces the server's file and keeps its copy in &lt;root>/shared/installed/ as &lt;name>.by-hand.&lt;time>. `deploy/deploy.sh --check` lists every file's state and changes nothing.
+
+<a id="c910"></a>
+
+### C910: Port 80 has another default server, so Let's Encrypt cannot reach this one
+
+*karni command* · from `deploy/deploy.sh with CERTS=certbot (karni make deploy systemd-nginx, karni deploy vps)`
+
+**Why Karni objects.** deploy.sh gets the certificates from Let's Encrypt through one port-80 server all sites on the server share (karni-acme.conf, the default server on port 80). It answers the challenge for any name or address, so a domain whose site is not served yet and the server's own address get a certificate. nginx -t refuses two default servers on one port, and a distribution's own site (sites-enabled/default) usually is one. deploy.sh takes karni-acme.conf out again and stops.
+
+**Fix.** Remove the other default server's link (sudo rm /etc/nginx/sites-enabled/default) and deploy again. Or keep it, have it serve the challenge folder (ACME_ROOT, /var/www/karni-acme) at /.well-known/acme-challenge/, and set ACME_SERVER=no at the top of deploy/deploy.sh.
+
+<a id="c911"></a>
+
+### C911: That port on the server's address is another site's
+
+*karni command* · from `deploy/deploy.sh: IP_PORT (DEPLOY_IP_PORT, karni deploy vps --ip-port)`
+
+**Why Karni objects.** Until a site's domain points to the server, the site answers at the server's address on a port of its own, https://&lt;IP>:&lt;port>/. Each site keeps its port in /etc/karni/sites, and other vhosts in sites-enabled listen on theirs. Two sites on one port would answer for each other, so deploy.sh stops before it changes anything.
+
+**Fix.** Give this site the free port the message names (DEPLOY_IP_PORT=&lt;port>, or karni deploy vps --ip-port &lt;port>), or leave IP_PORT empty: deploy.sh then takes the port the site had, or the first free one from 8441.
+
+<a id="c912"></a>
+
+### C912: There is no certificate for the domain, and no server address to serve the site at
+
+*karni command* · from `deploy/deploy.sh (karni make deploy systemd-nginx)`
+
+**Why Karni objects.** A site needs a certificate before nginx serves it: the domain's, or, while the domain does not point to the server yet, the server address's. With CERTS=certbot deploy.sh asks Let's Encrypt for the domain's when it points here, and for the address's when it knows the address (IP). Here it had neither.
+
+**Fix.** Point the domain (and www.) to the server and deploy again. Or give the server's address: karni deploy vps root@&lt;address> does, or DEPLOY_IP=&lt;address>. Or set CERTS=manual at the top of deploy/deploy.sh with CERT and CERT_KEY naming a certificate you have.
+
+<a id="c913"></a>
+
+### C913: Let's Encrypt gave no certificate for the server's address
+
+*karni command* · from `deploy/deploy.sh with CERTS=certbot and IP set`
+
+**Why Karni objects.** The site answers at https://&lt;IP>:&lt;port>/ with a certificate for the address itself, a short-lived one Let's Encrypt renews every few days. Let's Encrypt checks the address over port 80, and certbot asks for it with --ip-address, which certbot 5 and later know. The lines certbot printed say which step failed.
+
+**Fix.** Check that port 80 of the address reaches this server's nginx (a firewall, a cloud provider's security group), and that certbot --version says 5 or later (the distribution's package may be older: install certbot with pip or snap). Then deploy again.
+
+<a id="c914"></a>
+
+### C914: Two sites on the server would share one Redis database
+
+*karni command* · from <code>deploy/deploy.sh: REDIS_URL in &lt;root&gt;/shared/.env and /etc/karni/sites</code>
+
+**Why Karni objects.** Each site's cache keys and Celery queues live in its Redis database. Two sites on the same one would read each other's cache and run each other's tasks. The first .env deploy.sh writes takes a free database (0 to 15). A .env written by hand, or brought from another server by karni deploy move, can name one a site here has.
+
+**Fix.** Set REDIS_URL in &lt;root>/shared/.env to the free database the message names (redis://127.0.0.1:6379/&lt;n>), then deploy again. With all 16 taken, give Redis more databases (databases in redis.conf) or this site a Redis of its own.
+
+<a id="c915"></a>
+
+### C915: PostgreSQL did not create the site's role and database
+
+*karni command* · from <code>deploy/deploy.sh: DATABASE_URL in &lt;root&gt;/shared/.env</code>
+
+**Why Karni objects.** deploy.sh creates the role and the database DATABASE_URL names when they are on this server and missing, with the URL's password (as the postgres user, through psql). An existing role or database is left as it is. PostgreSQL refused: its error is printed above.
+
+**Fix.** Check that PostgreSQL runs on this server (systemctl status postgresql) and that DATABASE_URL names a role and a database it may create. Or create them yourself: sudo -u postgres createuser --createdb --pwprompt &lt;role>, then sudo -u postgres createdb --owner &lt;role> &lt;database>, and deploy again.
+
+<a id="c916"></a>
+
+### C916: The project has no deploy/ folder for a server
+
+*karni command* · from `karni deploy vps, karni deploy move`
+
+**Why Karni objects.** karni deploy vps copies the project to the server and runs deploy/deploy.sh there, the script karni make deploy systemd-nginx writes. Without it there is nothing to run.
+
+**Fix.** Run karni make deploy systemd-nginx --domain &lt;domain>, commit the deploy/ folder, then karni deploy vps &lt;user>@&lt;server> again.
+
+<a id="c917"></a>
+
+### C917: A step on the server over ssh failed
+
+*karni command* · from `karni deploy vps, karni deploy move`
+
+**Why Karni objects.** Every step on a server is an ssh command: copying the project there (tar over ssh), running deploy.sh as root (sudo -n), copying a backup between two servers. The command that failed is named, and its output is above.
+
+**Fix.** Check that <code>ssh &lt;user&gt;@&lt;server&gt; true</code> works without a password prompt (an ssh key, --key), and that the user is root or may run sudo without a password. `karni deploy vps --print` shows every command without running it.
+
+<a id="c918"></a>
+
+### C918: The old server made no backup to move
+
+*karni command* · from `karni deploy move`
+
+**Why Karni objects.** karni deploy move backs up the site on the old server first (deploy.sh --backup: the database and the uploads), then copies that backup and the site's .env to the new one. The backup did not finish, or its name was not in its output, so nothing was copied and the new server is untouched.
+
+**Fix.** Run <code>sudo &lt;root&gt;/current/deploy/deploy.sh --backup</code> on the old server and read its E521 line. Check the free space and the PostgreSQL client tools there, then run karni deploy move again.
+
+<a id="c919"></a>
+
+### C919: The new server runs this site already
+
+*karni command* · from `karni deploy move`
+
+**Why Karni objects.** karni deploy move copies the site's .env (its secret key, its admin path, its database password) to the new server, then restores the backup over its database. Where the site's .env is there already, that would replace a site that runs, so it stops before it copies anything.
+
+**Fix.** Move to a server without the site. To update the site on that server instead, run karni deploy vps &lt;server>. To replace it on purpose, remove &lt;root>/shared/.env there first.
+
+<a id="c920"></a>
+
+### C920: karni add staff-app found a frontend/ folder that is not a staff app
+
+*karni command* · from `karni add staff-app (karni_cli.commands.staff_app)`
+
+**Why Karni objects.** The staff app is written into frontend/. That folder already holds files but no package.json, so they are not a staff app karni could keep, and writing over them would lose them.
+
+**Fix.** Move the folder away (or delete it), then run karni add staff-app again. A project whose frontend/ has a package.json already has its staff app: nothing is added.
+
 <a id="c860"></a>
 
 ### C860: Tool-specific agent files are deprecated
@@ -5308,6 +7172,86 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 **Why Karni objects.** AGENTS.md is the one agent file Karni writes, and coding agents read it. Since 0.5.0 karni new no longer writes one tool's instruction file or command folder. A project that already has them keeps getting them updated by karni rules sync until 1.0, which stops updating them and removes them.
 
 **Fix.** Point your tool at AGENTS.md. Keep project guidance in karni.rules.py, which feeds AGENTS.md, and delete the files the warning names once your tool reads AGENTS.md (docs/migrations/0.5.md).
+
+<a id="c890"></a>
+
+### C890: Something is missing before launch
+
+*karni command* · from `karni launch (karni_cli.launch)`
+
+**Why Karni objects.** karni launch runs the site launch checklist (docs/site-launch.md) and changes the environment file only when every check passes. Each line above the summary names one thing missing, with its own code.
+
+**Fix.** Fix each line, then run karni launch again. `karni launch --dry-run` lists them without changing anything.
+
+<a id="c891"></a>
+
+### C891: The environment file is missing or not production's
+
+*karni command* · from `karni launch (karni_cli.launch)`
+
+**Why Karni objects.** karni launch writes the launch's settings in the environment file the server reads: .env.prod (karni make deploy compose), else .env (karni make deploy systemd-nginx links it to the server's file). It also needs DJANGO_ENV=prod in it, a file the user who runs it may read and write, and --domain written as a domain.
+
+**Fix.** Run it in the project on the server, as the user who owns the file, or name the file with --env-file. Set DJANGO_ENV=prod in the file. Write --domain example.org, without https:// or a path.
+
+<a id="c892"></a>
+
+### C892: The hosts settings or DNS leave the domain out
+
+*karni command* · from `karni launch (karni_cli.launch)`
+
+**Why Karni objects.** The site answers only the hosts ALLOWED_HOSTS names, accepts a form only from an origin CSRF_TRUSTED_ORIGINS names, and is reached only when the domain and its www name resolve.
+
+**Fix.** Add the domain to ALLOWED_HOSTS and https://&lt;domain> to CSRF_TRUSTED_ORIGINS in the environment file. Add a DNS record for each name the message gives (an A or AAAA record, or a CNAME for the www name).
+
+<a id="c893"></a>
+
+### C893: The certificate of the domain or its www name is not valid
+
+*karni command* · from `karni launch (karni_cli.launch)`
+
+**Why Karni objects.** Browsers refuse a site whose certificate does not verify or does not name the host, and HSTS makes that refusal last for its whole max-age. karni launch asks for a certificate for the domain and for its www name that verifies and has 14 days or more left.
+
+**Fix.** Let the web server get a certificate for both names (Caddy does it for each name in its site address, nginx through the certificate you give it), then run karni launch again.
+
+<a id="c894"></a>
+
+### C894: The live robots.txt or sitemap.xml does not answer
+
+*karni command* · from `karni launch (karni_cli.launch)`
+
+**Why Karni objects.** Search engines read https://&lt;domain>/robots.txt and the sitemap first. A server that does not answer them, or answers another status than 200, leaves the site unread.
+
+**Fix.** Open both addresses in a browser. Check that the web server passes them to Django (karni make deploy writes it so) and that the site is running.
+
+<a id="c895"></a>
+
+### C895: A setting or a web server file overrides what karni launch writes
+
+*karni command* · from `karni launch (karni_cli.launch)`
+
+**Why Karni objects.** karni launch writes KARNI_SITE_ALLOW_INDEXING, SECURE_HSTS_SECONDS and KARNI_SITE_URL in the environment file. A line in config/settings.py that sets one of them wins over the file, and a web server file that adds X-Robots-Tag: noindex or its own Strict-Transport-Security header keeps sending it whatever the settings say.
+
+**Fix.** Remove the line the message names. The site sends the X-Robots-Tag header itself while indexing is off, and the HSTS header from SECURE_HSTS_SECONDS.
+
+<a id="c896"></a>
+
+### C896: No launch to undo
+
+*karni command* · from `karni launch (karni_cli.launch)`
+
+**Why Karni objects.** karni launch --undo puts back the values the last launch changed, from .karni/local/launch.json, or from &lt;file>.karni-launch.json beside an environment file outside the project. A launch that changed the environment file writes it, and the undo removes it.
+
+**Fix.** Nothing to do when no launch ran here. A launch that named --env-file needs the same --env-file to undo it. Otherwise edit the environment file by hand: KARNI_SITE_ALLOW_INDEXING, SECURE_HSTS_SECONDS and KARNI_SITE_URL.
+
+<a id="c897"></a>
+
+### C897: The deploy checks or the site's own checks fail with the launch's values
+
+*karni command* · from `karni launch (karni_cli.launch)`
+
+**Why Karni objects.** karni launch runs `karni check --deploy` and `manage.py karni_site_launch` with the environment file and the values it would write. A failing deploy check would stop the server from starting, and a site command that does not run cannot say what the site lacks.
+
+**Fix.** Run `karni check --deploy` with the production environment and fix what it lists. When karni_site_launch is not found, upgrade karni-site to 0.8.0 or later.
 
 ## Agent rules (`K`)
 
@@ -5391,7 +7335,7 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 
 *agent rule, should* · enforced by `review`
 
-**Rule.** Use the project commands (`karni --help` lists them all). `make up` starts the stack. `make migrate` runs makemigrations + migrate. `karni types` regenerates TS types + typed hooks from the API schema. `karni check` runs architecture and system checks. `karni context` prints the inventory. <code>karni make &lt;type&gt;</code> scaffolds. Runners like `karni test`, `karni shell`, `karni routes`, `karni worker`, `karni schedule list` wrap manage.py/celery/pytest.
+**Rule.** Use the project commands (`karni --help` lists them all). `make up` starts the stack. `make migrate` runs makemigrations + migrate. `karni types` regenerates TS types + typed hooks from the API schema. `karni check` runs architecture and system checks. `karni context` prints the inventory. <code>karni make &lt;type&gt;</code> scaffolds. Runners like `karni test`, `karni shell`, `karni routes`, `karni worker`, `karni schedule list` wrap manage.py/celery/pytest. When `karni` is not on PATH, the project's own is `.venv/bin/karni`.
 
 **Why Karni objects.** They run inside the right interpreter (project .venv or compose service).
 
@@ -5487,9 +7431,9 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 
 *agent rule, error* · enforced by `model-base`
 
-**Rule.** Models inherit `karni.models.BaseModel` (= `UUIDModel` + `TimestampedModel` + `SoftDeleteModel` + `AuditedModel`), or compose those mixins directly when a model should not have all four (e.g. an append-only log: `UUIDModel, TimestampedModel`). Declare `APIMeta` / `AdminMeta` only for fields that must be hidden, read-only or write-only. `BigIntBaseModel` (experimental) is the same with an integer `id`, chosen per model in its class line; `karni context` shows each model's key type.
+**Rule.** Models inherit `karni.models.BaseModel` (= `UUIDModel` + `TimestampedModel` + `SoftDeleteModel` + `AuditedModel`), or compose those mixins directly when a model should not have all four (e.g. an append-only log: `UUIDModel, TimestampedModel`). Declare `APIMeta` / `AdminMeta` only for fields that must be hidden, read-only or write-only. `BigIntBaseModel` is the same with an integer `id`, chosen per model in its class line; `karni context` shows each model's key type.
 
-**Why Karni objects.** The mixins supply the primary key (a UUID, or an integer with `BigIntBaseModel`), timestamps, soft delete, audit stamping and the managers the derived API/admin rely on. The exception is a table or view another system owns: a plain `models.Model` with `class Meta: managed = False` and `class Karni: external = True` (experimental, <code>karni make model &lt;Name&gt; --external --table &lt;table&gt;</code>), which Karni only reads unless `writable = True`.
+**Why Karni objects.** The mixins supply the primary key (a UUID, or an integer with `BigIntBaseModel`), timestamps, soft delete, audit stamping and the managers the derived API/admin rely on. The exception is a table or view another system owns: a plain `models.Model` with `class Meta: managed = False` and `class Karni: external = True` (<code>karni make model &lt;Name&gt; --external --table &lt;table&gt;</code>), which Karni only reads unless `writable = True`.
 
 **Fix.** Inherit karni.models.BaseModel or BigIntBaseModel (or compose its mixins).
 
@@ -5511,11 +7455,11 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 
 *agent rule, error* · enforced by `admin-convention`
 
-**Rule.** Do not register a plain `ModelAdmin`. Declare `AdminMeta` on the model (the admin is derived), or subclass `karni.admin.KarniModelAdmin`.
+**Rule.** Do not register a plain `ModelAdmin`. Declare `AdminMeta` on the model (the admin is derived, and `AdminMeta.mixins` adds methods or templates to it), or subclass `karni.admin.KarniModelAdmin` (it keeps the model's `AdminMeta` for what it does not set).
 
 **Why Karni objects.** The derived admin stays consistent with the model and the API.
 
-**Fix.** Delete the admin class and use AdminMeta, or subclass KarniModelAdmin.
+**Fix.** Delete the admin class and use AdminMeta (put added behaviour in a mixin listed in AdminMeta.mixins), or subclass KarniModelAdmin.
 
 <a id="k104"></a>
 
@@ -5635,7 +7579,7 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 
 **Why Karni objects.** Float money, free-text codes and case-sensitive unique emails pass every test and fail in production. A database constraint is the one layer raw SQL, bulk updates and other services cannot skip.
 
-**Fix.** karni make model Product price:money:EUR stock:quantity country:country email:email:unique (field types: karni make model --help).
+**Fix.** karni make model Product price:money:EUR stock:quantity country:country email:email:unique (field types: karni make model --help). A list a non-technical team edits and sorts by hand: add --admin simple (plain names, drag to sort, new rows last).
 
 <a id="k115"></a>
 
@@ -5751,7 +7695,7 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 
 *agent rule, must* · enforced by `review`
 
-**Rule.** Never write auth flows, user models, admin registration, serializers, routers, settings, Docker/Compose config, Celery config, HTML tables, forms, or detail views, nor a search over several models (declare `class Karni: search` on each model: `GET /api/search/` and <code>&lt;GlobalSearch&gt;</code> serve it). Karni provides all of these. Never write a table of per-user permissions either: access given to one user is a per-user grant (`features: user_grants`, `karni.accounts.grants`), which Granted() already reads. If you think you need one, you need an override on an existing Karni base instead. The tables, forms and detail views meant here are app screens. A public server-rendered site (K309) is the one place for hand-written HTML pages, and its forms still post to a BaseViewSet.
+**Rule.** Never write auth flows, user models, admin registration, serializers, routers, settings, Docker/Compose config, Celery config, HTML tables, forms, or detail views, nor a search over several models (declare `class Karni: search` on each model: `GET /api/search/` and <code>&lt;GlobalSearch&gt;</code> serve it). Karni provides all of these. Never write a table of per-user permissions either: access given to one user is a per-user grant (`features: user_grants`, `karni.accounts.grants`), which Granted() already reads. If you think you need one, you need an override on an existing Karni base instead. The tables, forms and detail views meant here are app screens. A public server-rendered site (K309) is the one place for hand-written HTML pages, and its forms still post to a BaseViewSet. The deploy is not written either: `karni make deploy compose` or `karni make deploy systemd-nginx` writes it into the project, and a change for the server goes into those files, never onto the server by hand (`deploy/deploy.sh --check` shows one, C900): `karni deploy vps` runs it on a server, beside other sites, and `karni deploy move` moves a site. Nor a backup script: `karni backup` (a nightly systemd timer on a server without Docker) and `karni restore --check` do that.
 
 **Why Karni objects.** Each of these ships in Karni with tested defaults and override points. A public site is the client's own markup, so it has its own rule.
 
@@ -5835,7 +7779,7 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 
 *agent rule, must* · enforced by `review`
 
-**Rule.** A public, server-rendered website (SEO-indexed pages in the client's own HTML and CSS) is a site app, not React pages. <code>karni make site &lt;app&gt;</code> creates it: function views in <code>&lt;app&gt;/views.py</code>, <code>&lt;app&gt;/urls.py</code> with `app_name`, included at `path("", ...)` in config/urls.py (which replaces the welcome page), templates in <code>&lt;app&gt;/templates/&lt;app&gt;/</code> and the site's CSS and JS in <code>&lt;app&gt;/static/&lt;app&gt;/</code>. A designer's static pages go in with <code>karni import design &lt;dir&gt; --app &lt;app&gt; --editable</code>, which keeps the markup as written, never by copying them by hand. <code>karni make view &lt;name&gt; --app &lt;app&gt;</code> adds a page. Text and images a client may change are `{% editable %}` and `{% editable_image %}` blocks, navigation is <code>{% get_menu "&lt;name&gt;" as items %}</code> looped in the design's markup, and the site's name, logo and contact details are `site`: never hard-coded, and never a model or template tag of the project's own. The site's runtime (these tags, `{% ifactive %}`, `{% csp_hash %}`, the error pages, redirects) is the karni-site module, never project code. Views read content through each model's default manager (`Model.objects`, so model scopes apply and soft-deleted rows stay hidden) and filter drafts themselves. A public form (a contact form, a booking request, a sign-up) is <code>karni make form &lt;name&gt; &lt;field:type&gt; ... [--notify SETTING]</code> and <code>{% karni_form "&lt;name&gt;" %}</code> in the page: it saves through a `BaseViewSet` with `create=Public()`, works without JavaScript, carries the CSRF token and a honeypot, and its script, rate limit and email come from Karni. Never write a form view, a throttle or a form script for it. The site's page test, <code>&lt;app&gt;/tests/test_pages.py</code>, passes every page's URL to `assert_pages`: give a page whose path has a capture a real URL there. The React rules (K201, K202, K206) apply to app screens only.
+**Rule.** A public, server-rendered website (SEO-indexed pages in the client's own HTML and CSS) is a site app, not React pages. <code>karni make site &lt;app&gt;</code> creates it: function views in <code>&lt;app&gt;/views.py</code>, <code>&lt;app&gt;/urls.py</code> with `app_name`, included at `path("", ...)` in config/urls.py (which replaces the welcome page), templates in <code>&lt;app&gt;/templates/&lt;app&gt;/</code> and the site's CSS and JS in <code>&lt;app&gt;/static/&lt;app&gt;/</code>. A designer's static pages go in with <code>karni import design &lt;dir&gt; --app &lt;app&gt; --editable</code>, which keeps the markup as written, never by copying them by hand. <code>karni make view &lt;name&gt; --app &lt;app&gt;</code> adds a page. Text and images a client may change are `{% editable %}` and `{% editable_image %}` blocks, navigation is <code>{% get_menu "&lt;name&gt;" as items %}</code> looped in the design's markup, and the site's name, logo and contact details are `site`: never hard-coded, and never a model or template tag of the project's own. A menu follows its seed template: add a link to a live site in the template's seed (or in the admin), never in a data migration that creates the same MenuItem (the link would show twice, SITE027). `karni seo seed` writes the missing page-title rows from the templates. The site's runtime (these tags, `{% ifactive %}`, `{% csp_hash %}`, the error pages, redirects) is the karni-site module, never project code. Views read content through each model's default manager (`Model.objects`, so model scopes apply and soft-deleted rows stay hidden) and filter drafts themselves. A public form (a contact form, a booking request, a sign-up) is <code>karni make form &lt;name&gt; &lt;field:type&gt; ... [--notify SETTING]</code> and <code>{% karni_form "&lt;name&gt;" %}</code> in the page: it saves through a `BaseViewSet` with `create=Public()`, works without JavaScript, carries the CSRF token and a honeypot, and its script, rate limit and email come from Karni. Never write a form view, a throttle, a form script or a captcha for it: a captcha is `KARNI_SITE_CAPTCHA` with its keys in the environment, and <code>karni mail test &lt;address&gt;</code> shows that the form email arrives. The site's page test, <code>&lt;app&gt;/tests/test_pages.py</code>, passes every page's URL to `assert_pages`: give a page whose path has a capture a real URL there. The React rules (K201, K202, K206) apply to app screens only. A site goes live with <code>karni launch --domain &lt;domain&gt; --dry-run</code>, then without `--dry-run`: never by editing indexing, HSTS or `KARNI_SITE_URL` by hand.
 
 **Why Karni objects.** A marketing site must be crawlable and faithful to the client's design, which the app-screen rules forbid for good reason. One Django app with plain views keeps the API, the admin and the access layer as the only write path.
 
@@ -5888,6 +7832,18 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 **Why Karni objects.** The aggregate action runs under the list's filters and access, in one query (two with Other), and refuses what the model does not declare. A hand-written GROUP BY view repeats the filters and the access check and is where hidden rows leak into totals.
 
 **Fix.** Declare the groups and values in `class Karni: aggregate`, then call <code>GET &lt;resource&gt;/aggregate/?group_by=...&amp;metric=...&amp;value=...</code>. Karni's docs page aggregations lists every parameter.
+
+<a id="k315"></a>
+
+### K315: Parts: never name another part.
+
+*agent rule, error* · enforced by `part-imports-part`, `part-role-prefix`, `part-route`
+
+**Rule.** A project may hold several recipes (`app.recipes`), each one a part with its app label as its prefix. A part's files (its app folder and <code>frontend/src/&lt;prefix&gt;/</code>) never import another part's code and never name its app label: no `import crm`, no `"crm.Deal"` in a foreign key, no `"crm.deal:own"`, no `"crm:deal-list"`, no `apps.get_model("crm", ...)`, no migration dependency on it, no `{% include "crm/..." %}`, no frontend import of another part's folder. Parts meet through the contracts: `karni.people`, `karni.events` (publish and subscribe by event name), `karni.timeline`, `karni.preferences`, `karni_commerce` and the modules the recipe requires. A connection to another part is code in <code>&lt;prefix&gt;/connections.py</code> that needs contracts and modules, never a recipe. Once a project holds a second part, every role a part adds is named <code>&lt;prefix&gt;-&lt;role&gt;</code> (`bookings-staff`) except `admin` and `customer`, and its pages live under its own base route (<code>apps.&lt;label&gt;.route</code>), never a family page's route (`/`, `/signin`, `/account`, `/search`, `/inbox`, `/settings`, `/people`, `/cart`, `/checkout`, `/orders`) and never another app's. `karni check` reads karni.yaml and `.karni/recipes/` and fails a role or route that breaks this, even after the merge accepted it.
+
+**Why Karni objects.** Every part must work alone and stay removable (`karni recipes remove`). One import or one foreign key to a sibling's model makes the pair inseparable and breaks the third part that was never meant to know either.
+
+**Fix.** Replace the reference with a contract: a person through `karni.people`, an event through `karni.events.publish` and a subscriber, a timeline entry through `karni.timeline.record`. Opt out with <code># karni: allow(part-imports-part): &lt;reason&gt;</code> (`//` in TypeScript) only for a file that is meant to join two parts. Rename a role <code>&lt;prefix&gt;-&lt;role&gt;</code>, or give the app its own <code>apps.&lt;label&gt;.route</code>, then `karni build`.
 
 ## ESLint rules (`@karni/ui/eslint-plugin`)
 

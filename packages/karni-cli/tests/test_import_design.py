@@ -475,7 +475,15 @@ def test_import_the_bakery(project: Path) -> None:
     assert "<code>{% templatetag openvariable %} flour {% templatetag closevariable %}" in about
     contact = (templates / "contact.html").read_text()
     assert '{% block content %}{% csp_allow "form-action https://forms.example.com" %}' in contact
-    assert 'onclick="{% csp_hash attribute %}history.back(){% endcsp_hash %}"' in contact
+    # The inline handler moved into the site's script file, which the layout loads.
+    assert 'data-on-click="history.back()"' in contact and "onclick" not in contact
+    handlers = (site_dir / "static" / "website" / "handlers.js").read_text()
+    assert '"history.back()": function (event) {\n      history.back()\n    }' in handlers
+    assert 'listen("click");' in handlers
+    assert (
+        "<script src=\"{% static 'website/handlers.js' %}\" defer></script>"
+        in (templates / "base.html").read_text()
+    )
     assert not (templates / "specials.html").exists()
     views = (site_dir / "views.py").read_text()
     assert views.count("def ") == 4 and 'render(request, "website/menu.html")' in views

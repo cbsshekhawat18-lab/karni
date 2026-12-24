@@ -1,4 +1,4 @@
-"""Experimental. One canonical form per meaning, so two specs compare by what they say.
+"""One canonical form per meaning, so two specs compare by what they say.
 
 Two specs that build the same project normalise to the same data: defaults
 written out, ``own:<field>`` read as ``own``, access rules sorted and their
@@ -9,7 +9,7 @@ entity's key type written out (``pk``: the project's ``KARNI_PK`` when the
 spec does not say, none for an external entity), ``database: default`` as
 no database, an entity's pages in list, detail, form order (a detail
 page's related tabs each as ``app.Entity.field``), a taxonomy's tree entity as
-``app.Name`` (experimental), the site module listed whenever the kind has a
+``app.Name``, the site module listed whenever the kind has a
 site, ``navigation`` as the ``KARNI_NAVIGATION`` list it gives (``None``
 without it), an ``aggregate`` with every metric written out when it lists
 none, ``global_search`` as its full mapping (fields from ``search``, the
@@ -38,7 +38,7 @@ from karni_cli.generators.fields import ALIASES, parse_field
 from karni_cli.generators.lifecycle_fields import _states
 from karni_cli.generators.naming import default_route
 from karni_cli.project import CliError
-from karni_cli.spec import navigation
+from karni_cli.spec import dashboard, navigation
 from karni_cli.spec.catalog import DEFAULT_CACHE_TTL
 from karni_cli.spec.schema import AGGREGATE_METRICS, Spec
 
@@ -55,12 +55,12 @@ _ENTITY_PAGES = ("list", "detail", "form")
 
 
 def role_name(slug: str) -> str:
-    """Experimental. Karni's name for a role declared without one (``karni.accounts.roles``)."""
+    """Karni's name for a role declared without one (``karni.accounts.roles``)."""
     return slug.replace("_", " ").replace("-", " ").title()
 
 
 def canonical_field(name: str, token: str) -> str:
-    """Experimental. ``token`` in its canonical spelling (unchanged when it does not parse)."""
+    """``token`` in its canonical spelling (unchanged when it does not parse)."""
     try:
         spec = parse_field(f"{name}:{token}")
     except CliError:
@@ -104,7 +104,20 @@ def _access(rule: Any) -> Any:
     create = rule.get("create")
     if create is not None and sorted(set(create)) != write:
         out["create"] = sorted(set(create))
+    delete = rule.get("delete")
+    if delete is not None and sorted(set(delete)) != write:
+        out["delete"] = sorted(set(delete))
+    if rule.get("assign"):
+        out["assign"] = sorted(set(rule["assign"]))
     return out
+
+
+def _actions(actions: dict[str, Any]) -> dict[str, Any]:
+    """Row actions with ``by`` sorted (any of them admits) and ``from`` in its order."""
+    return {
+        name: {**rule, "by": sorted(set(rule["by"])) if rule.get("by") is not None else None}
+        for name, rule in sorted(actions.items())
+    }
 
 
 def _entity_label(name: str, app: str, apps: dict[str, Any]) -> str:
@@ -127,7 +140,7 @@ def _aggregate(declared: dict[str, Any]) -> dict[str, Any]:
 
 
 def global_search(value: Any, search: list[str]) -> dict[str, Any] | None:
-    """Experimental. ``global_search`` with every default written out, or ``None`` when off.
+    """``global_search`` with every default written out, or ``None`` when off.
 
     ``value`` is the dumped key (``False``, ``True`` or its mapping) and
     ``search`` the entity's ``search`` list, where the fields default to.
@@ -169,7 +182,7 @@ def _fks(label: str, target: str, apps: dict[str, Any]) -> list[str]:
 
 
 def related_tab(ref: str, page: str, apps: dict[str, Any]) -> str:
-    """Experimental. What ResourceDetail's ``related`` takes for ``ref``.
+    """What ResourceDetail's ``related`` takes for ``ref``.
 
     The related entity's resource (``deals``), or ``resource.field``
     (``deals.partner``) when that entity has more than one fk to ``page``.
@@ -184,7 +197,7 @@ def related_tab(ref: str, page: str, apps: dict[str, Any]) -> str:
 
 
 def related_ref(ref: str, page: str, apps: dict[str, Any]) -> str:
-    """Experimental. A related tab as ``app.Entity.field`` (unchanged when it names none).
+    """A related tab as ``app.Entity.field`` (unchanged when it names none).
 
     ``page`` is the detail page's entity (``Name`` or ``app.Name``). A tab that names an
     entity alone takes its one fk to that entity.
@@ -217,7 +230,7 @@ def _entity_page(kind: str, kinds: list[Any], page: str, apps: dict[str, Any]) -
 
 
 def normalise(spec: Spec, *, pk: str = "uuid") -> dict[str, Any]:
-    """Experimental. The canonical data of ``spec`` (see the module docstring).
+    """The canonical data of ``spec`` (see the module docstring).
 
     ``pk``: the key type of an entity that does not say (the project's ``KARNI_PK``).
     """
@@ -257,6 +270,7 @@ def normalise(spec: Spec, *, pk: str = "uuid") -> dict[str, Any]:
             if entity["aggregate"] is not None:
                 entity["aggregate"] = _aggregate(entity["aggregate"])
             entity["global_search"] = global_search(entity["global_search"], entity["search"])
+            entity["actions"] = _actions(entity["actions"])
         app["entities"] = dict(sorted(app["entities"].items()))
     data["apps"] = dict(sorted(data["apps"].items()))
     pages = []
@@ -270,6 +284,8 @@ def normalise(spec: Spec, *, pk: str = "uuid") -> dict[str, Any]:
     data["seed"] = dict(sorted(data["seed"].items()))
     # The menu as KARNI_NAVIGATION gets it: `true` and the list it means compare equal.
     data["navigation"] = navigation.menu(spec)
+    # The home tiles as KARNI_DASHBOARD_TILES gets them (an entity as its resource).
+    data["dashboard"] = dashboard.tiles(spec)
     social = data["features"]["social_login"]
     data["features"]["social_login"] = sorted(set(social))
     if data["features"]["api_cache"] is True:

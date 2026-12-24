@@ -6,10 +6,17 @@ retrieve operations (an enum of the allowed top-level keys) — plus the
 vendor extensions the ``@karni/ui`` frontend consumes:
 
 * ``x-karni-resource: "<router prefix>"`` on the list operation of every
-  ``BaseViewSet`` registered with the default router;
+  ``BaseViewSet`` registered with the default router, with
+  ``x-karni-label``: what people call the rows, the model's
+  ``verbose_name_plural`` capitalised ("Questions (FAQ)"). The staff app's
+  menu names the resource's page with it (``useRouteLabel`` in @karni/ui);
 * ``x-karni-relation: {"resource": "<router prefix>", "many": bool}`` on
   every relation field of a generated serializer whose target model has a
-  registered route (omitted silently otherwise);
+  registered route (omitted silently otherwise), with ``"label"`` (the
+  field that names a row, ``class Karni: label``) when the target declares
+  it;
+* ``x-karni-user: true`` on a relation to the user model:
+  @karni/ui expands it and shows the person's name, never the id;
 * ``x-karni-access`` on every ``BaseViewSet`` operation: the access
   predicate governing that operation (ADR 0001 Decision 2), e.g.
   ``{"any": [{"owned": "organizer"}, {"role": ["staff"]}]}``. Keys:
@@ -24,18 +31,22 @@ vendor extensions the ``@karni/ui`` frontend consumes:
 * ``x-karni-honeypot: "homepage"`` on a public ``create`` with a honeypot
   field (:mod:`karni.api.honeypot`). The field is not in the request body,
   so it is never required. ``@karni/ui``'s form renders it hidden.
-* ``x-karni-tree: {"parent": "parent", "ordered": bool}`` (experimental) on
+* ``x-karni-tree: {"parent": "parent", "ordered": bool}`` on
   the component schema of a tree model (:class:`karni.models.TreeModel`)
   and on every relation field that points at one, so a client shows a tree
   where it would show a list (:mod:`karni.api.tree`).
-* ``x-karni-taxonomy: "<key>"`` (experimental) on the relation field of a
+* ``x-karni-taxonomy: "<key>"`` on the relation field of a
   ``class Karni: taxonomies`` key, so a client knows the field has list
   filters and ``facets/`` counts (:mod:`karni.api.taxonomy`).
 * ``x-karni-aggregate: {"group_by": [...], "values": [...], "metrics": [...]}``
   on the ``aggregate`` operation of a resource that declares an aggregation
-  (:mod:`karni.aggregation`, experimental). Without a declaration the
+  (:mod:`karni.aggregation`). Without a declaration the
   operation is left out.
-* ``x-karni-related`` (experimental) on the list operation: the model's
+* ``x-karni-actions`` on the list and retrieve operations of a
+  viewset that declares ``row_actions``: each action's ``from``, ``to``,
+  ``field``, ``by`` and ``requires`` (:mod:`karni.api.actions`); each
+  action's own operation carries its entry as ``x-karni-action``.
+* ``x-karni-related`` on the list operation: the model's
   reverse relations whose model has a route, each
   ``{"name", "resource", "field", "param", "key", "label"}``: the relation's
   name on this model (``deals``, or Django's ``deal_set``), the related
@@ -44,7 +55,7 @@ vendor extensions the ``@karni/ui`` frontend consumes:
   this model whose value the parameter takes, and the related rows in words.
   ``@karni/ui``'s ResourceDetail builds its related tabs from it
   (:meth:`KarniAutoSchema.get_karni_related`).
-* ``x-karni-field-groups`` and ``x-karni-column-sets`` (experimental) on the
+* ``x-karni-field-groups`` and ``x-karni-column-sets`` on the
   list operation of a model that declares ``Karni.field_groups`` /
   ``Karni.column_sets`` (:mod:`karni.layout`): the groups ResourceForm and
   ResourceDetail show and the column presets ResourceTable offers, limited
@@ -79,7 +90,7 @@ import sys
 from collections import Counter, defaultdict
 from collections.abc import Callable, Iterator, Mapping
 from functools import partial
-from typing import Any, NamedTuple
+from typing import Any, NamedTuple, cast
 
 from django.conf import settings
 from django.core.exceptions import FieldDoesNotExist, ImproperlyConfigured
@@ -139,6 +150,9 @@ class KarniAutoSchema(AutoSchema):
             prefix = _route_for_viewset(type(self.view))
             if prefix is not None:
                 operation["x-karni-resource"] = prefix
+                label = self.get_karni_label()
+                if label:
+                    operation["x-karni-label"] = label
                 dashboard = self._karni_dashboard()
                 if dashboard is not None:
                     operation["x-karni-dashboard"] = dashboard
@@ -155,6 +169,7 @@ class KarniAutoSchema(AutoSchema):
         if view is not None:
             declaration, predicate = self._karni_access(view)
             operation["x-karni-access"] = describe_access(declaration, predicate)
+            self._karni_row_actions(view, operation)
             rate = throttle_rate(view, self._karni_action())
             if rate is not None:
                 operation["x-karni-throttle"] = rate
@@ -167,6 +182,28 @@ class KarniAutoSchema(AutoSchema):
                 operation["x-karni-aggregate"] = aggregation.describe(view.get_model())
         return operation
 
+    def _karni_row_actions(self, view: Any, operation: dict[str, Any]) -> None:
+        """``x-karni-actions`` on the list and detail operations, ``x-karni-action`` on each one.
+
+        Each is :meth:`karni.api.actions.RowAction.describe`: the states it runs
+        from, the state it moves to, its StateField, who may (as
+        ``x-karni-access`` writes it) and the fields the move requires.
+        """
+        from karni.api.actions import described
+
+        try:
+            model = view.get_model()
+        except ImproperlyConfigured:
+            return
+        actions = described(type(view), model)
+        if not actions:
+            return
+        action = self._karni_action()
+        if action in ("list", "retrieve"):
+            operation["x-karni-actions"] = actions
+        elif action in actions:
+            operation["x-karni-action"] = actions[action]
+
     def _karni_aggregation(self) -> Any:
         """The view's aggregation declaration (``None`` when it has none or it is malformed)."""
         from karni.errorcodes import KarniError
@@ -178,6 +215,19 @@ class KarniAutoSchema(AutoSchema):
             return view.get_aggregation()
         except (KarniError, ImproperlyConfigured):
             return None  # karni check reports a malformed declaration (E380)
+
+    def get_karni_label(self) -> str | None:
+        """The list operation's ``x-karni-label``: the model's ``verbose_name_plural``.
+
+        Capitalised, as the admin writes it. Override to name the rows
+        otherwise. Return ``None`` to publish none.
+        """
+        model = getattr(self.view, "model", None) or getattr(
+            getattr(self.view, "queryset", None), "model", None
+        )
+        if not isinstance(model, type) or not issubclass(model, Model):
+            return None
+        return str(capfirst(str(cast("type[Model]", model)._meta.verbose_name_plural)))
 
     def _karni_dashboard(self) -> dict[str, Any] | None:
         """The model's ``Karni.dashboard`` (:mod:`karni.dashboard`), when it opts in.
@@ -199,7 +249,7 @@ class KarniAutoSchema(AutoSchema):
             return None
 
     def get_karni_related(self) -> list[dict[str, Any]]:
-        """Experimental. The list operation's ``x-karni-related``: the model's reverse relations.
+        """The list operation's ``x-karni-related``: the model's reverse relations.
 
         One entry per reverse foreign key or many-to-many relation whose model
         has a route, in the model's field order (see the module docstring for
@@ -246,7 +296,7 @@ class KarniAutoSchema(AutoSchema):
         return entries
 
     def get_karni_field_groups(self) -> dict[str, Any] | None:
-        """Experimental. The list operation's ``x-karni-field-groups``: ``Karni.field_groups``.
+        """The list operation's ``x-karni-field-groups``: ``Karni.field_groups``.
 
         ``{"layout": "sections" | "tabs", "groups": [{"label", "fields"}]}``,
         each group limited to the fields this request's serializer has (a
@@ -275,7 +325,7 @@ class KarniAutoSchema(AutoSchema):
         return {"layout": layout, "groups": shown} if shown else None
 
     def get_karni_column_sets(self) -> dict[str, Any] | None:
-        """Experimental. The list operation's ``x-karni-column-sets``: ``Karni.column_sets``.
+        """The list operation's ``x-karni-column-sets``: ``Karni.column_sets``.
 
         ``{"default": "<name>", "sets": [{"name", "label", "columns"}]}``, each
         set limited to the fields this request's serializer has and a set
@@ -365,7 +415,7 @@ class KarniAutoSchema(AutoSchema):
         """History answers with change-log entries; export and import with files and job states.
 
         ``tree/`` answers with the nested tree, ``ancestors/`` with a list of
-        tree nodes and ``access/`` with the access forest (experimental).
+        tree nodes and ``access/`` with the access forest.
         """
         action = self._karni_action()
         view = self._karni_view()
@@ -732,11 +782,35 @@ def _annotate_relation(schema: Any, field: Any, *, many: bool) -> Any:
         key = _taxonomy_key(field)
         if key is not None:
             schema["x-karni-taxonomy"] = key
+    if _is_user_target(model):
+        # A person: @karni/ui expands it and shows their name, never the id.
+        schema["x-karni-user"] = True
     resource = _route_for_model(model)
     if resource is None:
         return schema
-    schema["x-karni-relation"] = {"resource": resource, "many": many}
+    relation: dict[str, Any] = {"resource": resource, "many": many}
+    label = _row_label(model)
+    if label is not None:
+        relation["label"] = label
+    schema["x-karni-relation"] = relation
     return schema
+
+
+def _is_user_target(model: type[Model]) -> bool:
+    from django.contrib.auth import get_user_model
+
+    return model is get_user_model()
+
+
+def _row_label(model: type[Model]) -> str | None:
+    """``class Karni: label`` of ``model``: the field that names a row (``number``)."""
+    from karni.meta import karni_option
+
+    label = karni_option(model, "label")
+    if not isinstance(label, str) or not label:
+        return None
+    names = {field.name for field in model._meta.get_fields()}
+    return label if label in names else None  # not a field: the client's own guess
 
 
 def _taxonomy_key(field: Any) -> str | None:
@@ -880,7 +954,7 @@ def add_auth_mode(result: dict, generator: object, request: object, public: bool
 
 
 def add_api_versions(result: dict, generator: object, request: object, public: bool) -> dict:
-    """Experimental. drf-spectacular postprocessing hook: list the API versions.
+    """drf-spectacular postprocessing hook: list the API versions.
 
     While versions are mounted the document gets a root-level ``x-karni-api-versions``, a list
     of ``{"name", "current", "deprecated", "sunset", "notes"}`` (the last two when set), and

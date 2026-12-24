@@ -1,4 +1,4 @@
-"""Experimental. The build: ``karni plan``'s changes applied, idempotently, in a fixed order.
+"""The build: ``karni plan``'s changes applied, idempotently, in a fixed order.
 
 1. **The plan.** The spec is validated and planned exactly as ``karni plan``
    does (:func:`karni_cli.spec.plan.plan_project`), with what
@@ -60,7 +60,7 @@ _TAIL: Final = 15
 
 @dataclass(frozen=True)
 class Options:
-    """Experimental. ``karni build``'s options."""
+    """``karni build``'s options."""
 
     dry_run: bool = False
     allow_destructive: bool = False
@@ -72,7 +72,7 @@ class Options:
 
 @dataclass
 class Step:
-    """Experimental. One step and how it went."""
+    """One step and how it went."""
 
     name: str
     status: str = "pending"
@@ -84,7 +84,7 @@ class Step:
 
 @dataclass
 class Result:
-    """Experimental. What a build did (its text and ``--json`` output)."""
+    """What a build did (its text and ``--json`` output)."""
 
     file: str
     status: str = "built"
@@ -197,7 +197,7 @@ class Stop(Exception):
 
 
 def build(root: Path, spec: schema.Spec, facts: dict[str, Any], file: str, opts: Options) -> Result:
-    """Experimental. Build ``spec`` into the project at ``root`` (the spec is valid)."""
+    """Build ``spec`` into the project at ``root`` (the spec is valid)."""
     result = Result(file)
     try:
         rec = record.load(root)
@@ -216,8 +216,10 @@ def build(root: Path, spec: schema.Spec, facts: dict[str, Any], file: str, opts:
         ws = Workspace(root)
         module_lines = _plan_modules(ws, plan)
         _plan_extras(ws, feature_extras(spec))
+        _plan_module_extras(ws, spec)
         rendered = render.render(ws, inputs)
-        _recipe_files(ws, rec)
+        staged = _recipe_files(ws, rec)
+        render.render_parts(ws, rendered, inputs)
         deletes = _deletions(root, rec, rendered)
         edits = _hand_edits(root, rec, rendered, deletes)
     except Stop as stop:
@@ -273,13 +275,14 @@ def build(root: Path, spec: schema.Spec, facts: dict[str, Any], file: str, opts:
         with contextlib.suppress(FileNotFoundError):
             (root / rel).unlink()
     _save_record(root, new_record)
+    _record_parts(root, staged)
     if changes or deletes:
         state = _merge(pending, _state(plan, inputs, created, facts, module_lines))
     else:
         state = pending
     record.save_pending(root, state)
     result = _steps(root, result, state, opts, written=bool(changes or deletes))
-    unwritten = _recipe_not_written(rec, spec)
+    unwritten = _recipe_not_written(root, rec, spec)
     if unwritten and result.status == "built":
         base = result.message or f"Built: the project matches {file}."
         result.message = f"{base} {unwritten}"
@@ -407,6 +410,7 @@ def _inputs(
         entities=managed,
         pages=pages,
         adopted=set(rec.adopted),
+        scaffold=dict(rec.scaffold),
         renames=renames,
         removed=removed,
     )
@@ -469,6 +473,38 @@ def _plan_modules(ws: Workspace, plan: plan_mod.Plan) -> list[str]:
     return lines
 
 
+def module_extras(root: Path, spec: schema.Spec) -> list[tuple[str, str]]:
+    """``(distribution, extra)`` for each module option whose value names one of the
+    module's extras: ``payments: {provider: stripe}`` needs ``karni-payments[stripe]``."""
+    from karni_cli.commands.add import find_manifest
+
+    found: list[tuple[str, str]] = []
+    for module, options in spec.modules.items():
+        values = {str(value) for value in (options or {}).values() if isinstance(value, str)}
+        if not values:
+            continue
+        try:
+            manifest, _loaded = find_manifest(root, module)
+        except CliError:  # a built-in feature has no dependency of its own
+            continue
+        if manifest is None or not manifest.distribution:
+            continue
+        for extra in sorted(values & set(manifest.wiring.extras)):
+            found.append((manifest.distribution, extra))
+    return found
+
+
+def _plan_module_extras(ws: Workspace, spec: schema.Spec) -> None:
+    """Name the extra a module's option needs on its dependency (the provider's SDK)."""
+    from karni_cli.commands.add import add_extra_text
+
+    for distribution, extra in module_extras(ws.root, spec):
+        text = ws.read("pyproject.toml")
+        updated = add_extra_text(text, extra, distribution) if text is not None else None
+        if updated is not None:
+            ws.write("pyproject.toml", updated)
+
+
 #: The import that shows a Karni extra is installed. Only features with an ``extra`` in
 #: their manifest need one.
 EXTRA_IMPORTS: dict[str, str] = {"2fa": "django_otp", "social-token": "cryptography"}
@@ -500,42 +536,63 @@ def _plan_extras(ws: Workspace, extras: list[str]) -> None:
             ws.write("pyproject.toml", updated)
 
 
-def _recipe_files(ws: Workspace, rec: Record) -> list[str]:
-    """The recipe's own files over build's stubs, when ``karni new --recipe`` left one to write."""
-    name = rec.recipe
-    if not name:
-        return []
+def _recipe_files(ws: Workspace, rec: Record) -> dict[str, tuple[Any, list[str]]]:
+    """Each pending recipe's own files over build's stubs (``karni new --recipe``, ``karni
+    recipes add``): the recipe and the paths it wrote, by name."""
+    if not rec.recipes:
+        return {}
     from karni_cli import recipes
     from karni_cli.recipes import apply
 
-    try:
-        recipe = recipes.load().require(name)
-    except CliError as exc:
-        raise CliError(
-            f"{layout.RECORD} or the spec names the recipe {name!r}, whose own files this build writes "
-            f'over its stubs: {exc.message} Install it, or delete "{apply.RECORD_KEY}" from '
-            f"{layout.RECORD} to build without them.",
-            code=exc.code,
-        ) from None
-    return apply.stage(ws, recipe) if recipe is not None else []
+    loaded = recipes.load()
+    staged: dict[str, tuple[Any, list[str]]] = {}
+    for name in rec.recipes:
+        try:
+            recipe = loaded.require(name)
+        except CliError as exc:
+            raise CliError(
+                f"{layout.RECORD} names the recipe {name!r}, whose own files this build writes "
+                f"over its stubs: {exc.message} Install it, or delete it from "
+                f'"{apply.RECORD_KEY}" in {layout.RECORD} to build without them.',
+                code=exc.code,
+            ) from None
+        if recipe is not None:
+            apply.stage(ws, recipe, scaffold=rec.scaffold)
+            staged[name] = (recipe, list(recipe.files))
+    return staged
 
 
-def _recipe_not_written(rec: Record, spec: schema.Spec) -> str:
+def _record_parts(root: Path, staged: dict[str, tuple[Any, list[str]]]) -> None:
+    """The sha256 of each part's file as written, in ``.karni/recipes/<name>/record.json``."""
+    from karni_cli.recipes import parts
+
+    for recipe, files in staged.values():
+        written = {rel: _read(root / rel) or "" for rel in files}
+        parts.record_files(root, recipe, written)
+
+
+def _recipe_not_written(root: Path, rec: Record, spec: schema.Spec) -> str:
     """Say so when the spec names a recipe whose domain code this build did not write.
 
-    Only ``karni new --recipe`` writes a recipe's own models, viewsets, seeds and tests. A
-    karni.yaml started from a recipe in an existing project (the /new-app flow) names it in
-    ``app.recipe`` and gets the spec alone.
+    Only ``karni new --recipe`` and ``karni recipes add`` write a recipe's own models,
+    viewsets, seeds and tests. A karni.yaml started from a recipe in an existing project
+    (the /new-app flow) names it in ``app.recipes`` and gets the spec alone.
     """
     from karni_cli import recipes
+    from karni_cli.recipes import parts
 
-    name = spec.app.recipe
-    if not name or rec.recipe or rec.entities or name not in recipes.load().recipes:
+    names = [
+        name
+        for name in spec.app.recipes
+        if name in recipes.load().recipes and parts.load_record(root, name) is None
+    ]
+    if not names or rec.recipes or rec.entities:
         return ""
+    name = names[0]
     return (
         f"The recipe {name}'s own code (its model methods, actions, seeders and tests) was not "
-        f"written: only karni new --recipe {name} writes it. karni recipes show {name} --files "
-        "prints it to copy from."
+        f"written: only karni new --recipe {name} or karni recipes add {name} writes it. "
+        f"karni recipes show {name} --files prints it to copy from."
     )
 
 
@@ -548,25 +605,12 @@ def _plan_module_urls(ws: Workspace, module: str) -> None:
     ``# karni:urls`` marker is left alone.
     """
     from karni_cli.commands.add import find_manifest
-    from karni_cli.generators.pysource import Import, ensure_imports
-    from karni_cli.urls_edit import add_route, has_marker, routes
+    from karni_cli.recipes.apply import include_url
 
     manifest, _loaded = find_manifest(ws.root, module)
     entry = manifest.wiring.urls if manifest is not None else ""
-    text = ws.read(_URLS)
-    if not entry or text is None or not has_marker(text):
-        return
-    included = re.search(r"""include\(\s*["']([^"']+)["']""", entry)
-    if included and any(found == included.group(1) for _r, _n, found in routes(text)):
-        return
-    text = ensure_imports(ws, _URLS, text, [Import("django.urls", "include")])
-    added = add_route(text, f"{entry},", filename=_URLS, manual="")
-    if added is not None:
-        ws.write(_URLS, added)
-
-
-#: The project's root URLconf, where a module's include goes.
-_URLS: Final = "config/urls.py"
+    if entry:
+        include_url(ws, entry)
 
 
 def _deletions(root: Path, rec: Record, rendered: render.Output) -> list[str]:
@@ -1005,7 +1049,7 @@ def _seed(root: Path, state: dict[str, Any], opts: Options) -> str:
     seeded = re.findall(
         r"^\s+(\S+\.\S+)\s+(\d+)(?:\s+\(bulk, ([\d.]+)s)?", proc.stdout or "", re.MULTILINE
     )
-    # a large seed count went in bulk (karni.bulk_seeding, experimental): say so, with its time
+    # a large seed count went in bulk (karni.bulk_seeding): say so, with its time
     shown = ", ".join(
         f"{label.split('.', 1)[1]} {count}" + (f" in bulk ({seconds}s)" if seconds else "")
         for label, count, seconds in seeded
@@ -1099,7 +1143,7 @@ def _check(root: Path, state: dict[str, Any], opts: Options) -> str:
     return "ok"
 
 
-#: Experimental. Each step after the files, by name: ``(root, state, options) -> summary``.
+#: Each step after the files, by name: ``(root, state, options) -> summary``.
 #: A summary that starts with ``skipped: `` marks the step skipped.
 STEP_RUNNERS: dict[str, Callable[[Path, dict[str, Any], Options], str]] = {
     "migrations": _migrations,

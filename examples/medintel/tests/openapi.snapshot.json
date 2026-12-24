@@ -30,7 +30,7 @@
         "type": "object"
       },
       "AggregateCategory": {
-        "description": "Experimental. One group of the first dimension (a bar, a point on the x axis).",
+        "description": "One group of the first dimension (a bar, a point on the x axis).",
         "properties": {
           "key": {
             "description": "The group's key: a value, a related row's key, or a date bucket (2024-Q1). null for rows with no value, and for Other.",
@@ -53,7 +53,7 @@
         "type": "object"
       },
       "AggregateResult": {
-        "description": "Experimental. The response of ``GET <resource>/aggregate/``.",
+        "description": "The response of ``GET <resource>/aggregate/``.",
         "properties": {
           "categories": {
             "items": {
@@ -104,7 +104,7 @@
         "type": "object"
       },
       "AggregateSeries": {
-        "description": "Experimental. One series: a value per category, in the categories' order.",
+        "description": "One series: a value per category, in the categories' order.",
         "properties": {
           "key": {
             "description": "The second dimension's key, null without one.",
@@ -231,6 +231,14 @@
           "timestamp"
         ],
         "type": "object"
+      },
+      "ChartKindEnum": {
+        "description": "* `bar` - Bar\n* `line` - Line",
+        "enum": [
+          "bar",
+          "line"
+        ],
+        "type": "string"
       },
       "CountryEnum": {
         "description": "* `AD` - Andorra\n* `AE` - United Arab Emirates\n* `AF` - Afghanistan\n* `AG` - Antigua and Barbuda\n* `AI` - Anguilla\n* `AL` - Albania\n* `AM` - Armenia\n* `AO` - Angola\n* `AQ` - Antarctica\n* `AR` - Argentina\n* `AS` - American Samoa\n* `AT` - Austria\n* `AU` - Australia\n* `AW` - Aruba\n* `AX` - \u00c5land Islands\n* `AZ` - Azerbaijan\n* `BA` - Bosnia and Herzegovina\n* `BB` - Barbados\n* `BD` - Bangladesh\n* `BE` - Belgium\n* `BF` - Burkina Faso\n* `BG` - Bulgaria\n* `BH` - Bahrain\n* `BI` - Burundi\n* `BJ` - Benin\n* `BL` - Saint Barth\u00e9lemy\n* `BM` - Bermuda\n* `BN` - Brunei Darussalam\n* `BO` - Bolivia\n* `BQ` - Bonaire, Sint Eustatius and Saba\n* `BR` - Brazil\n* `BS` - Bahamas\n* `BT` - Bhutan\n* `BV` - Bouvet Island\n* `BW` - Botswana\n* `BY` - Belarus\n* `BZ` - Belize\n* `CA` - Canada\n* `CC` - Cocos (Keeling) Islands\n* `CD` - Congo, Democratic Republic of the\n* `CF` - Central African Republic\n* `CG` - Congo\n* `CH` - Switzerland\n* `CI` - C\u00f4te d'Ivoire\n* `CK` - Cook Islands\n* `CL` - Chile\n* `CM` - Cameroon\n* `CN` - China\n* `CO` - Colombia\n* `CR` - Costa Rica\n* `CU` - Cuba\n* `CV` - Cabo Verde\n* `CW` - Cura\u00e7ao\n* `CX` - Christmas Island\n* `CY` - Cyprus\n* `CZ` - Czechia\n* `DE` - Germany\n* `DJ` - Djibouti\n* `DK` - Denmark\n* `DM` - Dominica\n* `DO` - Dominican Republic\n* `DZ` - Algeria\n* `EC` - Ecuador\n* `EE` - Estonia\n* `EG` - Egypt\n* `EH` - Western Sahara\n* `ER` - Eritrea\n* `ES` - Spain\n* `ET` - Ethiopia\n* `FI` - Finland\n* `FJ` - Fiji\n* `FK` - Falkland Islands (Malvinas)\n* `FM` - Micronesia\n* `FO` - Faroe Islands\n* `FR` - France\n* `GA` - Gabon\n* `GB` - United Kingdom\n* `GD` - Grenada\n* `GE` - Georgia\n* `GF` - French Guiana\n* `GG` - Guernsey\n* `GH` - Ghana\n* `GI` - Gibraltar\n* `GL` - Greenland\n* `GM` - Gambia\n* `GN` - Guinea\n* `GP` - Guadeloupe\n* `GQ` - Equatorial Guinea\n* `GR` - Greece\n* `GS` - South Georgia and the South Sandwich Islands\n* `GT` - Guatemala\n* `GU` - Guam\n* `GW` - Guinea-Bissau\n* `GY` - Guyana\n* `HK` - Hong Kong\n* `HM` - Heard Island and McDonald Islands\n* `HN` - Honduras\n* `HR` - Croatia\n* `HT` - Haiti\n* `HU` - Hungary\n* `ID` - Indonesia\n* `IE` - Ireland\n* `IL` - Israel\n* `IM` - Isle of Man\n* `IN` - India\n* `IO` - British Indian Ocean Territory\n* `IQ` - Iraq\n* `IR` - Iran\n* `IS` - Iceland\n* `IT` - Italy\n* `JE` - Jersey\n* `JM` - Jamaica\n* `JO` - Jordan\n* `JP` - Japan\n* `KE` - Kenya\n* `KG` - Kyrgyzstan\n* `KH` - Cambodia\n* `KI` - Kiribati\n* `KM` - Comoros\n* `KN` - Saint Kitts and Nevis\n* `KP` - Korea, Democratic People's Republic of\n* `KR` - Korea, Republic of\n* `KW` - Kuwait\n* `KY` - Cayman Islands\n* `KZ` - Kazakhstan\n* `LA` - Lao People's Democratic Republic\n* `LB` - Lebanon\n* `LC` - Saint Lucia\n* `LI` - Liechtenstein\n* `LK` - Sri Lanka\n* `LR` - Liberia\n* `LS` - Lesotho\n* `LT` - Lithuania\n* `LU` - Luxembourg\n* `LV` - Latvia\n* `LY` - Libya\n* `MA` - Morocco\n* `MC` - Monaco\n* `MD` - Moldova\n* `ME` - Montenegro\n* `MF` - Saint Martin (French part)\n* `MG` - Madagascar\n* `MH` - Marshall Islands\n* `MK` - North Macedonia\n* `ML` - Mali\n* `MM` - Myanmar\n* `MN` - Mongolia\n* `MO` - Macao\n* `MP` - Northern Mariana Islands\n* `MQ` - Martinique\n* `MR` - Mauritania\n* `MS` - Montserrat\n* `MT` - Malta\n* `MU` - Mauritius\n* `MV` - Maldives\n* `MW` - Malawi\n* `MX` - Mexico\n* `MY` - Malaysia\n* `MZ` - Mozambique\n* `NA` - Namibia\n* `NC` - New Caledonia\n* `NE` - Niger\n* `NF` - Norfolk Island\n* `NG` - Nigeria\n* `NI` - Nicaragua\n* `NL` - Netherlands\n* `NO` - Norway\n* `NP` - Nepal\n* `NR` - Nauru\n* `NU` - Niue\n* `NZ` - New Zealand\n* `OM` - Oman\n* `PA` - Panama\n* `PE` - Peru\n* `PF` - French Polynesia\n* `PG` - Papua New Guinea\n* `PH` - Philippines\n* `PK` - Pakistan\n* `PL` - Poland\n* `PM` - Saint Pierre and Miquelon\n* `PN` - Pitcairn\n* `PR` - Puerto Rico\n* `PS` - Palestine, State of\n* `PT` - Portugal\n* `PW` - Palau\n* `PY` - Paraguay\n* `QA` - Qatar\n* `RE` - R\u00e9union\n* `RO` - Romania\n* `RS` - Serbia\n* `RU` - Russian Federation\n* `RW` - Rwanda\n* `SA` - Saudi Arabia\n* `SB` - Solomon Islands\n* `SC` - Seychelles\n* `SD` - Sudan\n* `SE` - Sweden\n* `SG` - Singapore\n* `SH` - Saint Helena, Ascension and Tristan da Cunha\n* `SI` - Slovenia\n* `SJ` - Svalbard and Jan Mayen\n* `SK` - Slovakia\n* `SL` - Sierra Leone\n* `SM` - San Marino\n* `SN` - Senegal\n* `SO` - Somalia\n* `SR` - Suriname\n* `SS` - South Sudan\n* `ST` - Sao Tome and Principe\n* `SV` - El Salvador\n* `SX` - Sint Maarten (Dutch part)\n* `SY` - Syrian Arab Republic\n* `SZ` - Eswatini\n* `TC` - Turks and Caicos Islands\n* `TD` - Chad\n* `TF` - French Southern Territories\n* `TG` - Togo\n* `TH` - Thailand\n* `TJ` - Tajikistan\n* `TK` - Tokelau\n* `TL` - Timor-Leste\n* `TM` - Turkmenistan\n* `TN` - Tunisia\n* `TO` - Tonga\n* `TR` - T\u00fcrkiye\n* `TT` - Trinidad and Tobago\n* `TV` - Tuvalu\n* `TW` - Taiwan\n* `TZ` - Tanzania\n* `UA` - Ukraine\n* `UG` - Uganda\n* `UM` - United States Minor Outlying Islands\n* `US` - United States of America\n* `UY` - Uruguay\n* `UZ` - Uzbekistan\n* `VA` - Holy See\n* `VC` - Saint Vincent and the Grenadines\n* `VE` - Venezuela\n* `VG` - Virgin Islands (British)\n* `VI` - Virgin Islands (U.S.)\n* `VN` - Viet Nam\n* `VU` - Vanuatu\n* `WF` - Wallis and Futuna\n* `WS` - Samoa\n* `YE` - Yemen\n* `YT` - Mayotte\n* `ZA` - South Africa\n* `ZM` - Zambia\n* `ZW` - Zimbabwe",
@@ -487,6 +495,20 @@
         ],
         "type": "string"
       },
+      "Dashboard": {
+        "properties": {
+          "tiles": {
+            "items": {
+              "$ref": "#/components/schemas/Tile"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "tiles"
+        ],
+        "type": "object"
+      },
       "EmailChange": {
         "description": "Input for ``email/change/``: the new address plus the current password.\n\nUniqueness of ``new_email`` is validated (and re-validated at confirm\ntime) by :mod:`karni.accounts.services`, which raises the DRF 400\ndirectly \u2014 the accepted enumeration surface of the flow (amendment A9).",
         "properties": {
@@ -521,7 +543,7 @@
         "type": "object"
       },
       "GlobalSearchError": {
-        "description": "Experimental. A refused request: E431 and the resources search covers.",
+        "description": "A refused request: E431 and the resources search covers.",
         "properties": {
           "code": {
             "type": "string"
@@ -544,7 +566,7 @@
         "type": "object"
       },
       "GlobalSearchGroup": {
-        "description": "Experimental. The hits of one resource, best first.",
+        "description": "The hits of one resource, best first.",
         "properties": {
           "hits": {
             "items": {
@@ -556,6 +578,14 @@
             "description": "The model's plural name, for a heading.",
             "type": "string"
           },
+          "part": {
+            "description": "The app label of the model: the part it belongs to.",
+            "type": "string"
+          },
+          "part_label": {
+            "description": "The app's name, for a heading.",
+            "type": "string"
+          },
           "resource": {
             "type": "string"
           }
@@ -563,12 +593,14 @@
         "required": [
           "hits",
           "label",
+          "part",
+          "part_label",
           "resource"
         ],
         "type": "object"
       },
       "GlobalSearchHit": {
-        "description": "Experimental. One hit: a row of one resource, ready to link to its page.",
+        "description": "One hit: a row of one resource, ready to link to its page.",
         "properties": {
           "id": {
             "description": "The row's primary key: its page is /<resource>/<id>.",
@@ -608,7 +640,7 @@
         "type": "object"
       },
       "GlobalSearchResult": {
-        "description": "Experimental. The answer of GET /api/search/: groups ordered by their best hit.",
+        "description": "The answer of GET /api/search/: groups ordered by their best hit.",
         "properties": {
           "groups": {
             "items": {
@@ -865,7 +897,8 @@
             "format": "uuid",
             "nullable": true,
             "readOnly": true,
-            "type": "string"
+            "type": "string",
+            "x-karni-user": true
           },
           "description": {
             "oneOf": [
@@ -921,7 +954,8 @@
             "format": "uuid",
             "nullable": true,
             "readOnly": true,
-            "type": "string"
+            "type": "string",
+            "x-karni-user": true
           }
         },
         "required": [
@@ -1066,7 +1100,8 @@
             "format": "uuid",
             "nullable": true,
             "readOnly": true,
-            "type": "string"
+            "type": "string",
+            "x-karni-user": true
           },
           "id": {
             "format": "uuid",
@@ -1134,7 +1169,8 @@
             "format": "uuid",
             "nullable": true,
             "readOnly": true,
-            "type": "string"
+            "type": "string",
+            "x-karni-user": true
           },
           "website": {
             "oneOf": [
@@ -1313,7 +1349,8 @@
             "format": "uuid",
             "nullable": true,
             "readOnly": true,
-            "type": "string"
+            "type": "string",
+            "x-karni-user": true
           },
           "id": {
             "format": "uuid",
@@ -1358,7 +1395,8 @@
             "format": "uuid",
             "nullable": true,
             "readOnly": true,
-            "type": "string"
+            "type": "string",
+            "x-karni-user": true
           }
         },
         "required": [
@@ -1616,7 +1654,8 @@
             "format": "uuid",
             "nullable": true,
             "readOnly": true,
-            "type": "string"
+            "type": "string",
+            "x-karni-user": true
           },
           "has_children": {
             "readOnly": true,
@@ -1665,7 +1704,8 @@
             "format": "uuid",
             "nullable": true,
             "readOnly": true,
-            "type": "string"
+            "type": "string",
+            "x-karni-user": true
           }
         },
         "required": [
@@ -1714,7 +1754,8 @@
             "format": "uuid",
             "nullable": true,
             "readOnly": true,
-            "type": "string"
+            "type": "string",
+            "x-karni-user": true
           },
           "id": {
             "format": "uuid",
@@ -1778,7 +1819,8 @@
             "format": "uuid",
             "nullable": true,
             "readOnly": true,
-            "type": "string"
+            "type": "string",
+            "x-karni-user": true
           },
           "value": {
             "format": "decimal",
@@ -1963,7 +2005,8 @@
             "format": "uuid",
             "nullable": true,
             "readOnly": true,
-            "type": "string"
+            "type": "string",
+            "x-karni-user": true
           },
           "id": {
             "format": "uuid",
@@ -2008,7 +2051,8 @@
             "format": "uuid",
             "nullable": true,
             "readOnly": true,
-            "type": "string"
+            "type": "string",
+            "x-karni-user": true
           }
         },
         "required": [
@@ -2266,7 +2310,8 @@
             "format": "uuid",
             "nullable": true,
             "readOnly": true,
-            "type": "string"
+            "type": "string",
+            "x-karni-user": true
           },
           "has_children": {
             "readOnly": true,
@@ -2315,7 +2360,8 @@
             "format": "uuid",
             "nullable": true,
             "readOnly": true,
-            "type": "string"
+            "type": "string",
+            "x-karni-user": true
           }
         },
         "required": [
@@ -2367,7 +2413,8 @@
             "format": "uuid",
             "nullable": true,
             "readOnly": true,
-            "type": "string"
+            "type": "string",
+            "x-karni-user": true
           },
           "email": {
             "format": "email",
@@ -2396,7 +2443,8 @@
             "format": "uuid",
             "nullable": true,
             "readOnly": true,
-            "type": "string"
+            "type": "string",
+            "x-karni-user": true
           }
         },
         "required": [
@@ -2500,7 +2548,8 @@
             "format": "uuid",
             "nullable": true,
             "readOnly": true,
-            "type": "string"
+            "type": "string",
+            "x-karni-user": true
           },
           "design": {
             "oneOf": [
@@ -2631,7 +2680,8 @@
             "format": "uuid",
             "nullable": true,
             "readOnly": true,
-            "type": "string"
+            "type": "string",
+            "x-karni-user": true
           }
         },
         "required": [
@@ -2878,7 +2928,8 @@
             "format": "uuid",
             "nullable": true,
             "readOnly": true,
-            "type": "string"
+            "type": "string",
+            "x-karni-user": true
           },
           "default_filters": {
             "description": "List filters the chart always applies, e.g. {\"channel\": \"online\"}."
@@ -2895,7 +2946,7 @@
           "kind": {
             "allOf": [
               {
-                "$ref": "#/components/schemas/KindEnum"
+                "$ref": "#/components/schemas/ChartKindEnum"
               }
             ],
             "default": "bar"
@@ -2934,7 +2985,8 @@
             "format": "uuid",
             "nullable": true,
             "readOnly": true,
-            "type": "string"
+            "type": "string",
+            "x-karni-user": true
           },
           "x_bucket": {
             "default": "",
@@ -3004,14 +3056,6 @@
           "x_field"
         ],
         "type": "object"
-      },
-      "KindEnum": {
-        "description": "* `bar` - Bar\n* `line` - Line",
-        "enum": [
-          "bar",
-          "line"
-        ],
-        "type": "string"
       },
       "LoginRequest": {
         "description": "Credential check shared by both auth modes (amendment A3).\n\nInherits SimpleJWT's ``TokenObtainSerializer``: the fields are the user\nmodel's ``USERNAME_FIELD`` (``email``) plus ``password``, credentials run\nthrough ``django.contrib.auth.authenticate`` and a failure \u2014 wrong\npassword, unknown address or inactive account, indistinguishably \u2014 raises\n``AuthenticationFailed`` (HTTP 401). ``validate`` issues no tokens; it\nleaves the authenticated user on ``self.user`` and\n:class:`karni.accounts.api.views.LoginView` decides per request whether to\nmint a JWT pair or open a Django session.",
@@ -3128,7 +3172,7 @@
         "type": "object"
       },
       "Me": {
-        "description": "The authenticated user's profile \u2014 the payload of ``me/`` and login.\n\nOnly the safe fields ``first_name`` / ``last_name`` are writable (the\n``me/`` PATCH surface); ``email`` changes exclusively through the\nemail-change flow and everything else is audit data. ``roles`` (amendment\nA15) lists the user's Django group names via\n:func:`karni.accounts.permissions.user_roles` \u2014 the ``@karni/ui``\n``usePermission`` hook consumes it.\n\nOverride / escape hatch: subclass and redeclare ``Meta.fields`` to expose\nextra fields of a swapped user model, then point a subclassed view (or\n``KARNI_ACCOUNTS_AUTO_LOGIN`` consumers) at your serializer.",
+        "description": "The authenticated user's profile \u2014 the payload of ``me/`` and login.\n\nOnly the safe fields ``first_name`` / ``last_name`` are writable (the\n``me/`` PATCH surface); ``email`` changes exclusively through the\nemail-change flow and everything else is audit data. ``roles`` (amendment\nA15) lists the user's Django group names via\n:func:`karni.accounts.permissions.user_roles` \u2014 the ``@karni/ui``\n``usePermission`` hook consumes it. ``permissions`` lists\nthe permission keys the user's roles and grants hold\n(``shop.product:add``), so the UI offers New, Edit and Delete only to\nthose who may: the server checks every write again.\n\nOverride / escape hatch: subclass and redeclare ``Meta.fields`` to expose\nextra fields of a swapped user model, then point a subclassed view (or\n``KARNI_ACCOUNTS_AUTO_LOGIN`` consumers) at your serializer.",
         "properties": {
           "created_at": {
             "format": "date-time",
@@ -3162,6 +3206,14 @@
             "maxLength": 150,
             "type": "string"
           },
+          "permissions": {
+            "description": "The permission keys the user holds (``app.model:action``), sorted.",
+            "items": {
+              "type": "string"
+            },
+            "readOnly": true,
+            "type": "array"
+          },
           "roles": {
             "description": "The user's role (Django group) names, read-only (amendment A15).",
             "items": {
@@ -3190,6 +3242,7 @@
           "email",
           "email_verified",
           "id",
+          "permissions",
           "roles",
           "terms",
           "updated_at"
@@ -3197,7 +3250,7 @@
         "type": "object"
       },
       "MeTerms": {
-        "description": "Experimental. The ``terms`` of ``me/`` while ``KARNI_TERMS`` is set.\n\n``required`` and ``accepted`` together say whether the API will refuse the\nuser (``E245``) until they accept ``version``, which is at ``url``.",
+        "description": "The ``terms`` of ``me/`` while ``KARNI_TERMS`` is set.\n\n``required`` and ``accepted`` together say whether the API will refuse the\nuser (``E245``) until they accept ``version``, which is at ``url``.",
         "properties": {
           "accepted": {
             "readOnly": true,
@@ -3237,7 +3290,7 @@
         "type": "string"
       },
       "Navigation": {
-        "description": "Experimental. The body of ``GET /api/navigation/``.",
+        "description": "The body of ``GET /api/navigation/``.",
         "properties": {
           "items": {
             "items": {
@@ -3252,7 +3305,7 @@
         "type": "object"
       },
       "NavigationItem": {
-        "description": "Experimental. One menu entry. A group has ``route: null``, an item ``children: []``.",
+        "description": "One menu entry. A group has ``route: null``, an item ``children: []``.",
         "properties": {
           "children": {
             "items": {
@@ -3297,7 +3350,7 @@
         "type": "object"
       },
       "OtpSendRequest": {
-        "description": "Experimental. Request body of ``otp/send/``: the address to send a sign-in code to.",
+        "description": "Request body of ``otp/send/``: the address to send a sign-in code to.",
         "properties": {
           "email": {
             "format": "email",
@@ -3311,7 +3364,7 @@
         "type": "object"
       },
       "OtpVerifyRequest": {
-        "description": "Experimental. Request body of ``otp/verify/``: the address and the code it received.\n\nWhitespace inside the code is ignored, so ``\"123 456\"`` is ``\"123456\"``.",
+        "description": "Request body of ``otp/verify/``: the address and the code it received.\n\nWhitespace inside the code is ignored, so ``\"123 456\"`` is ``\"123456\"``.",
         "properties": {
           "code": {
             "maxLength": 32,
@@ -4263,7 +4316,7 @@
         "type": "object"
       },
       "PatchedMeRequest": {
-        "description": "The authenticated user's profile \u2014 the payload of ``me/`` and login.\n\nOnly the safe fields ``first_name`` / ``last_name`` are writable (the\n``me/`` PATCH surface); ``email`` changes exclusively through the\nemail-change flow and everything else is audit data. ``roles`` (amendment\nA15) lists the user's Django group names via\n:func:`karni.accounts.permissions.user_roles` \u2014 the ``@karni/ui``\n``usePermission`` hook consumes it.\n\nOverride / escape hatch: subclass and redeclare ``Meta.fields`` to expose\nextra fields of a swapped user model, then point a subclassed view (or\n``KARNI_ACCOUNTS_AUTO_LOGIN`` consumers) at your serializer.",
+        "description": "The authenticated user's profile \u2014 the payload of ``me/`` and login.\n\nOnly the safe fields ``first_name`` / ``last_name`` are writable (the\n``me/`` PATCH surface); ``email`` changes exclusively through the\nemail-change flow and everything else is audit data. ``roles`` (amendment\nA15) lists the user's Django group names via\n:func:`karni.accounts.permissions.user_roles` \u2014 the ``@karni/ui``\n``usePermission`` hook consumes it. ``permissions`` lists\nthe permission keys the user's roles and grants hold\n(``shop.product:add``), so the UI offers New, Edit and Delete only to\nthose who may: the server checks every write again.\n\nOverride / escape hatch: subclass and redeclare ``Meta.fields`` to expose\nextra fields of a swapped user model, then point a subclassed view (or\n``KARNI_ACCOUNTS_AUTO_LOGIN`` consumers) at your serializer.",
         "properties": {
           "first_name": {
             "maxLength": 150,
@@ -4378,8 +4431,17 @@
         ],
         "type": "object"
       },
+      "SizeEnum": {
+        "description": "* `third` - third\n* `half` - half\n* `full` - full",
+        "enum": [
+          "third",
+          "half",
+          "full"
+        ],
+        "type": "string"
+      },
       "SocialNameRequest": {
-        "description": "Experimental. The optional ``name`` of ``social/<provider>/``: Apple's first sign-in.",
+        "description": "The optional ``name`` of ``social/<provider>/``: Apple's first sign-in.",
         "properties": {
           "first_name": {
             "maxLength": 150,
@@ -4393,7 +4455,7 @@
         "type": "object"
       },
       "SocialTokenLoginRequest": {
-        "description": "Experimental. Request body of ``social/<provider>/``: the ID token, a nonce and a name.\n\n``nonce`` is the raw value the app generated for this sign-in (the token\ncarries it, or its SHA-256 hex digest). ``name`` is used only when the\ntoken creates an account and carries no name itself, which is what Apple\ndoes: it sends the name to the app once, on the first sign-in.",
+        "description": "Request body of ``social/<provider>/``: the ID token, a nonce and a name.\n\n``nonce`` is the raw value the app generated for this sign-in (the token\ncarries it, or its SHA-256 hex digest). ``name`` is used only when the\ntoken creates an account and carries no name itself, which is what Apple\ndoes: it sends the name to the app once, on the first sign-in.",
         "properties": {
           "id_token": {
             "maxLength": 16384,
@@ -4429,7 +4491,7 @@
         "type": "string"
       },
       "TermsAcceptRequest": {
-        "description": "Experimental. Request body of ``terms/accept/``: the version shown, and the client.\n\n``version`` is the version the user read and accepted. ``client`` is an\noptional JSON object the app sends about itself (a mobile app's device,\nplatform and app version, for example), stored with the acceptance. It\nmay be at most ``CLIENT_MAX_BYTES`` bytes of JSON.",
+        "description": "Request body of ``terms/accept/``: the version shown, and the client.\n\n``version`` is the version the user read and accepted. ``client`` is an\noptional JSON object the app sends about itself (a mobile app's device,\nplatform and app version, for example), stored with the acceptance. It\nmay be at most ``CLIENT_MAX_BYTES`` bytes of JSON.",
         "properties": {
           "client": {
             "nullable": true
@@ -4446,7 +4508,7 @@
         "type": "object"
       },
       "TermsStatus": {
-        "description": "Experimental. The answer of ``terms/`` and ``terms/accept/``.\n\n``accepted_at`` is when the user accepted ``version``, ``null`` when they\nhave not. While ``required`` is true and ``accepted`` false, the API\nrefuses the user with ``E245``.",
+        "description": "The answer of ``terms/`` and ``terms/accept/``.\n\n``accepted_at`` is when the user accepted ``version``, ``null`` when they\nhave not. While ``required`` is true and ``accepted`` false, the API\nrefuses the user with ``E245``.",
         "properties": {
           "accepted": {
             "readOnly": true,
@@ -4479,6 +4541,80 @@
           "version"
         ],
         "type": "object"
+      },
+      "Tile": {
+        "description": "One home tile.",
+        "properties": {
+          "columns": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "data": {
+            "additionalProperties": {},
+            "nullable": true,
+            "type": "object"
+          },
+          "description": {
+            "type": "string"
+          },
+          "filters": {
+            "additionalProperties": {},
+            "type": "object"
+          },
+          "key": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/TileKindEnum"
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "link": {
+            "nullable": true,
+            "type": "string"
+          },
+          "order": {
+            "type": "integer"
+          },
+          "resource": {
+            "nullable": true,
+            "type": "string"
+          },
+          "size": {
+            "$ref": "#/components/schemas/SizeEnum"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "columns",
+          "data",
+          "description",
+          "filters",
+          "key",
+          "kind",
+          "limit",
+          "link",
+          "order",
+          "resource",
+          "size",
+          "title"
+        ],
+        "type": "object"
+      },
+      "TileKindEnum": {
+        "description": "* `stat` - stat\n* `list` - list\n* `chart` - chart\n* `custom` - custom",
+        "enum": [
+          "stat",
+          "list",
+          "chart",
+          "custom"
+        ],
+        "type": "string"
       },
       "TokenRefresh": {
         "properties": {
@@ -5010,7 +5146,7 @@
     },
     "/api/auth/otp/send/": {
       "post": {
-        "description": "Experimental. ``POST otp/send/`` ``{email}``: email a sign-in code, enumeration-silent.\n\nAlways the same 200 and the same body (:func:`karni.accounts.otp.send_answer`:\n``{\"detail\", \"length\", \"expires_in\"}``), whether the address has an\naccount, is inactive, or may not sign up. :func:`karni.accounts.otp.send_code`\ndoes the same work on every path and sends the email after the\ntransaction commits. A malformed address is a plain 400. While\n``KARNI_EMAIL_OTP`` is off the route is not mounted, and a URLconf built\nearlier answers 404 ``E236``.\n\nThrottled per IP (``auth.otp_send``) and per address\n(``auth.otp_send_email``). Override / escape hatch: subclass and declare\n``path(\"api/auth/otp/send/\", ...)`` before the include, or change\n``throttle_classes`` / ``throttle_scope``.",
+        "description": "``POST otp/send/`` ``{email}``: email a sign-in code, enumeration-silent.\n\nAlways the same 200 and the same body (:func:`karni.accounts.otp.send_answer`:\n``{\"detail\", \"length\", \"expires_in\"}``), whether the address has an\naccount, is inactive, or may not sign up. :func:`karni.accounts.otp.send_code`\ndoes the same work on every path and sends the email after the\ntransaction commits. A malformed address is a plain 400. While\n``KARNI_EMAIL_OTP`` is off the route is not mounted, and a URLconf built\nearlier answers 404 ``E236``.\n\nThrottled per IP (``auth.otp_send``) and per address\n(``auth.otp_send_email``). Override / escape hatch: subclass and declare\n``path(\"api/auth/otp/send/\", ...)`` before the include, or change\n``throttle_classes`` / ``throttle_scope``.",
         "operationId": "auth_otp_send_create",
         "requestBody": {
           "content": {
@@ -5061,7 +5197,7 @@
     },
     "/api/auth/otp/verify/": {
       "post": {
-        "description": "Experimental. ``POST otp/verify/`` ``{email, code}``: sign in with the emailed code.\n\nThe answer is the one ``login/`` gives: ``{\"access\", \"refresh\", \"user\"}``\nin JWT mode, a session plus ``{\"user\"}`` in session mode, or the 2FA gate\npayload (:func:`_twofa_gate_payload`). When the code verified an address\nthat was never verified, it also removed the account's password, and the\nanswer adds ``\"password_removed\": true`` so the app can say so. A refused code is a 401 ``E235``\nwhatever went wrong (wrong, expired, used, locked, or an address nobody\nsent a code to), an inactive account a 401 ``E226`` after a right code,\nand a new account under the ``approval`` policy a 202 ``E224`` with no\ncredentials. Refusals are returned, not raised, so a guess spent on a\nwrong code stays spent even with ``ATOMIC_REQUESTS``.\n\nThrottled per IP (``auth.otp_verify``), on top of the attempt cap of each\ncode. Override / escape hatch: subclass and declare\n``path(\"api/auth/otp/verify/\", ...)`` before the include.",
+        "description": "``POST otp/verify/`` ``{email, code}``: sign in with the emailed code.\n\nThe answer is the one ``login/`` gives: ``{\"access\", \"refresh\", \"user\"}``\nin JWT mode, a session plus ``{\"user\"}`` in session mode, or the 2FA gate\npayload (:func:`_twofa_gate_payload`). When the code verified an address\nthat was never verified, it also removed the account's password, and the\nanswer adds ``\"password_removed\": true`` so the app can say so. A refused code is a 401 ``E235``\nwhatever went wrong (wrong, expired, used, locked, or an address nobody\nsent a code to), an inactive account a 401 ``E226`` after a right code,\nand a new account under the ``approval`` policy a 202 ``E224`` with no\ncredentials. Refusals are returned, not raised, so a guess spent on a\nwrong code stays spent even with ``ATOMIC_REQUESTS``.\n\nThrottled per IP (``auth.otp_verify``), on top of the attempt cap of each\ncode. Override / escape hatch: subclass and declare\n``path(\"api/auth/otp/verify/\", ...)`` before the include.",
         "operationId": "auth_otp_verify_create",
         "requestBody": {
           "content": {
@@ -5777,7 +5913,7 @@
     },
     "/api/auth/social/google/": {
       "post": {
-        "description": "Experimental. ``POST social/<provider>/``: sign in with a provider's ID token (both modes).\n\nThe body is ``{\"id_token\", \"nonce\"?, \"name\"?}`` (see\n:class:`SocialTokenLoginSerializer`). The token is verified offline by\n:func:`karni.accounts.social_token.verify_id_token` and the account\nchosen by :func:`karni.accounts.social_token.sign_in`. The answer is the\none ``login/`` gives: ``{\"access\", \"refresh\", \"user\"}`` in JWT mode, a\nsession plus ``{\"user\"}`` in session mode, or the 2FA gate payload. A\nrefusal is ``{\"code\", \"detail\"}`` with a 400 or 401 (404 ``E225`` for a\nprovider that is not configured, 503 ``E219`` when its keys cannot be\nfetched), and a new account awaiting approval is a 202 with ``E224`` and\nno credentials.\n\n``karni.accounts.urls`` mounts one route per configured provider and\npasses its name as ``provider``. Override / escape hatch: subclass and\ndeclare ``path(\"api/auth/social/<provider>/\", ...)`` before the include,\nor set ``throttle_classes`` / ``throttle_scope`` (``auth.social``).",
+        "description": "``POST social/<provider>/``: sign in with a provider's ID token (both modes).\n\nThe body is ``{\"id_token\", \"nonce\"?, \"name\"?}`` (see\n:class:`SocialTokenLoginSerializer`). The token is verified offline by\n:func:`karni.accounts.social_token.verify_id_token` and the account\nchosen by :func:`karni.accounts.social_token.sign_in`. The answer is the\none ``login/`` gives: ``{\"access\", \"refresh\", \"user\"}`` in JWT mode, a\nsession plus ``{\"user\"}`` in session mode, or the 2FA gate payload. A\nrefusal is ``{\"code\", \"detail\"}`` with a 400 or 401 (404 ``E225`` for a\nprovider that is not configured, 503 ``E219`` when its keys cannot be\nfetched), and a new account awaiting approval is a 202 with ``E224`` and\nno credentials.\n\n``karni.accounts.urls`` mounts one route per configured provider and\npasses its name as ``provider``. Override / escape hatch: subclass and\ndeclare ``path(\"api/auth/social/<provider>/\", ...)`` before the include,\nor set ``throttle_classes`` / ``throttle_scope`` (``auth.social``).",
         "operationId": "auth_social_google_create",
         "requestBody": {
           "content": {
@@ -5839,7 +5975,7 @@
     },
     "/api/auth/terms/": {
       "get": {
-        "description": "Experimental. ``GET terms/``: the current terms, and whether the user accepted them.\n\n``{\"version\", \"url\", \"required\", \"accepted\", \"accepted_at\"}``\n(:func:`karni.accounts.terms.status`). 401 without a signed-in user. The\nroute exists while ``KARNI_TERMS`` is set, and a URLconf built earlier\nanswers 404 ``E249`` once it is unset. The terms gate never refuses it.\n\nOverride / escape hatch: subclass and declare ``path(\"api/auth/terms/\",\n...)`` before the include.",
+        "description": "``GET terms/``: the current terms, and whether the user accepted them.\n\n``{\"version\", \"url\", \"required\", \"accepted\", \"accepted_at\"}``\n(:func:`karni.accounts.terms.status`). 401 without a signed-in user. The\nroute exists while ``KARNI_TERMS`` is set, and a URLconf built earlier\nanswers 404 ``E249`` once it is unset. The terms gate never refuses it.\n\nOverride / escape hatch: subclass and declare ``path(\"api/auth/terms/\",\n...)`` before the include.",
         "operationId": "auth_terms_retrieve",
         "responses": {
           "200": {
@@ -5879,7 +6015,7 @@
     },
     "/api/auth/terms/accept/": {
       "post": {
-        "description": "Experimental. ``POST terms/accept/`` ``{version, client?}``: accept the current terms.\n\nRecords the acceptance (:func:`karni.accounts.terms.accept`) with the\nclient's IP (read like the throttles read it, honouring ``NUM_PROXIES``),\nits ``User-Agent`` and the optional ``client`` object, and answers 201\nwith the ``terms/`` body. The same version again answers 200 and changes\nnothing. Another version is a 400 ``E246`` carrying the current\n``version`` and ``url``, and nothing is recorded. 401 without a signed-in\nuser, 404 ``E249`` from a URLconf built while ``KARNI_TERMS`` was set.\n\nOverride / escape hatch: subclass and declare\n``path(\"api/auth/terms/accept/\", ...)`` before the include, or call\n:func:`karni.accounts.terms.accept` from a view of your own.",
+        "description": "``POST terms/accept/`` ``{version, client?}``: accept the current terms.\n\nRecords the acceptance (:func:`karni.accounts.terms.accept`) with the\nclient's IP (read like the throttles read it, honouring ``NUM_PROXIES``),\nits ``User-Agent`` and the optional ``client`` object, and answers 201\nwith the ``terms/`` body. The same version again answers 200 and changes\nnothing. Another version is a 400 ``E246`` carrying the current\n``version`` and ``url``, and nothing is recorded. 401 without a signed-in\nuser, 404 ``E249`` from a URLconf built while ``KARNI_TERMS`` was set.\n\nOverride / escape hatch: subclass and declare\n``path(\"api/auth/terms/accept/\", ...)`` before the include, or call\n:func:`karni.accounts.terms.accept` from a view of your own.",
         "operationId": "auth_terms_accept_create",
         "requestBody": {
           "content": {
@@ -6146,6 +6282,7 @@
             "intel.brand:view"
           ]
         },
+        "x-karni-label": "Brands",
         "x-karni-related": [
           {
             "field": "brand",
@@ -6262,7 +6399,7 @@
     },
     "/api/brands/facets/": {
       "get": {
-        "description": "``GET /<resource>/facets/?taxonomy=&rollup=``: rows per node, under the list's filters.\n\nExperimental. How many of the rows the list shows for this request are\ntagged with each node of one taxonomy (class Karni: taxonomies),\nrolled up to the ancestors with rollup=true (karni.api.taxonomy).",
+        "description": "``GET /<resource>/facets/?taxonomy=&rollup=``: rows per node, under the list's filters.\n\nHow many of the rows the list shows for this request are\ntagged with each node of one taxonomy (class Karni: taxonomies),\nrolled up to the ancestors with rollup=true (karni.api.taxonomy).",
         "operationId": "brands_facets_retrieve",
         "parameters": [
           {
@@ -6988,7 +7125,7 @@
     },
     "/api/charts/": {
       "get": {
-        "description": "Experimental. Read-only: the definitions, and each chart's data through its source.",
+        "description": "Read-only: the definitions, and each chart's data through its source.",
         "operationId": "charts_list",
         "parameters": [
           {
@@ -7331,6 +7468,7 @@
         "x-karni-access": {
           "authenticated": true
         },
+        "x-karni-label": "Charts",
         "x-karni-resource": "charts"
       }
     },
@@ -7527,7 +7665,7 @@
     },
     "/api/charts/{slug}/": {
       "get": {
-        "description": "Experimental. Read-only: the definitions, and each chart's data through its source.",
+        "description": "Read-only: the definitions, and each chart's data through its source.",
         "operationId": "charts_retrieve",
         "parameters": [
           {
@@ -7569,7 +7707,7 @@
     },
     "/api/charts/{slug}/data/": {
       "get": {
-        "description": "Experimental. The chart's definition and its data, read through the source's aggregate.\n\nThe chart's ``default_filters`` always apply, and the viewer may add the\nlist filters its ``allowed_filters`` names (any other is a 400,\n``CHART002``). The data follows the source's access: a viewer the\nsource refuses gets the source's answer.",
+        "description": "The chart's definition and its data, read through the source's aggregate.\n\nThe chart's ``default_filters`` always apply, and the viewer may add the\nlist filters its ``allowed_filters`` names (any other is a 400,\n``CHART002``). The data follows the source's access: a viewer the\nsource refuses gets the source's answer.",
         "operationId": "charts_data_retrieve",
         "parameters": [
           {
@@ -8081,6 +8219,7 @@
           ],
           "layout": "sections"
         },
+        "x-karni-label": "Companies",
         "x-karni-related": [
           {
             "field": "company",
@@ -8180,7 +8319,7 @@
     },
     "/api/companies/aggregate/": {
       "get": {
-        "description": "Experimental. Grouped counts, sums, averages, minimums and maximums of the list's rows.\n\n``group_by`` names a declared field, relation path or expression (a date\ntakes ``:year``, ``:quarter`` or ``:month``), ``metric`` one of count, sum,\navg, min, max and distinct_count, ``value`` the declared field it reads,\n``top`` keeps the largest groups and puts the rest in Other, and ``stack``\nor ``series`` adds a second dimension. Every list filter and ``search``\napply, after access.",
+        "description": "Grouped counts, sums, averages, minimums and maximums of the list's rows.\n\n``group_by`` names a declared field, relation path or expression (a date\ntakes ``:year``, ``:quarter`` or ``:month``), ``metric`` one of count, sum,\navg, min, max and distinct_count, ``value`` the declared field it reads,\n``top`` keeps the largest groups and puts the rest in Other, and ``stack``\nor ``series`` adds a second dimension. Every list filter and ``search``\napply, after access.",
         "operationId": "companies_aggregate_retrieve",
         "parameters": [
           {
@@ -8710,7 +8849,7 @@
     },
     "/api/companies/facets/": {
       "get": {
-        "description": "``GET /<resource>/facets/?taxonomy=&rollup=``: rows per node, under the list's filters.\n\nExperimental. How many of the rows the list shows for this request are\ntagged with each node of one taxonomy (class Karni: taxonomies),\nrolled up to the ancestors with rollup=true (karni.api.taxonomy).",
+        "description": "``GET /<resource>/facets/?taxonomy=&rollup=``: rows per node, under the list's filters.\n\nHow many of the rows the list shows for this request are\ntagged with each node of one taxonomy (class Karni: taxonomies),\nrolled up to the ancestors with rollup=true (karni.api.taxonomy).",
         "operationId": "companies_facets_retrieve",
         "parameters": [
           {
@@ -10336,6 +10475,7 @@
         "x-karni-access": {
           "authenticated": true
         },
+        "x-karni-label": "Conditions",
         "x-karni-related": [
           {
             "field": "parent",
@@ -10403,7 +10543,7 @@
     },
     "/api/conditions/access/": {
       "get": {
-        "description": "``GET /<resource>/access/?permission=``: the requester's granted nodes and their paths.\n\nExperimental. The nodes the requester's tree:<path> grants name, their\nancestors and every other root. Any signed-in user may ask about their\nown grants (karni.accounts.tree_scope).",
+        "description": "``GET /<resource>/access/?permission=``: the requester's granted nodes and their paths.\n\nThe nodes the requester's tree:<path> grants name, their\nancestors and every other root. Any signed-in user may ask about their\nown grants (karni.accounts.tree_scope).",
         "operationId": "conditions_access_retrieve",
         "parameters": [
           {
@@ -11281,7 +11421,7 @@
     },
     "/api/conditions/{id}/tagged/": {
       "get": {
-        "description": "``GET /<resource>/<id>/tagged/?descendants=``: the rows tagged with the node, per model.\n\nExperimental. For each model whose taxonomy points at this tree, how\nmany of its rows the requester may read are tagged with the node\n(or, with descendants=true, with the node or a node below it).",
+        "description": "``GET /<resource>/<id>/tagged/?descendants=``: the rows tagged with the node, per model.\n\nFor each model whose taxonomy points at this tree, how\nmany of its rows the requester may read are tagged with the node\n(or, with descendants=true, with the node or a node below it).",
         "operationId": "conditions_tagged_retrieve",
         "parameters": [
           {
@@ -11329,6 +11469,36 @@
         "x-karni-access": {
           "authenticated": true
         }
+      }
+    },
+    "/api/dashboard/": {
+      "get": {
+        "description": "The home tiles of the requesting person.",
+        "operationId": "dashboard_tiles",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Dashboard"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          },
+          {}
+        ],
+        "tags": [
+          "dashboard"
+        ]
       }
     },
     "/api/deals/": {
@@ -11579,6 +11749,7 @@
             "intel.deal:view"
           ]
         },
+        "x-karni-label": "Deals",
         "x-karni-resource": "deals"
       },
       "post": {
@@ -11636,7 +11807,7 @@
     },
     "/api/deals/aggregate/": {
       "get": {
-        "description": "Experimental. Grouped counts, sums, averages, minimums and maximums of the list's rows.\n\n``group_by`` names a declared field, relation path or expression (a date\ntakes ``:year``, ``:quarter`` or ``:month``), ``metric`` one of count, sum,\navg, min, max and distinct_count, ``value`` the declared field it reads,\n``top`` keeps the largest groups and puts the rest in Other, and ``stack``\nor ``series`` adds a second dimension. Every list filter and ``search``\napply, after access.",
+        "description": "Grouped counts, sums, averages, minimums and maximums of the list's rows.\n\n``group_by`` names a declared field, relation path or expression (a date\ntakes ``:year``, ``:quarter`` or ``:month``), ``metric`` one of count, sum,\navg, min, max and distinct_count, ``value`` the declared field it reads,\n``top`` keeps the largest groups and puts the rest in Other, and ``stack``\nor ``series`` adds a second dimension. Every list filter and ``search``\napply, after access.",
         "operationId": "deals_aggregate_retrieve",
         "parameters": [
           {
@@ -11965,7 +12136,7 @@
     },
     "/api/deals/facets/": {
       "get": {
-        "description": "``GET /<resource>/facets/?taxonomy=&rollup=``: rows per node, under the list's filters.\n\nExperimental. How many of the rows the list shows for this request are\ntagged with each node of one taxonomy (class Karni: taxonomies),\nrolled up to the ancestors with rollup=true (karni.api.taxonomy).",
+        "description": "``GET /<resource>/facets/?taxonomy=&rollup=``: rows per node, under the list's filters.\n\nHow many of the rows the list shows for this request are\ntagged with each node of one taxonomy (class Karni: taxonomies),\nrolled up to the ancestors with rollup=true (karni.api.taxonomy).",
         "operationId": "deals_facets_retrieve",
         "parameters": [
           {
@@ -13180,6 +13351,7 @@
         "x-karni-access": {
           "authenticated": true
         },
+        "x-karni-label": "Interventions",
         "x-karni-related": [
           {
             "field": "parent",
@@ -13247,7 +13419,7 @@
     },
     "/api/interventions/access/": {
       "get": {
-        "description": "``GET /<resource>/access/?permission=``: the requester's granted nodes and their paths.\n\nExperimental. The nodes the requester's tree:<path> grants name, their\nancestors and every other root. Any signed-in user may ask about their\nown grants (karni.accounts.tree_scope).",
+        "description": "``GET /<resource>/access/?permission=``: the requester's granted nodes and their paths.\n\nThe nodes the requester's tree:<path> grants name, their\nancestors and every other root. Any signed-in user may ask about their\nown grants (karni.accounts.tree_scope).",
         "operationId": "interventions_access_retrieve",
         "parameters": [
           {
@@ -14125,7 +14297,7 @@
     },
     "/api/interventions/{id}/tagged/": {
       "get": {
-        "description": "``GET /<resource>/<id>/tagged/?descendants=``: the rows tagged with the node, per model.\n\nExperimental. For each model whose taxonomy points at this tree, how\nmany of its rows the requester may read are tagged with the node\n(or, with descendants=true, with the node or a node below it).",
+        "description": "``GET /<resource>/<id>/tagged/?descendants=``: the rows tagged with the node, per model.\n\nFor each model whose taxonomy points at this tree, how\nmany of its rows the requester may read are tagged with the node\n(or, with descendants=true, with the node or a node below it).",
         "operationId": "interventions_tagged_retrieve",
         "parameters": [
           {
@@ -14177,8 +14349,18 @@
     },
     "/api/navigation/": {
       "get": {
-        "description": "Experimental. ``GET navigation/``: the menu for the requesting user, signed in or not.\n\nOverride / escape hatch: override :meth:`get_menu`.",
+        "description": "``GET navigation/``: the menu for the requesting user, signed in or not.\n\nOverride / escape hatch: override :meth:`get_menu`.",
         "operationId": "navigation",
+        "parameters": [
+          {
+            "description": "The named menu: app (the default), public, account, or any name KARNI_NAVIGATION declares. A name it does not declare answers no entries.",
+            "in": "query",
+            "name": "menu",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -14416,6 +14598,7 @@
             "intel.person:view"
           ]
         },
+        "x-karni-label": "People",
         "x-karni-related": [
           {
             "field": "investigator",
@@ -15092,7 +15275,7 @@
     },
     "/api/search/": {
       "get": {
-        "description": "Experimental. Search every model that declares class Karni: search, each through its list endpoint's access for this request. Results are grouped per resource, best first.",
+        "description": "Search every model that declares class Karni: search, each through its list endpoint's access for this request. Results are grouped per resource, best first.",
         "operationId": "global_search",
         "parameters": [
           {
@@ -15541,6 +15724,7 @@
           ],
           "layout": "sections"
         },
+        "x-karni-label": "Trials",
         "x-karni-resource": "trials"
       },
       "post": {
@@ -15598,7 +15782,7 @@
     },
     "/api/trials/aggregate/": {
       "get": {
-        "description": "Experimental. Grouped counts, sums, averages, minimums and maximums of the list's rows.\n\n``group_by`` names a declared field, relation path or expression (a date\ntakes ``:year``, ``:quarter`` or ``:month``), ``metric`` one of count, sum,\navg, min, max and distinct_count, ``value`` the declared field it reads,\n``top`` keeps the largest groups and puts the rest in Other, and ``stack``\nor ``series`` adds a second dimension. Every list filter and ``search``\napply, after access.",
+        "description": "Grouped counts, sums, averages, minimums and maximums of the list's rows.\n\n``group_by`` names a declared field, relation path or expression (a date\ntakes ``:year``, ``:quarter`` or ``:month``), ``metric`` one of count, sum,\navg, min, max and distinct_count, ``value`` the declared field it reads,\n``top`` keeps the largest groups and puts the rest in Other, and ``stack``\nor ``series`` adds a second dimension. Every list filter and ``search``\napply, after access.",
         "operationId": "trials_aggregate_retrieve",
         "parameters": [
           {
@@ -15991,7 +16175,7 @@
     },
     "/api/trials/facets/": {
       "get": {
-        "description": "``GET /<resource>/facets/?taxonomy=&rollup=``: rows per node, under the list's filters.\n\nExperimental. How many of the rows the list shows for this request are\ntagged with each node of one taxonomy (class Karni: taxonomies),\nrolled up to the ancestors with rollup=true (karni.api.taxonomy).",
+        "description": "``GET /<resource>/facets/?taxonomy=&rollup=``: rows per node, under the list's filters.\n\nHow many of the rows the list shows for this request are\ntagged with each node of one taxonomy (class Karni: taxonomies),\nrolled up to the ancestors with rollup=true (karni.api.taxonomy).",
         "operationId": "trials_facets_retrieve",
         "parameters": [
           {

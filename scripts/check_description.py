@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import sys
 import urllib.request
@@ -81,6 +82,14 @@ PREFIXES = {
         "Protected files for Karni: files a row owns, in S3 or an S3-compatible service, "
         "served only to whoever may read that row, with direct uploads and thumbnails."
     ),
+    "modules/karni-commerce/pyproject.toml": (
+        "Commerce for Karni: one cart, checkout, orders, order numbers, payment settlement and "
+        "refunds for anything a project sells, through a sellable adapter per kind."
+    ),
+    "modules/karni-game/pyproject.toml": (
+        "Games for Karni: guest players, cloud saves, leaderboards, a soft-currency wallet, "
+        "daily content and achievements, with a realtime server contract."
+    ),
     "packages/karni-ui/package.json": (
         "React components for Karni: schema-driven tables, forms, detail views and auth."
     ),
@@ -100,20 +109,37 @@ PREFIXES = {
         "React components for the Karni reports module: ReportButton and its useReport hook."
     ),
     "modules/karni-ai/ui/package.json": (
-        "React components for the Karni AI extraction module: ExtractButton and the useExtract "
-        "hook."
+        "React components for the Karni AI module: ExtractButton and useExtract for extraction, "
+        "useAIPrompt for small tasks on the browser's on-device model with a server fallback."
     ),
     "modules/karni-storage/ui/package.json": (
         "React components for the Karni storage module: protected uploads straight to the "
         "bucket, download links and images."
     ),
+    "modules/karni-commerce/ui/package.json": (
+        "React components for the Karni commerce module: the cart, the mini cart, add to cart, "
+        "checkout, an order's page and a person's orders."
+    ),
+    "modules/karni-game/ui/package.json": (
+        "The browser side of Karni's games: a canvas loop, input, audio, saves, scenes, a UI "
+        "kit, drawing, collision, assets, sound, a seeded simulation, portal and ad adapters "
+        "and per-portal builds."
+    ),
 }
 
-README_OPENING = re.compile(r'(</picture>\n</p>\n\n<p align="center">\n)(.*?)(\n</p>)', re.S)
+# The tagline (mkdocs.yml extra.tagline) may sit between the logo and the description, as an h3
+# in the README and a karni-tagline div on the docs homepage.
+README_OPENING = re.compile(
+    r'(</picture>\n</p>\n\n(?:<h3 align="center">[^<\n]*</h3>\n\n)?<p align="center">\n)'
+    r"(.*?)(\n</p>)",
+    re.S,
+)
 # Quoted: an unquoted YAML value containing ": " is not a string, and MkDocs
 # drops the whole front matter without a word.
 INDEX_FRONT = re.compile(r'(\A---\n(?:.*\n)*?description: ")(.*)("\n(?:.*\n)*?---\n)')
-INDEX_FIRST = re.compile(r"(^# Karni\n\n)((?:.+\n)+?)(\n)", re.M)
+INDEX_FIRST = re.compile(
+    r'(^# Karni\n\n(?:<div class="karni-tagline">[^<\n]*</div>\n\n)?)((?:.+\n)+?)(\n)', re.M
+)
 LLMS_SUMMARY = re.compile(r"(^> )(.*)$", re.M)
 FAQ_WHAT = re.compile(r"(^## What is Karni\?\n\n)(.+)(\n)", re.M)
 MKDOCS_SITE = re.compile(r'(^site_description: ")(.*)(")$', re.M)
@@ -262,9 +288,24 @@ def readme_problems(readme: str, text: str) -> list[str]:
     return problems
 
 
-def github_about(fetch: Callable[[str], bytes] | None = None) -> str:
-    url = f"https://api.github.com/repos/{REPO}"
-    raw = fetch(url) if fetch else urllib.request.urlopen(url, timeout=20).read()  # noqa: S310
+def github_request(url: str) -> urllib.request.Request:
+    """Signed with GITHUB_TOKEN when it is set.
+
+    An anonymous call shares its rate limit with every job on the runner's address.
+    """
+    request = urllib.request.Request(url)  # noqa: S310
+    if token := os.environ.get("GITHUB_TOKEN"):
+        request.add_unredirected_header("Authorization", f"Bearer {token}")
+    return request
+
+
+def _fetch(url: str) -> bytes:
+    with urllib.request.urlopen(github_request(url), timeout=20) as response:  # noqa: S310
+        return bytes(response.read())
+
+
+def github_about(fetch: Callable[[str], bytes] = _fetch) -> str:
+    raw = fetch(f"https://api.github.com/repos/{REPO}")
     return str(json.loads(raw).get("description") or "")
 
 

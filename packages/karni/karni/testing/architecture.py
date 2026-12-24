@@ -38,6 +38,7 @@ from karni.testing._source import (
     project_sources,
     relative,
 )
+from karni.testing.parts import check_part_imports, check_part_roles, check_part_routes
 
 # The N+1 scaling check needs a database, so it lives in karni.testing.performance;
 # importing it here puts it in the suite every Karni project already runs in CI
@@ -104,7 +105,7 @@ def check_model_base() -> list[Violation]:
 
 
 def _is_external_table(model: type) -> bool:
-    """A table or view another system owns (``karni.db``, experimental): model-base accepts it.
+    """A table or view another system owns (``karni.db``): model-base accepts it.
 
     Both declarations are needed: ``class Karni: external = True`` and
     ``Meta.managed = False`` (``karni.E270`` reports the first without the second).
@@ -462,7 +463,7 @@ def _audited_bulk_write_in(path: Path, tree: ast.Module, audited: set[str]) -> l
     return violations
 
 
-# running every rule, with the check cache (experimental)
+# running every rule, with the check cache
 
 FileRule = Callable[[Path, ast.Module], list[Violation]]
 
@@ -487,7 +488,7 @@ def _each_file(rule: FileRule, applies: Callable[[Path], bool] | None = None) ->
     return violations
 
 
-# hand-written-tree (tree models, experimental)
+# hand-written-tree (tree models)
 
 
 def _self_parent(model: type) -> str | None:
@@ -501,7 +502,7 @@ def _self_parent(model: type) -> str | None:
 
 
 def check_hand_written_tree() -> list[Violation]:
-    """Experimental. A project model with a ``parent`` foreign key to itself, not a tree model."""
+    """A project model with a ``parent`` foreign key to itself, not a tree model."""
     from karni.models import TreeModel
 
     violations: list[Violation] = []
@@ -595,6 +596,9 @@ ALL_CHECKS = (
     check_redundant_serializer,
     check_audited_bulk_write,
     check_hand_written_tree,
+    check_part_imports,
+    check_part_roles,
+    check_part_routes,
 )
 
 
@@ -612,7 +616,7 @@ def run_checks() -> list[str]:
     """``karni.checks`` entry point: every architecture violation, rendered.
 
     The rules that read one file at a time go through the active check cache
-    (:mod:`karni.testing.checkcache`, experimental): an unchanged file is not
+    (:mod:`karni.testing.checkcache`): an unchanged file is not
     parsed again. With ``--changed`` only the findings in the changed files
     are reported.
     """
@@ -682,3 +686,15 @@ def test_audited_models_are_not_bulk_written() -> None:
 
 def test_trees_inherit_tree_model() -> None:
     _assert_clean(check_hand_written_tree())
+
+
+def test_parts_do_not_name_other_parts() -> None:
+    _assert_clean(check_part_imports())
+
+
+def test_parts_keep_their_roles_prefixed() -> None:
+    _assert_clean(check_part_roles())
+
+
+def test_parts_keep_their_routes() -> None:
+    _assert_clean(check_part_routes())
