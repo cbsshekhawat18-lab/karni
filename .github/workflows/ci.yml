@@ -1115,11 +1115,15 @@ jobs:
         run: |
           set -euo pipefail
           # A mail server and a sender, which the deploy gate requires (karni.W520).
-          # Nothing here sends mail.
+          # Nothing here sends mail. Caddy publishes on 127.0.0.1 only: some runners
+          # hold port 443 on another loopback address (127.0.0.2, GitHub's outbound
+          # proxy), and publishing on every address then fails or, started again,
+          # leaves Caddy without its ports.
           python "$SMOKE" env .env.prod.example \
             --set KARNI_SRC=.karni-src --set KARNI_UI_TARBALL=.karni-ui/karni-ui.tgz \
             --set EMAIL_URL=smtp://mail.invalid:25 --set DEFAULT_FROM_EMAIL=noreply@example.com \
             --set KARNI_API_VERSION=v1 \
+            --set KARNI_HTTP_PORT=127.0.0.1:80 --set KARNI_HTTPS_PORT=127.0.0.1:443 \
             --set "KARNI_API_VERSIONS='{\"v0\": {\"deprecated\": true, \"sunset\": \"2999-01-01\"}}'" \
             > .env.prod
           grep -E "^(DJANGO_ENV|DOMAIN|ALLOWED_HOSTS|CSRF_TRUSTED_ORIGINS)=" .env.prod
@@ -1157,17 +1161,13 @@ jobs:
 
       - name: Start the stack
         working-directory: ${{ env.PROJECT }}
-        # Now and then the runner still holds port 80 or 443 for a moment ("address
-        # already in use" when Caddy starts): log what holds them, wait, try again.
         run: |
           set -uo pipefail
-          for attempt in 1 2 3; do
-            $COMPOSE up -d --no-build && exit 0
-            echo "::warning::Starting the stack failed (attempt $attempt of 3)."
+          if ! $COMPOSE up -d --no-build; then
+            echo "::error::Starting the stack failed. What holds ports 80 and 443:"
             sudo ss -ltnp '( sport = :80 or sport = :443 )' || true
-            sleep 20
-          done
-          exit 1
+            exit 1
+          fi
 
       - name: The release step exited 0 and every service is healthy
         working-directory: ${{ env.PROJECT }}
