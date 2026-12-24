@@ -49,14 +49,19 @@ lines of project code, as measured in the [tutorial](tutorial.md).
 
 ## Is Karni production-ready?
 
-Not yet. Karni 0.8.0 runs on Django 5.2 LTS and Python 3.12 to 3.14, with
-reference applications and CI on every push. CI also boots a new project's
-production stack ([deploying to a server](deploy.md)) and smoke-tests it.
-Private projects are built on Karni, and many 0.8.0 changes fix what their
-sites reported, but Karni has no public production deployment to point to,
-and it has not had a 1.0 release. Teams that need a framework with years of
-production use should weigh that before choosing Karni
-([comparisons](compare/index.md)).
+It runs in production. Eight projects are built on Karni and live today, most
+of them public sites, several with a React staff app. Their names stay
+private. Karni was built and tested on them: each project's own test suite
+passes, and many 0.8.0 changes fix what those sites reported. Karni 0.8.0 runs
+on Django 5.2 LTS and Python 3.12 to 3.14, with reference applications and CI
+on every push, and CI also boots a new project's production stack
+([deploying to a server](deploy.md)) and smoke-tests it.
+
+Karni has not had a 1.0 release yet. Until then a public name still changes
+between minor releases, always after a deprecation warning and with
+`karni upgrade` to apply it ([stability promise](stability.md)). Teams that
+need a framework with years of production use and a large community should
+weigh that before choosing Karni ([comparisons](compare/index.md)).
 
 ## What happens when Karni releases a breaking change?
 
