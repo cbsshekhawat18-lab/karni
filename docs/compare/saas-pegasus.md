@@ -26,8 +26,8 @@ have a documented way to bring a new release into an existing project.
   or multi-tenancy.
 - **Maturity and support.** Pegasus has been sold since 2019, states that 1,910
   developers and businesses use it, releases about monthly and offers email
-  and Slack support. Karni's first release was in October 2026, with no known
-  production deployment and no commercial support.
+  and Slack support. Karni's first release was in October 2026, with eight
+  projects in production so far and no commercial support.
 - **Front-end choice.** Pegasus offers HTMX or React (and a Vue example) with
   several CSS frameworks. Karni supports React only.
 - **Newer Django.** Pegasus's open-source edition targets Django 6 on Python

@@ -21,8 +21,8 @@ assembling a project by hand.
 
 - **Maturity.** cookiecutter-django has been developed since 2013 by about 480
   contributors, has around 13,600 GitHub stars and releases almost daily.
-  Karni's first release was in October 2026 and it has no known production
-  deployment.
+  Karni's first release was in October 2026, and eight projects run on it in
+  production so far.
 - **Deployment breadth.** cookiecutter-django documents Docker with Traefik and
   Let's Encrypt, Heroku and PythonAnywhere, with options for AWS, GCP and
   Azure storage and four CI providers. Karni generates one production Docker
