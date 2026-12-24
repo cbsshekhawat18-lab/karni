@@ -308,13 +308,13 @@ def build_karni() -> Start:
     env = {**_npm_env(), "KARNI_TEMPLATES": str(paths.REPO_ROOT / "templates" / "project")}
     env["PATH"] = f"{base / '_venv' / 'bin'}:{env['PATH']}"
     env["KARNI_UI_SRC"] = str(paths.REPO_ROOT / "packages" / "karni-ui")
-    staging = base / "staging"
-    staging.mkdir()
-    _run(["karni", "new", PROJECT_NAME, "--kind", "app", "--no-venv", "-o", str(staging)], env=env)
+    # Made beside where it ends up, at the same depth: `karni new` runs npm, and the lock
+    # records the local @karni/ui as a path relative to frontend/, which a move to another
+    # depth would break.
+    _run(["karni", "new", PROJECT_NAME, "--kind", "app", "--no-venv", "-o", str(base)], env=env)
     project = base / "project"
-    (staging / "bench_app").rename(project)
+    (base / "bench_app").rename(project)
     _run(["npm", "install", "--no-audit", "--no-fund"], cwd=project / "frontend", env=_npm_env())
-    shutil.rmtree(staging)
     _finish(base, KARNI_REQUIREMENTS)
     return load("karni")
 
