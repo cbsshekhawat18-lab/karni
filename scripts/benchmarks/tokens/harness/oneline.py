@@ -119,6 +119,21 @@ def measure(
         record.inventory_error = str(exc)[-400:]
 
 
+def save_stream(run_dir: Path, run_id: str) -> Path | None:
+    """Keep the agent's stream (every step and its output) when the run folder goes.
+
+    It is small, and it is what shows where a run's tokens went. Saved under the
+    benchmark home's ``streams/``, never in the repository.
+    """
+    stream = run_dir / "stream.jsonl"
+    if not stream.is_file():
+        return None
+    target = paths.home() / "streams" / f"{run_id}.jsonl"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(stream, target)
+    return target
+
+
 def execute_run(
     task: str, condition: str, index: int, start: starts.Start, config: execute.Config,
     stamp: str | None = None,
@@ -157,6 +172,7 @@ def execute_run(
         if record.exit_status == "not-run":
             record.exit_status = "crash"
     finally:
+        save_stream(run_dir, run_id)
         if not config.keep and run_dir.exists():
             shutil.rmtree(run_dir, ignore_errors=True)
     record.finish()

@@ -902,6 +902,8 @@ def test_a_fake_one_line_run_that_builds_nothing_is_a_failed_record(
     )
     assert not record.success and record.acceptance_passed == 0 and "no manage.py" in record.error
     assert not (tmp_path / "home" / "runs" / record.run_id).exists()  # not kept
+    # the agent's stream outlives the folder: it shows where the run's tokens went
+    assert (tmp_path / "home" / "streams" / f"{record.run_id}.jsonl").is_file()
 
 
 def test_the_one_line_table_gives_median_cost_time_passes_and_inventory_ranges() -> None:
