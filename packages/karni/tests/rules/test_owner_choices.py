@@ -135,3 +135,20 @@ def test_the_schema_names_the_owner_choices(routed: None) -> None:
     assert "/api/items/owners/" not in schema["paths"]
     listed = schema["paths"]["/api/shops/owners/"]["get"]
     assert {p["name"] for p in listed["parameters"]} >= {"field", "search", "id__in"}
+
+
+def test_an_import_row_with_a_blank_owner_is_the_importers(
+    routed: None, people: dict[str, Any]
+) -> None:
+    """A required owner field may be blank in a file, as in a create through the API."""
+    from karni.transfer.imports import Importer
+    from tests.rulesapp.models import Shop
+    from tests.transfer.conftest import api_request
+
+    importer = Importer(Shop, api_request("post", "/shops/import/", people["staff"]))
+    rows = [["Staff shop", ""], ["Ann's shop", "ann@example.com"]]
+    mapping = {"name": "name", "owner": "owner"}
+    result = importer.run(["name", "owner"], rows, mapping, dry_run=False)
+    assert result.created == 2, result.to_dict()
+    assert Shop.objects.get(name="Staff shop").owner == people["staff"]
+    assert Shop.objects.get(name="Ann's shop").owner == people["ann"]

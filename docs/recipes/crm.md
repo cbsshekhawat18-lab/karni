@@ -1,5 +1,5 @@
 ---
-description: "The CRM recipe: companies, contacts, deals in a pipeline and activities, with sales (crm-rep), manager (crm-manager) and admin roles and import and export on companies and contacts. What it builds and changes."
+description: "The CRM recipe: companies, contacts, deals in a pipeline and activities, with sales (crm-rep), manager (crm-manager) and admin roles and CSV or XLSX import and export on every list. What it builds and changes."
 ---
 
 # Recipe: CRM
@@ -76,6 +76,10 @@ deals and 120 activities.
   value of the deals per stage, of the deals the user may see.
 - `crm/tests/test_pipeline.py`: the pipeline as sales and as a manager, and
   a contacts import that updates by email.
+- `crm/tests/test_import.py`: the three roles, and an import of companies,
+  contacts and deals. A manager's file keeps the salesperson each deal names.
+  A salesperson's file may name only themselves (`E135`), and a blank
+  salesperson cell is the importing user.
 - `crm/preferences.py`, `crm/connections.py` and `crm/listeners.py`: the settings section, the connection and the timeline entries it writes. `crm/tests/test_family.py` tests the stale deals, who may change the setting, and the timeline with the connection on and off.
 - `crm/seeds.py`: twenty companies in different trades, three contacts at
   each with an email on the company's own `.example` domain, two deals each

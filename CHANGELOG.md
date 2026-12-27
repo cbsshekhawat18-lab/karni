@@ -37,6 +37,9 @@ apply codemods and list the manual steps. This file is the human summary.
   (its resource and start unless staff write one), so the form's slot list
   names each slot. A coding agent no longer writes a book button, a return
   page or a menu entry for it.
+- **CRM recipe: its tests cover the three roles and the import of each list.**
+  `crm/tests/test_import.py` imports companies, contacts and deals from CSV
+  files, as a manager and as a salesperson.
 
 ### Fixed
 
@@ -47,6 +50,8 @@ apply codemods and list the manual steps. This file is the human summary.
   names someone else is kept when the importing user passes the entity's
   `assign` gate, and is otherwise reported as `E135` and skipped, on create
   and on update (before, an update could give a row away without `assign`).
+  A blank cell in a required owner column, such as the salesperson of a
+  deal, was refused as required and now makes the importing user the owner.
   `Importer.may_assign` is the override.
 
 ## 0.8.0 (2026-12-23)

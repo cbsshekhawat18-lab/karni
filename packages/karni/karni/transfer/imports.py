@@ -255,10 +255,20 @@ class Importer:
     def get_serializer(
         self, instance: Any | None, data: dict[str, Any]
     ) -> serializers.BaseSerializer[Any]:
-        """The serializer one row is validated and saved with (partial for an update)."""
-        return self.serializer_class(
+        """The serializer one row is validated and saved with (partial for an update).
+
+        On a create the owner fields are optional, as the API's create makes
+        them: a blank owner cell is the importing user's (:meth:`_stamps`).
+        """
+        serializer = self.serializer_class(
             instance=instance, data=data, partial=instance is not None, context=self.context
         )
+        fields = getattr(serializer, "fields", {}) if instance is None else {}
+        for name in self.owner_names():
+            if name in fields and not fields[name].read_only:
+                fields[name].required = False
+                fields[name].allow_null = True
+        return serializer
 
     def owner_names(self) -> tuple[str, ...]:
         """The owner fields of the model: the viewset's, else ``Karni.owner_field``."""
