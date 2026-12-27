@@ -4,6 +4,11 @@ Every rule the brief names is enforced here, not in a view: the maker is
 never the checker (:func:`decide` refuses it whoever calls it), a checker
 needs the approve permission and the model's approver role, and sees only
 pending changes whose row lies inside their own scope (:func:`visible_to`).
+
+A model that declares ``approval_confirm = "maker"`` lets the maker finish
+their own change instead: :func:`confirm` with their password, or
+:func:`withdraw`. Someone else allowed to decide may still approve or reject
+it, and once it is applied every holder of its approver roles is emailed.
 """
 
 from __future__ import annotations
@@ -31,13 +36,17 @@ __all__ = [
     "APPROVE_PERMISSION",
     "ApprovalError",
     "apply",
+    "approver_roles",
+    "confirm",
     "decide",
+    "may_confirm",
     "may_decide",
     "payload",
     "pending_count",
     "propose",
     "sweep",
     "visible_to",
+    "withdraw",
 ]
 
 logger = logging.getLogger(__name__)
@@ -74,6 +83,7 @@ def propose(
             maker=maker if getattr(maker, "is_authenticated", False) else None,
             required=policy.approvals,
             expires_at=now + policy.timeout if policy.timeout is not None else None,
+            roles=list(policy.roles_for(instance)) if policy.roles_method else [],
         )
     from karni_approvals.tasks import notify_checkers
 
@@ -137,6 +147,19 @@ def visible_to(user: Any, queryset: QuerySet[PendingChange]) -> QuerySet[Pending
     return queryset.filter(condition)
 
 
+def _policy(pending: PendingChange) -> ApprovalPolicy | None:
+    model = pending.model_class
+    return approval_policy(model) if model is not None else None
+
+
+def approver_roles(pending: PendingChange) -> tuple[str, ...]:
+    """The roles that may decide ``pending``: its row's when stored, else the model's."""
+    if pending.roles:
+        return tuple(str(slug) for slug in pending.roles)
+    policy = _policy(pending)
+    return policy.roles if policy is not None else ()
+
+
 def may_decide(user: Any, pending: PendingChange, verdict: str = "approve") -> tuple[bool, str]:
     """``(allowed, why not)`` for ``user`` deciding ``pending`` — every rule, in order."""
     if user is None or not getattr(user, "is_authenticated", False):
@@ -147,10 +170,10 @@ def may_decide(user: Any, pending: PendingChange, verdict: str = "approve") -> t
     if not user_can(user, permission):
         return False, f"you do not hold {permission}."
     model = pending.model_class
-    policy = approval_policy(model) if model is not None else None
-    if policy is not None and policy.roles and not has_role(user, *policy.roles):
+    roles = approver_roles(pending)
+    if roles and not has_role(user, *roles):
         name = getattr(model, "__name__", "these")
-        return False, f"only roles {', '.join(policy.roles)} may decide {name} changes."
+        return False, f"only roles {', '.join(roles)} may decide {name} changes."
     if not visible_to(user, PendingChange.objects.filter(pk=pending.pk)).exists():
         return False, "this change is outside your scope."
     return True, ""
@@ -213,10 +236,120 @@ def decide(pending: PendingChange, checker: Any, verdict: str, reason: str = "")
                     locked.resolved_at, locked.resolved_by = now, checker
                     locked.reason = str(failure) if failure is not None else (reason or "")
                     fields += ["status", "resolved_at", "resolved_by", "reason"]
+                    if failure is None:
+                        _announce(locked)
                 locked.save(update_fields=fields)
     pending.refresh_from_db()
     if failure is not None:
         raise failure
+    return pending
+
+
+def _announce(pending: PendingChange) -> None:
+    """Once ``pending`` is applied under ``approval_confirm = "maker"``: email its approvers."""
+    policy = _policy(pending)
+    if policy is None or not policy.maker_confirms:
+        return
+    from karni_approvals.tasks import notify_applied
+
+    pending_id = str(pending.pk)
+    transaction.on_commit(lambda: notify_applied.delay(pending_id))
+
+
+def may_confirm(user: Any, pending: PendingChange) -> tuple[bool, str]:
+    """``(allowed, why not)`` for ``user`` confirming or withdrawing their own ``pending``."""
+    if user is None or not getattr(user, "is_authenticated", False):
+        return False, "sign in to confirm."
+    if pending.maker_id is None or pending.maker_id != user.pk:
+        return False, "only the person who made the change may confirm it."
+    policy = _policy(pending)
+    if policy is None or not policy.maker_confirms:
+        return False, "this change needs a second person's approval."
+    roles = approver_roles(pending)
+    if roles and not getattr(user, "is_superuser", False) and not has_role(user, *roles):
+        return False, f"only roles {', '.join(roles)} may confirm this change."
+    return True, ""
+
+
+def confirm(pending: PendingChange, maker: Any, password: str) -> PendingChange:
+    """Experimental. The maker confirms their own change with their password; it is applied.
+
+    For a model with ``approval_confirm = "maker"``. The password is what
+    tells the maker from someone else at their open session. Raises
+    :class:`ApprovalError`: ``APR003`` (not the maker, or the model needs a
+    second person), ``APR005`` (no longer pending), ``APR006`` (the row
+    changed since), ``APR008`` (a wrong password: nothing is recorded).
+    """
+    with transaction.atomic():
+        locked = PendingChange.objects.select_for_update().get(pk=pending.pk)
+        if not locked.is_pending:
+            raise ApprovalError(f"this change is already {locked.status}.", code="APR005")
+        allowed, why = may_confirm(maker, locked)
+        if not allowed:
+            raise ApprovalError(why, code="APR003")
+        if not password or not maker.check_password(password):
+            raise ApprovalError(
+                "that is not your password. The change is still waiting.", code="APR008"
+            )
+        now = timezone.now()
+        failure: ApprovalError | None = None
+        with current_user(maker):
+            Decision.objects.create(
+                pending=locked,
+                checker=maker,
+                verdict=Decision.Verdict.APPROVE,
+                reason="confirmed by the maker with their password",
+            )
+            try:
+                with transaction.atomic():
+                    apply(locked, maker)
+            except ApprovalError as exc:
+                failure = exc
+            except (IntegrityError, DjangoValidationError) as exc:
+                failure = ApprovalError(f"the change could not be applied: {exc}", code="APR006")
+            locked.approvals = max(locked.approvals + 1, locked.required)
+            locked.status = (
+                PendingChange.Status.FAILED
+                if failure is not None
+                else PendingChange.Status.APPROVED
+            )
+            locked.resolved_at, locked.resolved_by = now, maker
+            locked.reason = str(failure) if failure is not None else "confirmed by the maker"
+            locked.save(
+                update_fields=[
+                    "approvals",
+                    "status",
+                    "resolved_at",
+                    "resolved_by",
+                    "reason",
+                    "updated_at",
+                ]
+            )
+            if failure is None:
+                _announce(locked)
+    pending.refresh_from_db()
+    if failure is not None:
+        raise failure
+    return pending
+
+
+def withdraw(pending: PendingChange, maker: Any) -> PendingChange:
+    """The maker takes back their own change (``approval_confirm = "maker"``): none written."""
+    with transaction.atomic():
+        locked = PendingChange.objects.select_for_update().get(pk=pending.pk)
+        if not locked.is_pending:
+            raise ApprovalError(f"this change is already {locked.status}.", code="APR005")
+        allowed, why = may_confirm(maker, locked)
+        if not allowed:
+            raise ApprovalError(why, code="APR003")
+        with current_user(maker):
+            locked.status = PendingChange.Status.REJECTED
+            locked.resolved_at, locked.resolved_by = timezone.now(), maker
+            locked.reason = "withdrawn by the maker"
+            locked.save(
+                update_fields=["status", "resolved_at", "resolved_by", "reason", "updated_at"]
+            )
+    pending.refresh_from_db()
     return pending
 
 

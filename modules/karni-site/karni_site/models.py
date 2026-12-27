@@ -248,7 +248,9 @@ class Block(BaseModel):
 
     The template holds the default. The first render stores it
     (``default_html``, ``default_src``, ``default_alt``), and while nobody
-    has changed the block it follows the template. ``page`` is the key's
+    has changed the block it follows the template. When the template's text
+    changes after someone edited the block, the edit stays and the new text
+    waits in ``newer_html`` (the admin marks it: the design has newer text). ``page`` is the key's
     first part, which the admin groups by. Edited HTML is cleaned on save
     (:func:`karni_site.sanitize.clean`).
     """
@@ -265,6 +267,9 @@ class Block(BaseModel):
     position = models.PositiveIntegerField(default=0, editable=False)
     html = models.TextField(_("text"), blank=True)
     default_html = models.TextField(_("the template's text"), blank=True, editable=False)
+    #: The template's text when it changed after someone edited the block, else ``""``:
+    #: the design has newer text than the edit was made on (``SITE045``).
+    newer_html = models.TextField(_("the design's newer text"), blank=True, editable=False)
     image = models.FileField(
         _("image"), upload_to=IMAGE_UPLOADS, blank=True, validators=[validate_image]
     )
@@ -276,6 +281,13 @@ class Block(BaseModel):
     )
     default_alt = models.CharField(max_length=300, blank=True, editable=False)
     default_src = models.CharField(max_length=500, blank=True, editable=False)
+    role = models.CharField(
+        _("only for"),
+        max_length=150,
+        blank=True,
+        editable=False,
+        help_text=_("The role a template keeps this block for: only its holders change it."),
+    )
 
     class Meta(BaseModel.Meta):
         ordering: ClassVar[list[str]] = ["page", "position", "key"]
@@ -285,6 +297,13 @@ class Block(BaseModel):
 
     class Karni:
         audit = ["html", "image", "alt"]
+        # A block a template keeps for a role ({% editable "key" role="owner" %}): with
+        # karni-approvals installed, its change waits for a confirmation, and every
+        # holder of the role hears about it (karni_site.guard). Without it these are unread.
+        requires_approval = ["html", "image", "alt"]
+        approval_when = "kept_for_role"
+        approver_roles = "approver_roles"
+        approval_confirm = conf.get("KARNI_SITE_OWNER_CONFIRM")
 
     def __str__(self) -> str:
         return self.key
@@ -293,12 +312,49 @@ class Block(BaseModel):
     def page_of(key: str) -> str:
         return key.split(".", 1)[0]
 
+    def kept_for_role(self, action: str) -> bool:
+        """Whether a change of this block waits for a confirmation: a role keeps it.
+
+        karni-approvals asks it first, whatever order the ``pre_write`` receivers run
+        in, so it refuses a person without the role here too (``SITE060``): their
+        change must be refused, never proposed.
+        """
+        from karni_site import guard
+
+        guard.refuse(type(self), self, action)
+        return action == "update" and bool(guard.kept_for(self))
+
+    def approver_roles(self) -> list[str]:
+        """Who confirms a change of it: the holders of the role the template names."""
+        from karni_site import guard
+
+        role = guard.kept_for(self)
+        return [role] if role else []
+
+    @property
+    def design_has_newer_text(self) -> bool:
+        """Whether the template's text changed after someone edited this block."""
+        return self.kind == self.Kind.TEXT and bool(self.newer_html) and self.edited
+
     @property
     def edited(self) -> bool:
         """Whether someone changed it: it no longer follows the template."""
         if self.kind == self.Kind.IMAGE:
             return bool(self.image) or self.alt != self.default_alt
         return self.html != self.default_html
+
+    def take_newer_text(self) -> None:
+        """Show the design's newer text: the block follows the template again."""
+        if self.newer_html:
+            self.html = self.default_html = self.newer_html
+            self.newer_html = ""
+            self.save()
+
+    def keep_edit(self) -> None:
+        """Keep the edit over the design's newer text: the mark goes, the edit stays."""
+        if self.newer_html:
+            self.default_html, self.newer_html = self.newer_html, ""
+            self.save(update_fields=["default_html", "newer_html", "updated_at"])
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         from karni_site.sanitize import clean

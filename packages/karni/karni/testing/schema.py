@@ -143,9 +143,11 @@ def _truthy(value: str | None) -> bool:
 _BACKEND_BOUNDS = frozenset({-(2**31), 2**31 - 1, -(2**63), 2**63 - 1})
 
 
-#: Display hints that follow a field's own type, left out of a snapshot: a snapshot
-#: written before Karni published one still matches (the served document has them).
-_DISPLAY_HINTS = ("x-karni-money",)
+#: Display hints, left out of a snapshot on both sides: a snapshot written before Karni
+#: published one still matches, and so does one written after (the served document has
+#: them). ``x-karni-money`` follows a field's type, ``x-karni-label`` a list operation's
+#: model (its ``verbose_name_plural``, for the staff app's menu).
+_DISPLAY_HINTS = ("x-karni-money", "x-karni-label")
 
 
 def normalise_schema(schema: Any) -> Any:
@@ -153,7 +155,7 @@ def normalise_schema(schema: Any) -> Any:
 
     A snapshot generated on SQLite must match CI's PostgreSQL and the other
     way round; the served document still carries the real bounds. Display
-    hints that follow a field's type (``x-karni-money``) are left out too.
+    hints (``x-karni-money``, ``x-karni-label``) are left out too.
     """
     if isinstance(schema, dict):
         for hint in _DISPLAY_HINTS:
@@ -210,7 +212,8 @@ def assert_schema_snapshot(
         _write(target, generated)
         warnings.warn(f"Wrote the OpenAPI snapshot {target}: commit it.", UserWarning, stacklevel=2)
         return
-    committed = json.loads(target.read_text(encoding="utf-8"))
+    # Normalised too: a snapshot that still holds a display hint or a backend bound matches.
+    committed = normalise_schema(json.loads(target.read_text(encoding="utf-8")))
     if generated == committed:
         return
     changes = schema_changes(committed, generated)
@@ -275,6 +278,8 @@ def _walk(old: Any, new: Any, path: tuple[str | int, ...]) -> Iterator[Change]:
             yield Change("added", (*path, key), new=new[key])
         for key in old.keys() & new.keys():
             yield from _walk(old[key], new[key], (*path, key))
+    elif isinstance(old, list) and isinstance(new, list) and _keyed(old) and _keyed(new):
+        yield from _walk_parameters(_keyed(old), _keyed(new), path)
     elif isinstance(old, list) and isinstance(new, list) and _scalars(old) and _scalars(new):
         for item in old:
             if item not in new:
@@ -287,6 +292,38 @@ def _walk(old: Any, new: Any, path: tuple[str | int, ...]) -> Iterator[Change]:
             yield from _walk(left, right, (*path, index))
     elif old != new:
         yield Change("changed", path, old=old, new=new)
+
+
+def _keyed(items: list[Any]) -> dict[str, dict[str, Any]]:
+    """OpenAPI parameter objects by ``<in>:<name>``, or ``{}`` for any other list.
+
+    A parameter is one by its location and name, not its place in the list: a
+    new filter inserted in alphabetical order is one added parameter, not a
+    changed list.
+    """
+    found: dict[str, dict[str, Any]] = {}
+    for item in items:
+        if not (
+            isinstance(item, dict)
+            and isinstance(item.get("in"), str)
+            and isinstance(item.get("name"), str)
+        ):
+            return {}
+        found[f"{item['in']}:{item['name']}"] = item
+    return found if len(found) == len(items) else {}
+
+
+def _walk_parameters(
+    old: dict[str, dict[str, Any]], new: dict[str, dict[str, Any]], path: tuple[str | int, ...]
+) -> Iterator[Change]:
+    for key in old.keys() - new.keys():
+        yield Change("removed", (*path, key), old=old[key])
+    for key in new.keys() - old.keys():
+        # A new required parameter breaks every client that does not send it.
+        kind = "changed" if new[key].get("required") is True else "added"
+        yield Change(kind, (*path, key), new=new[key])
+    for key in old.keys() & new.keys():
+        yield from _walk(old[key], new[key], (*path, key))
 
 
 def _scalars(items: list[Any]) -> bool:

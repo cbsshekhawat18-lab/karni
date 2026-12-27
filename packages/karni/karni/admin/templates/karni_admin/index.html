@@ -1,14 +1,21 @@
 {% extends "admin/index.html" %}
-{% load i18n %}{% comment %}
-The admin home page with the Getting started panel above the app list
+{% load i18n static %}{% comment %}
+The admin home page: the simple admin's dashboard while KARNI_ADMIN_SIMPLE is
+on (karni.admin.simple), else the Getting started panel above the app list
 (karni.admin.guide). Set the site's index_template to use another page.
 {% endcomment %}
 
 {% block extrastyle %}{{ block.super }}
 {% include "karni_admin/includes/page_styles.html" %}
+{% if karni_simple %}<link rel="stylesheet" href="{% static karni_simple.stylesheet %}">{% endif %}
 {% endblock %}
 
 {% block content %}
+{% if karni_simple %}
+{% include "karni_admin/includes/simple_dashboard.html" with simple=karni_simple %}
+{% if karni_simple.app_list %}{{ block.super }}{% endif %}
+{% else %}
 {% if karni_guide %}{% include "karni_admin/includes/guide_panel.html" with guide=karni_guide %}{% endif %}
 {{ block.super }}
+{% endif %}
 {% endblock %}

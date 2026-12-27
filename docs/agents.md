@@ -17,9 +17,9 @@ what they return.
 | Command | What it returns |
 |---|---|
 | `karni context` | Live inventory: APPS, MODELS, VIEWSETS, COMPONENTS, HOOKS, PAGES, SITE (the public site's routes), MODULES, CATALOG (a line per module and built-in feature, with whether the project has it: [the module catalog](modules.md#the-module-catalog)), BASES |
-| `karni context --summary` / `--app LABEL` / `--model NAME` | One area of a large project at a time: a line per app, one app in full, one model in depth. `--max-tokens N` cuts at whole sections (experimental, [below](#large-projects-one-area-at-a-time)) |
-| `karni modules list` / `show NAME` | The module catalog: every module and feature with its options and the questions to ask (experimental) |
-| `karni recipes list --match "<request>"` / `show NAME` | The recipes a new app starts from, ranked for a one-line request, and the blank start ([the /new-app flow](#agents-the-new-app-flow), experimental) |
+| `karni context --summary` / `--app LABEL` / `--model NAME` | One area of a large project at a time: a line per app, one app in full, one model in depth. `--max-tokens N` cuts at whole sections ([below](#large-projects-one-area-at-a-time)) |
+| `karni modules list` / `show NAME` | The module catalog: every module and feature with its options and the questions to ask |
+| `karni recipes list --match "<request>"` / `show NAME` | The recipes a new app starts from, ranked for a one-line request, and the blank start ([the /new-app flow](#agents-the-new-app-flow)) |
 | `karni rules` | Every convention as `CODE summary` (about 626 tokens for Karni's own rules, measured) |
 | `karni rules --explain K101` | One rule in full: statement, why, fix, enforcing rule id |
 | `karni rules --procedure new-model` | The steps of a standard procedure |
@@ -48,12 +48,41 @@ stay authoritative, and cross-file rules (duplicates) are not checked per file.
 Path allowances use the documented defaults (`*/sql/*`, `*/services/*`,
 `src/api/`), matched relative to the project root.
 
-### Large projects: one area at a time
+### Short output: `--quiet` and `--json`
 
 !!! warning "Experimental"
-    `karni context --summary`, `--app`, `--model` and `--max-tokens`, and
-    `manage.py karni_context`'s flags of the same names, are
-    [experimental](stability.md#experimental-names).
+    The global `--quiet` and `--json` options, the envelope `--json` prints and
+    `karni_cli.output` are [experimental](stability.md#experimental-names): the
+    lines each command marks as detail and the envelope's keys may change.
+
+Every token a command prints is a token the agent reads. Two options go before
+any command and change what it prints, never what it does:
+
+- `karni --quiet <command>` prints one line per step and every warning and
+  error with its code. A generator prints `wrote 22 file(s): 19 created, 3
+  modified` instead of a line per file, `karni design analyze` prints a line
+  per model and per decision and then every `karni make model` command, and
+  `karni import design` leaves out the wiring it did and the files it copied.
+- `karni --json <command>` prints one JSON object: `{"command", "ok",
+  "exit_code", "codes", "data" or "lines"}`. `codes` lists every code the output
+  names. A command with its own `--json` (`rules`, `design analyze`, `explain`,
+  `queries`, `routes`, `why` and others) gives its own JSON as `data`. A
+  command without one gives its text as `lines`, and `note` says so. `--json`
+  refuses `serve`, `shell`, `mcp`, `worker`, `beat`, `createsuperuser` and
+  `manage`, which run until stopped or ask questions ([C014](errors.md#c014)).
+
+A command's own `--quiet` (`check`, `doctor`) or `--json` is the same switch:
+`karni --json rules` runs `karni rules --json`. The two options combine:
+`karni --quiet --json import design ../design` gives the short lines in the
+envelope. Without them every command prints what it printed before. The
+generated `AGENTS.md` tells agents to use `--quiet`, and
+[the token benchmark](benchmarks/tokens.md#command-output-with-and-without-quiet)
+measures what it saves.
+
+A procedure is printed once: `karni new --design` prints the step it stops at
+and points to `karni rules --procedure site-from-design` for the rest.
+
+### Large projects: one area at a time
 
 On a project with a hundred models or more the inventory caps the models it
 lists. Read one area at a time instead:
@@ -173,7 +202,8 @@ stack, lists the procedures for routine tasks (`new-model`, `new-page`,
 `add-module`, `new-module`, `site-from-design` and `new-app`), and tells the
 agent that a request starting with `/<name>`, such as `/new-app a booking app
 for a yoga studio`, asks for that procedure. `karni rules --procedure <name>`
-prints the steps. The registry is
+prints the steps. It also says to run Karni commands with
+[`--quiet`](#short-output-quiet-and-json). The registry is
 `packages/karni-cli/karni_cli/agent_adapters.toml`.
 
 AGENTS.md is at most 100 lines and carries a
@@ -239,7 +269,7 @@ traceback or log line) and `queries(endpoint, as_user="", method="GET",
 data="", explain=False)` (`karni queries`). Rules K013 and K014 tell an agent
 to call them before reading a traceback or hunting an N+1 by hand.
 
-For the [/new-app flow](#agents-the-new-app-flow) (experimental):
+For the [/new-app flow](#agents-the-new-app-flow):
 `recipes(match="", name="")`, `spec_validate(path="")`, `questions(spec="",
 max=5)`, `answer(id, value, spec="")`, `plan(spec="")`, `build(spec="",
 dry_run=False, allow_destructive=False)` and `modules(name="")`. Each returns
@@ -457,10 +487,10 @@ What `karni rules --procedure` returns:
 Build the public site from the design: <design folder> [site app]
 
 1. Run `karni context` to see the kind, the apps, the models and whether a site app exists.
-2. `karni design analyze <design folder> --app <site app> --map content/design-map.json` lists the content that repeats (cards, detail pages, galleries, lists of links), the models and relations it proposes as `karni make model` commands, and the decisions the markup cannot settle, and writes a draft content map. Read it first: rename a model or field in its command and in the map together, and delete from both what should stay in a template.
-3. `karni import design <design folder> --app <site app> --editable --map content/design-map.json` turns the pages into the site app: `base.html` with the shared header and footer, a template, view and route per page, the files under `static/<site app>/`, `{% ifactive %}` on the menu. Every text, image, menu and contact detail the client sees becomes editable in the admin, except what the map reads into rows: the loops render that from the rows, never from blocks. The report names each `<form>`. Then `karni migrate` and `karni test`: the page test covers every page. Change which structures the map holds later? Import again before you edit the templates.
-4. Answer every decision in the map. A hand-picked list or flag: keep the value, remove its `decide` and add the field the decision names to that model's command. One a query derives (every project of this service, the newest three): delete the value from the map and query it in the view.
-5. Run the `karni make model` commands in the order printed (models others point at come first), then `karni make migration && karni migrate`. Staff edit the rows in the admin as it is: write no viewset, serializer or admin class for them.
+2. `karni design analyze <design folder> --app <site app> --map content/design-map.json` lists the content that repeats (cards, detail pages, galleries, lists of links), the models and relations it proposes, and the decisions the markup cannot settle, and writes a draft content map. Read it first: the map is where the models come from, so rename a model or field there and delete from it what should stay in a template. A design delivered as one HTML file whose pages switch on the #hash: pass the file, and the command splits it into the project's `design/` folder, the design folder from then on.
+3. `karni import design <design folder> --app <site app> --editable --map content/design-map.json` turns the pages into the site app: `base.html` with the shared header and footer, a template, view and route per page, the files under `static/<site app>/`, `{% ifactive %}` on the menu. Every text, image, menu and contact detail the client sees becomes editable in the admin, except what the map reads into rows: the loops render that from the rows, never from blocks. The report names each `<form>` and each inline event handler (`onclick`) it moved into `static/<site app>/handlers.js` (C151). One it cannot move stops it (C152): define what it calls in the design's script and import again. Then `karni migrate` and `karni test`: the page test covers every page. Change which structures the map holds later? Import again before you edit the templates. A C153 line the import could not fix names an attribute that repeats an editable text: derive it from the block in the template.
+4. Answer every decision in the map. A hand-picked list or flag: keep the value and remove its `decide`. One a query derives (every project of this service, the newest three): delete the value and its field from the map and query it in the view.
+5. `karni design models --apply` writes the map's models with `karni make model` (models others point at first, each model's key as its natural key) and makes and runs the migration. After any change to the map, run it again: it changes only what changed, removes a field only with `--allow-remove`, and keeps what you changed by hand. Staff edit the rows in the admin as it is: write no viewset, serializer or admin class for them.
 6. `karni design extract <design folder> --map content/design-map.json -o content/site.json` writes the pages' real content and copies the images it names to `content/files/`. Fix what it reports (a missing image, two pages that disagree on a value, a required field without one) in the map or the models, then extract again.
 7. `karni load content/site.json --dry-run` shows what changes per model, row by row. Then `karni load content/site.json`, and once more: the second run must say Nothing changed. Commit `content/`. Never fill these tables with `karni seed` (it refuses tables that hold real rows) or with content you type in.
 8. Turn the repeated markup into loops. The view reads `Model.objects` (filter what is not published, `select_related`/`prefetch_related` what the template loops over). The template keeps one copy of the item's markup inside `{% for %}` with `{{ row.field }}` where the map reads a value, `{% image row.image width=<its width in the card> alt=row.title %}` for an image (with `eager=forloop.first` in a list at the top of the page, such as a hero slider: the first picture loads first, not lazily) and `{{ row.heading|highlight }}` for highlighted words (`==words==`, the site's one convention: set `KARNI_SITE_HIGHLIGHT` to the markup the analysis names, unless `karni import design --editable` already did. `karni explain <SETTING>` prints any setting's format and default). A model's detail pages become one view and template with a `<slug:slug>` capture, keeping each page's URL (the slug is the page's file name).

@@ -1,0 +1,40 @@
+{% extends "admin/login.html" %}
+{% load i18n static %}{% comment %}
+The simple admin's sign-in page (KARNI_ADMIN_SIMPLE["sign_in"], karni.admin.simple):
+unfold's own form in a card with the logo and the site's name, a welcome line,
+and a picture beside it on wide screens. It names the site only, never the tools
+it is built with. Styled by karni/admin-simple.css with the design tokens.
+Override this template to change the page.
+{% endcomment %}
+
+{% block extrastyle %}{{ block.super }}
+{% include "karni_admin/includes/page_styles.html" %}
+<link rel="stylesheet" href="{% static karni_sign_in.stylesheet %}">
+{% endblock %}
+
+{% block bodyclass %}{{ block.super }} karni-sign-in{% endblock %}
+
+{% block base %}
+<div class="karni-sign-in-page{% if karni_sign_in.picture or login_image %} karni-sign-in-with-picture{% endif %}">
+  <main class="karni-sign-in-panel">
+    {% if site_url %}<a class="karni-sign-in-back" href="{{ site_url }}"><span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>{% translate "Back to the website" %}</a>{% endif %}
+    <div class="karni-sign-in-card">
+      <div class="karni-sign-in-brand">
+        {% if site_logo %}{% include "unfold/helpers/site_logo.html" %}{% endif %}
+        <span>{{ site_header }}</span>
+      </div>
+      <div class="karni-sign-in-title">
+        <h1>{% if karni_sign_in.title %}{{ karni_sign_in.title }}{% else %}{% translate "Welcome back" %}{% endif %}</h1>
+        {% if karni_sign_in.text %}<p>{{ karni_sign_in.text }}</p>{% endif %}
+      </div>
+      <div class="karni-sign-in-form">{% block content %}{{ block.super }}{% endblock %}</div>
+    </div>
+  </main>
+  {% if karni_sign_in.picture or login_image %}
+  <aside class="karni-sign-in-art" aria-hidden="true">
+    <img src="{{ karni_sign_in.picture|default:login_image }}" alt="">
+    {% if karni_sign_in.quote %}<p class="karni-sign-in-quote">{{ karni_sign_in.quote }}</p>{% endif %}
+  </aside>
+  {% endif %}
+</div>
+{% endblock %}

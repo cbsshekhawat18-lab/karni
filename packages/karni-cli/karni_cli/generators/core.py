@@ -26,6 +26,7 @@ from pathlib import Path
 
 import typer
 
+from karni_cli import output
 from karni_cli.project import CliError, require_project
 from karni_cli.settings_edit import MARKER, block_entries
 
@@ -65,6 +66,8 @@ class Workspace:
         self.root = root.resolve()
         self.force = force
         self.notes: list[str] = []
+        #: Notes that only elaborate (``karni --quiet`` leaves them out).
+        self.details: set[str] = set()
         self._files: dict[Path, _Entry] = {}
         self._line_length: int | None = None
         self._api_changed = False
@@ -147,9 +150,12 @@ class Workspace:
         if not self.force:
             raise CliError(f"{what} already exists. Pass --force to replace it.", code="C101")
 
-    def note(self, text: str) -> None:
+    def note(self, text: str, *, detail: bool = False) -> None:
+        """Print ``text`` after the files. ``detail``: it only elaborates, and --quiet drops it."""
         if text not in self.notes:
             self.notes.append(text)
+            if detail:
+                self.details.add(text)
 
     def api_changed(self) -> None:
         """Say that the planned code changes the API (a viewset, a serializer, a model it serves).
@@ -207,7 +213,12 @@ class Workspace:
         ]
 
     def commit(self, *, dry_run: bool) -> None:
-        """Write (or, with ``dry_run``, show) every planned change, then the notes."""
+        """Write (or, with ``dry_run``, show) every planned change, then the notes.
+
+        ``karni --quiet`` prints one line for the files instead of a line each,
+        when there are more than :data:`QUIET_FILES`.
+        """
+        listed = not output.is_quiet() or len(self.changes()) <= QUIET_FILES
         for path, before, after in self.changes():
             rel = self.rel(path)
             verb = "create" if before is None else "modify"
@@ -223,15 +234,32 @@ class Workspace:
                 continue
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(after, encoding="utf-8")
-            typer.echo(f"{'created' if before is None else 'modified':<9}{rel}")
+            if listed:
+                typer.echo(f"{'created' if before is None else 'modified':<9}{rel}")
         if not self.changes():
             typer.echo("nothing to change")
+        elif not listed and not dry_run:
+            typer.echo(files_line(self.changes()))
         if self._api_changed and self.changes() and self.exists(API_SNAPSHOT):
             self.note(API_SNAPSHOT_NOTE)
         for note in self.notes:
-            typer.echo(note)
+            if note in self.details:
+                output.detail(note)
+            else:
+                typer.echo(note)
         if dry_run:
             typer.echo("(dry run: nothing written)")
+
+
+#: Up to this many files written, ``karni --quiet`` still names each: the names are as short.
+QUIET_FILES = 2
+
+
+def files_line(changes: list[tuple[Path, str | None, str]]) -> str:
+    """The one line ``karni --quiet`` prints for the files a command wrote."""
+    created = sum(1 for _, before, _ in changes if before is None)
+    modified = len(changes) - created
+    return f"wrote {len(changes)} file(s): {created} created, {modified} modified"
 
 
 # shared command options

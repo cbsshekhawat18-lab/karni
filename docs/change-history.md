@@ -89,6 +89,33 @@ consistent: an entry may lag the row by the queue's latency.
   `historyHeadline` and `historyValueText` are the same words for an `Entry`
   slot of your own.
 
+## Restore this version
+
+> **Experimental.** Restoring a version is new in 0.8 and may change before 1.0.
+
+Every entry of a row's history is a version: the row as it was right after
+that change. On the History tab, each older version has **Restore this
+version** for a user who may change the row. It first shows what would
+change, field by field (now, and in that version), and restores after one
+more click. The newest version is the row as it is, and a deletion has
+nothing to restore, so neither has the button.
+
+A restore is one ordinary `save()` of the fields that differ
+(`karni.audit.versions.restore`):
+
+- The history records it as a new entry, so the restore can be undone the same way.
+- A `pre_write` receiver can refuse it or hold it for approval (karni-approvals),
+  as it would the same change made in the form.
+- Only the audited fields come back, and only those the user sees
+  (`Karni.field_roles`) and may edit in this admin (not read-only). A field
+  the history redacted (`Karni.sensitive`, `KARNI_AUDIT_REDACT`) cannot come
+  back and stays as it is.
+
+Override / escape hatch: override `restorable_fields(request, obj)` on the
+admin class to restore fewer or more fields, set `restore_version_template`
+for another page, or call `karni.audit.versions.values_after(obj, entry)` and
+write the values your own way.
+
 **Visibility.** History respects [field-level visibility](api.md#field-visibility).
 A field that `Karni.field_roles` hides from a role is absent from every diff
 that role sees, in the admin and the API alike.

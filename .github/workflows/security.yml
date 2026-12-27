@@ -44,7 +44,13 @@ jobs:
           python -m pip install pip-audit ./packages/karni ${{ matrix.karni-deps }} "./${{ matrix.package }}"
       - name: pip-audit the installed environment
         # Fails on a known vulnerability in anything the package pulls in.
-        run: python -m pip_audit --vulnerability-service osv --skip-editable
+        # Ignored, each with its reason; remove an entry once a fixed release exists:
+        # - GHSA-rr9w-vmjp-9cg9 (CVE-2026-137940): Pillow ImageMath integer division or
+        #   modulo can crash the process. Every Pillow up to 13.0.0 is affected and no fixed
+        #   release exists yet (2026-12-23). Karni and its modules never call ImageMath.
+        run: >-
+          python -m pip_audit --vulnerability-service osv --skip-editable
+          --ignore-vuln GHSA-rr9w-vmjp-9cg9
 
   npm-audit:
     name: npm — audit (${{ matrix.package }})

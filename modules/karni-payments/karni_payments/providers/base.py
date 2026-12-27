@@ -11,6 +11,12 @@ webhook event) into one gateway's API calls. Implementations must:
 * map native event types onto the closed :class:`ParsedEventStatus` enum
   (:meth:`PaymentProvider.map_event` — pure, reused by the webhook task).
 
+A provider may also say whether it can open a subscription
+(:attr:`PaymentProvider.recurring`, for a payment with an ``interval``) and
+whether it has what it needs to take a payment now
+(:meth:`PaymentProvider.ready`, its keys), so a page offers a payment only
+when one can be made.
+
 Override / escape hatch: set ``KARNI_PAYMENTS_PROVIDER`` to ``"stripe"``,
 ``"razorpay"``, ``"test"`` or **any dotted path** to your own
 :class:`PaymentProvider` subclass; the instance is cached and the cache is
@@ -44,11 +50,13 @@ __all__ = [
     "ParsedEvent",
     "ParsedEventStatus",
     "PaymentProvider",
+    "RecurringNotSupportedError",
     "UnsupportedCurrencyError",
     "WebhookVerificationError",
     "from_minor_units",
     "get_provider",
     "get_provider_by_name",
+    "installed",
     "to_minor_units",
 ]
 
@@ -71,6 +79,16 @@ class UnsupportedCurrencyError(KarniValueError):
     """
 
     code = "PAY007"
+
+
+class RecurringNotSupportedError(KarniImproperlyConfigured):
+    """Experimental. A checkout asked for a repeating payment the provider cannot open.
+
+    ``PAY010``, raised before any row exists.
+    """
+
+    def __init__(self, message: str) -> None:
+        super().__init__(message, code="PAY010")
 
 
 # Currencies whose minor unit equals the major unit (amount 500 JPY is sent
@@ -174,6 +192,11 @@ class ParsedEvent:
     ``raw`` is the JSON-decoded payload exactly as delivered (persisted on
     :class:`~karni_payments.models.WebhookEvent` so
     :meth:`PaymentProvider.map_event` can re-derive everything later).
+
+    ``subscription_id`` names the provider's subscription a checkout opened
+    or charged again. ``renewal`` is true for a later charge of a
+    subscription: a new payment of ``amount`` (major units), which
+    ``services.apply_event`` records next to the first one.
     """
 
     event_id: str
@@ -182,6 +205,9 @@ class ParsedEvent:
     checkout_session_id: str | None = None
     status: ParsedEventStatus | None = None
     raw: dict[str, Any] = field(default_factory=dict)
+    subscription_id: str | None = None
+    renewal: bool = False
+    amount: Decimal | None = None
 
 
 class PaymentProvider(ABC):
@@ -197,6 +223,22 @@ class PaymentProvider(ABC):
     name: ClassVar[str]
     """Unique short name. It is stored on ``Payment.provider`` and used in
     the webhook URL (``webhook/<name>/``)."""
+
+    recurring: ClassVar[bool] = False
+    """Whether :meth:`create_checkout` can open a subscription: a payment whose
+    ``interval`` is set (``month``) charges again every interval. A provider
+    that cannot leaves it ``False``, and such a checkout is refused
+    (``PAY010``) before any row exists."""
+
+    def ready(self) -> bool:
+        """Whether a payment can be taken now: the provider has its keys.
+
+        Read where a page offers to pay (a site's gift form shows its "coming
+        soon" state while it is ``False``). It never calls the provider.
+        The default is ``True``. A provider that needs keys and an SDK says
+        whether they are set and installed (:func:`installed`).
+        """
+        return True
 
     @abstractmethod
     def create_checkout(
@@ -309,3 +351,13 @@ def _reset_provider_cache(sender: object, setting: str, **kwargs: Any) -> None:
 
 
 setting_changed.connect(_reset_provider_cache, dispatch_uid="karni_payments.providers.cache_reset")
+
+
+def installed(package: str) -> bool:
+    """Experimental. Whether ``package`` can be imported, without importing it (an SDK)."""
+    import importlib.util
+    import sys
+
+    if package in sys.modules:
+        return sys.modules[package] is not None
+    return importlib.util.find_spec(package) is not None

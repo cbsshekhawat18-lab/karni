@@ -1,5 +1,5 @@
 ---
-description: "Karni's recipes: ready-made karni.yaml files for a shop, bookings, a CRM, online courses, a marketplace and a data portal. karni new --recipe builds one with its domain code, demo data and tests."
+description: "Karni's recipes: ready-made karni.yaml files for a shop, bookings, a CRM, online courses, a marketplace, a data portal and donations. karni new --recipe builds one with its domain code, demo data and tests."
 ---
 
 # Recipes
@@ -30,13 +30,14 @@ karni new "Corner Shop" --recipe shop
 | [`lms`](lms.md) | online courses | Course, Lesson, Enrolment, LessonProgress | email code login | 52 lines: a student's completion of a course |
 | [`marketplace`](marketplace.md) | sellers and buyers | Seller, Listing, Order, Payout | payments, two-factor sign-in, terms | 58 lines: the payout after the fee |
 | [`data-portal`](data-portal.md) | datasets and indicators by region and sector | Region, Sector, Dataset, Indicator | saved charts, per-user grants, response caching | 139 lines: the trees, datasets, indicators and the saved chart of the demo data |
+| [`donation`](donation.md) | gifts on a charity's site | Program, Donation | payments (one-time and monthly), preferences, site | 277 lines: a gift follows its payment, monthly charges, the receipt with the EIN |
 
 The domain code counts the lines beyond what `karni build` writes in the
 same files anyway. Each recipe also ships tests of its own rules.
 
 `karni recipes list --match "<the request>"` picks the recipe for a one-line
 request (an online shop, book a class, track sales deals, online courses, a
-marketplace for sellers, a data portal), and `karni recipes show <name>` prints its spec,
+marketplace for sellers, a data portal, accept donations for a charity), and `karni recipes show <name>` prints its spec,
 its files and what people usually change. Where they come from, the
 `recipe.toml` format and recipes of your own are in [the app
 spec](../app-spec.md#recipes).
@@ -44,7 +45,8 @@ spec](../app-spec.md#recipes).
 ## What `karni new --recipe` does
 
 1. It renders the project as `karni new` does. The kind is the recipe's
-   (`app`), or `--kind site+app` for a public site next to the app.
+   (`app`, `site` for the donation recipe), or `--kind site+app` for a public
+   site next to the app.
 2. It writes the recipe's `karni.yaml` with the project's name as
    `app.name`, the kind as `app.kind` and the recipe as `app.recipe`.
 3. It names the recipe in `.karni/build.json` (`"recipe": "shop"`): the
@@ -83,8 +85,10 @@ Built: the project matches karni.yaml.
 `karni new "<Name>" --recipe blank` writes the blank start (the version and
 the app's name) and builds nothing. An unknown recipe is refused with
 [C420](../errors.md#c420), which names the closest recipes, and `--design`,
-`--kind site` or `--no-staff-app` with a recipe with
-[C440](../errors.md#c440). Nothing is written then.
+`--kind site` or `--no-staff-app` with a recipe whose pages are in the React
+app with [C440](../errors.md#c440). A site recipe (`app.kind: site`, its pages
+Django templates, its includes under `urls` in recipe.toml) takes `--kind site`
+and `--no-staff-app`. Nothing is written then.
 
 ## How fast is it
 
@@ -100,6 +104,7 @@ the laptop, so read them as a slightly busy desktop, not a clean lab:
 | `karni new --recipe marketplace`, from scratch to a built project | 13.2 |
 | `karni new --recipe booking` | 13.8 |
 | `karni new --recipe lms` | 15.2 |
+| `karni new --recipe donation` (0.8.0, see below) | 16.8 |
 | `karni new --recipe data-portal` | 16.9 |
 | `karni new --recipe crm` | 21.9 |
 | `karni new --recipe shop` (0.6.0, see below) | 53.8 |
@@ -124,6 +129,10 @@ the comparison scales a run. It spends 28.5 seconds in its tests (77 of them,
 three of which seed the whole demo shop), 6.9 in its 99 migrations (commerce,
 payments, storage and the family parts), 5.3 in the demo data, 5.6 in the types
 and 4.1 in `karni check`.
+
+The donation row is from 0.8.0, where the recipe was added. Its build took
+12.9 seconds on the same laptop (the median of 3 builds), stored as 16.8 at
+the baseline's calibration in the same way.
 
 Each time has a budget: the baseline (`scripts/benchmark/speed-baseline.json`)
 times how much slower or faster the machine is than the one that recorded it

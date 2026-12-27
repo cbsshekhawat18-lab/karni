@@ -57,7 +57,7 @@ then `make migrate`. Register `https://<host>/payments/webhook/stripe/` (or
 | `KARNI_PAYMENTS_CHECKOUT_VALIDATOR` | pass-through | dotted path called with `(user=, amount=, currency=, metadata=)` **before** a Payment exists. Set it, and never trust client amounts |
 | `KARNI_PAYMENTS_EVENT_HANDLER` | `karni_payments.services.apply_event` | dotted path the webhook task calls (the state-machine escape hatch) |
 | `KARNI_PAYMENTS_ALLOWED_REDIRECTS` | `[]` | extra origins allowed for checkout redirect URLs (on top of `KARNI_FRONTEND_URL`) |
-| `KARNI_PAYMENTS_TEST_CHECKOUT_PAGE` | `None` | experimental: the test provider's checkout page. `None` serves it while `DEBUG` is on, `True` always, `False` never |
+| `KARNI_PAYMENTS_TEST_CHECKOUT_PAGE` | `None` | the test provider's checkout page. `None` serves it while `DEBUG` is on, `True` always, `False` never |
 | `STRIPE_SECRET_KEY` / `STRIPE_WEBHOOK_SECRET` | `""` | validated lazily at provider use |
 | `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` / `RAZORPAY_WEBHOOK_SECRET` | `""` | validated lazily at provider use |
 
@@ -79,6 +79,34 @@ then `make migrate`. Register `https://<host>/payments/webhook/stripe/` (or
   header. Payment Links have a single `callback_url`, so `cancel_url` is
   unused there.
 
+## Repeating payments, readiness and the way back (experimental)
+
+`services.create_checkout(user, amount=..., currency=..., success_url=...,
+cancel_url=..., interval="month", description="Donation: Warm meals")`:
+
+- `interval` (`day`, `week`, `month`, `year`, blank for one payment, stored on
+  `Payment.interval`) opens a subscription. Stripe gets a Checkout Session in
+  `subscription` mode with a recurring price. Each later charge (Stripe's
+  `invoice.paid` with `billing_reason: subscription_cycle`) becomes a new
+  `succeeded` Payment beside the first: the same user, currency, interval and
+  metadata, `metadata["renewal_of"]` naming the first payment, and
+  `payment_status_changed` sent as for any payment that went through. A
+  charge recorded already changes nothing. A provider without repeating
+  payments (Razorpay here) refuses an interval with `PAY010` before any row
+  exists.
+- `description` is the product's name on the provider's page (default
+  `Payment <id>`).
+- `success_url` and `cancel_url` may go back to the site's own address:
+  `KARNI_SITE_URL` and the origin of the request that opens the checkout are
+  allowed next to `KARNI_PAYMENTS_ALLOWED_REDIRECT_HOSTS`.
+
+`get_provider().ready()` says whether a payment can be taken now, without
+calling the provider: Stripe needs both keys and the `stripe` SDK
+(`karni-payments[stripe]`, which `karni build` adds for `provider: stripe` in
+karni.yaml), Razorpay its three keys and its SDK, and the test provider its
+checkout page. A page that offers to pay reads it (karni-site's
+`{% karni_gift %}` shows its coming-soon state while it is false).
+
 ## Signals (experimental)
 
 `karni_payments.events` sends Django signals any app can receive in its
@@ -96,7 +124,7 @@ receiver that raises undoes the change, and the webhook task retries. A
 project that replaces the state machine sends them with
 `karni_payments.events.announce(row, source)`.
 
-## Trying a checkout in the browser (experimental)
+## Trying a checkout in the browser
 
 With `KARNI_PAYMENTS_PROVIDER = "test"` and `DEBUG` on, a checkout started in
 a request points at `/payments/test-checkout/<session>/` on that host

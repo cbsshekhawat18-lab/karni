@@ -26,6 +26,95 @@ from django.conf import settings
 env = environ.Env()
 
 DEFAULTS: dict[str, Any] = {
+    # The admin's side menu a site project starts with (its settings say
+    # KARNI_ADMIN_MENU = KARNI_SITE_ADMIN_MENU): the project's own apps, then this
+    # module's pages, then the people. The rest (task results, schedules, tokens)
+    # shows to superusers only, in a last group. See Karni's docs/admin.md.
+    "KARNI_SITE_ADMIN_MENU": [
+        {"title": "Content", "icon": "article", "items": ["@project"]},
+        {"title": "Site", "icon": "web", "items": ["karni_site"]},
+        {
+            "title": "People",
+            "icon": "group",
+            "items": ["karni_accounts.User", "karni_accounts.Role"],
+        },
+    ],
+    # The simple admin a site project starts with (karni add admin-simple writes
+    # KARNI_ADMIN_SIMPLE = {**KARNI_SITE_ADMIN_SIMPLE, ...}). The website's
+    # words, pictures, menus and page titles first, then the inbox (every model with
+    # Karni.dashboard: a form's messages), the content, the settings. Karni's own
+    # technical tables stay reachable for superusers under Other. See Karni's docs/admin.md.
+    "KARNI_SITE_ADMIN_SIMPLE": {
+        "menu": [
+            {
+                "title": "Website",
+                "icon": "web",
+                "items": [
+                    {
+                        "model": "karni_site.Block",
+                        "title": "Words & pictures on pages",
+                        "icon": "edit_note",
+                    },
+                    {"model": "karni_site.Menu", "title": "Menus", "icon": "menu"},
+                    {
+                        "model": "karni_site.PageSeo",
+                        "title": "Page titles for Google",
+                        "icon": "travel_explore",
+                    },
+                ],
+            },
+            {"title": "Inbox", "icon": "inbox", "items": ["@inbox"]},
+            {"title": "Content", "icon": "article", "items": ["@project"]},
+            {
+                "title": "Settings",
+                "icon": "settings",
+                "items": [
+                    {
+                        "model": "karni_site.SiteSettings",
+                        "title": "Site details (name, logo, email)",
+                        "icon": "storefront",
+                    },
+                    {"model": "karni_accounts.User", "title": "Logins", "icon": "manage_accounts"},
+                ],
+            },
+        ],
+        "jobs": [
+            {
+                "title": "Change words on a page",
+                "icon": "edit_note",
+                "model": "karni_site.Block",
+                "query": "kind__exact=text",
+            },
+            {
+                "title": "Replace a picture on a page",
+                "icon": "image",
+                "model": "karni_site.Block",
+                "query": "kind__exact=image",
+            },
+            {"title": "Change the menus", "icon": "menu", "model": "karni_site.Menu"},
+            {
+                "title": "Change page titles for Google",
+                "icon": "travel_explore",
+                "model": "karni_site.PageSeo",
+            },
+            {
+                "title": "Update name, logo or email",
+                "icon": "storefront",
+                "model": "karni_site.SiteSettings",
+            },
+        ],
+        "help": [
+            "Change words or a picture: open Words & pictures on pages, choose the page, "
+            "click the text, change it and press Save.",
+            "Lists: use Add new to add one, click a row to change it.",
+            "Messages from the website show a number in the menu. Open one and set its status "
+            "when it is done.",
+            "Made a mistake? In Words & pictures on pages, tick the row and choose Reset to "
+            "the template's text or image.",
+        ],
+        "sign_in": {"text": "Sign in to manage the website."},
+        "pages": {"shared": "Every page (header & footer)"},
+    },
     # The function {% ifactive %} asks whether a pattern names the current page:
     # (request, pattern) -> bool. A dotted path, so a project can swap the rule.
     "KARNI_SITE_IS_ACTIVE": "karni_site.navigation.is_active",
@@ -67,6 +156,10 @@ DEFAULTS: dict[str, Any] = {
     # Whether the first render of a template stores its defaults (blocks, a menu's
     # seed, the site's details). False: nothing is written while a page renders.
     "KARNI_SITE_SEED_ON_RENDER": env.bool("KARNI_SITE_SEED_ON_RENDER", default=True),
+    # Block keys code of your own stores through karni_site.blocks.text() or image() (a view,
+    # a tag of your own given a variable), which no template names. Shell wildcards: "promo.*".
+    # They are never orphans (karni_site.orphans, manage.py karni_site_orphans, SITE025).
+    "KARNI_SITE_CODE_BLOCKS": [],
     # The rows a menu item's "children from" model contributes: (model, item) ->
     # iterable of rows with get_absolute_url(). A dotted path.
     "KARNI_SITE_MENU_ROWS": "karni_site.menus.menu_rows",
@@ -87,6 +180,26 @@ DEFAULTS: dict[str, Any] = {
     # The slug of the content editor role this module declares (karni.roles), or None
     # to declare none. A role of the same slug in KARNI_ROLES replaces it.
     "KARNI_SITE_EDITOR_ROLE": "editor",
+    # Grants added to the editor role, merged over its own (karni_site.roles.editor_grants()):
+    # {"website.article:*": "all"}. Plain data: "app_label.model:action" ("*" for either part)
+    # -> a scope ("all", "own", "related:<key>", "custom:<name>", "tree:<path>"), as in
+    # KARNI_ROLES. An entry the role cannot grant is left out and karni check names it
+    # (SITE026). A role of the same slug in KARNI_ROLES still replaces the whole role.
+    "KARNI_SITE_EDITOR_GRANTS": {},
+    # The slug of the owner role this module declares (karni.roles): every model and
+    # action, the only role that changes a {% editable "key" role="owner" %} block,
+    # and the one that decides its pending changes. None declares none. A role of the
+    # same slug in KARNI_ROLES replaces it.
+    "KARNI_SITE_OWNER_ROLE": "owner",
+    # The slug of the viewer role this module declares: it reads the inbox (the rows of
+    # every model a public form creates) and exports it, and changes nothing. None
+    # declares none. A role of the same slug in KARNI_ROLES replaces it.
+    "KARNI_SITE_VIEWER_ROLE": "viewer",
+    # Who confirms a change to a block only a role may change ({% editable "key"
+    # role="owner" %}), through karni-approvals: "maker" (the person who made it types
+    # their password again, or another holder of the role approves it) or "checker"
+    # (another holder of the role must approve it). Read when the models load.
+    "KARNI_SITE_OWNER_CONFIRM": env("KARNI_SITE_OWNER_CONFIRM", default="maker"),
 }
 
 
@@ -104,6 +217,9 @@ DEFAULTS |= {
     # The class that renders and submits a form. A dotted path to a karni_site.forms.SiteForm
     # subclass, to change how fields are described or how a submission is saved.
     "KARNI_SITE_FORM_CLASS": "karni_site.forms.SiteForm",
+    # The class that renders a gift form ({% karni_gift %}) and opens its checkout. A dotted
+    # path to a karni_site.gifts.GiftForm subclass (its field names, intervals, description).
+    "KARNI_SITE_GIFT_CLASS": "karni_site.gifts.GiftForm",
     # The template {% karni_form %} renders. Each field renders karni_site/forms/field.html, or
     # karni_site/forms/<form>/<field>.html or karni_site/forms/<form>/field.html when one exists.
     "KARNI_SITE_FORM_TEMPLATE": "karni_site/forms/form.html",
@@ -122,6 +238,19 @@ DEFAULTS |= {
     # Whether {% karni_form %} adds karni_site/forms.js (submit in place, inline errors).
     # False leaves the form working without JavaScript, and a site may load its own script.
     "KARNI_SITE_FORM_SCRIPT": True,
+    # Whether {% karni_seo %} adds karni_site/nav.js to every page:
+    # links to the site's own pages are fetched on pointer rest and swapped in place
+    # (karni_site.instantnav). Off: every page loads as usual.
+    "KARNI_SITE_INSTANT_NAV": False,
+    # More paths whose links load as usual with KARNI_SITE_INSTANT_NAV, from the site's
+    # root: ["/downloads/"]. The API, the staff app, static and media files always do.
+    "KARNI_SITE_INSTANT_NAV_SKIP": [],
+    # The prefix of the data attributes the forms and the site's pages carry: data-<prefix>-*.
+    # None: "karni", or "form" under KARNI_WHITE_LABEL (karni_site.whitelabel).
+    "KARNI_SITE_DATA_PREFIX": None,
+    # The static folder the module's scripts are served from under KARNI_WHITE_LABEL:
+    # /static/<folder>/forms.js, gift.js and nav.js, in place of /static/karni_site/.
+    "KARNI_SITE_STATIC_DIR": "site",
     # The query parameter the page gets after a form was sent without JavaScript: ?sent=<form>.
     "KARNI_SITE_FORM_SENT_PARAM": "sent",
     # The page that shows a form with its errors when the page it was sent from cannot be
@@ -129,6 +258,25 @@ DEFAULTS |= {
     "KARNI_SITE_FORM_PAGE_TEMPLATE": "karni_site/forms/page.html",
     # The sender of karni_site.notify emails. Empty: Django's DEFAULT_FROM_EMAIL.
     "KARNI_SITE_NOTIFY_FROM": env("KARNI_SITE_NOTIFY_FROM", default=""),
+    # Whether every {% karni_form %} ends with the privacy line ("By sending this form, you
+    # agree to our privacy policy."), linked to KARNI_SITE_PRIVACY_URL. False: no form has it.
+    # A tag's privacy="off" leaves it out of that form, privacy="..." changes its text.
+    "KARNI_SITE_FORM_PRIVACY": env.bool("KARNI_SITE_FORM_PRIVACY", default=True),
+    # The privacy page the line links to: a path ("/privacy/") or a URL name
+    # ("website:privacy"). None: the first URL named privacy, privacy_policy or
+    # privacy-policy in any namespace. With no page found, no form shows the line.
+    "KARNI_SITE_PRIVACY_URL": env("KARNI_SITE_PRIVACY_URL", default=None),
+    # A captcha on every {% karni_form %}: "turnstile" (Cloudflare Turnstile), "hcaptcha", a
+    # dotted path to a karni_site.captcha.Provider, or "" (none). Its keys come from the
+    # environment only, never from the repository.
+    "KARNI_SITE_CAPTCHA": env("KARNI_SITE_CAPTCHA", default=""),
+    # The captcha's public site key, from the provider's dashboard.
+    "KARNI_SITE_CAPTCHA_SITE_KEY": env("KARNI_SITE_CAPTCHA_SITE_KEY", default=""),
+    # The captcha's secret key, which the form view sends to the provider to check an answer.
+    "KARNI_SITE_CAPTCHA_SECRET": env("KARNI_SITE_CAPTCHA_SECRET", default=""),
+    # Seconds the form view waits for the provider's answer. A provider that does not answer
+    # in time fails the submission ("failed"), and the visitor may send it again.
+    "KARNI_SITE_CAPTCHA_TIMEOUT": 10,
 }
 
 
@@ -177,8 +325,9 @@ DEFAULTS |= {
     # The longest description taken from the page's object, in characters.
     "KARNI_SITE_DESCRIPTION_LENGTH": 160,
     # The widths, in pixels, of the WebP copies made of each uploaded image (those below its own
-    # width, and its own width when it is not a WebP). [] makes none.
-    "KARNI_SITE_IMAGE_WIDTHS": [320, 480, 640, 800, 960, 1280, 1600, 1920],
+    # width, and its own width when it is not a WebP). [] makes none. 64 and 128 are for a logo
+    # or an icon shown small: a copy always exists near its displayed size (karni check --seo).
+    "KARNI_SITE_IMAGE_WIDTHS": [64, 128, 320, 480, 640, 800, 960, 1280, 1600, 1920],
     # The WebP quality of those copies, 1 to 100.
     "KARNI_SITE_IMAGE_QUALITY": 80,
     # An uploaded image wider or taller than this many pixels is scaled down to fit. None keeps it.
@@ -210,4 +359,32 @@ DEFAULTS |= {
         "django.server",
         "karni.queries",
     ],
+}
+
+
+# Launch: manage.py karni_site_launch, which `karni launch --domain` runs before it opens the
+# site to search engines.
+DEFAULTS |= {
+    # Text no launched page may show: a name for each regular expression, matched against the
+    # words of every page the site serves: its text, the alt, title and aria-label texts and
+    # the mailto addresses, never a field's placeholder hint. Write (?i) at the start of one
+    # that ignores case.
+    # A project's own dict replaces this one: start from karni_site.launch.PLACEHOLDERS to keep
+    # these and add or remove entries.
+    "KARNI_SITE_LAUNCH_PLACEHOLDERS": {
+        "sample text": r"(?i)\blorem ipsum\b",
+        "a note to finish it": r"\b(?:TODO|TBD|FIXME)\b",
+        "a run of X": r"\bXXX+\b",
+        "a bracketed blank": r"(?i)\[(?:your|insert|add|enter)\b[^\]]{0,40}\]",
+        "an unfilled template variable": r"\{\{[^}]{0,60}\}\}",
+        "an example address": r"(?i)\b[\w.+-]+@example\.(?:com|org|net)\b",
+        "details given on request": (
+            r"(?i)\b(?:email|e-mail|write to|contact|call|ask)\b(?:[^.?!]|[.](?=\w)){0,80}?"
+            r"\bfor (?:our|the|its) [\w -]{0,40}?details\b"
+        ),
+    },
+    # Settings that must hold a value before launch, the project's own included: the payment
+    # details a donate page shows, a phone number, a form's recipients. ["PAYMENT_ACCOUNT_ID"].
+    # The recipients setting of every notify_recipients() call is checked without being listed.
+    "KARNI_SITE_LAUNCH_SETTINGS": [],
 }

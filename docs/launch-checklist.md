@@ -4,6 +4,10 @@ description: "What actually gets a new framework found: the launch surfaces in o
 
 # Launch checklist: what moves the needle
 
+This page is about announcing Karni itself. To launch a site made with Karni,
+see [Launching a public site](site-launch.md): `karni launch` runs that
+checklist.
+
 For a repository with no stars, on-page SEO is hygiene: it makes sure that
 people who already heard the name find the right page, and that an AI
 assistant which has read the README can describe Karni accurately. It

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import os
 from pathlib import Path
 from typing import Any
 
@@ -354,9 +353,8 @@ def test_analyze_prints_the_proposal_and_writes_a_draft_map(
         and "wrote the draft map content/map.json" in result.output
     )
     written = json.loads((tmp_path / "content" / "map.json").read_text())
-    # The design folder, relative to the map file.
-    relative = os.path.relpath(Path(design).resolve(), (tmp_path / "content").resolve())
-    assert written["design"] == Path(relative).as_posix() and written["app"] == "website"
+    # A design folder outside the project: its absolute path, right wherever the map moves.
+    assert written["design"] == Path(design).resolve().as_posix() and written["app"] == "website"
     fails("design", "analyze", design, "--map", "content/map.json", match="C123")
     ok("design", "analyze", design, "--map", "content/map.json", "--force")
     as_json = json.loads(ok("design", "analyze", design, "--json", "--app", "school").output)
@@ -429,3 +427,13 @@ def test_the_highlight_import_design_editable_recorded_is_the_sites(
 def test_the_design_commands_are_listed() -> None:
     result = CliRunner().invoke(app, ["design", "--help"])
     assert result.exit_code == 0 and "analyze" in result.output and "extract" in result.output
+
+
+def test_a_key_read_from_its_own_field_keeps_the_fields_type(tmp_path: Path) -> None:
+    """A year that keys its rows is the number 2026, not the text "2026" (no disagreement)."""
+    folder = Path(__file__).parent / "fixtures" / "mapped" / "grants"
+    result = extract(folder, read_map(folder / "design-map.json"), tmp_path / "site.json")
+    years = result.content["website.GrantYear"]
+    assert [row["year"] for row in years] == [2026, 2025]
+    assert [len(row["grant_set"]) for row in years] == [2, 1]
+    assert result.problems == []

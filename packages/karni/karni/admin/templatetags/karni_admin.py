@@ -20,3 +20,15 @@ def karni_submit(context: template.Context) -> dict[str, Any]:
     permissions the way the stock bar does.
     """
     return dict(submit_row(context).flatten())
+
+
+@register.simple_tag
+def karni_add_label(opts: Any) -> str:
+    """The simple admin's words for the "Add" button (``"Add new news story"``), else ``""``.
+
+    ``{% karni_add_label opts as label %}``: empty while ``KARNI_ADMIN_SIMPLE``
+    is off, so the button keeps its own translated words.
+    """
+    from karni.admin.simple import add_label
+
+    return add_label(str(opts.verbose_name)) or ""

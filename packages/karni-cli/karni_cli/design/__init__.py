@@ -21,7 +21,9 @@
   :mod:`~karni_cli.design.scan` (values and repeated structures),
   :mod:`~karni_cli.design.sources` (detail pages and lists that show the same
   items), :mod:`~karni_cli.design.proposal` (models, fields, names, types)
-  and :mod:`~karni_cli.design.builder`.
+  and :mod:`~karni_cli.design.builder`, scored by
+  :mod:`~karni_cli.design.confidence`, with a form's ``<select>`` lists from
+  :mod:`~karni_cli.design.choices`.
 * :mod:`karni_cli.design.extract` (``karni design extract``) reads the pages
   with a content map (selectors from :mod:`~karni_cli.design.select`, values
   from :mod:`~karni_cli.design.values`) and writes a ``karni load`` file.

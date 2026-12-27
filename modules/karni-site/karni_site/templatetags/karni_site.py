@@ -231,12 +231,30 @@ def _resolved_key(expression: FilterExpression, context: Context, tag: str) -> s
     return key
 
 
+_ROLE = re.compile(r"^[A-Za-z0-9_.-]+$")
+
+
+def _role_bit(tag: str, bits: list[str]) -> tuple[list[str], str]:
+    """``bits`` without a trailing ``role="<slug>"``, and the slug (``""`` for none)."""
+    if not bits or not bits[-1].startswith("role="):
+        return bits, ""
+    role = _literal(bits[-1].removeprefix("role="))
+    if not role or not _ROLE.match(role):
+        raise _syntax_error(
+            f"{{% {tag} %}} role= takes the slug of a role in quotes: "
+            f'{{% {tag} "giving.bank" role="owner" %}}. Only holders of that role change '
+            "the block."
+        )
+    return bits[:-1], role
+
+
 class EditableNode(Node):
     child_nodelists = ("nodelist",)
 
-    def __init__(self, key: FilterExpression, nodelist: NodeList) -> None:
+    def __init__(self, key: FilterExpression, nodelist: NodeList, role: str = "") -> None:
         self.key = key
         self.nodelist = nodelist
+        self.role = role
 
     def render(self, context: Context) -> SafeString:
         from karni_site.sanitize import apply_highlight
@@ -245,35 +263,45 @@ class EditableNode(Node):
         # The template's words between the markers (==words==) are the highlight, as in an
         # edit: the default is stored and shown the way the client's text would be.
         default = apply_highlight(str(self.nodelist.render(context)))
-        return mark_safe(blocks.text(key, default, _request(context)))  # noqa: S308 - template default or cleaned HTML
+        return mark_safe(blocks.text(key, default, _request(context), role=self.role))  # noqa: S308 - template default or cleaned HTML
 
 
 @register.tag("editable")
 def do_editable(parser: Parser, token: Token) -> EditableNode:
-    """``{% editable "<page>.<name>" %}<default HTML>{% endeditable %}``."""
-    bits = token.split_contents()
+    """``{% editable "<page>.<name>" [role="<slug>"] %}<default HTML>{% endeditable %}``.
+
+    ``role=`` keeps the block for the holders of that role: nobody else changes it,
+    and their change waits for a confirmation (:mod:`karni_site.guard`).
+    """
+    bits, role = _role_bit("editable", token.split_contents())
     if len(bits) != 2:
         raise _syntax_error(
-            '{% editable %} takes one key: {% editable "home.intro" %}Welcome.{% endeditable %}.'
+            '{% editable %} takes one key: {% editable "home.intro" %}Welcome.{% endeditable %}, '
+            'and maybe the role that alone changes it: role="owner".'
         )
     key = _key_expression(parser, "editable", bits[1])
     nodelist = parser.parse(("endeditable",))
     parser.delete_first_token()
-    return EditableNode(key, nodelist)
+    return EditableNode(key, nodelist, role)
 
 
 class EditableImageNode(Node):
     child_nodelists = ("nodelist",)
 
-    def __init__(self, key: FilterExpression, nodelist: NodeList, *, url: bool) -> None:
+    def __init__(
+        self, key: FilterExpression, nodelist: NodeList, *, url: bool, role: str = ""
+    ) -> None:
         self.key = key
         self.nodelist = nodelist
         self.url = url
+        self.role = role
 
     def render(self, context: Context) -> SafeString:
         key = _resolved_key(self.key, context, "editable_image")
         default = str(self.nodelist.render(context))
-        return mark_safe(blocks.image(key, default, _request(context), url=self.url))  # noqa: S308 - the design's markup with an escaped address
+        return mark_safe(  # noqa: S308 - the design's markup with an escaped address
+            blocks.image(key, default, _request(context), url=self.url, role=self.role)
+        )
 
 
 def _image_bits(tag: str, bits: list[str]) -> bool:
@@ -283,19 +311,20 @@ def _image_bits(tag: str, bits: list[str]) -> bool:
         return True
     raise _syntax_error(
         f'{{% {tag} %}} takes a name and maybe `url`: {{% {tag} "home.hero" %}}<img ...>'
-        f'{{% end{tag} %}}, or {{% {tag} "home.hero" url %}}<address>{{% end{tag} %}}.'
+        f'{{% end{tag} %}}, or {{% {tag} "home.hero" url %}}<address>{{% end{tag} %}}, '
+        'and maybe the role that alone changes it: role="owner".'
     )
 
 
 @register.tag("editable_image")
 def do_editable_image(parser: Parser, token: Token) -> EditableImageNode:
-    """``{% editable_image "<page>.<name>" [url] %}<img ...>{% endeditable_image %}``."""
-    bits = token.split_contents()
+    """``{% editable_image "<page>.<name>" [url] [role="<slug>"] %}<img ...>{% end... %}``."""
+    bits, role = _role_bit("editable_image", token.split_contents())
     url = _image_bits("editable_image", bits)
     key = _key_expression(parser, "editable_image", bits[1])
     nodelist = parser.parse(("endeditable_image",))
     parser.delete_first_token()
-    return EditableImageNode(key, nodelist, url=url)
+    return EditableImageNode(key, nodelist, url=url, role=role)
 
 
 # the site's settings: {% site_image %} and {% site_defaults %}

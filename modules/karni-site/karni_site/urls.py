@@ -4,7 +4,9 @@
 
 ``robots.txt``, ``sitemap.xml`` and the sitemap's sections
 (:mod:`karni_site.seo_views`), and ``forms/<name>/``, the view every
-``{% karni_form %}`` posts to (:func:`karni_site.form_views.submit`).
+``{% karni_form %}`` posts to (:func:`karni_site.form_views.submit`), and
+``forms/<name>/gift/``, the one ``{% karni_gift %}`` posts to
+(:func:`karni_site.form_views.gift`).
 ``karni make site``, ``karni add site`` and ``karni make form`` add the
 include.
 
@@ -27,4 +29,5 @@ urlpatterns = [
     path("sitemap.xml", seo_views.sitemap, name="sitemap"),
     path("sitemap-<slug:section>.xml", seo_views.sitemap_section, name="sitemap_section"),
     path("forms/<str:name>/", form_views.submit, name="form"),
+    path("forms/<str:name>/gift/", form_views.gift, name="gift"),
 ]

@@ -137,6 +137,7 @@ def test_docker_runs_are_not_checked(tmp_path, monkeypatch) -> None:
         (["shell"], "load"),
         (["routes"], "load"),
         (["schedule", "list"], "load"),
+        (["mail", "test", "owner@example.com"], "load"),
         (["make", "migration"], "load"),
     ],
 )

@@ -490,7 +490,10 @@ def wire_site_urls(ws: Workspace) -> None:
         return
     if updated is not None:
         ws.write(CONFIG_URLS, ensure_imports(ws, rel, updated, [Import("django.urls", "include")]))
-        ws.note(f"{SITE_URLS}: included in {rel} (robots.txt, sitemap.xml, the form view)")
+        ws.note(
+            f"{SITE_URLS}: included in {rel} (robots.txt, sitemap.xml, the form view)",
+            detail=True,
+        )
 
 
 def wire_site_settings(text: str, filename: str) -> tuple[str, list[str]]:
@@ -540,7 +543,8 @@ def wire_site_module(ws: Workspace) -> bool:
     if wired != settings_text:
         ws.write(SETTINGS, wired)
     for note in wiring:
-        ws.note(note)
+        # What it could not wire is an instruction ("add ... yourself"): --quiet keeps it.
+        ws.note(note, detail=": added to " in note)
     pyproject = ws.read(PYPROJECT)
     if pyproject is not None:
         updated = add_dependency_text(pyproject, SITE_REQUIREMENT)
@@ -636,7 +640,8 @@ def plan(ws: Workspace, name: str, *, register: bool = True, next_step: bool = T
     ws.note(
         f"site: / -> {app.module}.views.home ({app.label}:home), templates in "
         f"{ws.rel(app.file('templates', app.label))}/, CSS in "
-        f"{ws.rel(app.file('static', app.label))}/. It replaces the welcome page at /."
+        f"{ws.rel(app.file('static', app.label))}/. It replaces the welcome page at /.",
+        detail=True,
     )
     if next_step:
         ws.note(

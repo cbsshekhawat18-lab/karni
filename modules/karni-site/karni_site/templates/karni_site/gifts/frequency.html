@@ -1,0 +1,7 @@
+{# How often: a button per choice of the frequency field, and the hidden input the form posts. gift.js presses them. Without JavaScript the first choice (or the default) is sent. #}
+<div data-{{ form.prefix }}-field="{{ field.name }}" data-{{ form.prefix }}-field-id="{{ field.id }}">
+  <label id="{{ field.id }}-label"{% if gift.gift_classes.group_label %} class="{{ gift.gift_classes.group_label }}"{% endif %}>{{ gift.texts.frequency_label }}</label>
+  <div{% if gift.gift_classes.frequency %} class="{{ gift.gift_classes.frequency }}"{% endif %} role="group" aria-labelledby="{{ field.id }}-label">{% for button in gift.frequencies %}<button type="button"{% if button.css %} class="{{ button.css }}"{% endif %} aria-pressed="{% if button.chosen %}true{% else %}false{% endif %}" data-{{ form.prefix }}-frequency="{{ button.value }}"{% if button.per %} data-{{ form.prefix }}-per="{{ button.per }}"{% endif %}>{{ button.label }}</button>{% endfor %}</div>
+  <input type="hidden" name="{{ field.name }}" value="{% for button in gift.frequencies %}{% if button.chosen %}{{ button.value }}{% endif %}{% endfor %}">
+  {% if field.errors %}<p id="{{ field.id }}-error"{% if form.classes.error %} class="{{ form.classes.error }}"{% endif %} data-{{ form.prefix }}-error>{{ field.errors|join:" " }}</p>{% endif %}
+</div>

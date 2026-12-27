@@ -42,6 +42,11 @@ SECTIONS: tuple[tuple[str, tuple[str, ...]], ...] = (
             "schedule",
             "seed",
             "load",
+            "content",
+            "publish",
+            "backup",
+            "restore",
+            "deploy",
             "sync-roles",
             "createsuperuser",
             "manage",
@@ -263,6 +268,27 @@ def _command(path: str, command: Command, level: int) -> list[str]:
     return out
 
 
+def _global_options(root: Command) -> list[str]:
+    """The options of ``karni`` itself, which go before the command (``karni --quiet new``)."""
+    rows = [row for row in (_param_row(p) for p in root.params) if row]
+    if not rows:
+        return []
+    return [
+        "## Global options",
+        "",
+        (
+            "They go before the command: `karni --quiet import design ../design`. "
+            "[Short output](agents.md#short-output-quiet-and-json) describes `--quiet` and "
+            "`--json`."
+        ),
+        "",
+        "| Option | Default | Description |",
+        "| --- | --- | --- |",
+        *rows,
+        "",
+    ]
+
+
 def render(app: typer.Typer | None = None) -> str:
     """docs/cli.md for ``app`` (default: the ``karni`` app)."""
     if app is None:
@@ -273,7 +299,7 @@ def render(app: typer.Typer | None = None) -> str:
     visible = {name: cmd for name, cmd in _subcommands(root).items() if not cmd.hidden}
     placed = {name for _, names in SECTIONS for name in names}
     sections = [*SECTIONS, ("Other", tuple(n for n in visible if n not in placed))]
-    out = [HEADER, "## Contents", ""]
+    out = [HEADER, *_global_options(root), "## Contents", ""]
     for title, names in sections:
         present = [n for n in names if n in visible]
         if present:

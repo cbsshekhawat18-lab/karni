@@ -90,7 +90,8 @@ def test_the_tag_renders_the_fields_a_visitor_fills(client: Client) -> None:
 def test_one_script_per_page_from_the_site_itself(client: Client) -> None:
     response = client.get("/book/")
     html = response.content.decode()
-    assert html.count('<script src="/static/karni_site/forms.js" defer></script>') == 1
+    tag = '<script src="/static/karni_site/forms.js" defer data-nav-once></script>'
+    assert html.count(tag) == 1
     policy = response.headers["Content-Security-Policy"]  # enforced: DEBUG is off in tests
     script_src = next(d for d in policy.split("; ") if d.startswith("script-src"))
     assert "'self'" in script_src and "'unsafe-inline'" not in script_src
@@ -125,6 +126,47 @@ def test_settings_and_arguments_set_the_classes(settings: Settings, rf: RequestF
         Template('{% load karni_site %}{% karni_form "subscriber" classes="nope" %}').render(
             RequestContext(request)
         )
+
+
+def test_the_tag_keeps_a_designs_layout(rf: RequestFactory) -> None:
+    """A field's own element class, the button's wrapper and the notes the design has inside."""
+    template = Template(
+        '{% load karni_site %}{% karni_form "appointment_request" form_class="grid" '
+        'field_class="field" row_classes="message: field full | day: field full" '
+        'actions_class="actions" '
+        "before=\"<p class='lead'>All fields marked are needed.</p>\" "
+        "before_button=\"<p class='consent'>We use this to answer you. <a href='/privacy/'>"
+        'Privacy</a></p>" after="<p class=\'small\'>Closed on Sundays.</p>" %}'
+    )
+    html = template.render(RequestContext(rf.get("/")))
+    assert 'data-karni-field="message"' in html
+    assert re.search(r'<div class="field full" data-karni-field="message"', html)
+    assert re.search(r'<div class="field full" data-karni-field="day"', html)
+    assert re.search(r'<div class="field" data-karni-field="name"', html)  # the others keep it
+    form = html.split("</form>", 1)[0]
+    assert form.index("lead") < form.index('data-karni-field="name"')
+    button = form.index('<div class="actions"><button type="submit">')
+    assert form.index("consent") < button < form.index("Closed on Sundays.")
+    assert "<a href='/privacy/'>Privacy</a>" in form  # the design's markup, as it was
+    assert form.rstrip().endswith("</p>")
+    with pytest.raises(Exception, match="SITE021.*notes"):
+        Template(
+            '{% load karni_site %}{% karni_form "appointment_request" row_classes="notes: x" %}'
+        ).render(RequestContext(rf.get("/")))
+
+
+def test_a_variable_given_as_a_note_is_escaped(rf: RequestFactory) -> None:
+    html = Template('{% load karni_site %}{% karni_form "subscriber" after=note %}').render(
+        RequestContext(rf.get("/"), {"note": "<script>x</script>"})
+    )
+    assert "<script>x</script>" not in html and "&lt;script&gt;x&lt;/script&gt;" in html
+
+
+def test_without_a_layout_the_button_has_no_wrapper(rf: RequestFactory) -> None:
+    html = Template('{% load karni_site %}{% karni_form "subscriber" %}').render(
+        RequestContext(rf.get("/"))
+    )
+    assert '<button type="submit">Send</button>\n</form>' in html
 
 
 def test_editable_texts_are_blocks_the_client_changes(rf: RequestFactory) -> None:
@@ -482,6 +524,23 @@ def test_the_check_reports_a_form_that_does_not_exist(settings: Settings, tmp_pa
     settings.TEMPLATES = [{**settings.TEMPLATES[0], "DIRS": [tmp_path]}]
     failures = unknown_forms()
     assert len(failures) == 1 and failures[0].startswith(f"SITE020: {tmp_path / 'broken.html'}:2:")
+
+
+def test_the_check_warns_about_a_placeholder_on_a_select(
+    settings: Settings, tmp_path: Path
+) -> None:
+    from karni_site.form_checks import ignored_placeholders
+
+    (tmp_path / "page.html").write_text(
+        "{% load karni_site %}\n"
+        '{% karni_form "appointment_request" placeholders="name: Jane | reason: Choose one" %}\n'
+        '{% karni_form "appointment_request" placeholders="reason: Pick" '
+        'widgets="reason: input" %}\n'
+    )
+    settings.TEMPLATES = [{**settings.TEMPLATES[0], "DIRS": [tmp_path]}]
+    found = ignored_placeholders()
+    assert len(found) == 1 and found[0].startswith(f"SITE031: {tmp_path / 'page.html'}:2:")
+    assert "reason, a select" in found[0] and 'choose="..."' in found[0]
 
 
 def test_the_plain_render_needs_no_request() -> None:

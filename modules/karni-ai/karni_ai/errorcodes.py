@@ -161,12 +161,57 @@ CODES: Final[tuple[ErrorCode, ...]] = (
     ),
     ErrorCode(
         code="AI016",
-        title="KARNI_AI_EXTRACTOR or KARNI_AI_FETCHER cannot be loaded",
+        title="KARNI_AI_EXTRACTOR, KARNI_AI_FETCHER or KARNI_AI_PROMPTER cannot be loaded",
         kind="exception",
-        source=f"{_SOURCE}.extraction.get_extractor, {_SOURCE}.sources",
-        why="Both settings are escape hatches: dotted paths to a subclass of the class they "
+        source=f"{_SOURCE}.extraction.get_extractor, {_SOURCE}.sources, "
+        f"{_SOURCE}.prompts.get_prompter",
+        why="These settings are escape hatches: dotted paths to a subclass of the class they "
         "replace.",
-        fix="Point KARNI_AI_EXTRACTOR at a karni_ai.extraction.Extractor subclass and "
-        "KARNI_AI_FETCHER at a karni_ai.services.fetch.Fetcher subclass, or remove the setting.",
+        fix="Point KARNI_AI_EXTRACTOR at a karni_ai.extraction.Extractor subclass, "
+        "KARNI_AI_FETCHER at a karni_ai.services.fetch.Fetcher subclass and KARNI_AI_PROMPTER "
+        "at a karni_ai.prompts.Prompter subclass, or remove the setting.",
+    ),
+    ErrorCode(
+        code="AI017",
+        title="No prompt task has this name",
+        kind="api",
+        source=f"{_SOURCE}.prompts.Prompter.task (answered with HTTP 400)",
+        why="POST /api/ai/prompt/ runs only the tasks registered on the server, so a browser "
+        "never sends a system prompt of its own. The message lists the known tasks.",
+        fix="Use a registered name (summarise, rewrite, classify), or register the task in "
+        "KARNI_AI_PROMPT_TASKS with its instructions.",
+    ),
+    ErrorCode(
+        code="AI018",
+        title="The prompt's input or schema is refused",
+        kind="api",
+        source=f"{_SOURCE}.prompts.Prompter (answered with HTTP 400), @karni/ai-ui useAIPrompt",
+        why="The input is empty or longer than the task's max_input_chars (it is refused, never "
+        "cut), or the schema is not a JSON Schema, is too long, is sent for a task that has its "
+        "own, or is missing for a task that requires one (classify).",
+        fix="Send a shorter input, or raise the task's max_input_chars in "
+        "KARNI_AI_PROMPT_TASKS. Send a schema only to a task without its own, and always to "
+        "classify (its allowed answers).",
+    ),
+    ErrorCode(
+        code="AI019",
+        title="A KARNI_AI_PROMPT_TASKS entry is not a valid task",
+        kind="check",
+        source=f"{_SOURCE}.checks (and prompts.prompt_tasks)",
+        why="Each entry is a task the browser may name: a lower-case name, non-empty "
+        "instructions, an optional JSON Schema, and whole-number limits.",
+        fix="Write {'<name>': {'instructions': '...', 'schema': None, 'max_input_chars': 4000, "
+        "'max_output_tokens': 1000}}, or None to remove a built-in task.",
+    ),
+    ErrorCode(
+        code="AI020",
+        title="No model may answer the prompt in this browser",
+        kind="exception",
+        source="@karni/ai-ui useAIPrompt",
+        why="The browser's on-device model is not available here (another browser, a phone, too "
+        "little memory or disk, not downloaded yet) and the server fallback is turned off "
+        "(allowServerFallback={false}).",
+        fix="Leave allowServerFallback on, or check useBrowserAI().availability first and offer "
+        "another way when it is not 'available'.",
     ),
 )

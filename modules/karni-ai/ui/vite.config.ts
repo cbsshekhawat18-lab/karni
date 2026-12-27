@@ -17,6 +17,9 @@ export default defineConfig({
       // The tsconfig paths point @karni/ui at monorepo SOURCE (local-dev
       // resolution); emitted declarations must keep the bare specifier.
       pathsToAliases: false,
+      // src/language-model.d.ts (the Prompt API's types) is hand-written: the
+      // emitted declarations import it, so it ships beside them.
+      copyDtsFiles: true,
     }),
   ],
   build: {

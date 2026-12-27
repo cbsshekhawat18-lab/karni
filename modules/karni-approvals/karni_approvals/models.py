@@ -66,6 +66,12 @@ class PendingChange(BaseModel):
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
     )
     reason = models.TextField(blank=True, default="")
+    roles = models.JSONField(
+        default=list,
+        blank=True,
+        help_text="The approver roles of this row when the change was proposed, when the model "
+        "gives them per row (approver_roles names a method). Empty: the model's own.",
+    )
 
     class Meta(BaseModel.Meta):
         ordering: ClassVar[list[str]] = ["-created_at"]
@@ -110,6 +116,7 @@ class PendingChange(BaseModel):
             "resolved_at",
             "resolved_by",
             "reason",
+            "roles",
         ]
 
     def __str__(self) -> str:

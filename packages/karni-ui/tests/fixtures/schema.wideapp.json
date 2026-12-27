@@ -2582,6 +2582,7 @@
         "x-karni-access": {
           "public": true
         },
+        "x-karni-label": "Brands",
         "x-karni-related": [
           {
             "field": "brand",
@@ -5347,6 +5348,7 @@
           ],
           "layout": "sections"
         },
+        "x-karni-label": "Products",
         "x-karni-resource": "products"
       },
       "post": {

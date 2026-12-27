@@ -1,0 +1,23 @@
+{% load static karni_site %}<!DOCTYPE html>
+<html lang="{% block lang %}en{% endblock %}">
+<head>
+  {% karni_seo %}<title>{% block title %}{% endblock %}</title>
+  <meta name="description" content="{% block description %}{% endblock %}">{% endkarni_seo %}
+</head>
+<body>
+  <nav>
+    <a id="to-one" href="/">One</a>
+    <a id="to-two" href="/two/">Two</a>
+    <a id="to-three" href="/three/#later">Three, later on</a>
+    <a id="to-broken" href="/broken/">Broken</a>
+    <a id="to-admin" href="/admin/">Admin</a>
+    <a id="to-file" href="/static/karni_site/forms.js">A file</a>
+    <a id="to-download" href="/two/" download>Download</a>
+    <a id="to-tab" href="/two/" target="_blank">New tab</a>
+    <a id="to-away" href="https://example.com/">Away</a>
+    <a id="to-full" href="/two/" data-no-swap>Full load</a>
+  </nav>
+  <main>{% block content %}{% endblock %}</main>
+  <script src="{% static 'nav-test/count.js' %}"></script>
+</body>
+</html>

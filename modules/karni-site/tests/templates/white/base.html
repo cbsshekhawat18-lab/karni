@@ -1,0 +1,12 @@
+{% load static karni_site %}{% site_defaults name="Crumb & Co" %}<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  {% karni_seo %}<title>{% block title %}Crumb &amp; Co{% endblock %}</title>
+  <meta name="description" content="Bread from our own oven.">{% endkarni_seo %}
+</head>
+<body>
+  <nav><a href="/">Home</a> <a href="/other/">Other</a> <a href="/book/">Book</a></nav>
+  <main>{% block content %}{% endblock %}</main>
+</body>
+</html>

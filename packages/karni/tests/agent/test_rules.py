@@ -154,7 +154,7 @@ def test_the_site_from_design_procedure_names_each_command_in_order() -> None:
         "`karni design analyze <design folder> --app <site app> --map",
         "`karni import design <design folder> --app <site app> --editable --map",
         "Answer every decision in the map",
-        "Run the `karni make model` commands in the order printed",
+        "`karni design models --apply`",
         "`karni design extract <design folder> --map content/design-map.json -o",
         "`karni load content/site.json --dry-run`",
         "inside `{% for %}`",
@@ -174,8 +174,9 @@ def test_the_site_from_design_procedure_names_each_command_in_order() -> None:
     assert "project root" in last  # not a path the working directory decides
     # A new site has no account: the last step says how to make the first one.
     assert "`karni createsuperuser`" in last and "staff role" in last
-    models = next(step for step in steps if "Run the `karni make model` commands" in step)
+    models = next(step for step in steps if "`karni design models --apply`" in step)
     assert "karni types" not in models  # a site's models have no API to type
+    assert "--allow-remove" in models and "migration" in models
     detail = next(step for step in steps if "karni make view <model>" in step)
     assert "get_object_or_404(Model.objects, slug=slug)" in detail and "delete" in detail
     # How {% karni_seo %} finds a detail page's row, so the title is set once: by the row.

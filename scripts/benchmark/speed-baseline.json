@@ -5,6 +5,7 @@
     "booking",
     "crm",
     "data-portal",
+    "donation",
     "lms",
     "marketplace",
     "shop"
@@ -16,11 +17,12 @@
   "load_after": "2.91 3.25 3.32",
   "runs": 3,
   "build_runs": 3,
-  "note": "Recorded on the maintainer's development Mac (Apple silicon) on the 0.5.0 release candidate, median of 3 runs. Another local app's server was running, so the machine was not idle: load averages 2.16/2.41/3.08 before and 2.91/3.25/3.32 after (a docs job started during the recipe builds). Treat the figures as a slightly busy desktop, not a clean lab. The shop row is from 0.6.0, where the shop recipe became a store on karni-commerce: 71.12 s, the median of 3 builds on the same laptop at load averages 4.31/5.35/5.73 before and 4.04/4.75/5.37 after, with a calibration of 0.2006. It is stored scaled to this file's calibration (71.12 x 0.1517 / 0.2006), the way the comparison scales a run, and its build steps likewise.",
+  "note": "Recorded on the maintainer's development Mac (Apple silicon) on the 0.5.0 release candidate, median of 3 runs. Another local app's server was running, so the machine was not idle: load averages 2.16/2.41/3.08 before and 2.91/3.25/3.32 after (a docs job started during the recipe builds). Treat the figures as a slightly busy desktop, not a clean lab. The shop row is from 0.6.0, where the shop recipe became a store on karni-commerce: 71.12 s, the median of 3 builds on the same laptop at load averages 4.31/5.35/5.73 before and 4.04/4.75/5.37 after, with a calibration of 0.2006. It is stored scaled to this file's calibration (71.12 x 0.1517 / 0.2006), the way the comparison scales a run, and its build steps likewise. The donation row is from 0.8.0, where the recipe was added: 12.893 s, the median of 3 builds on the same laptop at load averages 3.35/2.80/2.33 before and 4.68/3.25/2.53 after, with a calibration of 0.1163. It is stored scaled to this file's calibration (12.893 x 0.1517 / 0.1163), and its build steps likewise.",
   "times": {
     "new_booking": 13.825,
     "new_crm": 21.85,
     "new_data-portal": 16.927,
+    "new_donation": 16.817,
     "new_lms": 15.206,
     "new_marketplace": 13.205,
     "new_shop": 53.783,
@@ -56,6 +58,14 @@
       "types": 2.045,
       "test": 4.36,
       "check": 2.864
+    },
+    "new_donation": {
+      "migrations": 1.033,
+      "migrate": 2.688,
+      "seed": 1.887,
+      "types": 1.551,
+      "test": 4.854,
+      "check": 3.068
     },
     "new_lms": {
       "migrations": 0.974,

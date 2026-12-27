@@ -1,0 +1,244 @@
+/*
+ * The simple admin's dashboard and sign-in page (KARNI_ADMIN_SIMPLE, karni.admin.simple).
+ *
+ * Every colour, radius and shadow is a design token (--karni-*): the project's
+ * karni-theme.css (KARNI_THEME_CSS) sets them from the design's palette, so the
+ * admin wears the site's colours with no colour written here.
+ */
+
+/* ---------- Dashboard ---------- */
+.karni-simple {
+  display: grid;
+  gap: calc(var(--karni-space-unit) * 7);
+  color: var(--karni-color-foreground);
+}
+.karni-simple h2,
+.karni-simple h3 {
+  margin: 0;
+}
+.karni-simple-welcome {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(var(--karni-space-unit) * 4) calc(var(--karni-space-unit) * 8);
+  padding: calc(var(--karni-space-unit) * 6) calc(var(--karni-space-unit) * 7);
+  background: var(--karni-color-accent);
+  border: var(--karni-border-width) solid var(--karni-color-border);
+  border-radius: var(--karni-radius-xl);
+}
+.karni-simple-welcome h2 {
+  margin-bottom: calc(var(--karni-space-unit) * 1.5);
+  font-size: var(--karni-font-size-2xl);
+  font-weight: var(--karni-font-weight-semibold);
+  color: var(--karni-color-accent-foreground);
+}
+.karni-simple-welcome p {
+  max-width: 64ch;
+  margin: 0;
+  color: var(--karni-color-muted-foreground);
+}
+.karni-simple-heading {
+  margin-bottom: calc(var(--karni-space-unit) * 3);
+  font-size: var(--karni-font-size-lg);
+  font-weight: var(--karni-font-weight-semibold);
+}
+.karni-simple-jobs {
+  display: grid;
+  gap: calc(var(--karni-space-unit) * 3);
+  grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+  margin: calc(var(--karni-space-unit) * 3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.karni-simple-job {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--karni-space-unit) * 2.5);
+  height: 100%;
+  padding: calc(var(--karni-space-unit) * 4.5);
+  font-weight: var(--karni-font-weight-semibold);
+  line-height: var(--karni-font-leading-sm);
+  color: var(--karni-color-foreground);
+  background: var(--karni-color-card);
+  border: var(--karni-border-width) solid var(--karni-color-border);
+  border-radius: var(--karni-radius-lg);
+  transition:
+    border-color var(--karni-duration) var(--karni-ease),
+    box-shadow var(--karni-duration) var(--karni-ease);
+}
+.karni-simple-job .material-symbols-outlined {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  color: var(--karni-color-primary);
+  background: var(--karni-color-accent);
+  border-radius: var(--karni-radius-md);
+}
+.karni-simple-job:hover,
+.karni-simple-job:focus-visible {
+  border-color: var(--karni-color-primary);
+  box-shadow: var(--karni-shadow-md);
+}
+.karni-simple-cards {
+  display: grid;
+  gap: calc(var(--karni-space-unit) * 6);
+  grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
+  align-items: start;
+}
+.karni-simple-card {
+  padding: calc(var(--karni-space-unit) * 5);
+  background: var(--karni-color-card);
+  border: var(--karni-border-width) solid var(--karni-color-border);
+  border-radius: var(--karni-radius-lg);
+}
+.karni-simple-card h3 {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--karni-space-unit) * 2);
+  font-size: var(--karni-font-size-base);
+  font-weight: var(--karni-font-weight-semibold);
+}
+.karni-simple-count {
+  margin: calc(var(--karni-space-unit) * 3) 0;
+  font-size: 2.5rem;
+  font-weight: var(--karni-font-weight-semibold);
+  line-height: 1;
+  color: var(--karni-color-primary);
+}
+.karni-simple-row {
+  display: block;
+  padding: calc(var(--karni-space-unit) * 2) 0;
+  color: var(--karni-color-foreground);
+  border-top: var(--karni-border-width) solid var(--karni-color-border);
+}
+.karni-simple-row span,
+.karni-simple-muted {
+  display: block;
+  font-size: var(--karni-font-size-sm);
+  color: var(--karni-color-muted-foreground);
+}
+.karni-simple-foot {
+  margin: calc(var(--karni-space-unit) * 4) 0 0;
+}
+.karni-simple-help {
+  padding: calc(var(--karni-space-unit) * 5) calc(var(--karni-space-unit) * 6);
+  background: var(--karni-color-card);
+  border: var(--karni-border-width) solid var(--karni-color-border);
+  border-left: calc(var(--karni-border-width) * 4) solid var(--karni-color-primary);
+  border-radius: var(--karni-radius-lg);
+}
+.karni-simple-help ul {
+  display: grid;
+  gap: calc(var(--karni-space-unit) * 2.5);
+  margin: 0;
+  padding-left: calc(var(--karni-space-unit) * 4.5);
+  list-style: disc;
+  line-height: var(--karni-font-leading-base);
+  color: var(--karni-color-muted-foreground);
+}
+
+/* ---------- Sign-in page ---------- */
+.karni-sign-in-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 100vh;
+  background: var(--karni-color-background);
+}
+@media (min-width: 1024px) {
+  .karni-sign-in-with-picture {
+    grid-template-columns: minmax(28rem, 1fr) minmax(0, 1.15fr);
+  }
+}
+.karni-sign-in-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: calc(var(--karni-space-unit) * 22) calc(var(--karni-space-unit) * 5)
+    calc(var(--karni-space-unit) * 8);
+}
+.karni-sign-in-back {
+  position: absolute;
+  top: calc(var(--karni-space-unit) * 7);
+  left: calc(var(--karni-space-unit) * 7);
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--karni-space-unit) * 1.5);
+  font-size: var(--karni-font-size-sm);
+  font-weight: var(--karni-font-weight-medium);
+  color: var(--karni-color-primary);
+}
+.karni-sign-in-card {
+  width: 100%;
+  max-width: 26rem;
+  padding: calc(var(--karni-space-unit) * 9);
+  background: var(--karni-color-card);
+  border: var(--karni-border-width) solid var(--karni-color-border);
+  border-radius: var(--karni-radius-xl);
+  box-shadow: var(--karni-shadow-lg);
+}
+.karni-sign-in-brand {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--karni-space-unit) * 3);
+  margin-bottom: calc(var(--karni-space-unit) * 7);
+  font-size: var(--karni-font-size-xl);
+  font-weight: var(--karni-font-weight-bold);
+  color: var(--karni-color-primary);
+}
+.karni-sign-in-brand img {
+  max-height: 3.5rem;
+  width: auto;
+}
+.karni-sign-in-title {
+  margin-bottom: calc(var(--karni-space-unit) * 6);
+}
+.karni-sign-in-title h1 {
+  margin: 0;
+  font-size: var(--karni-font-size-2xl);
+  font-weight: var(--karni-font-weight-semibold);
+  color: var(--karni-color-foreground);
+}
+.karni-sign-in-title p {
+  margin: calc(var(--karni-space-unit) * 2) 0 0;
+  color: var(--karni-color-muted-foreground);
+}
+/* unfold's own heading over its form: the card above already says it. */
+.karni-sign-in-form > div.border-b:first-child {
+  display: none;
+}
+.karni-sign-in-art {
+  position: relative;
+  display: none;
+  overflow: hidden;
+}
+@media (min-width: 1024px) {
+  .karni-sign-in-art {
+    display: block;
+  }
+}
+.karni-sign-in-art img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.karni-sign-in-quote {
+  position: absolute;
+  right: calc(var(--karni-space-unit) * 14);
+  bottom: calc(var(--karni-space-unit) * 14);
+  left: calc(var(--karni-space-unit) * 14);
+  max-width: 18ch;
+  margin: 0;
+  padding: calc(var(--karni-space-unit) * 5);
+  font-size: var(--karni-font-size-2xl);
+  font-weight: var(--karni-font-weight-semibold);
+  line-height: var(--karni-font-leading-2xl);
+  color: var(--karni-color-primary-foreground);
+  background: var(--karni-color-primary);
+  border-radius: var(--karni-radius-lg);
+}

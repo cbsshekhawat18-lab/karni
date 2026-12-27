@@ -1,0 +1,75 @@
+{% extends "unfold/layouts/unauthenticated.html" %}
+{% load i18n unfold %}
+{% comment %}
+The admin's sign-in safety pages (karni.admin.signin): the two-factor code,
+the two-factor setup and the password reset by email. Context: title, intro
+(paragraphs), form and submit_label (optional), qr and secret (setup only), back
+(url, label) and back_post (the back link signs out, which needs a POST).
+Override this template to change all of them.
+{% endcomment %}
+
+{% block title %}{{ title }} | {{ site_title }}{% endblock %}
+
+{% block content %}
+    {% if site_logo %}
+        <div class="flex mb-8">
+            {% include "unfold/helpers/site_logo.html" %}
+        </div>
+    {% endif %}
+
+    {% include "unfold/helpers/unauthenticated_title.html" with title=title subtitle=site_title %}
+
+    {% include "unfold/helpers/messages.html" %}
+
+    {% for paragraph in intro %}
+        <p class="mb-4 text-sm leading-relaxed">{{ paragraph }}</p>
+    {% endfor %}
+
+    {% if qr or secret %}
+        <div class="flex flex-col gap-3 items-center mb-6">
+            {% if qr %}
+                <div class="bg-white p-2 rounded-default border border-base-200 [&_svg]:w-48 [&_svg]:h-48" aria-label="{% translate 'QR code for the authenticator app' %}">{{ qr }}</div>
+            {% endif %}
+            {% if secret %}
+                <p class="text-sm text-center">
+                    {% translate "Key" %}:
+                    <code class="font-mono select-all break-all" data-secret>{{ secret }}</code>
+                </p>
+            {% endif %}
+        </div>
+    {% endif %}
+
+    {% if form %}
+        <form method="post" novalidate>
+            {% csrf_token %}
+            {% if form.non_field_errors %}
+                {% include "unfold/helpers/messages/error.html" with errors=form.non_field_errors %}
+            {% endif %}
+            {% for field in form %}
+                {% include "unfold/helpers/field.html" with field=field %}
+            {% endfor %}
+            <div class="flex flex-col gap-3 mt-6">
+                {% component "unfold/components/button.html" with submit=1 variant="primary" class="w-full min-h-11" %}
+                    {{ submit_label }}
+                {% endcomponent %}
+            </div>
+        </form>
+    {% endif %}
+
+    {% if back %}
+        <div class="flex flex-col gap-3 mt-3">
+            {% if back_post %}
+                <form method="post" action="{{ back.0 }}">
+                    {% csrf_token %}
+                    {% component "unfold/components/button.html" with submit=1 variant="secondary" class="w-full min-h-11" %}
+                        {{ back.1 }}
+                    {% endcomponent %}
+                </form>
+            {% else %}
+                {% component "unfold/components/button.html" with href=back.0 variant="secondary" class="w-full min-h-11" %}
+                    {{ back.1 }}
+                {% endcomponent %}
+            {% endif %}
+        </div>
+    {% endif %}
+{% endblock %}

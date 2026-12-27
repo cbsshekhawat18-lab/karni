@@ -1,0 +1,22 @@
+/* Invented charity design: enough CSS for a two-column form grid and the cards. */
+:root { --rose: #b0475b; --ink: #222; --tint: #f6efe8; }
+body { margin: 0; font-family: system-ui, sans-serif; color: var(--ink); }
+.wrap { max-width: 72rem; margin: 0 auto; padding: 0 1.25rem; }
+.wrap.narrow { max-width: 46rem; }
+.split { display: grid; grid-template-columns: 1fr 1fr; gap: 3rem; }
+.section { padding: 4rem 0; }
+.section--white { background: #fff; }
+.section--tint { background: var(--tint); }
+.band { background: #2d3a4a; color: #fff; }
+.page-hero { padding: 5rem 0 3rem; background: var(--tint); }
+.section-head { max-width: 40rem; margin-bottom: 2rem; }
+.section-head.center { margin-left: auto; margin-right: auto; text-align: center; }
+.eyebrow { text-transform: uppercase; letter-spacing: .08em; font-size: .8rem; }
+h1 em, h2 em { color: var(--rose); font-style: italic; }
+.btn { display: inline-block; padding: .7rem 1.3rem; border-radius: 999px; text-decoration: none; }
+.btn--rose { background: var(--rose); color: #fff; }
+.focus-grid, .programs, .values, .team, .gallery, .paths, .stats, .give-grid { display: grid; gap: 1.5rem; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); }
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+.form-grid .full { grid-column: 1 / -1; }
+.brand img { width: 3rem; height: 3rem; }
+img { max-width: 100%; height: auto; }

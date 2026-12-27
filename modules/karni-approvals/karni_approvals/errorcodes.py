@@ -93,4 +93,20 @@ CODES: Final[tuple[ErrorCode, ...]] = (
             "or 'escalate'."
         ),
     ),
+    ErrorCode(
+        code="APR008",
+        title="The password typed to confirm a change is not the maker's",
+        kind="api",
+        source=f"{_SOURCE}.services.confirm",
+        why=(
+            "A model with approval_confirm = 'maker' lets the person who made a change confirm "
+            "it alone, by typing their password again. The password tells them from someone "
+            "else using their open session. A wrong one confirms nothing and the change waits."
+        ),
+        fix=(
+            "Type your own sign-in password on the confirmation page. Forgotten: reset it, then "
+            "confirm. Or withdraw the change, or have another holder of the approver role "
+            "approve it in the queue."
+        ),
+    ),
 )

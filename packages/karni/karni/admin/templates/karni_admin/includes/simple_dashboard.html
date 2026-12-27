@@ -1,0 +1,48 @@
+{% load i18n %}{% comment %}
+The simple admin's home page (KARNI_ADMIN_SIMPLE, karni.admin.simple.dashboard_context):
+a welcome, the jobs as big buttons, a card per inbox model with its new rows,
+and the help lines. Styled by karni/admin-simple.css with the design tokens.
+Override this template to change it.
+{% endcomment %}
+<div class="karni-simple">
+  <section class="karni-simple-welcome" aria-labelledby="karni-simple-welcome">
+    <div>
+      <h2 id="karni-simple-welcome">{% if simple.welcome.title %}{{ simple.welcome.title }}{% else %}{% blocktranslate %}Welcome to {{ site_header }}{% endblocktranslate %}{% endif %}</h2>
+      <p>{% if simple.welcome.text %}{{ simple.welcome.text }}{% else %}{% translate "Choose a job below, or a part from the menu. A change shows as soon as you press Save." %}{% endif %}</p>
+    </div>
+    {% if site_url %}<a class="karni-button karni-button-secondary" href="{{ site_url }}" target="_blank" rel="noopener"><span class="material-symbols-outlined" aria-hidden="true">open_in_new</span>{% translate "Open the website" %}</a>{% endif %}
+  </section>
+
+  {% if simple.jobs %}
+  <h2 class="karni-simple-heading">{% translate "What would you like to do?" %}</h2>
+  <ul class="karni-simple-jobs">
+    {% for job in simple.jobs %}
+    <li><a class="karni-simple-job" href="{{ job.url }}"><span class="material-symbols-outlined" aria-hidden="true">{{ job.icon|default:"arrow_forward" }}</span>{{ job.title }}</a></li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+
+  {% if simple.inbox %}
+  <div class="karni-simple-cards">
+    {% for card in simple.inbox %}
+    <section class="karni-simple-card" aria-label="{{ card.title }}">
+      <h3><span class="material-symbols-outlined" aria-hidden="true">{{ card.icon }}</span>{{ card.title }}</h3>
+      <p class="karni-simple-count">{{ card.count }}</p>
+      {% for row in card.rows %}
+      <a class="karni-simple-row" href="{{ row.url }}"><strong>{{ row.label }}</strong>{% if row.when %}<span>{{ row.when }}</span>{% endif %}</a>
+      {% empty %}
+      <p class="karni-simple-muted">{% translate "Nothing new." %}</p>
+      {% endfor %}
+      {% if card.url %}<p class="karni-simple-foot"><a class="karni-button karni-button-secondary karni-button-sm" href="{{ card.url }}">{% translate "Open the list" %}</a></p>{% endif %}
+    </section>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  {% if simple.help %}
+  <section class="karni-simple-help" aria-labelledby="karni-simple-help">
+    <h2 id="karni-simple-help" class="karni-simple-heading">{% translate "Quick help" %}</h2>
+    <ul>{% for line in simple.help %}<li>{{ line }}</li>{% endfor %}</ul>
+  </section>
+  {% endif %}
+</div>

@@ -1,0 +1,5 @@
+{% extends "review/base.html" %}{% load karni_site %}{% block content %}
+<h1>{% editable "about.story.title" %}How we started{% endeditable %}</h1>
+<p>{% editable "about.story.text" %}Three neighbours, one garage and a <span class="badge">van</span>.{% endeditable %}</p>
+{% editable_image "about.team.photo" %}<img src="/static/img/team.jpg" alt="The volunteers">{% endeditable_image %}
+{% endblock %}

@@ -14,8 +14,21 @@ Native event → :class:`ParsedEventStatus` mapping (amendment G4):
 ``payment_intent.succeeded``              ``succeeded``
 ``payment_intent.payment_failed``         ``failed``
 ``charge.refunded``                       ``refund_succeeded``
+``invoice.paid`` (subscription_cycle)     ``succeeded`` (a renewal)
 anything else                             ``None`` (no-op)
 ========================================  =================
+
+A payment with an ``interval`` opens the session in ``subscription`` mode
+with a recurring price, so Stripe charges again every interval. The
+session's ``checkout.session.completed`` settles the first charge and names
+the subscription. Each later charge arrives as ``invoice.paid`` with the
+billing reason ``subscription_cycle``: a renewal, recorded as a new payment.
+The first invoice (``subscription_create``) is the session's own charge and
+changes nothing.
+
+The product name a customer sees on the checkout page is the payment's
+``metadata["description"]`` (``services.create_checkout(description=...)``),
+else ``Payment <id>``.
 
 Override / escape hatch: subclass and extend ``EVENT_STATUS`` (or override
 :meth:`map_event`) for more event types, then point
@@ -37,6 +50,8 @@ from karni_payments.providers.base import (
     ParsedEventStatus,
     PaymentProvider,
     WebhookVerificationError,
+    from_minor_units,
+    installed,
     to_minor_units,
 )
 
@@ -63,6 +78,10 @@ class StripeProvider(PaymentProvider):
     """Stripe gateway adapter (hosted Checkout Sessions)."""
 
     name: ClassVar[str] = "stripe"
+    recurring: ClassVar[bool] = True
+
+    #: The billing reason of an invoice that charges a subscription again.
+    RENEWAL_REASON: ClassVar[str] = "subscription_cycle"
 
     EVENT_STATUS: ClassVar[dict[str, ParsedEventStatus]] = {
         "checkout.session.completed": ParsedEventStatus.SUCCEEDED,
@@ -70,7 +89,14 @@ class StripeProvider(PaymentProvider):
         "payment_intent.succeeded": ParsedEventStatus.SUCCEEDED,
         "payment_intent.payment_failed": ParsedEventStatus.FAILED,
         "charge.refunded": ParsedEventStatus.REFUND_SUCCEEDED,
+        "invoice.paid": ParsedEventStatus.SUCCEEDED,
     }
+
+    def ready(self) -> bool:
+        """Whether both keys are set (the secret key and the webhook signing secret) and the
+        stripe SDK is installed (``karni-payments[stripe]``)."""
+        keys = bool(conf.get("STRIPE_SECRET_KEY")) and bool(conf.get("STRIPE_WEBHOOK_SECRET"))
+        return keys and installed("stripe")
 
     def _secret_key(self) -> str:
         key = str(conf.get("STRIPE_SECRET_KEY"))
@@ -86,24 +112,29 @@ class StripeProvider(PaymentProvider):
     def create_checkout(
         self, payment: Payment, success_url: str, cancel_url: str
     ) -> CheckoutSession:
-        """Create a Stripe Checkout Session in ``payment`` mode."""
+        """Create a Stripe Checkout Session: ``payment`` mode, or ``subscription`` mode
+        with a recurring price when ``payment.interval`` is set."""
         stripe = _stripe_sdk()
+        metadata = {"karni_payment_id": str(payment.pk)}
+        price: dict[str, Any] = {
+            "currency": payment.currency.lower(),
+            "unit_amount": to_minor_units(payment.amount, payment.currency),
+            "product_data": {
+                "name": str(payment.metadata.get("description") or f"Payment {payment.pk}")
+            },
+        }
+        extra: dict[str, Any] = {}
+        if payment.interval:
+            price["recurring"] = {"interval": payment.interval}
+            extra["subscription_data"] = {"metadata": metadata}
         session = stripe.checkout.Session.create(
             api_key=self._secret_key(),
-            mode="payment",
-            line_items=[
-                {
-                    "price_data": {
-                        "currency": payment.currency.lower(),
-                        "unit_amount": to_minor_units(payment.amount, payment.currency),
-                        "product_data": {"name": f"Payment {payment.pk}"},
-                    },
-                    "quantity": 1,
-                }
-            ],
+            mode="subscription" if payment.interval else "payment",
+            line_items=[{"price_data": price, "quantity": 1}],
             success_url=success_url,
             cancel_url=cancel_url,
-            metadata={"karni_payment_id": str(payment.pk)},
+            metadata=metadata,
+            **extra,
         )
         return CheckoutSession(id=session["id"], url=session["url"])
 
@@ -144,13 +175,17 @@ class StripeProvider(PaymentProvider):
         data: dict[str, Any] = (payload.get("data") or {}).get("object") or {}
         provider_payment_id: str | None = None
         checkout_session_id: str | None = None
+        subscription_id: str | None = None
         if event_type.startswith("checkout.session."):
             checkout_session_id = data.get("id")
             provider_payment_id = data.get("payment_intent")
+            subscription_id = data.get("subscription")
         elif event_type.startswith("payment_intent."):
             provider_payment_id = data.get("id")
         elif event_type.startswith("charge."):
             provider_payment_id = data.get("payment_intent")
+        elif event_type.startswith("invoice."):
+            return self._map_invoice(event_id, event_type, payload, data)
         return ParsedEvent(
             event_id=event_id,
             event_type=event_type,
@@ -158,4 +193,33 @@ class StripeProvider(PaymentProvider):
             checkout_session_id=checkout_session_id,
             status=self.EVENT_STATUS.get(event_type),
             raw=payload,
+            subscription_id=subscription_id,
+        )
+
+    def _map_invoice(
+        self, event_id: str, event_type: str, payload: dict[str, Any], data: dict[str, Any]
+    ) -> ParsedEvent:
+        """An invoice event: a renewal when it charges a subscription again, else a no-op."""
+        subscription = data.get("subscription")
+        if not subscription:  # newer API versions keep it under parent.subscription_details
+            details = (data.get("parent") or {}).get("subscription_details") or {}
+            subscription = details.get("subscription")
+        status = self.EVENT_STATUS.get(event_type)
+        renewal = (
+            status is not None
+            and bool(subscription)
+            and data.get("billing_reason") == self.RENEWAL_REASON
+        )
+        amount = None
+        if renewal and data.get("amount_paid") is not None and data.get("currency"):
+            amount = from_minor_units(int(data["amount_paid"]), str(data["currency"]))
+        return ParsedEvent(
+            event_id=event_id,
+            event_type=event_type,
+            provider_payment_id=(data.get("payment_intent") or data.get("id")) if renewal else None,
+            status=status if renewal else None,
+            raw=payload,
+            subscription_id=str(subscription) if subscription else None,
+            renewal=renewal,
+            amount=amount,
         )

@@ -48,7 +48,11 @@ SEO_SETTINGS = {
 def test_settings_fragment_is_import_light_and_read_through_get() -> None:
     assert SEO_SETTINGS <= set(conf.DEFAULTS)
     assert set(conf.DEFAULTS) - SEO_SETTINGS == {
+        "KARNI_SITE_ADMIN_MENU",
+        "KARNI_SITE_ADMIN_SIMPLE",
         "KARNI_SITE_IS_ACTIVE",
+        "KARNI_SITE_LAUNCH_PLACEHOLDERS",
+        "KARNI_SITE_LAUNCH_SETTINGS",
         "KARNI_SITE_SERVER_ERROR_TEMPLATES",
         "KARNI_SITE_NOT_FOUND_TEMPLATES",
         "KARNI_SITE_SETTINGS_MODEL",
@@ -60,24 +64,40 @@ def test_settings_fragment_is_import_light_and_read_through_get() -> None:
         "KARNI_SITE_CACHE",
         "KARNI_SITE_CACHE_TIMEOUT",
         "KARNI_SITE_SEED_ON_RENDER",
+        "KARNI_SITE_CODE_BLOCKS",
         "KARNI_SITE_MENU_ROWS",
         "KARNI_SITE_MENU_ROWS_LIMIT",
         "KARNI_SITE_MENU_SECTIONS",
         "KARNI_SITE_MENU_FOLLOW_SEED",
         "KARNI_SITE_REDIRECTS_BEFORE_VIEWS",
         "KARNI_SITE_EDITOR_ROLE",
+        "KARNI_SITE_EDITOR_GRANTS",
+        "KARNI_SITE_OWNER_ROLE",
+        "KARNI_SITE_VIEWER_ROLE",
+        "KARNI_SITE_OWNER_CONFIRM",
         # public forms
         "KARNI_SITE_FORMS",
         "KARNI_SITE_FORM_CLASS",
+        "KARNI_SITE_GIFT_CLASS",
         "KARNI_SITE_FORM_TEMPLATE",
         "KARNI_SITE_FORM_CLASSES",
         "KARNI_SITE_FORM_PRESETS",
         "KARNI_SITE_FORM_MESSAGES",
         "KARNI_SITE_FORM_REQUIRED_MARK",
         "KARNI_SITE_FORM_SCRIPT",
+        "KARNI_SITE_INSTANT_NAV",
+        "KARNI_SITE_INSTANT_NAV_SKIP",
+        "KARNI_SITE_DATA_PREFIX",
+        "KARNI_SITE_STATIC_DIR",
         "KARNI_SITE_FORM_SENT_PARAM",
         "KARNI_SITE_FORM_PAGE_TEMPLATE",
         "KARNI_SITE_NOTIFY_FROM",
+        "KARNI_SITE_FORM_PRIVACY",
+        "KARNI_SITE_PRIVACY_URL",
+        "KARNI_SITE_CAPTCHA",
+        "KARNI_SITE_CAPTCHA_SITE_KEY",
+        "KARNI_SITE_CAPTCHA_SECRET",
+        "KARNI_SITE_CAPTCHA_TIMEOUT",
     }
     assert conf.get("KARNI_SITE_SERVER_ERROR_TEMPLATES")[-1] == "karni_site/500.html"
 
@@ -105,7 +125,13 @@ def test_entry_points_register_codes_and_checks() -> None:
     assert codes == (
         {f"SITE00{n}" for n in range(1, 10)}
         | {f"SITE01{n}" for n in range(10)}
-        | {f"SITE02{n}" for n in range(5)}
+        | {f"SITE02{n}" for n in range(8)}
+        | {"SITE031"}
+        | {f"SITE04{n}" for n in range(7)}
+        | {f"SITE05{n}" for n in range(9)}
+        | {f"SITE06{n}" for n in range(5)}
+        | {"SITE070"}  # {% karni_gift %}
+        | {"SITE080"}
     )
 
 
@@ -117,6 +143,11 @@ FROM_ENVIRONMENT = {
     "KARNI_SITE_SEED_ON_RENDER": ("0", False),
     "KARNI_SITE_ROBOTS_TAG": ("noindex", "noindex"),
     "KARNI_SITE_NOTIFY_FROM": ("forms@example.com", "forms@example.com"),
+    "KARNI_SITE_FORM_PRIVACY": ("False", False),
+    "KARNI_SITE_PRIVACY_URL": ("/privacy/", "/privacy/"),
+    "KARNI_SITE_CAPTCHA": ("turnstile", "turnstile"),
+    "KARNI_SITE_CAPTCHA_SITE_KEY": ("site-key", "site-key"),
+    "KARNI_SITE_CAPTCHA_SECRET": ("secret", "secret"),
 }
 
 
@@ -131,6 +162,11 @@ def test_deployment_settings_come_from_the_environment(monkeypatch: Any) -> None
         "KARNI_SITE_SEED_ON_RENDER": True,
         "KARNI_SITE_ROBOTS_TAG": "noindex, nofollow",
         "KARNI_SITE_NOTIFY_FROM": "",
+        "KARNI_SITE_FORM_PRIVACY": True,
+        "KARNI_SITE_PRIVACY_URL": None,
+        "KARNI_SITE_CAPTCHA": "",
+        "KARNI_SITE_CAPTCHA_SITE_KEY": "",
+        "KARNI_SITE_CAPTCHA_SECRET": "",
     }, "unset, each keeps its default"
     for name, (text, _value) in FROM_ENVIRONMENT.items():
         monkeypatch.setenv(name, text)

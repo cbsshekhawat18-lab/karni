@@ -1,5 +1,5 @@
 ---
-description: "Karni is an open-source Django + React framework for building with AI coding agents. Your agent writes only your domain. The API, admin, permissions and React screens come from a package you upgrade, not code it rewrites in each project. One rule set covers every coding agent. The build fails when an agent hand-writes what Karni ships."
+description: "Karni is an open-source Django + React framework for building web apps and web games with AI coding agents. Your agent writes only your domain or your game. The API, admin, permissions, React screens and game engine come from packages you upgrade. One rule set covers every coding agent. The build fails when an agent hand-writes what Karni ships."
 hide:
   - navigation
   - toc
@@ -11,13 +11,13 @@ hide:
 
 # Karni
 
-<div class="karni-tagline">The Django + React framework where your coding agent writes only your app</div>
+<div class="karni-tagline">The Django + React framework where your coding agent writes only your app or your game</div>
 
-Karni is an open-source Django + React framework for building with AI coding
-agents. Your agent writes only your domain. The API, admin, permissions and
-React screens come from a package you upgrade, not code it rewrites in each
-project. One rule set covers every coding agent. The build fails when an
-agent hand-writes what Karni ships.
+Karni is an open-source Django + React framework for building web apps and
+web games with AI coding agents. Your agent writes only your domain or your
+game. The API, admin, permissions, React screens and game engine come from
+packages you upgrade. One rule set covers every coding agent. The build
+fails when an agent hand-writes what Karni ships.
 
 [Quickstart](quickstart.md){ .md-button .md-button--primary }
 [Recipes](recipes/index.md){ .md-button }
@@ -32,10 +32,15 @@ admin, permissions, CRUD endpoints, tables, forms, Docker and Celery. Coding
 agents write that setup faster, but they write it again in every project, a
 little different each time, and every copy has to be maintained.
 
-Karni ships that code as versioned packages: `karni` (Python), `@karni/ui`
-(React) and the `karni` command. You declare a model and who may access it,
-and Karni gives you the REST API, the admin, role-based access, the React
-screens, the tests and the demo data. The agent writes only your domain, and
+Karni ships that code as versioned packages on one base, and apps and games
+are peers on it: a project is an app, a game, or both ([apps and
+games](apps-and-games.md)). For an app, `karni` (Python), `@karni/ui` (React)
+and the `karni` command: you declare a model and who may access it, and
+Karni gives you the REST API, the admin, role-based access, the React
+screens, the tests and the demo data. For a game, `karni-game` and
+`@karni/game`: a server that decides players, saves, scores and coins, and
+the scenes, UI, drawing, collision, assets, sound and simulation a browser
+game is built on. The agent writes only your domain or your game, and
 `karni check` fails the build when it hand-writes what Karni ships. Karni
 grew out of the 34 projects we built before it.
 
@@ -101,28 +106,29 @@ One kept run per app and side, each passing every acceptance test, on the Karni 
 | Rules for the coding agent | no | yes |
 <!-- bench:inventory:end -->
 
-**Why a Karni run costs more.** These tasks check only a small API contract. Plain Django meets it and stops there: no screens, no tests, and two sign-in endpoints at most. With Karni, the same request ends in the whole app above, and the agent also reads Karni's rules and runs its build and checks. So a Karni run costs more and takes longer (below), and for that the app has about 3 to 5 times the API operations, a full sign-in, an admin, React screens and tests.
+**What the money buys.** These tasks check only a small API contract. Plain Django meets it and stops there: no screens, no tests, and two sign-in endpoints at most. With Karni, the same request ends in the whole app above. Per API operation in the finished app, the Karni run cost 1.6 to 2.8 times less (booking about $0.003 against $0.009, the CRM $0.006 against $0.009, the shop $0.003 against $0.009), and the agent wrote fewer lines of its own. A whole run costs more and takes longer (below), because it builds 3 to 5 times the API operations, a full sign-in, an admin, React screens and tests.
 
 ### What it cost
 
-45 runs: five per app on plain Django + React, on the Karni 0.5.0 candidate, and on Karni after the work on its agent flow.
+Five runs per app on each side: plain Django + React, and Karni 0.5.0 (after the work on its agent flow).
 
 <!-- bench:home:start -->
-| Task | Plain Django + React | Karni 0.5.0 candidate | Karni after the agent-flow work |
-|---|---|---|---|
-| Booking with payments | $0.19, 61.76 s, 5 of 5 passed, 5 tool calls | $0.45, 208 s, 3 of 5 passed, 26 tool calls | $0.33, 187 s, 5 of 5 passed, 20 tool calls |
-| A CRM with three roles and import | $0.21, 70.51 s, 5 of 5 passed, 6 tool calls | $0.56, 278 s, 5 of 5 passed, 31 tool calls | $0.40, 236 s, 5 of 5 passed, 22 tool calls |
-| A shop with orders and refunds | $0.23, 72.21 s, 5 of 5 passed, 7 tool calls | $0.62, 238 s, 4 of 5 passed, 29 tool calls | $0.44, 255 s, 4 of 5 passed, 24 tool calls |
-| All three tasks | $0.63, 204 s, 15 of 15 passed, 18 tool calls | $1.63, 724 s, 12 of 15 passed, 86 tool calls | $1.17, 678 s, 14 of 15 passed, 66 tool calls |
+| Task | Plain Django + React | Karni 0.5.0 |
+|---|---|---|
+| Booking with payments | $0.19, 61.76 s, 5 of 5 passed, 5 tool calls | $0.33, 187 s, 5 of 5 passed, 20 tool calls |
+| A CRM with three roles and import | $0.21, 70.51 s, 5 of 5 passed, 6 tool calls | $0.40, 236 s, 5 of 5 passed, 22 tool calls |
+| A shop with orders and refunds | $0.23, 72.21 s, 5 of 5 passed, 7 tool calls | $0.44, 255 s, 4 of 5 passed, 24 tool calls |
+| All three tasks | $0.63, 204 s, 15 of 15 passed, 18 tool calls | $1.17, 678 s, 14 of 15 passed, 66 tool calls |
 
-Each cell: median cost in US dollars, median wall time, runs that passed every acceptance test, and median tool calls. In the last row the runs add up and the other figures are the sums of the task medians, as the [benchmark report](benchmarks/tokens.md) gives them.
+Each cell: median cost in US dollars, median wall time, runs that passed every acceptance test, and median tool calls. In the last row the runs add up and the other figures are the sums of the task medians, as the [benchmark report](benchmarks/tokens.md) gives them; it also has the earlier 0.5.0 candidate.
 <!-- bench:home:end -->
 
-- **Plain Django + React was cheaper and faster on these three small apps.** Karni after the agent-flow work cost about 1.8 to 1.9 times as much per app (median) and took about 3 to 3.5 times as long.
-- **The agent-flow work** cut the median cost by 27 to 30 percent and the context the agent read again by 30 to 43 percent, and raised the runs that passed every test from 12 of 15 to 14 of 15.
-- **With Karni the agent wrote fewer lines of its own** (median 256 to 431 per app, against 438 to 554), and each Karni project ended with far more code in it (median about 11,500 to 20,000 lines, most of it generated by Karni, against about 440 to 570).
+- **Per API operation, Karni was 1.6 to 2.8 times cheaper**, and the finished app also had the sign-in, admin, screens and tests that plain Django did not build.
+- **With Karni the agent wrote fewer lines of its own** (median 256 to 431 per app, against 438 to 554), and each Karni project ended with far more code in it (median about 11,500 to 20,000 lines, most of it generated by Karni, against about 440 to 570). That code is not written again in the next project.
+- **Per run, plain Django + React was cheaper and faster on these small tasks**, because it built far less: Karni cost about 1.8 to 1.9 times as much per app (median) and took about 3 to 3.5 times as long.
+- **The agent-flow work before 0.5.0** cut the median cost by 27 to 30 percent and the context the agent read again by 30 to 43 percent, and raised the runs that passed every test from 12 of 15 to 14 of 15.
 
-**Not counted here: setting up.** Both sides started from a ready-made project; the harness, not the agent, made plain's Django and React starting point. Without Karni, that setup is done again for every new project. With Karni, `karni new` does it, and builds what the first table shows, with no AI tokens. A benchmark that starts from an empty folder and a one-line request is next.
+**Not counted here: setting up.** Both sides started from a ready-made project; the harness, not the agent, made plain's Django and React starting point. Without Karni, that setup is done again for every new project. With Karni, `karni new` does it, and builds what the first table shows, with no AI tokens. Next: a benchmark on 0.8.0 that starts from an empty folder and asks both sides for the same full app (sign-in, admin, screens and tests), so the comparison is like for like.
 
 The [benchmark report](benchmarks/tokens.md) has every figure with its range, the method, the limits, the commands to repeat it and the raw data.
 
@@ -134,10 +140,12 @@ The [benchmark report](benchmarks/tokens.md) has every figure with its range, th
 
     ---
 
-    [`karni new`](quickstart.md), six [recipes](recipes/index.md), the
+    [`karni new`](quickstart.md), seven [recipes](recipes/index.md), the
     [app spec](app-spec.md) with `karni plan` and `karni build`,
     [demo data](seeding.md) and [real content](content-loading.md), and a
-    [public website](public-site.md) next to the app.
+    [public website](public-site.md) next to the app, from a designer's
+    pages, with [forms that deliver](public-site.md#forms-that-deliver-experimental)
+    and [gift forms](public-site.md#gift-forms).
 
 -   **Data and access**
 
@@ -145,7 +153,8 @@ The [benchmark report](benchmarks/tokens.md) has every figure with its range, th
 
     [`BaseModel`](models.md), [typed fields](fields.md),
     [states and capacity](lifecycle-and-capacity.md), [`BaseViewSet`](api.md)
-    with a required `access` rule, [accounts and roles](accounts.md) and
+    with a required `access` rule, [accounts and roles](accounts.md) with
+    [a sign-in lock-out](accounts.md#sign-in-safety), and
     [change history](change-history.md).
 
 -   **Large apps**
@@ -163,8 +172,10 @@ The [benchmark report](benchmarks/tokens.md) has every figure with its range, th
     ---
 
     [An admin for every model](admin.md) with no `admin.py`: derived columns,
-    filters, pagination, bulk edit, [row scope](admin.md#row-scope) and a
-    [permission matrix](admin.md#permission-matrix).
+    filters, pagination, bulk edit, [row scope](admin.md#row-scope), a
+    [permission matrix](admin.md#permission-matrix), a
+    [side menu in groups](admin.md#the-side-menu) and
+    [the simple admin](admin.md#the-simple-admin) for the people who run a site.
 
 -   **UI**
 
@@ -180,7 +191,8 @@ The [benchmark report](benchmarks/tokens.md) has every figure with its range, th
 
     Payments, approvals, impersonation, a public site,
     [charts](charts.md), [PDF reports](reports.md),
-    [extraction](ai-extraction.md) and [protected files](storage.md), each
+    [extraction](ai-extraction.md), [browser AI](browser-ai.md) and
+    [protected files](storage.md), each
     added with [one command](modules.md).
 
 -   **Coding agents**
@@ -188,27 +200,33 @@ The [benchmark report](benchmarks/tokens.md) has every figure with its range, th
     ---
 
     [AGENTS.md](agents.md#agentsmd) from one rule set, `karni context`, the
-    [MCP server](agents.md#mcp), [`karni check`](enforcement.md) and the
-    [debugging commands](debugging/why.md).
+    [MCP server](agents.md#mcp), [`karni check`](enforcement.md), the
+    [debugging commands](debugging/why.md) and
+    [short output](agents.md#short-output-quiet-and-json) (`--quiet`, `--json`).
 
--   **Build games** (experimental)
+-   **Build games**
 
     ---
 
-    [`karni new --kind game`](game.md#a-new-game-project) makes a small game
-    you can play, with its server and a package per game portal.
+    [`karni new --kind game`](apps-and-games.md) makes a game first: a small
+    game you can play at `/play/<slug>/`, its server, the admin and a package
+    per game portal. Apps and games are peers on one base, alone or together.
     [karni-game](game.md) keeps guest players, saves, leaderboards, a wallet
     and achievements on the server, and [@karni/game](game-client.md) is the
     browser side, with adapters for game portals and engines
-    ([the game API](game-api.md)).
+    ([the game API](game-api.md)). More starters, levels, `game.yaml`, live
+    operations and multiplayer are
+    [planned for 0.9.0](roadmap/games-and-languages.md).
 
 -   **Production**
 
     ---
 
-    [A production Docker Compose stack](deploy.md) with Caddy and TLS,
-    [safe defaults](security.md), [one-line tests](testing.md) and
-    [`karni upgrade`](stability.md).
+    [A production Docker Compose stack](deploy.md) with Caddy and TLS, or
+    [a plain server with nginx](deploy.md#without-docker-systemd-and-nginx)
+    and nightly backups, [`karni launch`](site-launch.md),
+    [memory per site](memory.md), [safe defaults](security.md),
+    [one-line tests](testing.md) and [`karni upgrade`](stability.md).
 
 </div>
 
@@ -224,16 +242,17 @@ The [benchmark report](benchmarks/tokens.md) has every figure with its range, th
 | [`lms`](recipes/lms.md) | Courses with lessons in order, enrolments and each student's progress | `karni new "Course Hub" --recipe lms` |
 | [`marketplace`](recipes/marketplace.md) | Sellers, listings, orders and the payout after the fee | `karni new "Market Hall" --recipe marketplace` |
 | [`data-portal`](recipes/data-portal.md) | Datasets and indicators by region and sector, with saved charts | `karni new "Data Portal" --recipe data-portal` |
+| [`donation`](recipes/donation.md) | A charity's site: one-time and monthly gifts to a program, receipts, the gifts in the admin | `karni new "Harbour Community Trust" --recipe donation` |
 
 | Module | What it gives | One command |
 |---|---|---|
 | `karni-payments` | Hosted checkout, refunds and signature-verified webhooks for Stripe and Razorpay, with a test provider for CI | `pip install karni-payments && karni add payments` |
 | `karni-approvals` | A second person approves high-value changes before they are written, with a queue and an audit trail | `pip install karni-approvals && karni add approvals` |
 | `karni-impersonation` | Safe "log in as user" for support staff: a banner, a time limit, both identities in the audit trail | `pip install karni-impersonation && karni add impersonation` |
-| [`karni-site`](public-site.md) | A public website whose every text, image and menu is editable in the admin, with forms and redirects | `pip install "karni-site[images]" && karni add site` |
+| [`karni-site`](public-site.md) | A public website whose every text, image and menu is editable in the admin, with forms, gift forms, roles and redirects | `pip install "karni-site[images]" && karni add site` |
 | [`karni-charts`](charts.md) | Charts defined and previewed in the admin, served under each resource's access | `pip install karni-charts && karni add charts` |
 | [`karni-reports`](reports.md) | A row printed to PDF from an HTML template in the background, served only to users who may see the row | `pip install karni-reports && karni add reports` |
-| [`karni-ai`](ai-extraction.md) | Rows for any resource read from text, a web page or a PDF by a language model, always through the import preview | `pip install "karni-ai[<provider>]" && karni add ai` |
+| [`karni-ai`](ai-extraction.md) | Rows for any resource read from text, a web page or a PDF by a language model, always through the import preview, and small tasks on the browser's on-device model | `pip install "karni-ai[<provider>]" && karni add ai` |
 | [`karni-storage`](storage.md) | Files a row owns, in S3 or an S3-compatible service, served only to whoever may read the row | `pip install "karni-storage[images]" && karni add storage` |
 | [`karni-commerce`](commerce.md) | One cart, checkout and order path for anything a project sells: products, seats, bookings | `pip install karni-commerce && karni add commerce` |
 | [`karni-game`](game.md) | The server side of a game: guest players, cloud saves, leaderboards, a soft-currency wallet, daily content, achievements | `pip install karni-game && karni add game` |
@@ -296,8 +315,9 @@ on every query, and a table, form and detail view in React
 
 ## Questions
 
-Karni is not production-ready yet: it has two reference applications and CI
-on every push, but no known production deployment. The
+Karni runs in production: eight projects are built on it and live today, and
+their own test suites pass. It also has two reference applications and CI on
+every push. The
 [FAQ](faq.md) answers that and more, the [stability promise](stability.md)
 says what an upgrade may change, and Karni is open source under the Apache
 License 2.0.

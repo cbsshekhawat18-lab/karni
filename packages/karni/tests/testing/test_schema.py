@@ -62,6 +62,7 @@ def test_an_api_break_fails_with_the_changes_listed(tmp_path: Path) -> None:
     assert "~ changed  components.schemas.TestappEvent.properties.capacity.type" in message
     assert "+ added    components.schemas.TestappEvent.properties.title" in message
     assert f"{SNAPSHOT_ENV}=1 karni test" in message and "\nextra hint\nSee " in message
+    assert "pytest --karni-update-snapshots" in message  # how to accept it, in the message itself
     lines = message.splitlines()
     first_added = next(i for i, line in enumerate(lines) if "+ added" in line)
     first_removed = next(i for i, line in enumerate(lines) if "- removed" in line)
@@ -83,6 +84,30 @@ def test_changes_are_sorted_breaking_first() -> None:
     changes = schema_changes({"a": 1, "b": [1, 2], "c": {}}, {"a": 2, "b": [2, 3], "d": 1})
     assert [c.kind for c in changes] == ["changed", "removed", "removed", "added", "added"]
     assert render_changes(changes).startswith("3 breaking, 2 additive")
+
+
+def test_a_parameter_is_compared_by_location_and_name_not_by_place() -> None:
+    def operation(*names: str, required: str = "") -> dict[str, object]:
+        parameters = [
+            {"in": "query", "name": name, "schema": {"type": "string"}}
+            | ({"required": True} if name == required else {})
+            for name in names
+        ]
+        return {"paths": {"/api/rows/": {"get": {"parameters": parameters}}}}
+
+    old = operation("amount", "status")
+    added = schema_changes(old, operation("amount", "interval", "status"))
+    assert [(c.kind, c.path[-1]) for c in added] == [("added", "query:interval")]
+    assert render_changes(added).startswith("0 breaking, 1 additive")
+    assert 'parameters["query:interval"]' in render_changes(added)
+    removed = schema_changes(old, operation("status"))
+    assert [(c.kind, c.path[-1]) for c in removed] == [("removed", "query:amount")]
+    required = schema_changes(old, operation("amount", "code", "status", required="code"))
+    assert [(c.kind, c.breaking) for c in required] == [("changed", True)]
+    retyped = operation("amount", "status")
+    retyped["paths"]["/api/rows/"]["get"]["parameters"][0]["schema"]["type"] = "integer"  # type: ignore[index]
+    changed = schema_changes(old, retyped)
+    assert [c.path[-3:] for c in changed] == [("query:amount", "schema", "type")]
 
 
 DOCUMENT = {
@@ -154,3 +179,35 @@ def test_a_snapshot_leaves_out_display_hints() -> None:
 
     schema = {"properties": {"price": {"type": "string", "x-karni-money": {"currency": "EUR"}}}}
     assert normalise_schema(schema) == {"properties": {"price": {"type": "string"}}}
+
+
+def _add_labels(schema: object) -> int:
+    """Put an ``x-karni-label`` on every list operation, as a 0.8.0 snapshot holds them."""
+    added = 0
+    for item in schema.get("paths", {}).values() if isinstance(schema, dict) else ():
+        get = item.get("get")
+        if isinstance(get, dict):
+            get["x-karni-label"] = "Rows"
+            added += 1
+    return added
+
+
+def test_a_snapshot_with_or_without_the_menu_labels_still_matches(tmp_path: Path) -> None:
+    # Upgrading must not fail a project's snapshot over a display hint: one written by
+    # 0.7.0 (no labels) and one written with labels both match the served schema.
+    served = generate_schema()
+    assert "x-karni-label" in json.dumps(served)  # the served document has them
+    old = json.loads(json.dumps(served))
+    for item in old.get("paths", {}).values():
+        for operation in item.values():
+            if isinstance(operation, dict):
+                operation.pop("x-karni-label", None)
+    before = tmp_path / "before.json"
+    before.write_text(json.dumps(old))
+    assert_schema_snapshot(before)
+    with_labels = json.loads(before.read_text())
+    assert _add_labels(with_labels) > 0
+    after = tmp_path / "after.json"
+    after.write_text(json.dumps(with_labels))
+    assert_schema_snapshot(after)
+    assert "x-karni-label" not in json.dumps(normalise_schema(generate_schema()))

@@ -64,12 +64,16 @@ FIELD_DOCS: tuple[tuple[str, str], ...] = (
     (
         "doc:file:protected / photo:image:protected",
         (
-            "ProtectedFileField / ProtectedImageField (karni-storage, experimental): stored "
+            "ProtectedFileField / ProtectedImageField (karni-storage): stored "
             "privately, downloaded only through the row's viewset. Needs `karni add storage`"
         ),
     ),
     ("ref:uuid", "UUIDField(default=uuid.uuid4)"),
     ("status:choice:draft|live", "a TextChoices class + CharField(choices=..., default=first)"),
+    (
+        "kind:choice:event=Event Support|other",
+        "the same, with a label for a value (`value=Label`, split on `|`): the label a form shows",
+    ),
     *lifecycle_fields.FIELD_DOCS,  # state, ranges, capacity
     ("owner:fk:User", "ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)"),
     ("venue:fk:Venue / fk:shop.Venue", 'ForeignKey("Venue") in the same app, or "app.Model"'),
@@ -303,7 +307,7 @@ def parse_fields(tokens: list[str]) -> list[FieldSpec]:
     return specs
 
 
-#: Experimental. How many arguments each type takes after it, with an example. A field that
+#: How many arguments each type takes after it, with an example. A field that
 #: writes more is refused (C104): an argument is never dropped without a word. ``choice`` and
 #: ``state`` read the rest as their values, and the range and capacity types check their own.
 ARG_SHAPES: dict[str, tuple[int, str]] = {
@@ -340,12 +344,12 @@ ARG_SHAPES: dict[str, tuple[int, str]] = {
     },
 }
 
-#: Experimental. The types a ``:unique`` after the type means a unique value for.
+#: The types a ``:unique`` after the type means a unique value for.
 _UNIQUE_TEXT = frozenset({"str", "url", "text", "int", "phone", "uuid"})
 
 
 def refuse_extra_args(spec: FieldSpec) -> None:
-    """Experimental. Refuse an argument ``spec``'s type does not take (C104), never drop it.
+    """Refuse an argument ``spec``'s type does not take (C104), never drop it.
 
     ``title:str:200:unique`` is refused with the way to a unique value: a
     ``LiveUniqueConstraint`` in the Meta of the project's class.
@@ -417,6 +421,7 @@ def render_model_body(
     resolve: dict[str, RelationTarget],
     line_length: int,
     protect: bool = False,
+    plain: bool = False,
 ) -> Rendered:
     """Field lines (indented four spaces) for ``model`` in ``app_label``.
 
@@ -425,10 +430,13 @@ def render_model_body(
     :param protect: a required fk or o2o is ``on_delete=models.PROTECT``
         instead of ``CASCADE`` (``karni build`` for an audited or financial
         entity, as ``karni.W965`` asks).
+    :param plain: plain ``verbose_name`` and ``help_text`` arguments
+        (:mod:`karni_cli.generators.plain`, ``--admin simple``).
     """
     out = Rendered()
     targets = [resolve[s.name].key for s in specs if s.is_relation]
     for spec in specs:
+        start = len(out.lines)
         render_field(
             spec,
             out,
@@ -440,6 +448,10 @@ def render_model_body(
             targets=targets,
             protect=protect,
         )
+        if plain:
+            from karni_cli.generators import plain as plain_mod
+
+            plain_mod.add_kwargs(out, start, plain_mod.plain_kwargs(spec), "    ", line_length)
     if out.lines:
         out.imports.append(Import("django.db", "models"))
     return out
@@ -544,16 +556,31 @@ def render_field(
             out.imports.append(Import("django.conf", "settings"))
 
 
-def _render_choice(spec: FieldSpec, out: Rendered, indent: str, line_length: int) -> None:
+def choice_options(spec: FieldSpec) -> list[tuple[str, str]]:
+    """``(value, label)`` of a ``choice`` field. ``a|b`` has no label (``""``), ``a=Label|b`` has one.
+
+    The values are split on ``|`` or ``,``. When any value has a label the split is on ``|``
+    only, so a label may hold a comma.
+    """
     raw = ":".join(spec.args)
-    values = [v.strip() for v in re.split(r"[|,]", raw) if v.strip()]
-    if not values:
+    parts = re.split(r"\|" if "=" in raw else r"[|,]", raw)
+    found: list[tuple[str, str]] = []
+    for part in parts:
+        value, _equals, label = part.partition("=")
+        if value.strip():
+            found.append((value.strip(), label.strip()))
+    return found
+
+
+def _render_choice(spec: FieldSpec, out: Rendered, indent: str, line_length: int) -> None:
+    options = choice_options(spec)
+    if not options:
         raise CliError(
             f"Field {spec.name}: choice needs values, e.g. '{spec.name}:choice:draft|published'.",
             code="C104",
         )
-    members: list[tuple[str, str]] = []
-    for value in values:
+    members: list[tuple[str, str, str]] = []
+    for value, label in options:
         if not _CHOICE_VALUE.match(value):
             raise CliError(
                 f"Field {spec.name}: choice value {value!r} may only use letters, digits, - and _.",
@@ -562,15 +589,18 @@ def _render_choice(spec: FieldSpec, out: Rendered, indent: str, line_length: int
         member = re.sub(r"[^A-Za-z0-9]", "_", value).upper()
         if member[0].isdigit():
             member = f"V_{member}"
-        if member in {m for m, _ in members}:
+        if member in {m for m, _, _ in members}:
             raise CliError(
                 f"Field {spec.name}: choice value {value!r} is listed twice.", code="C104"
             )
-        members.append((member, value))
+        members.append((member, value, label))
     enum = pascal(spec.name)
     out.inner.append(f"{indent}class {enum}(models.TextChoices):")
-    out.inner += [f"{indent}    {member} = {pystr(value)}" for member, value in members]
-    length = max(20, *(len(value) for _, value in members))
+    out.inner += [
+        f"{indent}    {member} = {pystr(value)}" + (f", {pystr(label)}" if label else "")
+        for member, value, label in members
+    ]
+    length = max(20, *(len(value) for _, value, _ in members))
     args = [f"max_length={length}", f"choices={enum}.choices"]
     args += _optional_kwargs(spec) or [f"default={enum}.{members[0][0]}"]
     out.lines.append(call(f"{spec.name} = models.CharField", args, indent, line_length))
@@ -581,7 +611,7 @@ PROTECTED_MODULE = "karni_storage.fields"
 
 
 def is_protected(spec: FieldSpec) -> bool:
-    """Experimental. True for ``file:protected`` / ``image:protected`` (karni-storage).
+    """True for ``file:protected`` / ``image:protected`` (karni-storage).
 
     :raises CliError: ``C104`` for any other argument of a file or image field, so
         a misspelt ``protected`` never leaves a file public without a word.

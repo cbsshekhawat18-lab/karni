@@ -71,15 +71,15 @@ tokens are short-lived JWTs (15 minutes) with refresh rotation and
 blacklisting on logout and password reset. Cookie sessions with the CSRF
 bootstrap are the alternative. One-time tokens are stored hashed, single-use,
 per purpose, with TTLs. There is an email-verification gate, plus optional
-TOTP 2FA, social login, and (experimental) [sign-in with a Google, Microsoft
+TOTP 2FA, social login, and [sign-in with a Google, Microsoft
 or Apple ID token](accounts.md#sign-in-with-an-id-token-google-microsoft-apple),
-verified offline against the audience, issuer, nonce and verified email. Also
-experimental, [sign-in with a code sent by
+verified offline against the audience, issuer, nonce and verified email. Also,
+[sign-in with a code sent by
 email](accounts.md#sign-in-with-a-code-sent-by-email) stores only an HMAC of
 each code, keyed by `SECRET_KEY`, and kills a code after one use, its TTL or
 `KARNI_EMAIL_OTP_MAX_ATTEMPTS` wrong guesses. See [accounts](accounts.md).
 
-**Terms acceptance.** With `KARNI_TERMS` (experimental), the API refuses every
+**Terms acceptance.** With `KARNI_TERMS`, the API refuses every
 signed-in user, staff and superusers included, with a 403 (`E245`) until
 they accept the current version of the terms
 ([terms acceptance](accounts.md#terms-acceptance)). The record is
@@ -187,7 +187,7 @@ headers Django would send, computed from the same settings, into a snippet the
 | Directive | Default | Why |
 |---|---|---|
 | `default-src` | `'self'` | Anything without its own directive loads only from the site. |
-| `script-src` | `'self'` and the hash of `@karni/ui`'s theme script | Scripts come from the site's own files. No inline script runs except the pre-paint theme script `karniTheme()` puts in `index.html`, so an injected `<script>` or `onclick=` does nothing. |
+| `script-src` | `'self'` and the hash of `@karni/ui`'s theme script | Scripts come from the site's own files. No inline script runs except the pre-paint theme script `karniTheme()` put in `index.html` before 0.8.0 (since 0.8.0 it loads it as a file of the app), so an injected `<script>` or `onclick=` does nothing. |
 | `style-src` | `'self' 'unsafe-inline'` | The admin, the browsable API, Swagger UI and Radix (inside `@karni/ui`) set inline styles. A style cannot run code. |
 | `img-src` | `'self' data: blob:` | Images from the site, `data:` icons in stylesheets, and `blob:` previews of a file picked for upload. With `KARNI_STORAGE = "s3"` the bucket's origin is added, and to `media-src` too. |
 | `font-src` | `'self' data:` | The admin ships its own fonts. Inline fonts in stylesheets. |
@@ -252,8 +252,8 @@ anything else, subclass the middleware, override `csp_directives()` or
 
 The `@karni/ui` app is served by Vite in development and by your static host
 in production, so Django's header does not reach its `index.html`. The
-default policy is written so the app works under it: the theme script's
-hash, inline styles, `blob:` previews and `'self'` for the API. To send the
+default policy is written so the app works under it: the theme script is a
+file of the app (its hash stays allowed for an app built before 0.8.0), inline styles, `blob:` previews and `'self'` for the API. To send the
 same policy from the host, print it:
 
 ```bash

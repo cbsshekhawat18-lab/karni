@@ -5,6 +5,7 @@
     "booking",
     "crm",
     "data-portal",
+    "donation",
     "lms",
     "marketplace",
     "shop"
@@ -16,11 +17,12 @@
   "load_after": "1.11 0.90 0.46",
   "runs": 3,
   "build_runs": 1,
-  "note": "The CI job's speed artifact on the 0.6.0 release candidate: GitHub's ubuntu-latest runner, one run (each quick step the median of 3, each build one run). Relative to the calibration, the builds and the karni commands ran 1.1 to 2.1 times slower there than on the laptop speed-baseline.json comes from.",
+  "note": "The CI job's speed artifact on the 0.6.0 release candidate: GitHub's ubuntu-latest runner, one run (each quick step the median of 3, each build one run). Relative to the calibration, the builds and the karni commands ran 1.1 to 2.1 times slower there than on the laptop speed-baseline.json comes from. The donation row is from the speed artifact of the 0.8.0 pull request that added the recipe (one build, 29.056 s, calibration 0.1507), stored scaled to this file's calibration (29.056 x 0.1655 / 0.1507), and its build steps likewise.",
   "times": {
     "new_booking": 30.028,
     "new_crm": 26.802,
     "new_data-portal": 36.431,
+    "new_donation": 31.91,
     "new_lms": 27.843,
     "new_marketplace": 30.666,
     "new_shop": 87.541,
@@ -56,6 +58,14 @@
       "types": 2.961,
       "test": 15.78,
       "check": 4.369
+    },
+    "new_donation": {
+      "migrations": 2.132,
+      "migrate": 5.129,
+      "seed": 4.088,
+      "types": 3.035,
+      "test": 9.77,
+      "check": 4.873
     },
     "new_lms": {
       "migrations": 1.709,

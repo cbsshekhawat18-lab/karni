@@ -118,3 +118,35 @@ def test_the_admin_shows_the_message_and_writes_nothing(deferring: Any) -> None:
     )
     assert "was held for review" in response.content.decode()
     assert not Venue.objects.filter(name="New").exists()
+
+
+@pytest.fixture
+def deferring_to_a_page() -> Any:
+    def receiver(sender: Any, instance: Any, action: str, **kwargs: Any) -> None:
+        if instance.city in {"Hold", "Nowhere"}:
+            raise KarniWriteDeferred(
+                f"{instance.name} waits on another page.",
+                admin_view="testapp_venue_history" if instance.city == "Hold" else "no_such_page",
+                admin_args=(str(instance.pk),),
+            )
+
+    pre_write.connect(receiver, sender=Venue, dispatch_uid="tests.pre_write.page")
+    yield
+    pre_write.disconnect(dispatch_uid="tests.pre_write.page", sender=Venue)
+
+
+def test_the_admin_opens_the_page_the_receiver_names(deferring_to_a_page: Any) -> None:
+    if Venue not in admin.site._registry:
+        pytest.skip("Venue is not registered on the default admin site")
+    root = get_user_model().objects.create_superuser(
+        email="root@example.com", password="s3cret-pass-123"
+    )
+    venue = Venue.objects.create(name="Arena", city="Berlin")
+    client = Client()
+    client.force_login(root)
+    change = reverse("admin:testapp_venue_change", args=[venue.pk])
+    response = client.post(change, {"name": "Arena", "city": "Hold"})
+    assert response["Location"] == reverse("admin:testapp_venue_history", args=[venue.pk])
+    # A page that does not exist: back to the list, as without admin_view.
+    response = client.post(change, {"name": "Arena", "city": "Nowhere"})
+    assert response["Location"] == reverse("admin:testapp_venue_changelist")

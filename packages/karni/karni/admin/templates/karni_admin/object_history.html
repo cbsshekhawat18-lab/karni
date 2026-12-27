@@ -1,5 +1,10 @@
 {% extends "admin/object_history.html" %}
 {% load i18n %}
+{% comment %}
+The History tab of an audited model: field changes (karni.audit), each older
+version with "Restore this version" for a user who may change the row, above
+Django's admin log.
+{% endcomment %}
 
 {% block content %}
     {% if karni_change_logs is not None %}
@@ -12,20 +17,26 @@
                         <th class="align-middle font-medium px-3 py-2 text-left">{% translate "User" %}</th>
                         <th class="align-middle font-medium px-3 py-2 text-left">{% translate "Action" %}</th>
                         <th class="align-middle font-medium px-3 py-2 text-left">{% translate "Changes" %}</th>
+                        <th class="align-middle font-medium px-3 py-2 text-left"><span class="sr-only">{% translate "Restore" %}</span></th>
                     </tr>
                 </thead>
                 <tbody>
                     {% for entry in karni_change_logs %}
                         <tr class="block border mb-3 rounded-default shadow-xs lg:table-row lg:border-none lg:mb-0 lg:shadow-none dark:border-base-800">
-                            <td class="align-top border-t border-base-200 px-3 py-2 text-left lg:py-3 dark:border-base-800">{{ entry.timestamp|date:"DATETIME_FORMAT" }}</td>
-                            <td class="align-top border-t border-base-200 px-3 py-2 text-left lg:py-3 dark:border-base-800">{% if entry.actor %}{{ entry.actor.get_username }}{% else %}-{% endif %}</td>
-                            <td class="align-top border-t border-base-200 px-3 py-2 text-left lg:py-3 dark:border-base-800">{{ entry.get_action_display }}</td>
-                            <td class="align-top border-t border-base-200 px-3 py-2 text-left lg:py-3 dark:border-base-800">
+                            <td class="align-top block border-t border-base-200 break-words px-3 py-2 text-left lg:table-cell lg:py-3 dark:border-base-800">{{ entry.timestamp|date:"DATETIME_FORMAT" }}</td>
+                            <td class="align-top block border-t border-base-200 break-words px-3 py-2 text-left lg:table-cell lg:py-3 dark:border-base-800">{% if entry.actor %}{{ entry.actor.get_username }}{% else %}-{% endif %}</td>
+                            <td class="align-top block border-t border-base-200 break-words px-3 py-2 text-left lg:table-cell lg:py-3 dark:border-base-800">{{ entry.get_action_display }}</td>
+                            <td class="align-top block border-t border-base-200 break-words px-3 py-2 text-left lg:table-cell lg:py-3 dark:border-base-800">
                                 {% for name, change in entry.visible.items %}
                                     <div><code>{{ name }}</code>: <span class="text-base-500">{{ change.0|default:"-" }}</span> → <span>{{ change.1|default:"-" }}</span></div>
                                 {% empty %}
                                     <span class="text-base-500">{% translate "no visible field changed" %}</span>
                                 {% endfor %}
+                            </td>
+                            <td class="align-top block border-t border-base-200 break-words px-3 py-2 text-left lg:table-cell lg:py-3 dark:border-base-800">
+                                {% if entry.restore_url %}
+                                    <a href="{{ entry.restore_url }}" class="border border-base-200 inline-flex items-center min-h-11 px-3 rounded-default text-sm whitespace-nowrap dark:border-base-700">{% translate "Restore this version" %}</a>
+                                {% endif %}
                             </td>
                         </tr>
                     {% endfor %}

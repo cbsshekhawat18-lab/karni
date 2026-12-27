@@ -81,10 +81,6 @@ its default on create). Rows whose update changes nothing count as
 
 ### Ids
 
-!!! warning "Experimental"
-    The `match_ids` and `keep_ids` options are
-    [experimental](stability.md#experimental-names).
-
 An import has two id options, both off by default. Send them with the
 preview (`POST …/import/<job>/preview/` with `{"mapping": …, "match_ids":
 true}`) or tick them on the admin's map step. The job remembers them for the
@@ -147,7 +143,11 @@ same file.
 `class Karni: natural_key = "sku"` says how people (and files) name a row
 of a model. It is what exports write for a relation and what imports look
 up. If it is not declared, it is the model's first unique slug/char/email field
-(`slug`, `email`). A model with neither uses its primary key.
+(`slug`, `email`), else the model's one unique field of another type (`year =
+models.IntegerField(unique=True)`, or a `UniqueConstraint` on that one field
+with no condition but the live-row one of `LiveUniqueConstraint`). A model
+with two such fields and no declaration has no natural key: declare the one
+that names a row. A model with none uses its primary key.
 
 A natural key is one field, written as a string. A cell of a file carries one
 value, so a key of several fields has no form there: `natural_key = ["name"]`

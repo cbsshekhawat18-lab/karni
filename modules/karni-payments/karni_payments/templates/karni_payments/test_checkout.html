@@ -9,8 +9,8 @@
 <body>
 <main>
 <h1>Test payment</h1>
-<p>This page stands in for a payment provider. No money moves: the shop runs with the test provider.</p>
-<p>Amount: <strong>{{ amount }} {{ currency }}</strong></p>
+<p>This page stands in for a payment provider. No money moves: the site runs with the test provider.</p>
+<p>Amount: <strong>{{ amount }} {{ currency }}</strong>{% if payment.interval %}, {{ payment.get_interval_display }}{% endif %}</p>
 {% if open %}
 <form method="post">
 {% csrf_token %}
@@ -21,7 +21,7 @@
 </form>
 {% else %}
 <p>This payment is {{ payment.status }}.</p>
-{% if back %}<p><a href="{{ back }}">Back to the shop</a></p>{% endif %}
+{% if back %}<p><a href="{{ back }}">Back to the site</a></p>{% endif %}
 {% endif %}
 </main>
 </body>

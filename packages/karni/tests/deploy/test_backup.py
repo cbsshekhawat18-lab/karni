@@ -187,6 +187,123 @@ def test_s3_upload_retention_and_fetch(tmp_path: Path) -> None:
     assert (fetched / backup.DUMP_FILE).read_bytes() == b"dump"
 
 
+# rsync: a copy off the server
+
+
+def test_the_rsync_target_comes_from_the_environment() -> None:
+    config = Config.from_env(
+        {
+            "KARNI_BACKUP_RSYNC_TARGET": " backup@203.0.113.7:/srv/backups/shop ",
+            "KARNI_BACKUP_RSYNC_SSH": "ssh -i /etc/karni/key",
+        }
+    )
+    assert config.rsync_target == "backup@203.0.113.7:/srv/backups/shop/"
+    assert config.rsync_ssh == "ssh -i /etc/karni/key"
+    assert Config.from_env({}).rsync_target == ""
+
+
+class FakeRsync:
+    """Records each rsync call. A listing answers with the names in ``there``."""
+
+    def __init__(self, there: list[str] | None = None, fail: str = "") -> None:
+        self.calls: list[list[str]] = []
+        self.there = there or []
+        self.fail = fail
+
+    def __call__(
+        self, args: list[str], *, capture_output: bool, text: bool, check: bool
+    ) -> subprocess.CompletedProcess[str]:
+        self.calls.append(list(args))
+        if self.fail and self.fail in " ".join(args):
+            return subprocess.CompletedProcess(args, 23, "", "connection refused")
+        out = ""
+        if "--list-only" in args:
+            out = "drwxr-xr-x  128 2026/10/26 03:00:00 .\n" + "".join(
+                f"-rw-r--r--  2 2026/10/26 03:00:00 {name}/manifest.json\n" for name in self.there
+            )
+        return subprocess.CompletedProcess(args, 0, out, "")
+
+
+def test_a_backup_is_copied_with_rsync_and_the_target_keeps_the_newest(tmp_path: Path) -> None:
+    config = Config(
+        directory=tmp_path,
+        keep=2,
+        rsync_target="backup@203.0.113.7:/srv/backups/shop/",
+        rsync_ssh="ssh -i /etc/karni/key",
+    )
+    made = _fake_backup(tmp_path, "20261026T030000Z")
+    fake = FakeRsync(there=["20261026T030000Z", "20261025T030000Z", "20261024T030000Z"])
+    backup.rsync_backup(config, made, fake)
+    copy, manifest = fake.calls
+    assert copy[1:3] == ["--rsh", "ssh -i /etc/karni/key"]
+    assert copy[-2:] == [f"{made}/", "backup@203.0.113.7:/srv/backups/shop/20261026T030000Z/"]
+    assert "--exclude=manifest.json" in copy, "the manifest goes last"
+    assert manifest[-2:] == [
+        f"{made}/manifest.json",
+        "backup@203.0.113.7:/srv/backups/shop/20261026T030000Z/",
+    ]
+    fake.calls.clear()
+    removed = backup.prune(config, runner=fake)
+    assert removed == ["20261024T030000Z"]
+    delete = fake.calls[-1]
+    assert "--delete" in delete and "--include=/20261024T030000Z/***" in delete
+    assert delete[-1] == "backup@203.0.113.7:/srv/backups/shop/"
+
+
+def test_an_rsync_that_fails_is_a_backup_error(tmp_path: Path) -> None:
+    config = Config(directory=tmp_path, rsync_target="backup@203.0.113.7:/srv/backups/")
+    made = _fake_backup(tmp_path, "20261026T030000Z")
+    with pytest.raises(BackupError, match="rsync \\(copy 20261026T030000Z\\).*refused"):
+        backup.rsync_backup(config, made, FakeRsync(fail="20261026T030000Z"))
+
+
+_FAKE_PG_DUMP = """#!/bin/sh
+for arg in "$@"; do
+  case "$arg" in --file=*) printf 'dump' > "${arg#--file=}" ;; esac
+done
+"""
+
+
+@pytest.mark.skipif(shutil.which("rsync") is None, reason="needs rsync on PATH")
+def test_rsync_to_a_folder_for_real(tmp_path: Path) -> None:
+    """rsync itself, to a local folder: the copy, the retention there, and a fetch back."""
+    tools = tmp_path / "bin"
+    tools.mkdir()
+    (tools / "pg_dump").write_text(_FAKE_PG_DUMP)
+    (tools / "pg_dump").chmod(0o755)
+    (tmp_path / "media" / "a").mkdir(parents=True)
+    (tmp_path / "media" / "a" / "photo.jpg").write_bytes(b"jpeg")
+    target = tmp_path / "elsewhere"
+    target.mkdir()
+    config = Config(
+        database_url="postgres://shop@db/shop",
+        directory=tmp_path / "backups",
+        keep=2,
+        media_root=tmp_path / "media",
+        pg_bin=tools,
+        rsync_target=f"{target}/",
+    )
+    for minute in range(3):
+        backup.run_backup(config, now=datetime(2026, 10, 26, 3, minute, tzinfo=UTC))
+    copies = sorted(path.name for path in target.iterdir())
+    assert copies == ["20261026T030100Z", "20261026T030200Z"]
+    assert (target / "20261026T030200Z" / backup.DUMP_FILE).read_bytes() == b"dump"
+    assert (target / "20261026T030200Z" / backup.MEDIA_FILE).is_file()
+    shutil.rmtree(config.directory)
+    fetched = backup.find_backup(config, "latest")
+    assert fetched.name == "20261026T030200Z"
+    assert (fetched / backup.MANIFEST_FILE).is_file()
+    assert backup.main(["list"], environ=_environ(config)) == 0
+
+
+def _environ(config: Config) -> dict[str, str]:
+    return {
+        "DATABASE_URL": config.database_url,
+        "KARNI_BACKUP_DIR": str(config.directory),
+        "KARNI_BACKUP_RSYNC_TARGET": config.rsync_target,
+    }
+
+
 # PostgreSQL round trip
 
 
@@ -248,10 +365,12 @@ def server() -> Iterator[tuple[str, list[str]]]:
         ],
         "server version",
     )
+    # A newer client restores (without the settings the server lacks), an older pg_dump
+    # refuses a newer server.
     client_major = int(re.findall(r"\d+", client)[0])
-    if client_major > int(server_version.strip()) // 10000:
+    if client_major < int(server_version.strip()) // 10000:
         pytest.skip(
-            f"{client.strip()} is newer than the server: set KARNI_BACKUP_PG_BIN to the "
+            f"{client.strip()} is older than the server: set KARNI_BACKUP_PG_BIN to the "
             "server's major version"
         )
     created: list[str] = []
@@ -327,6 +446,111 @@ def test_dump_restore_and_compare_row_counts(server: tuple[str, list[str]], tmp_
     backup.restore(config, newest, target, clean=True)
     assert backup.row_counts(config, target) == counts
     assert backup.main(["counts", "--database-url", source, "--against", target]) == 0
+
+
+# A pg_restore of a newer major version than the server (stand-ins for both)
+
+_FAKE_PG_RESTORE = """#!/bin/sh
+# pg_restore 17: --version, the script (--file=-), or a direct restore, which a server
+# older than 17 refuses at its first line, as the real one does.
+case "$1" in --version) echo "pg_restore (PostgreSQL) 17.2"; exit 0 ;; esac
+echo "pg_restore $*" >> "$FAKE_LOG"
+for arg in "$@"; do
+  case "$arg" in
+    --file=-)
+      printf 'SET statement_timeout = 0;\\nSET transaction_timeout = 0;\\nSET lock_timeout = 0;\\n'
+      printf 'BEGIN;\\nCREATE TABLE public.note (body text);\\n'
+      printf 'COPY public.note (body) FROM stdin;\\nSET transaction_timeout = 0;\\n\\\\.\\n'
+      printf 'COMMIT;\\n'
+      exit 0 ;;
+  esac
+done
+if [ "$FAKE_SERVER" -lt 170000 ]; then
+  echo 'pg_restore: error: could not execute query: ERROR:  unrecognized configuration' \\
+    'parameter "transaction_timeout"' >&2
+  exit 1
+fi
+"""
+
+_FAKE_PSQL = """#!/bin/sh
+# psql: the server's version and settings (-c), or a script on stdin, kept in $FAKE_SCRIPT.
+for arg in "$@"; do
+  if [ "$arg" = -c ]; then
+    echo "$FAKE_SERVER"
+    printf 'lock_timeout\\nsearch_path\\nstatement_timeout\\n'
+    [ "$FAKE_SERVER" -ge 170000 ] && echo transaction_timeout
+    exit 0
+  fi
+done
+echo "psql $*" >> "$FAKE_LOG"
+cat > "$FAKE_SCRIPT"
+if [ -n "${FAKE_PSQL_ERROR:-}" ]; then echo "$FAKE_PSQL_ERROR" >&2; exit 3; fi
+"""
+
+
+@pytest.fixture
+def newer_tools(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Config:
+    tools = tmp_path / "bin"
+    tools.mkdir()
+    for name, text in (("pg_restore", _FAKE_PG_RESTORE), ("psql", _FAKE_PSQL)):
+        (tools / name).write_text(text)
+        (tools / name).chmod(0o755)
+    made = _fake_backup(tmp_path / "backups", "20261026T030000Z")
+    (made / backup.DUMP_FILE).write_bytes(b"dump")
+    monkeypatch.setenv("FAKE_LOG", str(tmp_path / "calls.log"))
+    monkeypatch.setenv("FAKE_SCRIPT", str(tmp_path / "script.sql"))
+    monkeypatch.setenv("FAKE_SERVER", "160004")
+    return Config(directory=tmp_path / "backups", pg_bin=tools)
+
+
+def _calls(tmp_path: Path) -> list[str]:
+    log = tmp_path / "calls.log"
+    return log.read_text().splitlines() if log.exists() else []
+
+
+def test_a_newer_pg_restore_leaves_out_the_settings_the_server_lacks(
+    newer_tools: Config, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """pg_restore 17 into PostgreSQL 16: SET transaction_timeout is left out, nothing else."""
+    made = newer_tools.directory / "20261026T030000Z"
+    backup.restore(newer_tools, made, "postgres://shop:pw@db/shop", clean=True)
+    calls = _calls(tmp_path)
+    assert calls[0].startswith("pg_restore ") and "--file=-" in calls[0]
+    assert "--single-transaction" in calls[0] and "--clean" in calls[0]
+    assert "--dbname" not in calls[0], "the script goes through psql"
+    assert calls[1].startswith("psql ") and "--set=ON_ERROR_STOP=1" in calls[1]
+    script = (tmp_path / "script.sql").read_text().splitlines()
+    assert "SET transaction_timeout = 0;" not in script[:4], "the server has no such setting"
+    assert script[:3] == ["SET statement_timeout = 0;", "SET lock_timeout = 0;", "BEGIN;"]
+    copy = script.index("COPY public.note (body) FROM stdin;")
+    assert script[copy + 1] == "SET transaction_timeout = 0;", "a row of data stays as it is"
+    assert script[-1] == "COMMIT;"
+    assert "left out the session settings the server does not have (transaction_timeout)" in (
+        capsys.readouterr().out
+    )
+
+
+def test_a_pg_restore_of_the_server_version_restores_directly(
+    newer_tools: Config, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("FAKE_SERVER", "170002")
+    made = newer_tools.directory / "20261026T030000Z"
+    backup.restore(newer_tools, made, "postgres://shop:pw@db/shop")
+    (call,) = _calls(tmp_path)
+    assert "--dbname=postgresql://shop@db/shop" in call and "--file=-" not in call
+
+
+def test_what_a_newer_dump_holds_beyond_the_settings_still_fails_clearly(
+    newer_tools: Config, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("FAKE_PSQL_ERROR", 'ERROR:  syntax error at or near "NEWSYNTAX"')
+    made = newer_tools.directory / "20261026T030000Z"
+    with pytest.raises(backup.BackupError) as caught:
+        backup.restore(newer_tools, made, "postgres://shop:pw@db/shop")
+    message = str(caught.value)
+    assert 'syntax error at or near "NEWSYNTAX"' in message
+    assert "pg_restore 17 is newer than the server (16)" in message
+    assert "KARNI_BACKUP_PG_BIN" in message
 
 
 def test_restoring_over_the_live_database_must_say_so(tmp_path: Path) -> None:

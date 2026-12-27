@@ -1,12 +1,12 @@
-"""``karni remove <module>`` (experimental): take out what ``karni add`` wired, never the data.
+"""``karni remove <module>``: take out what ``karni add`` wired, never the data.
 
 What it takes out, from the module's manifest (:mod:`karni_cli.catalog`):
 the dependency in ``pyproject.toml``, its apps in the ``# karni:apps``
 block, its middleware and context processors (and the context processors
 block once it is empty), its include in config/urls.py, the kind it gave
-the project (a site+app goes back to an app), and its recorded agent
-guidance, ``.karni/modules/<module>.md``, after which the agent files are
-refreshed (``karni rules sync``).
+the project (a site+app or an app+game goes back to an app), and its
+recorded agent guidance, ``.karni/modules/<module>.md``, after which the
+agent files are refreshed (``karni rules sync``).
 
 It refuses when another added module requires it (``C316``). It never drops
 data: it counts the rows of each of the module's tables through ``manage.py
@@ -129,7 +129,7 @@ def remove_include(text: str, app: str) -> tuple[str | None, bool]:
 
 @dataclass
 class Removal:
-    """Experimental. What ``karni remove`` changes: new file texts, deletions, and why."""
+    """What ``karni remove`` changes: new file texts, deletions, and why."""
 
     texts: dict[Path, str] = field(default_factory=dict)
     deletes: list[Path] = field(default_factory=list)
@@ -147,7 +147,7 @@ def _owned(entry: str, apps: list[str], paths: set[str]) -> bool:
 
 
 def plan_removal(project: Path, name: str, manifest: Manifest | None) -> Removal:
-    """Experimental. Every change that takes the module out of ``project``, nothing written."""
+    """Every change that takes the module out of ``project``, nothing written."""
     from karni_cli import kinds
 
     app = manifest.app if manifest else f"karni_{name.replace('-', '_')}"
@@ -170,6 +170,15 @@ def plan_removal(project: Path, name: str, manifest: Manifest | None) -> Removal
                 removal.notes.append(
                     'pyproject.toml keeps kind = "site": a site without karni-site has no '
                     "content to edit. Set the kind under [tool.karni] yourself."
+                )
+        if name == "game":
+            kind = kinds.recorded_kind(text)
+            if kind == "app+game":
+                removal.edit(PYPROJECT, kinds.set_kind_text(text, "app"), "kind: app+game -> app")
+            elif kind == "game":
+                removal.notes.append(
+                    'pyproject.toml keeps kind = "game": a game without karni-game has no '
+                    "server. Set the kind under [tool.karni] yourself."
                 )
 
     settings = project / SETTINGS
@@ -309,7 +318,9 @@ def _tables_message(name: str, app: str, tables: list[str]) -> str:
 
 
 def remove(
-    module: str = typer.Argument(..., help='Module short name, e.g. "payments"'),
+    module: str = typer.Argument(
+        ..., help='Module short name, e.g. "payments", or "admin-simple" for its settings'
+    ),
     dry_run: bool = typer.Option(
         False, "--dry-run", help="Print every change and each table's rows. Write nothing."
     ),
@@ -319,7 +330,7 @@ def remove(
         help="Take the module out although its tables exist: they stay in the database.",
     ),
 ) -> None:
-    """Experimental. Take out what karni add wired. Never drops data.
+    """Take out what karni add wired. Never drops data.
 
     It takes the dependency out of pyproject.toml, the module's apps,
     middleware and context processors out of config/settings.py, its include
@@ -329,6 +340,11 @@ def remove(
     stops and prints the `karni migrate <app> zero` command that drops them
     (run it deliberately, then karni remove again), unless --keep-tables.
     """
+    from karni_cli.commands import admin_simple
+
+    if module in admin_simple.NAMES:  # the simple admin's settings block
+        admin_simple.remove(dry_run=dry_run)
+        return
     project = require_project()
     manifest, loaded = find_manifest(project, module)
     name = manifest.name if manifest else module

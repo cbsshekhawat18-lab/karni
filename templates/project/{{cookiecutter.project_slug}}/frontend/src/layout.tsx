@@ -8,6 +8,8 @@
 // page of errors, and the page appears once they sign in. Behind it, <TermsGate>
 // asks a signed-in user to accept the current terms when KARNI_TERMS requires
 // them, instead of every request failing.
+// Each entry is named after its model (verbose_name_plural, from the API's
+// schema, through useRouteLabel), so /faqs reads "Questions (FAQ)".
 // A menu from data (KARNI_NAVIGATION in config/settings.py, or `navigation:` in
 // karni.yaml): pass navSource="server" and pathname={pathname} to <Layout>,
 // and it shows each user the entries their grants open (docs/navigation.md).
@@ -20,6 +22,7 @@ import {
     isSignInRoute,
     routeNavItems,
     useAuth,
+    useRouteLabel,
 } from "@karni/ui";
 import { Outlet, useRouter, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
@@ -35,9 +38,11 @@ export default function AppLayout() {
     // (Sign out) does not leave it open, focus trapped, over the next page.
     const [navOpen, setNavOpen] = useState(false);
     useEffect(() => setNavOpen(false), [pathname]);
+    const label = useRouteLabel();
     const navItems = routeNavItems(Object.keys(router.routesByPath), {
         pathname,
         signedIn: status === "authenticated",
+        label,
     });
     return (
         <Layout

@@ -10,7 +10,9 @@ of the page.
 
 ## What is Karni?
 
-Karni is an open-source Django + React framework for building with AI coding agents. Your agent writes only your domain. The API, admin, permissions and React screens come from a package you upgrade, not code it rewrites in each project. One rule set covers every coding agent. The build fails when an agent hand-writes what Karni ships.
+Karni is an open-source Django + React framework for building web apps and web games with AI coding agents. Your agent writes only your domain or your game. The API, admin, permissions, React screens and game engine come from packages you upgrade. One rule set covers every coding agent. The build fails when an agent hand-writes what Karni ships.
+
+Apps and games are two peers on one base. An app is `karni`, `@karni/ui` and the `karni` command. A game is `karni-game` on the server and `@karni/game` in the browser. Both use the same sign-in, people, admin, roles and deploy, and a project can be an app, a game, or both ([apps and games](apps-and-games.md)).
 
 ## How is Karni different from a Django boilerplate or starter template?
 
@@ -47,11 +49,18 @@ lines of project code, as measured in the [tutorial](tutorial.md).
 
 ## Is Karni production-ready?
 
-Not yet. Karni 0.5.0 runs on Django 5.2 LTS and Python 3.12 to 3.14, with
-two reference applications and CI on every push. CI
-also boots a new project's production stack ([deploying to a server](deploy.md))
-and smoke-tests it, but Karni has no known production deployment. Teams that
-need a framework with years of production use should
+It runs in production. Eight projects are built on Karni and live today, most
+of them public sites, several with a React staff app. Their names stay
+private. Karni was built and tested on them: each project's own test suite
+passes, and many 0.8.0 changes fix what those sites reported. Karni 0.8.0 runs
+on Django 5.2 LTS and Python 3.12 to 3.14, with reference applications and CI
+on every push, and CI also boots a new project's production stack
+([deploying to a server](deploy.md)) and smoke-tests it.
+
+Karni has not had a 1.0 release yet. Until then a public name still changes
+between minor releases, always after a deprecation warning and with
+`karni upgrade` to apply it ([stability promise](stability.md)). Teams that
+need a framework with years of production use and a large community should
 weigh that before choosing Karni ([comparisons](compare/index.md)).
 
 ## What happens when Karni releases a breaking change?
@@ -59,8 +68,10 @@ weigh that before choosing Karni ([comparisons](compare/index.md)).
 A public name in Karni keeps working for at least one minor release and raises
 a `KarniDeprecationWarning` that names the release that removes it.
 `karni upgrade --to <version>` applies the mechanical changes with codemods
-and lists, by file and line, what it could not change. The rules are in
-Karni's [stability promise](stability.md).
+and lists, by file and line, what it could not change, and `--dry-run` shows
+it first. Each release has migration notes, such as
+[migrating to 0.8](migrations/0.8.md). The rules are in Karni's
+[stability promise](stability.md).
 
 ## Can an existing Django project adopt Karni?
 
@@ -72,7 +83,7 @@ better served by its current stack until such a path exists.
 
 ## Which Python, Django and React versions does Karni support?
 
-Karni 0.5.0 supports Python 3.12, 3.13 and 3.14, Django 5.2 LTS, Django REST
+Karni 0.8.0 supports Python 3.12, 3.13 and 3.14, Django 5.2 LTS, Django REST
 Framework and React 18 with TypeScript, and CI tests every Python version on
 each push. Python 3.12 is the floor because Karni's admin is built on
 django-unfold, whose current releases require Python 3.12.

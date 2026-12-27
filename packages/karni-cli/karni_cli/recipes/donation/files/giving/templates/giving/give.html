@@ -1,0 +1,23 @@
+{% extends "website/base.html" %}{% load karni_site %}
+{% block title %}Give{% endblock %}
+{% block description %}Give once or every month, to the program you care about most.{% endblock %}
+{% block content %}
+  <section class="giving">
+    <div class="giving-intro">
+      <h1>{% editable "give.title" %}Give where it matters most to you{% endeditable %}</h1>
+      <p>{% editable "give.intro" %}Give once or every month. Choose a program, or let us send your gift where the need is greatest.{% endeditable %}</p>
+    </div>
+    {# The gift planner. Every option keeps a design's own markup: the class of each part #}
+    {# (frequency_class, amounts_class, chosen_class, summary_class...), the rows, the #}
+    {# labels and the button. Until a payment key is set it shows the coming-soon state and #}
+    {# links to the other ways to give. Texts are blocks under give.gift (editable=). #}
+    <div class="giving-card">
+      <h2>{% editable "give.card_title" %}Plan your gift{% endeditable %}</h2>
+      {% karni_gift "donation" id="giftform" editable="give.gift" fields="frequency,program,amount,first_name,last_name,email,anonymous" rows="first_name,last_name" frequencies="once: One-time | monthly: Monthly" amounts="25,50,100,250,500" amount="50" other_ways="giving:other_ways" choose="Where needed most" labels="program: What would you like your gift to support? | amount: Or enter your own amount | anonymous: Keep my gift anonymous in public acknowledgements" summary="Your gift summary" %}
+    </div>
+    <aside class="giving-tax">
+      <p>{% editable "give.tax" %}Your gift is tax-deductible to the extent the law allows. Every gift gets a receipt by email.{% endeditable %}</p>
+      {% if organization.tax_number %}<p>{{ organization.name }} {{ organization.tax_label }}: {{ organization.tax_number }}</p>{% endif %}
+    </aside>
+  </section>
+{% endblock %}

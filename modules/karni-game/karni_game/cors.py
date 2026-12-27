@@ -1,4 +1,4 @@
-"""Experimental. The game API from other origins: a game built for a portal runs on its domain.
+"""The game API from other origins: a game built for a portal runs on its domain.
 
 A portal build of a game calls ``/api/game/`` from the portal's own domain.
 :func:`allow_game_origin` is a receiver of django-cors-headers'
@@ -18,7 +18,7 @@ The project lets the browser send the token's header:
     CORS_ALLOW_HEADERS = (*default_headers, "x-player-token")
 
 ``karni check`` reports ``GAME038`` while ``KARNI_GAME_CORS_ORIGINS`` is set and
-the header is missing. ``karni new --kind game`` writes the line.
+the header is missing. ``karni new --kind game`` (and ``app+game``) writes the line.
 
 Override / escape hatch: connect a receiver of your own to
 ``check_request_enabled`` for other rules, or list the origins in

@@ -1,0 +1,15 @@
+{% extends "karni_admin/change_form.html" %}
+{% load i18n %}{% comment %}
+A block's form (karni_site.admin.BlockAdmin): Karni's change form, with
+Preview under the fields for a text block the user may change. Preview posts
+the form to karni_site.preview in a new tab and saves nothing.
+{% endcomment %}
+
+{% block after_field_sets %}{{ block.super }}
+{% if karni_site_preview_url %}
+<div class="mb-6">
+  <button type="submit" formaction="{{ karni_site_preview_url }}" formtarget="_blank" formnovalidate class="karni-button karni-button-secondary" data-karni-site-preview>{% translate "Preview on the page" %}</button>
+  <p class="mt-2 text-sm text-base-500">{% translate "Opens the page in a new tab with this text, as a visitor sees it. Nothing is saved." %}</p>
+</div>
+{% endif %}
+{% endblock %}

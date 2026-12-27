@@ -1,13 +1,15 @@
-{% extends "admin/login.html" %}
+{% extends karni_sign_in.layout|default:"admin/login.html" %}
 {% comment %}
 The admin login page with the header's logo above the title: the same
 `site_logo` unfold's header shows (KARNI_ADMIN_LOGO, or UNFOLD["SITE_LOGO"]).
 karni.admin sets it as the admin site's login_template unless the site has
-one already. Override this template to change the login page.
+one already. While KARNI_ADMIN_SIMPLE is on it extends the simple admin's
+layout (karni_admin/sign_in_layout.html), which shows the logo itself.
+Override this template to change the login page.
 {% endcomment %}
 
 {% block content %}
-    {% if site_logo %}
+    {% if site_logo and not karni_sign_in %}
         <div class="flex mb-8">
             {% include "unfold/helpers/site_logo.html" %}
         </div>

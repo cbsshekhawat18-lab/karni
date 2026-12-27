@@ -6,6 +6,9 @@
 #   prod:   docker-compose.prod.yml's django, worker, beat and release services.
 #           Slim and non-root: gunicorn with uvicorn workers, the built staff app
 #           in frontend/dist, and `karni check --deploy` before every start.
+{%- if cookiecutter.kind == "game" %}
+#           Each game's build too, in game/<slug>/dist (the games target).
+{%- endif %}
 #   backup: docker-compose.prod.yml's backup service: pg_dump of the database's
 #           major version and Karni's backup tool (karni-backup).
 #
@@ -19,10 +22,13 @@
 #                     outside this build.
 #   KARNI_APP_PATH    where the staff app is served (/app/), its Vite base.
 #   POSTGRES_VERSION  the database's major version (16). pg_dump must match it.
+#   PYTHON_VERSION    the Python of the images (3.12 to 3.14). karni new writes the
+#                     version of the project's .venv, so the host and the images agree.
 
 ARG POSTGRES_VERSION=16
+ARG PYTHON_VERSION={{ cookiecutter.python_version }}
 
-FROM python:3.12-slim AS base
+FROM python:${PYTHON_VERSION}-slim AS base
 # Uploads and static files live on the /data volume in every container (on the
 # host they default to data/ under the project).
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -75,8 +81,26 @@ RUN if [ ! -f frontend/package.json ]; then mkdir -p frontend/dist; exit 0; fi \
     fi \
     && if grep -q '"node_modules/@karni/ui"' package-lock.json 2>/dev/null; then npm ci --no-audit --no-fund; else npm install --no-audit --no-fund; fi \
     && npm run build -- --base="${KARNI_APP_PATH}"
+{%- if cookiecutter.kind == "game" %}
 
-FROM python:3.12-slim AS prod
+# The games (game/<slug>/), each built for production into its dist/, which the
+# release step publishes for Caddy at /play/<slug>/. `npm ci` needs the game's
+# package-lock.json: until the first `npm install` writes it (commit it), the
+# build runs `npm install`. Only the builds reach the prod image.
+FROM node:24-alpine AS games
+WORKDIR /build
+COPY game/ /build/game/
+RUN mkdir -p /out/game \
+    && for dir in game/*/; do \
+        [ -f "${dir}package.json" ] || continue; \
+        ( cd "$dir" \
+          && if [ -f package-lock.json ]; then npm ci --no-audit --no-fund; else npm install --no-audit --no-fund; fi \
+          && npm run build ) || exit 1; \
+        mkdir -p "/out/${dir}" && cp -R "${dir}dist" "/out/${dir}dist"; \
+    done
+{%- endif %}
+
+FROM python:${PYTHON_VERSION}-slim AS prod
 WORKDIR /app
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -87,6 +111,9 @@ RUN addgroup --system app && adduser --system --ingroup app app
 COPY --from=deps /venv /venv
 COPY . /app/
 COPY --from=staff-app /build/frontend/dist /app/frontend/dist
+{%- if cookiecutter.kind == "game" %}
+COPY --from=games /out/ /app/
+{%- endif %}
 # collectstatic at build time checks the static files collect, and gives a new
 # /data volume its first copy, owned by the app user. The release step collects
 # again on every start. DJANGO_ENV=dev + a dummy SECRET_KEY keep the strict

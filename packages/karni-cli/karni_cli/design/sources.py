@@ -23,7 +23,17 @@ from karni_cli.design import compare
 from karni_cli.design import site as design_site
 from karni_cli.design.parse import Document, Node, collapse
 from karni_cli.design.rewrite import Mapped, Reference
-from karni_cli.design.scan import Collection, Hint, Scan, Slot, scan
+from karni_cli.design.scan import (
+    SAME_TREE,
+    SKIP,
+    Collection,
+    Hint,
+    Scan,
+    Slot,
+    likeness,
+    scan,
+    trees,
+)
 from karni_cli.design.values import (
     slugify,
     unmark,
@@ -90,6 +100,64 @@ class Family:
     pages: list[Page]
     folder: str = ""
     listed_on: Page | None = None
+    #: How alike the pages' element trees are (the least alike page), 1.0 the same tree.
+    likeness: float = 1.0
+    #: The number of sections each page has, when every page has as many; else 0.
+    sections: int = 0
+
+    def evidence(self) -> str:
+        """The family's evidence in one line, for the report."""
+        parts = f"the same {self.sections} section(s)" if self.sections else "their sections"
+        return (
+            f"{len(self.pages)} detail pages with {parts}, element trees "
+            f"{round(self.likeness * 100)}% alike"
+        )
+
+
+@dataclass
+class SharedLayout:
+    """Pages that a list or a folder groups, alike only in their layout: no model.
+
+    Inner pages that share a page hero and section heads, and hold
+    different sections, are pages of their own on one base template, not a
+    model's detail pages (one row per page with a yes/no field per section).
+    """
+
+    pages: list[Page]
+    sections: list[int]
+    likeness: float
+
+    def line(self) -> str:
+        counts = " vs ".join(str(n) for n in self.sections)
+        return (
+            f"{', '.join(page.path for page in self.pages)}: {counts} sections, element trees "
+            f"{round(self.likeness * 100)}% alike"
+        )
+
+
+def page_sections(page: Page) -> list[Node]:
+    """A page's sections: the children of its ``<main>``, or its own blocks."""
+    found: list[Node] = []
+    for _, node in page.blocks:
+        kids = [child for child in node.elements() if child.tag not in SKIP]
+        if node.tag in ("main", "body") or sum(child.tag == "section" for child in kids) >= 2:
+            found.extend(kids)
+        else:
+            found.append(node)
+    return found
+
+
+def _same_structure(pages: list[Page]) -> tuple[list[Page], float, list[int]]:
+    """The pages whose element trees are alike (:data:`SAME_TREE`), the least likeness, and the
+    section count of every page."""
+    sections = [page_sections(page) for page in pages]
+    found = trees(sections, [page.text for page in pages])
+    scores = likeness(found)
+    kept = [page for page, score in zip(pages, scores, strict=True) if score >= SAME_TREE]
+    if len(kept) >= 2 and len(kept) < len(pages):
+        # Measured again without the pages that differ: the rest may be closer still.
+        return _same_structure(kept)
+    return kept, min(scores), [len(nodes) for nodes in sections]
 
 
 def _block_keys(blocks: Sequence[compare.Block]) -> list[str]:
@@ -190,8 +258,16 @@ def _resolve(mapped: Mapped, value: str, page: Page) -> Reference:
     return mapped.resolve(unescape(value), page.dir)
 
 
-def find_families(pages: list[Page], mapped: Mapped) -> list[Family]:
-    """Detail pages: the pages one list links to item by item, or a folder's pages, alike."""
+def find_families(
+    pages: list[Page], mapped: Mapped, shared: list[SharedLayout] | None = None
+) -> list[Family]:
+    """Detail pages: the pages one list links to item by item, or a folder's pages, alike.
+
+    Alike twice: in the values they hold (their scanned shape) and in their
+    whole element tree. Pages that pass the first and fail the second share a
+    layout only (a page hero, section heads): they are appended to
+    ``shared``, and no model is proposed for them.
+    """
     by_path = {page.path: page for page in pages}
     home = next((page for page in pages if page.name == "home"), None)
     candidates: list[tuple[list[Page], str, Page | None]] = []
@@ -222,16 +298,31 @@ def find_families(pages: list[Page], mapped: Mapped) -> list[Family]:
         candidates.append((members, folder, None))
     families: list[Family] = []
     taken: set[str] = set()
+    rejected: list[list[Page]] = []
     for members, folder, listed_on in sorted(candidates, key=lambda c: -len(c[0])):
         fresh = [page for page in members if page.path not in taken]
         alike = _alike(fresh, _ALIKE_LINKED if listed_on is not None else _ALIKE)
-        if len(alike) < 2:
+        same, least, counts = _same_structure(alike) if len(alike) >= 2 else ([], 0.0, [])
+        if len(same) < 2:
+            if len(fresh) >= 2:
+                rejected.append(fresh)
             continue
-        family = Family(alike, folder, listed_on)
-        for page in alike:
+        family = Family(same, folder, listed_on, least, counts[0] if len(set(counts)) == 1 else 0)
+        for page in same:
             page.family = family
             taken.add(page.path)
         families.append(family)
+    if shared is not None:
+        seen: set[frozenset[str]] = set()
+        for group in rejected:
+            left = [page for page in group if page.path not in taken]
+            paths = frozenset(page.path for page in left)
+            if len(left) < 2 or paths in seen:
+                continue
+            seen.add(paths)
+            sections = [page_sections(page) for page in left]
+            least = min(likeness(trees(sections, [page.text for page in left])))
+            shared.append(SharedLayout(left, [len(nodes) for nodes in sections], least))
     for family in families:
         if not family.folder:
             folders_of = {page.dir for page in family.pages}

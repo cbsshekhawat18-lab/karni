@@ -1,0 +1,4 @@
+{# The amount: the preset amount buttons (amounts="25,50,100"), then the visitor's own amount, the number input the form posts. gift.js fills the input from a button. #}
+{% if gift.presets %}<label id="{{ field.id }}-presets"{% if gift.gift_classes.group_label %} class="{{ gift.gift_classes.group_label }}"{% endif %}>{{ gift.texts.amounts_label }}</label>
+<div{% if gift.gift_classes.amounts %} class="{{ gift.gift_classes.amounts }}"{% endif %} role="group" aria-labelledby="{{ field.id }}-presets">{% for preset in gift.presets %}<button type="button"{% if preset.css %} class="{{ preset.css }}"{% endif %} aria-pressed="{% if preset.chosen %}true{% else %}false{% endif %}" data-{{ form.prefix }}-amount="{{ preset.value }}">{{ preset.label }}</button>{% endfor %}</div>
+{% endif %}{% include "karni_site/forms/field.html" %}

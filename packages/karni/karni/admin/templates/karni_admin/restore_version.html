@@ -1,0 +1,43 @@
+{% extends "admin/base_site.html" %}
+{% load i18n admin_urls %}
+{% comment %}
+"Restore this version" (KarniAdminMixin.restore_version_view): what the row has now
+and what it had after the chosen change, field by field, then one button.
+Nothing changes before the button. Context: object, entry, rows (label, now,
+then), change_url, history_url.
+{% endcomment %}
+
+{% block title %}{% translate "Restore this version" %} | {{ site_title|default:_("Django site admin") }}{% endblock %}
+
+{% block content %}
+    <div class="max-w-3xl">
+        <h1 class="font-semibold mb-2 text-lg text-base-900 dark:text-base-100">{% translate "Restore this version" %}</h1>
+        <p class="mb-6 text-sm">
+            {% blocktranslate trimmed with name=object when=entry.timestamp|date:"DATETIME_FORMAT" %}
+                The change of {{ when }} left {{ name }} as below. Restoring it changes
+                these fields, and the rest stay as they are.
+            {% endblocktranslate %}
+        </p>
+        {% if rows %}
+            <dl class="border border-base-200 mb-6 rounded-default dark:border-base-800">
+                {% for label, now, then in rows %}
+                    <div class="border-b border-base-200 last:border-b-0 px-4 py-3 dark:border-base-800">
+                        <dt class="font-medium mb-2 text-base-900 dark:text-base-100">{{ label }}</dt>
+                        <dd class="grid gap-2 sm:grid-cols-2 text-sm">
+                            <div><span class="block text-base-500 text-xs">{% translate "Now" %}</span><span class="break-words">{{ now|default:"-" }}</span></div>
+                            <div><span class="block text-base-500 text-xs">{% translate "That version" %}</span><span class="break-words">{{ then|default:"-" }}</span></div>
+                        </dd>
+                    </div>
+                {% endfor %}
+            </dl>
+            <form method="post" class="flex flex-col gap-3 sm:flex-row">
+                {% csrf_token %}
+                <button type="submit" data-karni-restore class="bg-primary-600 font-medium min-h-11 px-4 py-2 rounded-default text-white">{% translate "Restore this version" %}</button>
+                <a href="{{ history_url }}" class="border border-base-200 flex font-medium items-center justify-center min-h-11 px-4 py-2 rounded-default dark:border-base-700">{% translate "Back to the history" %}</a>
+            </form>
+        {% else %}
+            <p class="mb-6 text-sm">{% translate "Nothing you may change differs from that version." %}</p>
+            <a href="{{ history_url }}" class="border border-base-200 inline-flex font-medium items-center min-h-11 px-4 py-2 rounded-default dark:border-base-700">{% translate "Back to the history" %}</a>
+        {% endif %}
+    </div>
+{% endblock %}
