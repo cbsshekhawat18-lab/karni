@@ -495,6 +495,14 @@ Experimental now:
   `useAIPrompt`, `useBrowserAI`, `KarniAIProvider` and the Prompt API types.
   New in 0.8.0, and Chrome's Prompt API (the browser's on-device model) is
   itself new and still changing.
+- [Short help and short references](agents.md#short-help-and-short-references):
+  the short help a program gets from `karni ... --help`, `--help-all`,
+  `KARNI_HELP` and `karni_cli.helptext`, `karni recipes show --spec` and
+  `karni_cli.recipes.output.command`, `karni modules list --details`,
+  `karni explain ui` and `karni_cli.uiref`, and the `props` and `signatures`
+  keys of `@karni/ui`'s `dist/manifest.json`
+  (`packages/karni-ui/scripts/manifest-props.mjs`). New in 0.8.1, no agent run
+  uses them yet.
 
 Stable since 0.8.0. These were experimental and are now used for real, so the
 promise above covers them:

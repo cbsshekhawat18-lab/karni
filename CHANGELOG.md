@@ -9,6 +9,37 @@ Breaking changes and deprecations are recorded in machine-readable form in
 `docs/migrations/<version>.md`. The TOML file is what `karni upgrade` reads to
 apply codemods and list the manual steps. This file is the human summary.
 
+## 0.8.1 (unreleased)
+
+### All changes
+
+- **Short help for coding agents.** When standard output is not a terminal, `karni --help`
+  and `karni <command> --help` print plain text: no boxes and no padding, one line per
+  option and command, each cut to its first sentence. `karni --help` starts with the
+  shortest path to an app (`karni recipes list --match`, `karni new --recipe --here`,
+  `karni build`, `karni test`). A terminal keeps the full help, and `--help-all` or
+  `KARNI_HELP=full` prints it anywhere. `karni --help` went from 10,585 to 2,391
+  characters and `karni new --help` from 18,943 to 2,772.
+  [Short help](docs/agents.md#short-help-and-short-references).
+- **Recipes lead to the command.** `karni recipes show <recipe>` prints one line per
+  entity and role and what people usually change, and ends with the command that builds
+  the recipe (`karni new "<Name>" --recipe <recipe> --here` in an empty folder, `karni
+  recipes add <recipe>` in a project). `--spec` adds the whole karni.yaml. `karni recipes
+  list --match` ends with the same command for the best match. `karni recipes show
+  booking` went from 4,061 to 1,093 characters.
+- **`karni modules list`** prints one line per module and feature (5,060 to 1,752
+  characters). `--details` adds the questions.
+- **The new-app procedure** starts from a recipe and `karni new --recipe`, changes the
+  recipe's karni.yaml instead of writing one, checks the work with `karni build` and
+  `karni test` instead of servers and screenshots, and answers questions about Karni's
+  API with `karni explain`, never with Karni's installed source. Rule K007 says the same.
+  `karni rules` and `karni rules --procedure new-app` stay within their 0.8.0 sizes.
+- **`karni explain ui <Component>`** prints a `@karni/ui` component's props, one line
+  each with its type and default, and a hook's signature and result. `@karni/ui`'s
+  `dist/manifest.json` now has `props` and `signatures` keys for it
+  (`scripts/manifest-props.mjs`). New codes [C376](docs/errors.md#c376) and
+  [C377](docs/errors.md#c377).
+
 ## 0.8.0 (2026-12-23)
 
 ### Highlights

@@ -18,8 +18,8 @@ what they return.
 |---|---|
 | `karni context` | Live inventory: APPS, MODELS, VIEWSETS, COMPONENTS, HOOKS, PAGES, SITE (the public site's routes), MODULES, CATALOG (a line per module and built-in feature, with whether the project has it: [the module catalog](modules.md#the-module-catalog)), BASES |
 | `karni context --summary` / `--app LABEL` / `--model NAME` | One area of a large project at a time: a line per app, one app in full, one model in depth. `--max-tokens N` cuts at whole sections ([below](#large-projects-one-area-at-a-time)) |
-| `karni modules list` / `show NAME` | The module catalog: every module and feature with its options and the questions to ask |
-| `karni recipes list --match "<request>"` / `show NAME` | The recipes a new app starts from, ranked for a one-line request, and the blank start ([the /new-app flow](#agents-the-new-app-flow)) |
+| `karni modules list` / `show NAME` | The module catalog: one line per module and feature (`--details` adds the questions to ask), one entry in full |
+| `karni recipes list --match "<request>"` / `show NAME` | The recipes a new app starts from, ranked for a one-line request, and the command that builds the best one ([the /new-app flow](#agents-the-new-app-flow)) |
 | `karni rules` | Every convention as `CODE summary` (about 626 tokens for Karni's own rules, measured) |
 | `karni rules --explain K101` | One rule in full: statement, why, fix, enforcing rule id |
 | `karni rules --procedure new-model` | The steps of a standard procedure |
@@ -28,6 +28,7 @@ what they return.
 | `karni rules sync` | Regenerate AGENTS.md (and any deprecated tool-specific file the project still has) |
 | `karni rules sync --check` | Exit 1 when any generated file is stale (CI gate) |
 | `karni explain E104` | Any code (error `E`/`W`, command `C`, module `PAY`, rule `K`): why Karni objects and the exact fix |
+| `karni explain ui ResourceTable` | One `@karni/ui` component's props, one line each with type and default, or a hook's signature and result ([below](#short-help-and-short-references)). `karni explain ui` lists them all |
 | `karni why events/<id> --as <user>` | Why a row, field or action is refused or missing for a user, computed by the code that enforces it ([debugging](debugging/why.md)). `karni why-empty <resource> --as <user>` covers an empty list |
 | `karni explain - < traceback.txt` | The Karni failure in a pasted traceback, test failure or log line: class, cause, `file:line`, fix, docs ([debugging](debugging/explain.md)) |
 | `karni queries /api/events/ --as USER` | Every query one endpoint runs. Repeated ones are grouped by the field and relation behind them, with the fix ([debugging](debugging/queries.md)) |
@@ -81,6 +82,40 @@ measures what it saves.
 
 A procedure is printed once: `karni new --design` prints the step it stops at
 and points to `karni rules --procedure site-from-design` for the rest.
+
+### Short help and short references
+
+!!! warning "Experimental"
+    The short help, `--help-all`, `KARNI_HELP`, `karni recipes show --spec`,
+    `karni modules list --details`, `karni explain ui` and the `props` and
+    `signatures` keys of `@karni/ui`'s `dist/manifest.json` are
+    [experimental](stability.md#experimental-names): their lines and keys may
+    change.
+
+A coding agent pays for every line it reads again on each later step, so the
+outputs it reads first are short by default:
+
+- `karni --help` and `karni <command> --help` print plain text when standard
+  output is not a terminal (an agent's shell): no boxes and no padding, the
+  command's first paragraph and its examples, one line per argument, option
+  and subcommand, each cut to its first sentence. `karni --help` starts with
+  the shortest path to an app: `karni recipes list --match "<the request>"`,
+  `karni new "<Name>" --recipe <recipe> --here`, `karni build`, `karni test`.
+  At a terminal the help is the full one. `--help-all` in place of `--help`
+  prints the full help anywhere, and `KARNI_HELP=full` (or `short`) picks one
+  for every command.
+- `karni recipes show <name>` prints one line per entity and per role, what
+  people usually change, and ends with the command that builds the recipe.
+  `--spec` adds the whole karni.yaml. `karni recipes list --match` ends with
+  the same command for the best match.
+- `karni modules list` prints one line per module and feature. `--details`
+  adds each one's questions.
+- `karni explain ui <Component>` prints a component's props, one line each:
+  `name?: type = default`, then how many props it inherits from React's HTML
+  and ARIA types. For a hook it prints the signature and the members of its
+  result. It reads `node_modules/@karni/ui/dist/manifest.json` in `frontend/`,
+  which `@karni/ui` 0.8.1 and later write with the props
+  ([C377](errors.md#c377) otherwise). It replaces reading `dist/*.d.ts`.
 
 ### Large projects: one area at a time
 
