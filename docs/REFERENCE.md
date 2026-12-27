@@ -520,12 +520,13 @@ karni suggest [OPTIONS]
 Explain an error code (E104, C101, PAY004, K106), or a pasted traceback or log line (karni explain -): class, cause, where, fix
 
 ```
-karni explain [OPTIONS] [CODE]
+karni explain [OPTIONS] [CODE] [NAME]
 ```
 
 | Argument / option | Default | Description |
 | --- | --- | --- |
-| `CODE` |  | An error code such as E104, W101, C101, PAY004 or K106, a setting such as KARNI_SITE_HIGHLIGHT, a template tag such as image, a content map key such as map.items, or a reference: access or fields. Pass - to read a traceback or log line from stdin. |
+| `CODE` |  | An error code such as E104, W101, C101, PAY004 or K106, a setting such as KARNI_SITE_HIGHLIGHT, a template tag such as image, a content map key such as map.items, a reference: access or fields, or ui for @karni/ui's components. Pass - to read a traceback or log line from stdin. |
+| `NAME` |  | After ui: a component or hook of @karni/ui, such as ResourceTable or useToast. |
 | `--json` |  | Machine-readable output. |
 | `--failure` TEXT |  | A captured failure id (.karni/failures/), a failed request's id, or `last`: print it as a brief (development, DEBUG on). |
 
@@ -3628,6 +3629,8 @@ Every code Karni, its modules, the CLI, the agent rules and the ESLint plugin ca
 | [`C373`](errors.md#c373) | cli | No such setting |
 | [`C374`](errors.md#c374) | cli | No such template tag |
 | [`C375`](errors.md#c375) | cli | No such content map key |
+| [`C376`](errors.md#c376) | cli | No such @karni/ui component or hook |
+| [`C377`](errors.md#c377) | cli | No @karni/ui manifest with props here |
 | [`C400`](errors.md#c400) | cli | No open question has this id |
 | [`C401`](errors.md#c401) | cli | The value is not an answer the question takes |
 | [`C402`](errors.md#c402) | cli | The answer cannot be written into karni.yaml |

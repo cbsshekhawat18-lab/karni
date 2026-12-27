@@ -6473,6 +6473,26 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 
 **Fix.** Run `karni explain map` for every key by level, then <code>karni explain map.&lt;key&gt;</code> or <code>map.&lt;level&gt;.&lt;key&gt;</code> (map.source.key, map.value.by).
 
+<a id="c376"></a>
+
+### C376: No such @karni/ui component or hook
+
+*karni command* · from <code>karni explain ui &lt;Component&gt;</code>
+
+**Why Karni objects.** karni explain ui reads the components and hooks @karni/ui ships from its dist/manifest.json, the barrel src/index.ts exports. The name is not one of them.
+
+**Fix.** Run `karni explain ui` for every component and hook, then <code>karni explain ui &lt;Name&gt;</code> with one of them (the case may differ).
+
+<a id="c377"></a>
+
+### C377: No @karni/ui manifest with props here
+
+*karni command* · from `karni explain ui`
+
+**Why Karni objects.** karni explain ui reads node_modules/@karni/ui/dist/manifest.json in the project's frontend/ (or the current folder). It is not there: the frontend is not installed, or the installed @karni/ui is older than 0.8.1 and its manifest lists no props.
+
+**Fix.** Run it inside the project after `npm install` in frontend/. Upgrade @karni/ui to 0.8.1 or later for the props.
+
 <a id="c400"></a>
 
 ### C400: No open question has this id
