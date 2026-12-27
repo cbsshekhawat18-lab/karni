@@ -321,5 +321,5 @@ def test_no_help_string_holds_a_rich_tag() -> None:
 
     walk(typer.main.get_command(app), "karni")
     assert not found, "escape each with a backslash, as in karni-cli\\[mcp]: " + "; ".join(found)
-    helped = runner.invoke(app, ["mcp", "--help"])
+    helped = runner.invoke(app, ["mcp", "--help-all"])
     assert "karni-cli[mcp]" in " ".join(helped.output.split())

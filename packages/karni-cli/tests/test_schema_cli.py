@@ -79,5 +79,5 @@ def test_a_failure_keeps_its_exit_code(project: Path, monkeypatch: pytest.Monkey
 
 
 def test_help_states_what_it_wraps() -> None:
-    result = CliRunner().invoke(app, ["schema", "--help"], env={"COLUMNS": "200"})
+    result = CliRunner().invoke(app, ["schema", "--help-all"], env={"COLUMNS": "200"})
     assert result.exit_code == 0 and "manage.py karni_schema" in result.output

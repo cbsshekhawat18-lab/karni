@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+import sys
 from typing import Any
 
 import typer
 from typer.core import TyperGroup
 
-from karni_cli import __version__, output
+from karni_cli import __version__, helptext, output
 from karni_cli.commands.add import add
 from karni_cli.commands.backup import backup, restore
 from karni_cli.commands.beat import beat
@@ -65,9 +66,83 @@ ROOT_HELP = (
     "rules` say what to do next."
 )
 
+#: What `karni --help` says first when a program reads it (:mod:`karni_cli.helptext`).
+ROOT_SHORT_HELP = """\
+Karni builds Django + React apps from a karni.yaml spec on tested framework parts.
+Shortest path to an app:
+1. karni recipes list --match "<the request>"
+2. karni new "<Name>" --recipe <recipe> --here
+3. karni build (again after each change to karni.yaml)
+4. karni test
+Questions about Karni's API: karni explain <topic>, never Karni's installed source."""
+
+#: One short line per command in that `karni --help`. A command missing here
+#: shows the first sentence of its own help.
+ROOT_SHORT_COMMANDS: dict[str, str] = {
+    "new": "create a project (--recipe, --kind)",
+    "add": "install a module",
+    "remove": "take a module out",
+    "types": "TS types and hooks from the OpenAPI",
+    "context": "the project inventory",
+    "check": "architecture and system checks",
+    "suggest": "what Karni could do that the project does by hand",
+    "upgrade": "upgrade across Karni versions",
+    "plan": "what karni build would change",
+    "build": "make the project match karni.yaml",
+    "mcp": "the tools as an MCP server",
+    "doctor": "the environment",
+    "explain": "an error code, a traceback, a topic, a UI component",
+    "trace": "follow a captured request",
+    "replay": "re-run a captured request",
+    "serve": "the dev stack",
+    "migrate": "apply migrations",
+    "test": "run the tests",
+    "shell": "a Django shell",
+    "routes": "every URL with its view and access",
+    "schema": "every column, constraint and index",
+    "queries": "the queries of one endpoint",
+    "worker": "a Celery worker",
+    "beat": "Celery beat",
+    "launch": "check a public site before launch",
+    "seed": "demo data",
+    "load": "real content from JSON or YAML",
+    "publish": "publish the web server's files",
+    "backup": "back up the database and uploads",
+    "restore": "restore a backup",
+    "sync-roles": "create the KARNI_ROLES roles",
+    "createsuperuser": "an admin user",
+    "manage": "any management command",
+    "why": "why access is refused",
+    "why-empty": "why a list is empty",
+    "modules": "the module catalog",
+    "ui": "fit the components to a design system",
+    "rules": "Karni's conventions and procedures",
+    "spec": "check or export karni.yaml",
+    "recipes": "ready-made apps for a one-line request",
+    "starters": "ready-made games",
+    "config": "Karni settings",
+    "schedule": "Celery beat schedules",
+    "seo": "search-engine titles of a site",
+    "mail": "check the email",
+    "make": "generate code (karni make --list)",
+    "deploy": "run the project on a server",
+    "import": "import a designer's files",
+    "design": "read a designer's pages",
+    "content": "site text out to a document and back",
+}
+
 
 class _RootGroup(TyperGroup):
     """``karni``: applies the global ``--quiet`` and ``--json`` around the command (:mod:`karni_cli.output`)."""
+
+    def main(self, args: Any = None, *rest: Any, **kwargs: Any) -> Any:
+        """Short help when a program reads it, the full help at a terminal (:mod:`karni_cli.helptext`)."""
+        argv = list(sys.argv[1:] if args is None else args)
+        if helptext.wants_short(argv):
+            self.compact_help = ROOT_SHORT_HELP
+            self.compact_commands = ROOT_SHORT_COMMANDS
+            helptext.use_short_help(self)
+        return super().main(helptext.without_help_all(argv), *rest, **kwargs)
 
     # ctx: Typer >= 0.20 vendors its own click (typer._click), older ones use click
     def invoke(self, ctx: Any) -> Any:
