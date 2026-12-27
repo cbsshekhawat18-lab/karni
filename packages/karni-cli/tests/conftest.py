@@ -150,14 +150,17 @@ def _no_npm(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(scaffold, "run_npm", no_npm)
 
 
-@pytest.fixture(autouse=True)
-def _a_local_postgres(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.fixture(autouse=True, scope="session")
+def _a_local_postgres() -> Iterator[None]:
     """`karni new` asks whether a PostgreSQL answers on this machine: the suite never
-    connects, and says yes. test_new_local_database.py fakes the other answer."""
+    connects. The environment switch covers subprocesses too, and
+    test_new_local_database.py takes it off and fakes the answer."""
     from karni_cli import localdb
 
-    monkeypatch.delenv(localdb.ENV_SWITCH, raising=False)
-    monkeypatch.setattr(localdb, "postgres_reachable", lambda: True)
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setenv(localdb.ENV_SWITCH, "postgres")
+        patch.setattr(localdb, "postgres_reachable", lambda: True)
+        yield
 
 
 @pytest.fixture(autouse=True, scope="session")

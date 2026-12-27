@@ -532,11 +532,16 @@ def _plan_module_extras(ws: Workspace, spec: schema.Spec) -> None:
 
 #: The import that shows a Karni extra is installed. Only features with an ``extra`` in
 #: their manifest need one.
-EXTRA_IMPORTS: dict[str, str] = {"2fa": "django_otp", "social-token": "cryptography"}
+EXTRA_IMPORTS: dict[str, str] = {
+    "2fa": "django_otp",
+    "social-token": "cryptography",
+    "images": "PIL",
+}
 
 
 def feature_extras(spec: schema.Spec) -> list[str]:
-    """The extras of ``karni`` the spec's switched-on features need (``2fa``, ``social-token``)."""
+    """The extras of ``karni`` the spec needs: its switched-on features' (``2fa``,
+    ``social-token``) and ``images`` (Pillow) for an image field."""
     from karni_cli import catalog as modules_catalog
 
     found: list[str] = []
@@ -547,6 +552,13 @@ def feature_extras(spec: schema.Spec) -> list[str]:
         name = extra.split("[", 1)[1].rstrip("]")
         if name not in found:
             found.append(name)
+    if any(
+        field_spec.kind == "image"
+        for application in spec.apps.values()
+        for entity in application.entities.values()
+        for field_spec in render._specs(entity)
+    ):
+        found.append("images")
     return sorted(found)
 
 
@@ -988,7 +1000,7 @@ def _require_extras(root: Path, extras: list[str]) -> None:
         if name is not None and project_mod.project_has_module(root, name) is False:
             raise Stop(
                 "C841",
-                f"karni[{extra}] is in pyproject.toml now (a feature in karni.yaml needs it), but "
+                f"karni[{extra}] is in pyproject.toml now (karni.yaml needs it), but "
                 f"the project's interpreter cannot import {name}.",
                 "install it: uv pip install -r pyproject.toml (or docker compose build), then "
                 "karni build again: it continues from here",

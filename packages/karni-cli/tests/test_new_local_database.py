@@ -22,6 +22,7 @@ from .conftest import TEMPLATE
 def _templates(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("KARNI_TEMPLATES", str(TEMPLATE))
     monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.delenv(localdb.ENV_SWITCH, raising=False)
 
 
 def _no_postgres(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -3,8 +3,9 @@
 - Python: a module or extra karni.yaml adds is in pyproject.toml but not in the
   project's own ``.venv`` (:func:`install_python`, the install ``karni new`` ran).
 - Frontend: ``frontend/node_modules`` missing, or older than
-  ``package-lock.json``, runs ``npm ci`` (``npm install`` without a lock, when
-  ``package.json`` changed since, or when ``npm ci`` refuses the lock).
+  ``package-lock.json``, runs ``npm ci``. A lock that leaves out a package of
+  ``package.json`` (a module karni.yaml added), or no lock, or a ``package.json``
+  changed since, runs ``npm install``, which writes the lock.
 
 Each prints one line.
 
@@ -16,6 +17,7 @@ build that runs the project under docker installs nothing either.
 from __future__ import annotations
 
 import contextlib
+import json
 import os
 import shutil
 from pathlib import Path
@@ -41,6 +43,20 @@ def _newer(path: Path, than: float) -> bool:
     return path.is_file() and path.stat().st_mtime > than
 
 
+def lock_is_behind(frontend: Path) -> bool:
+    """Whether package.json names a package its lock does not: ``npm ci`` refuses it."""
+    try:
+        package = json.loads((frontend / "package.json").read_text(encoding="utf-8"))
+        lock = json.loads((frontend / "package-lock.json").read_text(encoding="utf-8"))
+        root = lock["packages"][""]
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+    return any(
+        set(package.get(group) or {}) - set(root.get(group) or {})
+        for group in ("dependencies", "devDependencies")
+    )
+
+
 def command(frontend: Path) -> list[str] | None:
     """The npm command ``frontend`` needs now, ``None`` when node_modules is current."""
     if not (frontend / "package.json").is_file():
@@ -49,6 +65,8 @@ def command(frontend: Path) -> list[str] | None:
     modules = frontend / "node_modules"
     marker = frontend / MARKER
     ci = ["npm", "ci", *_FLAGS] if lock.is_file() else ["npm", "install", *_FLAGS]
+    if lock_is_behind(frontend):
+        return ["npm", "install", *_FLAGS]  # it writes the lock, so npm ci works again
     if not modules.is_dir():
         return ci
     installed = (marker if marker.is_file() else modules).stat().st_mtime

@@ -78,6 +78,7 @@ import os
 import shutil
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -485,13 +486,36 @@ def _site_from_design(project: Path, design: Path, site_app: str) -> None:
     typer.echo(f"wrote the draft map {CONTENT_MAP.as_posix()}.")
 
 
-def _lock_and_brand(project: Path) -> str:
-    """The staff app's lock completed and its brand from the design; the line to print."""
+def _brand(project: Path) -> None:
+    """The staff app's brand from the design."""
     from karni_cli import staffbrand
 
     for line in staffbrand.apply(project):
         typer.echo(line)
-    return lock_line(project / "frontend")
+
+
+def _lock_and_venv(
+    project: Path, *, staff_app: bool, python: str | None, uv: str | None
+) -> tuple[str, venv_mod.Outcome | None]:
+    """The frontend's lock and the project's ``.venv`` (``python``: ``None`` makes none).
+
+    Both wait on a package index and neither reads what the other writes, so they run
+    at the same time. Both are done when this returns.
+    """
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        venv_job = (
+            pool.submit(
+                venv_mod.make_venv,
+                project,
+                python=python,
+                uv=uv,
+                checkout=venv_mod.checkout_root(),
+            )
+            if python is not None
+            else None
+        )
+        lock_note = lock_line(project / "frontend") if staff_app else ""
+    return lock_note, venv_job.result() if venv_job is not None else None
 
 
 def lock_line(frontend: Path) -> str:
@@ -1086,17 +1110,21 @@ def new(
     elif site:
         _make_site(project, site_app)
     game_lines = _make_game(project, name, slug, chosen, starter) if kinds.has_game(chosen) else []
-    lock_note = _lock_and_brand(project) if with_staff_app else ""
+    if with_staff_app:
+        _brand(project)
     # The production stack: the same files `karni make deploy compose` writes.
     deploy.write_new_project(project, domain=domain, staff_app=with_staff_app)
     write_agent_adapters(project)
+    lock_note, outcome = _lock_and_venv(
+        project, staff_app=with_staff_app, python=interpreter if make_venv else None, uv=uv
+    )
     typer.echo("")
     typer.echo(
         f"Created {project}: kind {chosen} (recorded under [tool.karni] in pyproject.toml), "
         f"the agent instructions in AGENTS.md, and the production stack in "
         f"{deploy.COMPOSE_FILE} (docs/deploy.md)."
         if verbose
-        else f"Created {project}: kind {chosen}, AGENTS.md, {deploy.COMPOSE_FILE}."
+        else f"Created {project}: kind {chosen}, the agent instructions in AGENTS.md, {deploy.COMPOSE_FILE}."
     )
     local_line = localdb.write_env(project) if local_db else None
     if local_line:
@@ -1104,13 +1132,7 @@ def new(
     if git:
         typer.echo(init_repository(project))
     venv_ready = False
-    if make_venv:
-        outcome = venv_mod.make_venv(
-            project,
-            python=interpreter,
-            uv=uv,
-            checkout=venv_mod.checkout_root(),
-        )
+    if outcome is not None:
         venv_ready = outcome.ok
         typer.echo(outcome.message)
     for line in game_lines:

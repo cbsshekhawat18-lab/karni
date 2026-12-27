@@ -116,3 +116,29 @@ def test_python_goes_into_the_projects_own_venv_only(
     code[0] = 1
     with pytest.raises(CliError, match="no such package"):
         build_install.install_python(project)
+
+
+def test_a_package_the_lock_lacks_runs_install_which_writes_it(frontend: Path) -> None:
+    (frontend / "package.json").write_text('{"dependencies": {"react": "1", "@karni/ui": "1"}}')
+    (frontend / "package-lock.json").write_text(
+        '{"packages": {"": {"dependencies": {"react": "1"}}}}'
+    )
+    (frontend / "node_modules").mkdir()
+    assert build_install.lock_is_behind(frontend)
+    assert build_install.command(frontend) == ["npm", "install", "--no-audit", "--no-fund"]
+    (frontend / "package-lock.json").write_text(
+        '{"packages": {"": {"dependencies": {"react": "1", "@karni/ui": "1"}}}}'
+    )
+    assert not build_install.lock_is_behind(frontend)
+
+
+def test_a_recipe_with_image_fields_needs_the_images_extra() -> None:
+    from karni_cli import recipes
+    from karni_cli.builder.run import EXTRA_IMPORTS, feature_extras
+    from karni_cli.spec.validate import validate_text
+
+    shop = recipes.load(installed=False).get("shop")
+    assert shop is not None
+    report = validate_text(shop.spec(), databases={"default": "postgresql"})
+    assert report.spec is not None, report.issues
+    assert "images" in feature_extras(report.spec) and EXTRA_IMPORTS["images"] == "PIL"

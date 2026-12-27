@@ -20,6 +20,10 @@ apply codemods and list the manual steps. This file is the human summary.
   project before), and the frontend's packages when `node_modules` is missing or older
   than the lock. C286 says why when it cannot. `KARNI_BUILD_INSTALL=0` turns it off.
 - **Shorter `karni new` output.** `--verbose` prints the rest.
+- **Fixed:** a build that added a module's UI package left `package-lock.json` behind, so
+  `npm ci` refused it. A recipe with image fields (shop) now gets `karni[images]` in
+  pyproject.toml.
+- `karni new` completes the frontend's lock while it makes the `.venv`, not after.
 
 ## 0.8.0 (2026-12-23)
 
