@@ -36,6 +36,7 @@ apps:
         access: {read: public, write: ["role:bookings-staff", "role:admin"]}
       Slot:
         fields:
+          title: "str:200?"
           resource: fk:Resource
           starts_at: datetime
           ends_at: datetime
@@ -74,7 +75,7 @@ apps:
 pages:
   - Resource: [list, detail, form]
   - Slot: [list, form]
-  - Booking: [list, detail]
+  - Booking: [list, detail, form]
 # The back office's menu (the app menu): in a project of several parts it is the booking's
 # group. A member sees the entries their grants open (their own bookings).
 navigation:

@@ -328,7 +328,8 @@ Experimental now:
   `targets`, `frozen`, `delete` and `moves` (`karni.rules`),
   `Access(delete=..., assign=...)`, the written-row check, `Matching`,
   [row actions](api.md#row-actions-experimental) (`karni.api.actions`) and the karni.yaml
-  keys that write them.
+  keys that write them, and the row action buttons of `ResourceDetail` in `@karni/ui`
+  (its `rowActions` prop and `RowActions` slot, new in 0.8.1).
   It arrived with the family foundation in 0.6.0 and only Karni's own modules
   and recipes use it: the rebuilds of the recipes will prove or reshape it.
 - [Catalogues, money and page titles](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/README.md#catalogues-money-and-page-titles-experimental):

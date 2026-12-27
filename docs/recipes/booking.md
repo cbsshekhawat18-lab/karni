@@ -23,7 +23,7 @@ The app `bookings`:
 | Entity | Fields | Owner | Who reads, who writes |
 |---|---|---|---|
 | Resource | name, slug (the import key), description, price (`money`, in `app.currency`) | | anyone reads, staff write |
-| Slot | resource, starts_at, ends_at, capacity, remaining (`capacity:capacity`) | | anyone reads, staff write |
+| Slot | title, resource, starts_at, ends_at, capacity, remaining (`capacity:capacity`) | | anyone reads, staff write |
 | Booking | slot, member, status (`state`), note, payment | member | the member and staff read and write, staff delete and book for a member |
 
 `remaining` is a [capacity field](../lifecycle-and-capacity.md): it starts
@@ -61,12 +61,26 @@ Declared in `karni.yaml` ([rules](../rules.md)), so a rebuild keeps them:
 
 Pages: the staff dashboard, and under the app's route `/bookings`:
 resources (list, detail, form), slots (list, form) and bookings (list,
-detail). Demo data: 4 resources, 30 slots and 60
+detail, form). Demo data: 4 resources, 30 slots and 60
 bookings.
+
+A member books and pays on these pages, with no page of the project's own.
+Bookings, New opens the booking form: the member picks a slot by its title
+and leaves Member blank (staff pick the member, from the people the
+[owner list](../api.md#choosing-an-owner-experimental) gives them). The form
+then shows the booking, whose page offers Pay while it is pending and Cancel
+while it is pending or confirmed ([row actions](../api.md#row-actions-experimental)).
+Pay opens the provider's checkout page. Paying there brings the member back
+to the booking, which the payment's webhook confirms. With
+`KARNI_PAYMENTS_PROVIDER=test` in `.env` and `DEBUG` on, the checkout page is
+Karni's own test page, so a local run takes a payment with no provider
+account ([karni-payments](https://github.com/cbsshekhawat18-lab/karni/blob/main/modules/karni-payments/README.md)).
 
 ## Domain code
 
-- `bookings/models.py`: a new booking takes a place in its slot
+- `bookings/models.py`: a slot's title, left blank, is its resource and its
+  start ("Workshop Studio, Mon 05 Jan 09:00"), and a renamed resource renames
+  those titles. A new booking takes a place in its slot
   (`karni.capacity.reserve`) in the same transaction, so a full slot
   refuses it with a 409 (`E985`). Cancelling, deleting and restoring give
   the place back or take it again. A slot ends after it starts. `status`
@@ -78,6 +92,8 @@ bookings.
 - `bookings/tests/test_rules.py`: each rule above, as the request a member or
   staff would send.
 - `bookings/tests/test_capacity.py`: the capacity and the paid booking.
+- `bookings/tests/test_book_and_pay.py`: a member books a slot, pays on the
+  test checkout page and comes back to the confirmed booking.
 - `bookings/preferences.py`, `bookings/connections.py` and `bookings/events.py`: the settings section, the connection and the events it publishes. `bookings/tests/test_family.py` tests the refund notice, who may change it, and the events with the connection on and off.
 - `bookings/seeds.py`: four bookable spaces (a meeting room, a workshop
   studio, a podcast booth, a courtyard) with a price, slots in the hours,

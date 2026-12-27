@@ -174,7 +174,11 @@ marks = [
 [[feature]]
 name = "Rules and row actions"
 docs = ["docs/rules.md", "docs/api.md#row-actions-experimental"]
-marks = ["packages/karni/karni/rules.py", "packages/karni/karni/api/actions.py"]
+marks = [
+    "packages/karni/karni/rules.py",
+    "packages/karni/karni/api/actions.py",
+    "packages/karni-ui/src/components/resource/detail/row-actions.tsx::ResourceDetailRowActionOptions",
+]
 
 [[feature]]
 name = "Catalogues, money and page titles"

@@ -330,6 +330,14 @@ and each action's own operation carries its entry as `x-karni-action`, so a
 client offers only the buttons the row's state allows. The server still
 decides.
 
+`ResourceDetail` in `@karni/ui` shows them: a button per action that the
+record's state allows and whose `by` rule does not refuse the signed-in
+user. A click posts the action. An answer with a `url`, such as the checkout
+page a `pay` action opens, sends the browser there, and any other answer
+reloads the record. An action that moves the record into a state nothing
+leaves asks first. The `rowActions` prop limits, renames or hides them, and
+its `onDone` takes the answer instead.
+
 ## Rate limits
 
 A form open to anonymous visitors needs a tighter limit than the

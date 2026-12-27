@@ -22,6 +22,21 @@ apply codemods and list the manual steps. This file is the human summary.
   caller for anyone else. The field carries `x-karni-owner` in the schema,
   and `ResourceForm` in `@karni/ui` picks from that list. Override
   `BaseViewSet.get_owner_choices` to list other users.
+- **Row action buttons on a record's page** (experimental). `ResourceDetail` in
+  `@karni/ui` shows a button for each declared row action (`x-karni-actions`)
+  that the record's state allows and whose `by` rule does not refuse the
+  signed-in user. An answer with a `url` (a payment's checkout page) opens it.
+  The `rowActions` prop and the `RowActions` slot change them.
+
+### Changed
+
+- **Booking recipe: a member books and pays on the recipe's own pages.**
+  Bookings get a form page, so a member books a slot from Bookings, New, and
+  the booking's page offers Pay and Cancel. Pay opens the checkout page and
+  the payment brings the member back to the booking. A slot has a `title`
+  (its resource and start unless staff write one), so the form's slot list
+  names each slot. A coding agent no longer writes a book button, a return
+  page or a menu entry for it.
 
 ### Fixed
 

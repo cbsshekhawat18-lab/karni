@@ -7,6 +7,7 @@ from typing import Any
 from bookings.karni import models as karni
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.utils import timezone
 from karni import preferences
 from karni.capacity import release, reserve
 from karni.events import on_deleted, on_restored, on_transition, on_updated, publish
@@ -18,11 +19,38 @@ class Resource(karni.Resource):
 
 
 class Slot(karni.Slot):
-    """A time on a resource, for at most ``capacity`` bookings."""
+    """A time on a resource, for at most ``capacity`` bookings.
+
+    ``title`` names the slot where a member picks one. Left blank, it is the
+    resource and the start ("Workshop Studio, Mon 05 Jan 09:00"), and a
+    renamed resource renames it. Staff may give a slot a title of its own.
+    """
 
     def clean(self) -> None:
         if self.starts_at and self.ends_at and self.ends_at <= self.starts_at:
             raise ValidationError({"ends_at": "A slot ends after it starts."})
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        if not (self.title or "").strip():
+            self.title = slot_title(self)
+            fields = kwargs.get("update_fields")
+            if fields is not None:
+                kwargs["update_fields"] = {*fields, "title"}
+        super().save(*args, **kwargs)
+
+
+def _start(slot: Slot) -> str:
+    start = slot.starts_at
+    if timezone.is_aware(start):
+        start = timezone.localtime(start)
+    return f"{start:%a %d %b %H:%M}"
+
+
+def slot_title(slot: Slot) -> str:
+    """The resource and the local start time: what a person picks a slot by."""
+    if slot.resource_id is None or slot.starts_at is None:
+        return ""
+    return f"{slot.resource.name}, {_start(slot)}"[:200]
 
 
 class Booking(karni.Booking):
@@ -36,6 +64,16 @@ class Booking(karni.Booking):
             if self._state.adding and self.status != "cancelled":
                 reserve(self.slot)  # a full slot refuses it: 409, E985
             super().save(*args, **kwargs)
+
+
+@on_updated(Resource)
+def retitle_the_slots(resource: Resource) -> None:
+    """A renamed resource renames the titles made from it, and only those."""
+    for slot in Slot.objects.filter(resource=resource).select_related("resource"):
+        title = slot_title(slot)
+        made = slot.title.endswith(f", {_start(slot)}")  # not one staff wrote
+        if made and title != slot.title:
+            Slot.objects.filter(pk=slot.pk).update(title=title)
 
 
 @on_transition(Booking, "status", to="cancelled")
