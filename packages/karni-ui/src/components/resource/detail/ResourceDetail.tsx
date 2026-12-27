@@ -11,7 +11,7 @@ import { useResourceMutations } from "../../../hooks/useResourceMutations";
 import { cn } from "../../../lib/cn";
 import { registerComponentRole } from "../../../lib/roles";
 import type { FieldDef, FieldGroupDef, FieldGroupLayout } from "../../../schema/types";
-import { useKarniClient } from "../../../schema/provider";
+import { useOptionalKarniClient } from "../../../schema/provider";
 import { useSchema } from "../../../schema/useSchema";
 import { describeError } from "../../../states/describe-error";
 import { ErrorState, type ErrorSlotProps } from "../../../states/ErrorState";
@@ -731,8 +731,9 @@ export function ResourceDetail(props: ResourceDetailProps): React.ReactElement {
     error: unknown;
   } | null>(null);
   const [moved, setMoved] = React.useState("");
-  // row actions: the one asking for confirmation, the one running, the last failure
-  const client = useKarniClient();
+  // row actions: the one asking for confirmation, the one running, the last failure.
+  // Without a KarniProvider (a page rendered from its own data) there are none.
+  const client = useOptionalKarniClient();
   const [askingAction, setAskingAction] = React.useState<string | null>(null);
   const [running, setRunning] = React.useState<string | null>(null);
   const [actionFailure, setActionFailure] = React.useState<{
@@ -871,7 +872,11 @@ export function ResourceDetail(props: ResourceDetailProps): React.ReactElement {
   const actionOptions: ResourceDetailRowActionOptions | null =
     rowActions === false ? null : rowActions === true ? {} : rowActions;
   const openActions =
-    actionOptions !== null && schema !== undefined && item !== undefined && !deleting
+    actionOptions !== null &&
+    client !== null &&
+    schema !== undefined &&
+    item !== undefined &&
+    !deleting
       ? openRowActions(schema, item, identity, actionOptions)
       : [];
   const hasLifecycle = lifecycle.length > 0 || openActions.length > 0;
@@ -879,7 +884,7 @@ export function ResourceDetail(props: ResourceDetailProps): React.ReactElement {
     title !== undefined || actions !== undefined || mayEdit || mayDelete || hasLifecycle;
 
   const runAction = (action: ResourceDetailRowAction): void => {
-    if (item === undefined) return;
+    if (item === undefined || client === null) return;
     setAskingAction(null);
     setActionFailure(null);
     setMoved("");
