@@ -139,7 +139,7 @@ RULES: tuple[Rule, ...] = (
         code="K003",
         category="workflow",
         severity="must",
-        summary="Model changed: make migrate, then karni types.",
+        summary="Model changed: make migrate, karni types.",
         rule="After any model change run `make migrate && karni types`.",
         rationale=(
             "Migrations and the frontend's TS types + typed hooks are derived from the models. "
@@ -150,7 +150,7 @@ RULES: tuple[Rule, ...] = (
         code="K004",
         category="workflow",
         severity="must",
-        summary="karni rules --check FILE, then karni check pre-commit.",
+        summary="karni rules --check FILE, karni check pre-commit.",
         rule=(
             "Run `karni rules --check <file>` on files you write and `karni check` before "
             "committing. Every enforced rule fails the build, and nothing only warns. It ends with "
@@ -192,7 +192,7 @@ RULES: tuple[Rule, ...] = (
         code="K007",
         category="workflow",
         severity="should",
-        summary="Commands: karni --help.",
+        summary="Commands: karni --help. API: karni explain.",
         rule=(
             "Use the project commands (`karni --help` lists them all). `make up` starts the "
             "stack. `make migrate` runs makemigrations + migrate. `karni types` regenerates TS "
@@ -200,9 +200,14 @@ RULES: tuple[Rule, ...] = (
             "checks. `karni context` prints the inventory. `karni make <type>` scaffolds. Runners "
             "like `karni test`, `karni shell`, `karni routes`, `karni worker`, "
             "`karni schedule list` wrap manage.py/celery/pytest. When `karni` is not on PATH, "
-            "the project's own is `.venv/bin/karni`."
+            "the project's own is `.venv/bin/karni`. Answer a question about Karni's API with "
+            "`karni explain <topic>` (`karni explain ui <Component>` for a component's props), "
+            "never by reading Karni's installed source or node_modules."
         ),
-        rationale="They run inside the right interpreter (project .venv or compose service).",
+        rationale=(
+            "They run inside the right interpreter (project .venv or compose service), and "
+            "karni explain answers in a few lines what the source answers in thousands."
+        ),
     ),
     Rule(
         code="K008",
@@ -314,8 +319,7 @@ RULES: tuple[Rule, ...] = (
         category="architecture",
         severity="must",
         summary=(
-            "Never write auth, admin, serializers, routers, settings, infra, or app-screen "
-            "tables and forms."
+            "Never write auth, admin, serializers, routers, settings, infra, app tables or forms."
         ),
         rule=(
             "Never write auth flows, user models, admin registration, serializers, routers, "
@@ -1321,27 +1325,27 @@ PROCEDURES: tuple[Procedure, ...] = (
         argument_hint="<the app in one line>",
         intro="Build this app: {arguments}",
         steps=(
-            '`karni recipes list --match "<the request>"` names the closest recipes, and `karni '
-            "recipes show <name>` prints one's karni.yaml (`blank` when none fits). Write "
-            "karni.yaml from it with what the request asks for: entities and fields (`karni "
-            "explain fields`), roles, access, modules (`karni modules list`) and pages. `karni "
-            "spec validate` checks it.",
-            "`karni plan --questions` lists what only the user decides. Ask the user those and "
-            "only those, in one message, then write each answer with `karni spec answer <id> "
-            "<value>` (one left to you takes its default) until none is open.",
-            "`karni build` makes the project match karni.yaml: models, viewsets, migrations, "
-            "types, tests and `karni check`. It stops at the first failure with its code and the "
-            "next step. Ask the user before `--allow-destructive` (a risky change) and before a "
-            "way past C273 (a Karni-owned file edited by hand).",
-            "Write the domain logic that is left, in the project's own files: methods on the "
-            "subclasses in `<app>/models.py`, actions in `<app>/viewsets.py`, your own pages and "
-            "tests. Never edit `<app>/karni/` or a `karni:spec` block.",
-            "Done when `karni check` and `karni test` pass.",
+            '`karni recipes list --match "<the request>"` names the best recipe and the command '
+            'that builds it: `karni new "<Name>" --recipe <name> --here` in an empty folder '
+            "(`--recipe blank` when none fits, `karni recipes add <name>` in a project). Run it.",
+            "Change that karni.yaml where the request differs: entities and fields (`karni "
+            "explain fields`), roles, access, modules, pages. Never write a karni.yaml, or code "
+            "it can express, by hand. `karni plan --questions` lists what only the user decides: "
+            "ask those only, in one message, and write each answer with `karni spec answer <id> "
+            "<value>`.",
+            "`karni build` after each change makes the project match karni.yaml and stops at the "
+            "first failure with its code and the next step. Ask the user before "
+            "`--allow-destructive` and before a way past C273.",
+            "Write the domain logic left in your own files: methods in `<app>/models.py`, "
+            "actions in `<app>/viewsets.py`, your pages and tests. Never edit "
+            "`<app>/karni/` or a `karni:spec` block.",
+            "Check with `karni build` and `karni test`, not by starting servers or taking "
+            "screenshots. Done when both pass.",
         ),
         outro=(
-            "Never hand-write what karni.yaml can express: change karni.yaml and run `karni "
-            "build` again. The MCP tools recipes, questions, answer, plan and build do the same "
-            "as these commands."
+            "Answer questions about Karni's API with `karni explain <topic>` (props: `karni "
+            "explain ui <Component>`), never by reading Karni's installed source or "
+            "node_modules. The MCP tools recipes, questions, answer, plan and build do the same."
         ),
         rules=("K311", "K310", "K305", "K301"),
         reference=(

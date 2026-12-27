@@ -271,9 +271,9 @@ karni modules COMMAND [ARGS]...
 
 ##### `karni modules list`
 
-Every module and built-in feature: kind, status, state, purpose, questions.
+Every module and built-in feature, one line each: kind, state, purpose.
 
-Modules first, then features. A module is added (in the # karni:apps block), installed (the project's interpreter has it) or available. Each question names the setting its answer goes to.
+Modules first, then features. A module is added (in the # karni:apps block), installed (the project's interpreter has it) or available. The status shows when it is not stable. --details adds each question and the setting its answer goes to (karni modules show NAME: one entry).
 
 ```
 karni modules list [OPTIONS]
@@ -281,6 +281,7 @@ karni modules list [OPTIONS]
 
 | Argument / option | Default | Description |
 | --- | --- | --- |
+| `--details` |  | Also print each entry's questions and the setting each answer goes to, with its kind, status and state in columns. |
 | `--json` |  | Print the entries as JSON (every manifest key, plus state). |
 
 ##### `karni modules show`
@@ -1921,9 +1922,9 @@ karni recipes list [OPTIONS]
 
 ##### `karni recipes show`
 
-One recipe: what it is for, what people usually change, its files and spec.
+One recipe: what it is for, its entities and roles, and the command that builds it.
 
-blank shows the blank start: karni.yaml with the version and the app's name, nothing else, where an app starts when no recipe fits. --files prints the recipe's own model methods, actions, seeders and tests, which only karni new --recipe writes into a project.
+blank shows the blank start: karni.yaml with the version and the app's name, nothing else, where an app starts when no recipe fits. --spec adds the whole karni.yaml. --files prints the recipe's own model methods, actions, seeders and tests, which karni new --recipe writes into a project.
 
 ```
 karni recipes show [OPTIONS] NAME
@@ -1933,6 +1934,7 @@ karni recipes show [OPTIONS] NAME
 | --- | --- | --- |
 | `NAME` (required) |  | A recipe, or blank for the blank start. |
 | `--files` |  | Print the recipe's own domain code instead: each file of its files/ folder, with the path it takes in a project (with --json: {recipe, files: {path: text}}). |
+| `--spec` |  | Print the recipe's whole karni.yaml too. Without it, one line per entity and role. |
 | `--json` |  | Print {version, request, threshold, recipes, blank, next, problems} (docs/assets/karni-recipes.schema.json). |
 
 ##### `karni recipes add`
@@ -3711,11 +3713,11 @@ Every code Karni, its modules, the CLI, the agent rules and the ESLint plugin ca
 |---|---|---|
 | [`K001`](errors.md#k001) | rule | karni context first. Trust it. |
 | [`K002`](errors.md#k002) | rule | Rules beat other frameworks' habits. |
-| [`K003`](errors.md#k003) | rule | Model changed: make migrate, then karni types. |
-| [`K004`](errors.md#k004) | rule | karni rules --check FILE, then karni check pre-commit. |
+| [`K003`](errors.md#k003) | rule | Model changed: make migrate, karni types. |
+| [`K004`](errors.md#k004) | rule | karni rules --check FILE, karni check pre-commit. |
 | [`K005`](errors.md#k005) | rule | Opt-outs need an inline reason. |
 | [`K006`](errors.md#k006) | rule | Procedures: karni rules --procedure NAME. |
-| [`K007`](errors.md#k007) | rule | Commands: karni --help. |
+| [`K007`](errors.md#k007) | rule | Commands: karni --help. API: karni explain. |
 | [`K009`](errors.md#k009) | rule | Scaffold with karni make. |
 | [`K013`](errors.md#k013) | rule | Traceback: karni explain - first. |
 | [`K014`](errors.md#k014) | rule | N+1: karni queries URL --as USER first. |
@@ -3745,7 +3747,7 @@ Every code Karni, its modules, the CLI, the agent rules and the ESLint plugin ca
 | [`K205`](errors.md#k205) | rule | No duplicated frontend code. |
 | [`K206`](errors.md#k206) | rule | Style with token classes. No literal values. |
 | [`K301`](errors.md#k301) | rule | Domain code only. Extend Karni. |
-| [`K302`](errors.md#k302) | rule | Never write auth, admin, serializers, routers, settings, infra, or app-screen tables and forms. |
+| [`K302`](errors.md#k302) | rule | Never write auth, admin, serializers, routers, settings, infra, app tables or forms. |
 | [`K303`](errors.md#k303) | rule | Extend via props/methods, never fork. |
 | [`K304`](errors.md#k304) | rule | No extra state/form/table/HTTP/CSS library. |
 | [`K305`](errors.md#k305) | rule | Per entity: models.py and viewsets.py. |

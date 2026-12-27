@@ -156,9 +156,9 @@ karni modules COMMAND [ARGS]...
 
 #### `karni modules list`
 
-Every module and built-in feature: kind, status, state, purpose, questions.
+Every module and built-in feature, one line each: kind, state, purpose.
 
-Modules first, then features. A module is added (in the # karni:apps block), installed (the project's interpreter has it) or available. Each question names the setting its answer goes to.
+Modules first, then features. A module is added (in the # karni:apps block), installed (the project's interpreter has it) or available. The status shows when it is not stable. --details adds each question and the setting its answer goes to (karni modules show NAME: one entry).
 
 ```
 karni modules list [OPTIONS]
@@ -166,6 +166,7 @@ karni modules list [OPTIONS]
 
 | Argument / option | Default | Description |
 | --- | --- | --- |
+| `--details` |  | Also print each entry's questions and the setting each answer goes to, with its kind, status and state in columns. |
 | `--json` |  | Print the entries as JSON (every manifest key, plus state). |
 
 #### `karni modules show`
@@ -1806,9 +1807,9 @@ karni recipes list [OPTIONS]
 
 #### `karni recipes show`
 
-One recipe: what it is for, what people usually change, its files and spec.
+One recipe: what it is for, its entities and roles, and the command that builds it.
 
-blank shows the blank start: karni.yaml with the version and the app's name, nothing else, where an app starts when no recipe fits. --files prints the recipe's own model methods, actions, seeders and tests, which only karni new --recipe writes into a project.
+blank shows the blank start: karni.yaml with the version and the app's name, nothing else, where an app starts when no recipe fits. --spec adds the whole karni.yaml. --files prints the recipe's own model methods, actions, seeders and tests, which karni new --recipe writes into a project.
 
 ```
 karni recipes show [OPTIONS] NAME
@@ -1818,6 +1819,7 @@ karni recipes show [OPTIONS] NAME
 | --- | --- | --- |
 | `NAME` (required) |  | A recipe, or blank for the blank start. |
 | `--files` |  | Print the recipe's own domain code instead: each file of its files/ folder, with the path it takes in a project (with --json: {recipe, files: {path: text}}). |
+| `--spec` |  | Print the recipe's whole karni.yaml too. Without it, one line per entity and role. |
 | `--json` |  | Print {version, request, threshold, recipes, blank, next, problems} (docs/assets/karni-recipes.schema.json). |
 
 #### `karni recipes add`

@@ -515,11 +515,11 @@ What `karni rules --procedure` returns:
 ```text
 Build this app: <the app in one line>
 
-1. `karni recipes list --match "<the request>"` names the closest recipes, and `karni recipes show <name>` prints one's karni.yaml (`blank` when none fits). Write karni.yaml from it with what the request asks for: entities and fields (`karni explain fields`), roles, access, modules (`karni modules list`) and pages. `karni spec validate` checks it.
-2. `karni plan --questions` lists what only the user decides. Ask the user those and only those, in one message, then write each answer with `karni spec answer <id> <value>` (one left to you takes its default) until none is open.
-3. `karni build` makes the project match karni.yaml: models, viewsets, migrations, types, tests and `karni check`. It stops at the first failure with its code and the next step. Ask the user before `--allow-destructive` (a risky change) and before a way past C273 (a Karni-owned file edited by hand).
-4. Write the domain logic that is left, in the project's own files: methods on the subclasses in `<app>/models.py`, actions in `<app>/viewsets.py`, your own pages and tests. Never edit `<app>/karni/` or a `karni:spec` block.
-5. Done when `karni check` and `karni test` pass.
+1. `karni recipes list --match "<the request>"` names the best recipe and the command that builds it: `karni new "<Name>" --recipe <name> --here` in an empty folder (`--recipe blank` when none fits, `karni recipes add <name>` in a project). Run it.
+2. Change that karni.yaml where the request differs: entities and fields (`karni explain fields`), roles, access, modules, pages. Never write a karni.yaml, or code it can express, by hand. `karni plan --questions` lists what only the user decides: ask those only, in one message, and write each answer with `karni spec answer <id> <value>`.
+3. `karni build` after each change makes the project match karni.yaml and stops at the first failure with its code and the next step. Ask the user before `--allow-destructive` and before a way past C273.
+4. Write the domain logic left in your own files: methods in `<app>/models.py`, actions in `<app>/viewsets.py`, your pages and tests. Never edit `<app>/karni/` or a `karni:spec` block.
+5. Check with `karni build` and `karni test`, not by starting servers or taking screenshots. Done when both pass.
 
 Reference:
 - Access, per entity: `access: {read: WHO, write: WHO, create: WHO}`, WHO one of `public`, `authenticated`, `role:<slug>`, `owned:<field>` or `granted` (the roles' grants, the default), or a list of them. write covers changes, deletes and POST actions, create defaults to write, and owned:<user fk> in either sets that fk to the signed-in user. Signed-in users read, staff write: `{read: authenticated, write: "role:staff"}`. Each member their own rows, staff all: `owner: member` and `{read: ["owned:member", "role:staff"], write: "owned:member"}`, plus `create: "role:member"` when staff may not create. The rest: `karni explain access`.
@@ -527,7 +527,7 @@ Reference:
 - `seed` writes demo rows into the database the app runs on: keep it only when the user wants demo data.
 - Accounts in code: `get_user_model().objects.create_user(email=..., password=...)`, then `assign_role(user, "<slug>")` from `karni.accounts.permissions`.
 
-Never hand-write what karni.yaml can express: change karni.yaml and run `karni build` again. The MCP tools recipes, questions, answer, plan and build do the same as these commands.
+Answer questions about Karni's API with `karni explain <topic>` (props: `karni explain ui <Component>`), never by reading Karni's installed source or node_modules. The MCP tools recipes, questions, answer, plan and build do the same.
 
 Rules that apply: K311, K310, K305, K301
 ```

@@ -7283,7 +7283,7 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 
 <a id="k003"></a>
 
-### K003: Model changed: make migrate, then karni types.
+### K003: Model changed: make migrate, karni types.
 
 *agent rule, must* · enforced by `review`
 
@@ -7295,7 +7295,7 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 
 <a id="k004"></a>
 
-### K004: karni rules --check FILE, then karni check pre-commit.
+### K004: karni rules --check FILE, karni check pre-commit.
 
 *agent rule, must* · enforced by `review`
 
@@ -7331,13 +7331,13 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 
 <a id="k007"></a>
 
-### K007: Commands: karni --help.
+### K007: Commands: karni --help. API: karni explain.
 
 *agent rule, should* · enforced by `review`
 
-**Rule.** Use the project commands (`karni --help` lists them all). `make up` starts the stack. `make migrate` runs makemigrations + migrate. `karni types` regenerates TS types + typed hooks from the API schema. `karni check` runs architecture and system checks. `karni context` prints the inventory. <code>karni make &lt;type&gt;</code> scaffolds. Runners like `karni test`, `karni shell`, `karni routes`, `karni worker`, `karni schedule list` wrap manage.py/celery/pytest. When `karni` is not on PATH, the project's own is `.venv/bin/karni`.
+**Rule.** Use the project commands (`karni --help` lists them all). `make up` starts the stack. `make migrate` runs makemigrations + migrate. `karni types` regenerates TS types + typed hooks from the API schema. `karni check` runs architecture and system checks. `karni context` prints the inventory. <code>karni make &lt;type&gt;</code> scaffolds. Runners like `karni test`, `karni shell`, `karni routes`, `karni worker`, `karni schedule list` wrap manage.py/celery/pytest. When `karni` is not on PATH, the project's own is `.venv/bin/karni`. Answer a question about Karni's API with <code>karni explain &lt;topic&gt;</code> (<code>karni explain ui &lt;Component&gt;</code> for a component's props), never by reading Karni's installed source or node_modules.
 
-**Why Karni objects.** They run inside the right interpreter (project .venv or compose service).
+**Why Karni objects.** They run inside the right interpreter (project .venv or compose service), and karni explain answers in a few lines what the source answers in thousands.
 
 **Fix.** 
 
@@ -7691,7 +7691,7 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 
 <a id="k302"></a>
 
-### K302: Never write auth, admin, serializers, routers, settings, infra, or app-screen tables and forms.
+### K302: Never write auth, admin, serializers, routers, settings, infra, app tables or forms.
 
 *agent rule, must* · enforced by `review`
 
