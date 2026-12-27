@@ -102,3 +102,17 @@ def test_the_output_is_short_and_verbose_has_the_rest(
     assert len(short.replace(str(tmp_path.resolve()), "")) < 900, len(short)
     assert len(long) > len(short) + 500
     assert "bookings/models.py" in long and "bookings/models.py" not in short
+
+
+def test_a_build_names_a_few_of_the_files_it_wrote_unless_verbose() -> None:
+    from karni_cli.builder.run import Result
+
+    names = ", ".join(f"shop/file_{number}.py" for number in range(23))
+    result = Result("karni.yaml")
+    step = result.step("files")
+    step.status, step.summary = "done", f"48 written: 25 Karni's, 23 the project's ({names})"
+    short = result.text()
+    assert "shop/file_5.py" in short and "shop/file_6.py" not in short
+    assert "17 more: --verbose lists them" in short
+    assert "shop/file_22.py" in result.text(verbose=True)
+    assert result.as_dict()["steps"][1]["summary"] == step.summary  # --json keeps them all

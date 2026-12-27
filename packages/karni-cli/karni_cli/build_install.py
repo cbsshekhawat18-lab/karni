@@ -74,7 +74,7 @@ def install_python(project: Path) -> str | None:
             f"the project's dependencies could not be installed into {venv_mod.VENV}: {failure}",
             code="C286",
         )
-    return f"installed pyproject.toml into {venv_mod.VENV}"
+    return f"pyproject.toml into {venv_mod.VENV}"
 
 
 def install_frontend(project: Path) -> str | None:

@@ -168,6 +168,8 @@ class Result:
                 step.status, ""
             )
             summary = step.summary if step.status != "failed" else step.summary.splitlines()[0]
+            if step.name == "files" and not verbose:
+                summary = _short_files(summary)
             lines.append(f"{step.name:<{width}}  {' '.join(p for p in (mark, summary) if p)}")
             if step.status == "failed":
                 lines += [f"    {row}" for row in step.summary.splitlines()[1:]]
@@ -185,6 +187,20 @@ class Result:
         if not self.adopted:
             return []
         return [f"adopted (the project's now, karni build leaves it): {', '.join(self.adopted)}"]
+
+
+#: The files of the ``files`` line without ``--verbose``.
+SHOWN_FILES: Final = 6
+
+
+def _short_files(summary: str) -> str:
+    """``summary`` with a long list of the project's files cut to the first few."""
+    head, found, rest = summary.partition(" the project's (")
+    names = rest.removesuffix(")").split(", ")
+    if not found or len(names) <= SHOWN_FILES:
+        return summary
+    shown = ", ".join(names[:SHOWN_FILES])
+    return f"{head}{found}{shown}, {len(names) - SHOWN_FILES} more: --verbose lists them)"
 
 
 class Stop(Exception):

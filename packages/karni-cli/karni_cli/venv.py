@@ -270,9 +270,8 @@ def make_venv(
     source = f", Karni from the checkout at {checkout}" if checkout is not None else ""
     return Outcome(
         True,
-        f"Made {VENV} ({how}{source}) with the project, its dev group and karni-cli: karni "
-        f"runs the project's commands in it, and {VENV}/bin/karni is the command itself. "
-        "--no-venv skips this step.",
+        f"Made {VENV} ({how}{source}) with the project: {VENV}/bin/karni when karni is not "
+        "on PATH.",
     )
 
 

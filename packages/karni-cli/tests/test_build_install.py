@@ -111,7 +111,7 @@ def test_python_goes_into_the_projects_own_venv_only(
         return subprocess.CompletedProcess(command, code[0], "", "error: no such package\n")
 
     monkeypatch.setattr(venv_mod, "run", run)
-    assert build_install.install_python(project) == "installed pyproject.toml into .venv"
+    assert build_install.install_python(project) == "pyproject.toml into .venv"
     assert len(ran) == 1 and "install" in ran[0] and "venv" not in ran[0][1:3]
     code[0] = 1
     with pytest.raises(CliError, match="no such package"):
