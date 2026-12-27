@@ -187,11 +187,11 @@ def listing(loaded: Loaded, *, app_name: str, folder: Path | None = None) -> dic
     """Every recipe, then the blank start."""
     entries = [_entry(recipe) for recipe in loaded.recipes.values()]
     next_ = (
-        f'karni recipes list --match "<the request>" names the closest and the command that '
-        f"builds it ({command('<recipe>', folder)}), or, when none fits, "
+        'karni recipes list --match "<the request>" names the closest and the command that '
+        "builds it (the blank start when none fits)"
         if entries
-        else "no recipe is installed: "
-    ) + _blank_next(folder)
+        else "no recipe is installed: " + _blank_next(folder)
+    )
     return _out(loaded, entries, request=None, app_name=app_name, next_=next_)
 
 

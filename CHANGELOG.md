@@ -26,7 +26,7 @@ apply codemods and list the manual steps. This file is the human summary.
   the recipe (`karni new "<Name>" --recipe <recipe> --here` in an empty folder, `karni
   recipes add <recipe>` in a project). `--spec` adds the whole karni.yaml. `karni recipes
   list --match` ends with the same command for the best match. `karni recipes show
-  booking` went from 4,061 to 1,093 characters.
+  booking` went from 4,061 to 1,093 characters, and `karni recipes list` from 1,033 to 986.
 - **`karni modules list`** prints one line per module and feature (5,060 to 1,752
   characters). `--details` adds the questions.
 - **The new-app procedure** starts from a recipe and `karni new --recipe`, changes the
