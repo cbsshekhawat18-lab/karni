@@ -45,6 +45,18 @@ export interface TreeRef {
   ordered: boolean;
 }
 
+/**
+ * Experimental. Who an owner field may name, from the `x-karni-owner` vendor
+ * extension: the users are listed by `GET /<resource>/owners/?field=<field>`,
+ * scoped to whom the signed-in user may assign.
+ */
+export interface OwnerRef {
+  /** The resource whose owner field it is (its router prefix). */
+  resource: string;
+  /** The owner field's name ("salesperson"). */
+  field: string;
+}
+
 /** Which currency a money field is in: fixed, or another field of the row. */
 export interface MoneyRef {
   currency?: string;
@@ -83,6 +95,12 @@ export interface FieldDef {
    * and details expand it and show the person's name, never the id.
    */
   person?: true;
+  /**
+   * An owner field the server lets some roles set to another user
+   * (`x-karni-owner`): ResourceForm picks the user from the resource's
+   * `owners/` list. Left blank, the row is the signed-in user's.
+   */
+  owner?: OwnerRef;
   /**
    * Underlying pk value type of a relation field, derived from the property's
    * own emitted type/format, never assumed (D3). Drives zodFor's relation

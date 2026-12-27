@@ -77,6 +77,8 @@ export interface BuildFormValuesInput {
 }
 
 function initialFieldValue(field: FieldDef, value: unknown): unknown {
+  // An owner field (x-karni-owner) holds a user's id, or null for "you".
+  if (field.owner !== undefined) return value == null || value === "" ? null : pkOf(value);
   switch (field.kind) {
     case "string":
     case "text":
@@ -142,6 +144,9 @@ function emptied(field: FieldDef): CoercionResult {
 }
 
 function coerceFieldValue(field: FieldDef, value: unknown): CoercionResult {
+  // A blank owner field is never sent: the server makes a new row yours and
+  // leaves an existing row's owner as it is.
+  if (field.owner !== undefined) return value == null || value === "" ? OMIT : val(pkOf(value));
   switch (field.kind) {
     case "string":
     case "text": {

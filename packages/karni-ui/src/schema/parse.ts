@@ -36,6 +36,7 @@ import type {
   KarniAccessRule,
   MoneyRef,
   OperationDef,
+  OwnerRef,
   ParsedSchema,
   RelatedDef,
   RelationRef,
@@ -206,6 +207,7 @@ interface PropertyInfo {
   protectedFile?: true;
   money?: MoneyRef;
   person?: true;
+  owner?: OwnerRef;
 }
 
 function normalizeType(schema: SchemaObject): { type: string | undefined; nullable: boolean } {
@@ -242,6 +244,19 @@ export function parseTreeExtension(raw: unknown): TreeRef | undefined {
   if (!isRecord(raw)) return undefined;
   const parent = typeof raw.parent === "string" && raw.parent !== "" ? raw.parent : "parent";
   return { parent, ordered: raw.ordered === true };
+}
+
+/**
+ * `x-karni-owner` (`{"resource": "deals", "field": "salesperson"}`), when
+ * well formed: the users the field may name come from `deals/owners/`.
+ */
+export function parseOwnerExtension(raw: unknown): OwnerRef | undefined {
+  if (!isRecord(raw)) return undefined;
+  const resource = raw["resource"];
+  const field = raw["field"];
+  if (typeof resource !== "string" || resource === "") return undefined;
+  if (typeof field !== "string" || field === "") return undefined;
+  return { resource, field };
 }
 
 function stringList(value: unknown): string[] | undefined {
@@ -424,6 +439,8 @@ function analyzeProperty(doc: OpenApiDocument, raw: SchemaObject): PropertyInfo 
   const money = parseMoneyExtension(resolved["x-karni-money"] ?? raw["x-karni-money"]);
   if (money !== undefined) info.money = money;
   if ((resolved["x-karni-user"] ?? raw["x-karni-user"]) === true) info.person = true;
+  const owner = parseOwnerExtension(resolved["x-karni-owner"] ?? raw["x-karni-owner"]);
+  if (owner !== undefined) info.owner = owner;
 
   // drf-spectacular nullable/blank enums: oneOf [XEnum, BlankEnum?, NullEnum?].
   const composition = resolved.oneOf ?? resolved.anyOf;
@@ -593,6 +610,8 @@ function mergeField(
     field.protected = true;
   }
   if (responseInfo?.person === true || requestInfo?.person === true) field.person = true;
+  const owner = requestInfo?.owner ?? responseInfo?.owner;
+  if (owner !== undefined) field.owner = owner;
 
   return field;
 }

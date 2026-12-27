@@ -372,6 +372,7 @@ export type {
   DashboardDef,
   DashboardCountDef,
   TreeRef,
+  OwnerRef,
   RelatedDef,
   FieldGroupDef,
   FieldGroupLayout,

@@ -11,6 +11,18 @@ apply codemods and list the manual steps. This file is the human summary.
 
 ## 0.8.1 (unreleased)
 
+### Added
+
+- **Choosing an owner in a form** (experimental). An owner field whose
+  entity declares `Access(assign=...)` (the salesperson of a CRM deal, the
+  member of a booking, the instructor of a course, the user of a marketplace
+  seller) is a list of people in the generated form, with no code in the
+  project. `GET /<resource>/owners/?field=<name>` lists the active users who
+  could create the row, for a caller the `assign` gate admits, and only the
+  caller for anyone else. The field carries `x-karni-owner` in the schema,
+  and `ResourceForm` in `@karni/ui` picks from that list. Override
+  `BaseViewSet.get_owner_choices` to list other users.
+
 ### Fixed
 
 - **Import keeps the owner a row names.** A CSV or XLSX import stamped the

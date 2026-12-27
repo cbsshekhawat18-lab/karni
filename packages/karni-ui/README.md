@@ -505,6 +505,12 @@ from the `x-karni-related` extension the backend publishes. Every component,
 when to use it and an example page are in
 [docs/ui.md](https://github.com/cbsshekhawat18-lab/karni/blob/main/docs/ui.md#page-blocks).
 
+An owner field that some roles may set to another user (`x-karni-owner`,
+from `Access(assign=...)` on the server) is a picker in `ResourceForm`. It lists
+the users of the resource's `owners/` endpoint, which answers with the people
+the signed-in user may assign, or only themselves. Left blank, the row is
+theirs ([choosing an owner](https://github.com/cbsshekhawat18-lab/karni/blob/main/docs/api.md#choosing-an-owner-experimental)).
+
 ### Wide models: markdown, field groups and column sets
 
 A model with a hundred fields and long markdown sections stays usable

@@ -115,6 +115,7 @@ from karni.api.access import (
     Unscoped,
     action_predicate,
     apply_rows,
+    owner_candidates,
     owner_fields,
     rows_or_exempt,
     target_read_scope,
@@ -343,7 +344,7 @@ class BaseViewSet(ObjectPermissionsMixin, ModelViewSet):
     #: import creates some rows and changes others); the action decides per
     #: row. ``import_data = False`` on a subclass removes the import routes.
     write_or_create_actions: ClassVar[frozenset[str]] = frozenset(
-        {"import_data", "import_job", "import_preview", "import_commit"}
+        {"import_data", "import_job", "import_preview", "import_commit", "owners"}
     )
 
     # The access declaration is the gate; DRF's project-wide default does
@@ -1385,6 +1386,87 @@ class BaseViewSet(ObjectPermissionsMixin, ModelViewSet):
     def _assignable(self) -> bool:
         declaration = self.get_access()
         return isinstance(declaration, Access) and declaration.assign is not None
+
+    # owner choices (Access(assign=...))
+
+    def assignable_owner_fields(self) -> tuple[str, ...]:
+        """The owner fields a form offers a choice of users for: all of them under ``assign``."""
+        return self.get_owner_fields() if self._assignable() else ()
+
+    def get_owner_choices(self, field: str) -> QuerySet[Any]:
+        """The users owner field ``field`` may name for the requester (``owners/``).
+
+        A requester the ``assign`` gate admits gets the active users who could
+        create a row themselves (:func:`karni.api.access.owner_candidates` of
+        the ``create`` predicate). Anyone else gets themselves only: that is
+        all the API lets them send. Override / escape hatch: return any
+        queryset of users (a team, the members of one branch).
+        """
+        from django.contrib.auth import get_user_model
+
+        users = get_user_model()._default_manager.all()
+        if "is_active" in {f.name for f in users.model._meta.get_fields()}:
+            users = users.filter(is_active=True)
+        if not self.may_assign():
+            return users.filter(pk=getattr(self.request.user, "pk", None))
+        declaration = self.get_access()
+        assert isinstance(declaration, Access)  # _assignable() said so
+        narrowed = owner_candidates(declaration.create.bind(self, "create"))
+        return users if narrowed is None else users.filter(narrowed).distinct()
+
+    @action(detail=False, methods=["get"], url_path="owners")
+    def owners(self, request: Request, *args: Any, **kwargs: Any) -> Response:
+        """Experimental. ``GET /<resource>/owners/?field=<name>``: the users the field may name.
+
+        What the form's owner picker lists (``x-karni-owner``
+        on the field). Served when ``Access(assign=...)`` is declared; the
+        caller needs the ``create`` or ``write`` gate. ``?search=`` matches
+        the name and email, ``?id__in=`` (comma-separated) labels chosen
+        users. ``field`` may be left out when the model has one owner field.
+        Override :meth:`get_owner_choices` to change who is listed.
+        """
+        from karni.api.serializers import OwnerChoiceSerializer
+
+        names = self.assignable_owner_fields()
+        if not names:
+            raise NotFound(
+                f"{self.get_model().__name__} has no owner field to choose: declare "
+                "Access(assign=...) to let some roles set it to another user."
+            )
+        field = request.query_params.get("field") or (names[0] if len(names) == 1 else "")
+        if field not in names:
+            return Response(
+                {"detail": f"Name the owner field with ?field=: one of {', '.join(names)}."},
+                status=400,
+            )
+        users = self.get_owner_choices(field)
+        known = {f.name for f in users.model._meta.get_fields()}
+        term = (request.query_params.get("search") or "").strip()
+        if term:
+            from django.db.models import Q
+
+            searched = Q(pk__in=[])
+            for name in ("email", "first_name", "last_name", "username"):
+                if name in known:
+                    searched |= Q(**{f"{name}__icontains": term})
+            users = users.filter(searched)
+        given = [part for part in (request.query_params.get("id__in") or "").split(",") if part]
+        if given:
+            from django.core.exceptions import ValidationError
+
+            ids = []
+            for part in given:
+                try:
+                    ids.append(users.model._meta.pk.to_python(part))
+                except ValidationError:
+                    continue  # not an id: it names nobody
+            users = users.filter(pk__in=ids)
+        order = [name for name in ("first_name", "last_name", "email") if name in known]
+        users = users.order_by(*order, "pk")
+        page = self.paginate_queryset(users)
+        data = OwnerChoiceSerializer(page, many=True).data
+        response: Response = self.get_paginated_response(data)
+        return response
 
     def run_row_action(self, name: str, request: Request) -> Response:
         """What a generated row action does (:func:`karni.api.actions.run`)."""

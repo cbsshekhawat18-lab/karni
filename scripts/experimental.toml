@@ -39,6 +39,16 @@ marks = [
 ]
 
 [[feature]]
+name = "Choosing an owner"
+docs = ["docs/api.md#choosing-an-owner-experimental"]
+marks = [
+    "packages/karni/karni/api/access.py::owner_candidates",
+    "packages/karni/karni/api/serializers.py::OwnerChoiceSerializer",
+    "packages/karni/karni/api/viewsets.py::owners",
+    "packages/karni-ui/src/schema/types.ts::OwnerRef",
+]
+
+[[feature]]
 name = "The built-in recipes"
 docs = [
     "docs/recipes/index.md",

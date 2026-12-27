@@ -216,6 +216,12 @@ Experimental now:
   the `karni-game` command. The next milestones extend the game side
   ([planned for 0.9.0](roadmap/games-and-languages.md)), and no real project
   uses it yet.
+- [Choosing an owner](api.md#choosing-an-owner-experimental): `GET
+  /<resource>/owners/`, `BaseViewSet.get_owner_choices` and
+  `assignable_owner_fields`, `karni.api.access.owner_candidates`,
+  `OwnerChoiceSerializer`, the `x-karni-owner` extension and `OwnerRef` and
+  the owner picker of `ResourceForm` in `@karni/ui`. New in 0.8.1, and no real
+  project uses it yet.
 - [The built-in recipes](recipes/index.md): `shop`, `booking`, `crm`, `lms`,
   `marketplace`, `data-portal` and `donation` (their specs, files and names), the
   `urls` key of `recipe.toml`, `karni new

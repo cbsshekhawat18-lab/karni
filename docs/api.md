@@ -171,6 +171,32 @@ With `assign`, the owner field is writable and optional: left out, it is the
 caller; set to someone else by a caller `assign` does not admit, the request
 is refused with a **403** (`E135`), on create and on update (a manager
 reassigning a deal passes, a salesperson handing it on does not).
+An import follows the same rule row by row ([import](import-export.md#permissions)).
+
+### Choosing an owner (experimental)
+
+With `assign`, the generated form offers the owner field as a list of people.
+`GET /<resource>/owners/?field=<owner field>` lists the users the field may
+name, and the field carries `x-karni-owner: {"resource": "<resource>",
+"field": "<name>"}` in the schema, so `ResourceForm` in `@karni/ui` picks
+from that list with no code in the project. Left blank, the row is the
+caller's.
+
+- A caller the `assign` gate admits gets every active user who could create
+  the row themselves: the holders of a `HasRole` in `create`, the members of
+  a role that grants `<model>:add` under `Granted()` (and superusers), and
+  every active user when `create` admits any signed-in user. A CRM manager
+  sees the salespeople, booking staff see the members, a course's staff see
+  the instructors.
+- Anyone else gets only themselves, which is all the API lets them send.
+- The caller needs the `create` or `write` gate. `?search=` matches the name
+  and email, and `?id__in=` labels the users already chosen. `field` may be
+  left out when the model has one owner field.
+- Without `assign` the action answers 404 and the schema leaves it out.
+
+Override `get_owner_choices(field)` on the viewset to list other users (a
+team, the staff of one branch). Per-user grants (`KARNI_USER_GRANTS`) are
+not read.
 
 **The written row stays in scope**. A create or an update is
 saved and then checked against its own predicate's rows in one transaction:
@@ -1266,6 +1292,8 @@ nullable, required from blank/default) and adds:
   `x-karni-actions` is on the list and retrieve operations of
   a viewset with [row actions](#row-actions-experimental), and
   `x-karni-action` on each action's operation.
+  `x-karni-owner` is on an owner field whose viewset declares `assign`
+  ([choosing an owner](#choosing-an-owner-experimental)).
   `x-karni-throttle` (`"10/hour"`) is on an operation whose action the
   viewset's `throttle` declaration limits, or on a public `create`, with the
   rate in force. `x-karni-honeypot` (`"homepage"`) is on a public `create`
