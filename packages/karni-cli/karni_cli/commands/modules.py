@@ -1,6 +1,7 @@
 """``karni modules``: the module catalog, every module and built-in feature.
 
-    karni modules list [--json]           every entry, added or not, with its questions
+    karni modules list [--json]           every entry, added or not, one line each
+    karni modules list --details          the same with each entry's questions
     karni modules show NAME [--json]      one entry: what it provides, asks and wires
 
 The entries come from :mod:`karni_cli.catalog`: Karni's own modules and
@@ -69,18 +70,35 @@ def _entry(loaded: Catalog, manifest: Manifest) -> dict[str, Any]:
 
 
 @modules_app.command("list")
-def list_(as_json: bool = typer.Option(False, "--json", help=_JSON_HELP)) -> None:
-    """Every module and built-in feature: kind, status, state, purpose, questions.
+def list_(
+    details: bool = typer.Option(
+        False,
+        "--details",
+        help="Also print each entry's questions and the setting each answer goes to, with its "
+        "kind, status and state in columns.",
+    ),
+    as_json: bool = typer.Option(False, "--json", help=_JSON_HELP),
+) -> None:
+    """Every module and built-in feature, one line each: kind, state, purpose.
 
     Modules first, then features. A module is added (in the # karni:apps
-    block), installed (the project's interpreter has it) or available. Each
-    question names the setting its answer goes to.
+    block), installed (the project's interpreter has it) or available. The
+    status shows when it is not stable. --details adds each question and the
+    setting its answer goes to (karni modules show NAME: one entry).
     """
     loaded = _load()
     entries = [*loaded.modules, *loaded.features]
     if as_json:
         payload = {"entries": [_entry(loaded, m) for m in entries], "problems": loaded.problems}
         typer.echo(json.dumps(payload, indent=2))
+        return
+    if not details:
+        typer.echo(
+            "Modules (karni add NAME) and built-in features (features: in karni.yaml). "
+            "One entry: karni modules show NAME. Questions: --details."
+        )
+        for manifest in entries:
+            typer.echo(short_line(loaded, manifest))
         return
     typer.echo(
         "Modules (karni add NAME, karni remove NAME) and built-in features (a setting, or "
@@ -95,6 +113,14 @@ def list_(as_json: bool = typer.Option(False, "--json", help=_JSON_HELP)) -> Non
         )
         for ask in manifest.asks:
             typer.echo(f"  ? {ask_line(ask)}")
+
+
+def short_line(loaded: Catalog, manifest: Manifest) -> str:
+    """One entry in one line: name, kind, status when not stable, state, purpose."""
+    status = "" if manifest.status == "stable" else f", {manifest.status}"
+    return (
+        f"{manifest.name} ({manifest.kind}{status}, {loaded.state(manifest)}): {manifest.purpose}"
+    )
 
 
 def _show_lines(loaded: Catalog, manifest: Manifest) -> list[str]:

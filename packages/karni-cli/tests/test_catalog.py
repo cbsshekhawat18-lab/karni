@@ -231,8 +231,15 @@ def test_the_spec_checks_requires_and_conflicts(monkeypatch: pytest.MonkeyPatch)
 
 def test_list_outside_a_project(runner, tmp_path: Path, monkeypatch) -> None:
     monkeypatch.chdir(tmp_path)
-    result = runner.invoke(app, ["modules", "list"])
+    short = runner.invoke(app, ["modules", "list"])
+    assert short.exit_code == 0, short.output
+    lines = short.output.splitlines()
+    assert "payments (module, available): Hosted checkout" in short.output
+    assert any(line.startswith("two_factor (feature, built in): ") for line in lines)
+    assert " ? " not in short.output
+    result = runner.invoke(app, ["modules", "list", "--details"])
     assert result.exit_code == 0, result.output
+    assert len(short.output) < len(result.output) / 2
     lines = result.output.splitlines()
     assert any(line.startswith("payments ") and "available" in line for line in lines)
     assert any(line.startswith("two_factor ") and "built in" in line for line in lines)
