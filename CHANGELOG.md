@@ -9,6 +9,19 @@ Breaking changes and deprecations are recorded in machine-readable form in
 `docs/migrations/<version>.md`. The TOML file is what `karni upgrade` reads to
 apply codemods and list the manual steps. This file is the human summary.
 
+## 0.8.1 (unreleased)
+
+### Fixed
+
+- **Import keeps the owner a row names.** A CSV or XLSX import stamped the
+  importing user over every owner field, so a manager's import of deals made
+  the manager the salesperson of each one. An import now follows the API's
+  rule. A blank owner cell makes the importing user the owner. A cell that
+  names someone else is kept when the importing user passes the entity's
+  `assign` gate, and is otherwise reported as `E135` and skipped, on create
+  and on update (before, an update could give a row away without `assign`).
+  `Importer.may_assign` is the override.
+
 ## 0.8.0 (2026-12-23)
 
 ### Highlights

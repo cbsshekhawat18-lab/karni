@@ -136,7 +136,13 @@ same file.
   target's natural key when it has one, else by its id. An unreadable target
   reads as "no venue with name 'X' (or it is not visible to you)".
 - **Owner fields** (`Owned("organizer")`, `Karni.owner_field` under
-  `Granted()`) are stamped from the importer, never read from the file.
+  `Granted()`) follow the API's rule. Without `Access(assign=...)` they are
+  read-only and the importing user owns every new row. With it, the column is
+  importable: a blank cell makes the importing user the owner, and a cell that
+  names someone else is kept when the importing user passes the `assign` gate.
+  Otherwise that row is reported with `E135` and skipped, on create and on
+  update. A manager imports deals for each salesperson. A salesperson can only
+  import their own. Override `Importer.may_assign` to change the rule.
 
 ### Natural keys
 

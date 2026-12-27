@@ -15,7 +15,10 @@ scope — "you cannot import rows into another branch"; updating needs the
 so a row that exists elsewhere is "not yours", never silently overwritten;
 a field the role may not write is refused by the serializer naming the
 roles that may (P3); a relation is resolved by natural key among the rows
-the user may read (P2).
+the user may read (P2). An owner field (a user FK the ``write`` or
+``create`` predicate owns) is the importing user on a row that leaves it
+blank; a row that names someone else needs the ``assign`` gate, as a create
+or an update through the API does (``E135``).
 
 Ids: a row is matched by its key (``Karni.import_key`` or the natural key).
 The ``id`` column matches existing rows only with ``match_ids`` (an export
@@ -140,7 +143,8 @@ class Importer:
 
     Override / escape hatches: :attr:`skip_blank`, :attr:`write_pk`,
     :attr:`match_ids`, :meth:`readable`, :meth:`get_serializer`,
-    :meth:`may_create`, :meth:`may_update` and :meth:`write_queryset` are
+    :meth:`may_create`, :meth:`may_update`, :meth:`may_assign` and
+    :meth:`write_queryset` are
     what a trusted caller changes (:mod:`karni.transfer.loading` runs the
     same row logic with full access and explicit blanks).
     """
@@ -256,18 +260,65 @@ class Importer:
             instance=instance, data=data, partial=instance is not None, context=self.context
         )
 
-    def _stamps(self) -> dict[str, Any]:
-        """Owner fields stamped on created rows, as the API's ``perform_create`` does."""
+    def owner_names(self) -> tuple[str, ...]:
+        """The owner fields of the model: the viewset's, else ``Karni.owner_field``."""
+        declaration = self._declaration()
+        if self.view is not None and isinstance(declaration, Access | Unscoped):
+            return owner_fields(declaration, self.model)
+        owner = owner_field(self.model)
+        return (owner,) if owner and _user_fk(self.model, owner) else ()
+
+    def may_assign(self) -> bool:
+        """Whether a row may name another user in an owner field.
+
+        The viewset's ``Access(assign=...)`` decides, as it does for a create
+        or an update through the API. Without a routed viewset nobody may.
+        Override / escape hatch: override this method.
+        """
+        check = getattr(self.view, "may_assign", None)
+        return bool(check()) if callable(check) else False
+
+    def _stamps(self, validated: Mapping[str, Any] | None = None) -> dict[str, Any]:
+        """Owner fields stamped on a created row, as the API's ``perform_create`` does.
+
+        An owner field the row sets (``validated``) keeps its value: a row
+        that names someone else was checked against :meth:`may_assign` first.
+        """
         if self.user is None or not getattr(self.user, "is_authenticated", False):
             return {}
+        given = validated or {}
+        return {name: self.user for name in self.owner_names() if given.get(name) is None}
+
+    def _assigned(self, existing: Any | None, validated: Mapping[str, Any]) -> list[str]:
+        """The owner fields the row sets to another user (create) or changes (update)."""
+        if existing is None:
+            if self.user is None:
+                return []
+            mine = getattr(self.user, "pk", None)
+            return [
+                name
+                for name in self.owner_names()
+                if validated.get(name) is not None and _pk(validated[name]) != mine
+            ]
+        return [
+            name
+            for name in self.owner_names()
+            if name in validated and _pk(validated[name]) != _pk(getattr(existing, name, None))
+        ]
+
+    def assign_refused(self, names: Sequence[str]) -> str:
+        """The row problem for an owner field the user may not set (the API's ``E135``)."""
         declaration = self._declaration()
-        names: tuple[str, ...]
-        if self.view is not None and isinstance(declaration, Access | Unscoped):
-            names = owner_fields(declaration, self.model)
-        else:
-            owner = owner_field(self.model)
-            names = (owner,) if owner and _user_fk(self.model, owner) else ()
-        return dict.fromkeys(names, self.user)
+        who = (
+            repr(declaration.assign)
+            if isinstance(declaration, Access) and declaration.assign is not None
+            else "nobody (no Access(assign=...))"
+        )
+        return (
+            f"E135: {', '.join(names)} names someone else. Only {who} may give a "
+            f"{self.model._meta.verbose_name} to another user: leave the column blank "
+            "and the row is yours."
+        )
 
     # the mapping
 
@@ -457,9 +508,14 @@ class Importer:
         if existing is not None and self._unchanged(existing, serializer.validated_data):
             result.unchanged += 1
             return "unchanged", existing
+        assigned = self._assigned(existing, serializer.validated_data)
+        if assigned and not self.may_assign():
+            result.errors += 1
+            result.problem(line, assigned[0], self.assign_refused(assigned))
+            return "error", None
         extras: dict[str, Any] = {}
         if existing is None:
-            extras = self._stamps()
+            extras = self._stamps(serializer.validated_data)
             if self.write_pk and not _blank(given_pk):
                 try:
                     extras[pk_field.attname] = pk_field.to_python(given_pk)
@@ -667,6 +723,11 @@ def _pk_like(model: type[Model], value: Any) -> bool:
     except (DjangoValidationError, ValueError, TypeError):
         return False
     return True
+
+
+def _pk(value: Any) -> Any:
+    """A related row or its key, as its key."""
+    return value.pk if isinstance(value, Model) else value
 
 
 def _user_fk(model: type[Model], name: str) -> bool:
