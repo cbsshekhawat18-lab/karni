@@ -86,8 +86,9 @@ and points to `karni rules --procedure site-from-design` for the rest.
 ### Short help and short references
 
 !!! warning "Experimental"
-    The short help, `--help-all`, `KARNI_HELP`, `karni recipes show --spec`,
-    `karni modules list --details`, `karni explain ui` and the `props` and
+    The short help, `--help-all`, `KARNI_HELP`, `karni recipes match`, `karni
+    recipes show --spec`, `karni modules list --details`, `karni modules show
+    --details`, `karni explain ui` and the `props` and
     `signatures` keys of `@karni/ui`'s `dist/manifest.json` are
     [experimental](stability.md#experimental-names): their lines and keys may
     change.
@@ -106,10 +107,13 @@ outputs it reads first are short by default:
   for every command.
 - `karni recipes show <name>` prints one line per entity and per role, what
   people usually change, and ends with the command that builds the recipe.
-  `--spec` adds the whole karni.yaml. `karni recipes list --match` ends with
-  the same command for the best match.
+  `--spec` adds the whole karni.yaml. `karni recipes list --match` (or `karni
+  recipes match`) ends with the same command for the best match.
 - `karni modules list` prints one line per module and feature. `--details`
-  adds each one's questions.
+  adds each one's questions. `karni modules show <name>` prints what it adds,
+  how to add it and each setting a question decides, one line each.
+  `--details` prints it in full: the questions, endpoints, pages, every
+  setting and the wiring.
 - `karni explain ui <Component>` prints a component's props, one line each:
   `name?: type = default`, then how many props it inherits from React's HTML
   and ARIA types. For a hook it prints the signature and the members of its

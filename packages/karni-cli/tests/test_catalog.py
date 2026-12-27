@@ -266,8 +266,22 @@ def test_list_and_show_in_a_project(
     assert states["chat"] == "installed"  # the project's interpreter has it, not added
     assert states["approvals"] == "available"
 
-    shown = runner.invoke(app, ["modules", "show", "payments"])
+    short = runner.invoke(app, ["modules", "show", "payments"])
+    assert short.exit_code == 0, short.output
+    assert short.output.splitlines()[:2] == [
+        (
+            "payments: Payments (module, added). Hosted checkout, refunds and signed webhooks "
+            "for Stripe and Razorpay."
+        ),
+        "Add: karni add payments. Remove: karni remove payments.",
+    ]
+    assert "Setting: KARNI_PAYMENTS_PROVIDER, stripe | razorpay | test, default stripe" in (
+        short.output
+    )
+    assert "INSTALLED_APPS" not in short.output
+    shown = runner.invoke(app, ["modules", "show", "payments", "--details"])
     assert shown.exit_code == 0, shown.output
+    assert len(short.output) < len(shown.output) * 0.7
     assert shown.output.startswith("payments: Payments (module, stable, added)")
     assert "Which currency, as a lowercase ISO 4217 code? -> KARNI_PAYMENTS_CURRENCY" in (
         shown.output

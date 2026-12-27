@@ -171,9 +171,9 @@ karni modules list [OPTIONS]
 
 #### `karni modules show`
 
-One module or feature: what it provides, the questions, the wiring.
+One module or feature: what it adds, how to add it, its settings one line each.
 
-For a module: what karni add writes (apps, middleware, context processors, the kind) and prints (the URL include, extras), which karni remove takes out again. For a feature: the setting that turns it on and the extra it needs.
+--details prints it in full. For a module: what karni add writes (apps, middleware, context processors, the kind) and prints (the URL include, extras), which karni remove takes out again. For a feature: the setting that turns it on and the extra it needs.
 
 ```
 karni modules show [OPTIONS] NAME
@@ -182,6 +182,7 @@ karni modules show [OPTIONS] NAME
 | Argument / option | Default | Description |
 | --- | --- | --- |
 | `NAME` (required) |  | A module or feature, e.g. payments or two_factor. |
+| `--details` |  | Print it in full: the questions, endpoints, pages, settings and the wiring. |
 | `--json` |  | Print the entries as JSON (every manifest key, plus state). |
 
 ### `karni upgrade`
@@ -1804,6 +1805,21 @@ karni recipes list [OPTIONS]
 | Argument / option | Default | Description |
 | --- | --- | --- |
 | `--match` TEXT |  | A one-line request: the best few recipes for it, with their scores (2 for each word of the request a use_when phrase has, 1 for each one only the purpose has). |
+| `--json` |  | Print {version, request, threshold, recipes, blank, next, problems} (docs/assets/karni-recipes.schema.json). |
+
+#### `karni recipes match`
+
+The best recipes for a request and the command that builds the best one.
+
+The same as karni recipes list --match "&lt;request&gt;".
+
+```
+karni recipes match [OPTIONS] REQUEST
+```
+
+| Argument / option | Default | Description |
+| --- | --- | --- |
+| `REQUEST` (required) |  | The app in one line, in quotes. |
 | `--json` |  | Print {version, request, threshold, recipes, blank, next, problems} (docs/assets/karni-recipes.schema.json). |
 
 #### `karni recipes show`

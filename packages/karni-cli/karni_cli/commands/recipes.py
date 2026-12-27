@@ -2,6 +2,7 @@
 
     karni recipes list [--json]                   every recipe, and the blank start
     karni recipes list --match "<request>"        the best few for a one-line request
+    karni recipes match "<request>"               the same
     karni recipes show NAME [--json]              one recipe: entities, roles, what is usually
                                                   changed, the command that builds it
     karni recipes show NAME --spec                the same with its whole karni.yaml (blank:
@@ -128,6 +129,18 @@ def list_(
         for line in _blank_lines(data):
             typer.echo(line)
     typer.echo(f"next: {data['next']}")
+
+
+@recipes_app.command("match")
+def match(
+    request: str = typer.Argument(..., help="The app in one line, in quotes."),
+    as_json: bool = typer.Option(False, "--json", help=_JSON_HELP),
+) -> None:
+    """The best recipes for a request and the command that builds the best one.
+
+    The same as karni recipes list --match "<request>".
+    """
+    list_(match=request, as_json=as_json)
 
 
 def _show_files(loaded: Loaded, name: str, as_json: bool) -> None:

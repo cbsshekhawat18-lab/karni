@@ -497,8 +497,9 @@ Experimental now:
   itself new and still changing.
 - [Short help and short references](agents.md#short-help-and-short-references):
   the short help a program gets from `karni ... --help`, `--help-all`,
-  `KARNI_HELP` and `karni_cli.helptext`, `karni recipes show --spec` and
-  `karni_cli.recipes.output.command`, `karni modules list --details`,
+  `KARNI_HELP` and `karni_cli.helptext`, `karni recipes match`, `karni recipes
+  show --spec` and `karni_cli.recipes.output.command`, `karni modules list
+  --details` and `karni modules show --details`,
   `karni explain ui` and `karni_cli.uiref`, and the `props` and `signatures`
   keys of `@karni/ui`'s `dist/manifest.json`
   (`packages/karni-ui/scripts/manifest-props.mjs`). New in 0.8.1, no agent run

@@ -2,7 +2,8 @@
 
     karni modules list [--json]           every entry, added or not, one line each
     karni modules list --details          the same with each entry's questions
-    karni modules show NAME [--json]      one entry: what it provides, asks and wires
+    karni modules show NAME [--json]      one entry: what it adds, its settings, how to add it
+    karni modules show NAME --details     the same in full: questions, endpoints, wiring
 
 The entries come from :mod:`karni_cli.catalog`: Karni's own modules and
 features (bundled with the CLI, so a module that is not installed shows
@@ -185,17 +186,69 @@ def _show_lines(loaded: Catalog, manifest: Manifest) -> list[str]:
     return lines
 
 
+def setting_line(ask: Ask) -> str:
+    """One setting a question decides, in one line: the setting, its options and default."""
+    parts = [ask.setting]
+    if ask.options:
+        parts.append(("any of " if ask.multiple else "") + " | ".join(map(_value, ask.options)))
+    if ask.has_default:
+        parts.append(f"default {_value(ask.default)}")
+    return ", ".join(parts)
+
+
+def short_show_lines(loaded: Catalog, manifest: Manifest) -> list[str]:
+    """One entry in a few lines: what it adds, how to add it, its settings one line each."""
+    provides = manifest.provides
+    lines = [
+        (
+            f"{manifest.name}: {manifest.title} ({manifest.kind}, {loaded.state(manifest)}). "
+            f"{manifest.purpose}"
+        ),
+    ]
+    if manifest.kind == "module":
+        lines.append(f"Add: karni add {manifest.name}. Remove: karni remove {manifest.name}.")
+    else:
+        spec = f", or features: {manifest.name} in karni.yaml" if manifest.in_spec else ""
+        extra = f" Needs {manifest.extra}." if manifest.extra else ""
+        lines.append(f"Turn on: {manifest.switch}{spec}.{extra}")
+    for label, values in (
+        ("Requires", manifest.requires),
+        ("Conflicts", manifest.conflicts),
+        ("Needs", manifest.services),
+        ("Models", provides.models),
+    ):
+        if values:
+            lines.append(f"{label}: " + "; ".join(values))
+    if provides.endpoints:
+        lines.append(f"Endpoints: {len(provides.endpoints)} (--details lists them)")
+    lines += [f"Setting: {setting_line(ask)}" for ask in manifest.asks]
+    asked = {ask.setting for ask in manifest.asks}
+    others = [name for name in provides.settings if name not in asked]
+    if others:
+        lines.append(
+            f"Other settings: {len(others)} (--details names them, karni explain <SETTING> "
+            "gives one)"
+        )
+    lines.append(f"Questions, wiring and docs: karni modules show {manifest.name} --details")
+    return lines
+
+
 @modules_app.command("show")
 def show(
     name: str = typer.Argument(..., help="A module or feature, e.g. payments or two_factor."),
+    details: bool = typer.Option(
+        False,
+        "--details",
+        help="Print it in full: the questions, endpoints, pages, settings and the wiring.",
+    ),
     as_json: bool = typer.Option(False, "--json", help=_JSON_HELP),
 ) -> None:
-    """One module or feature: what it provides, the questions, the wiring.
+    """One module or feature: what it adds, how to add it, its settings one line each.
 
-    For a module: what karni add writes (apps, middleware, context
-    processors, the kind) and prints (the URL include, extras), which karni
-    remove takes out again. For a feature: the setting that turns it on and
-    the extra it needs.
+    --details prints it in full. For a module: what karni add writes (apps,
+    middleware, context processors, the kind) and prints (the URL include,
+    extras), which karni remove takes out again. For a feature: the setting
+    that turns it on and the extra it needs.
     """
     loaded = _load()
     manifest = loaded.get(name)
@@ -205,4 +258,5 @@ def show(
     if as_json:
         typer.echo(json.dumps(_entry(loaded, manifest), indent=2))
         return
-    typer.echo("\n".join(_show_lines(loaded, manifest)))
+    lines = _show_lines(loaded, manifest) if details else short_show_lines(loaded, manifest)
+    typer.echo("\n".join(lines))

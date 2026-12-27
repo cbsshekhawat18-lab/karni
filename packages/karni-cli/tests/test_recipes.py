@@ -441,3 +441,10 @@ def test_show_is_short_and_ends_with_the_command(
             f'next: karni new "<Name>" --recipe {name} --here, then'
         )
         assert "\nRole " in shown.output and "\nEntity " in shown.output
+
+
+def test_match_is_list_match(builtin: Path, runner: Any) -> None:
+    request = "a studio for yoga classes"
+    matched = runner.invoke(app, ["recipes", "match", request])
+    assert matched.exit_code == 0, matched.output
+    assert matched.output == runner.invoke(app, ["recipes", "list", "--match", request]).output

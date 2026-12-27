@@ -33,7 +33,7 @@ HELP_ALL = "--help-all"
 #: The environment variable that picks the help: ``full`` or ``short``.
 HELP_ENV = "KARNI_HELP"
 
-_SENTENCE_END = re.compile(r"(?<=[^.][.!?])\s+(?=[A-Z`(\"'])")
+_SENTENCE_END = re.compile(r"(?<=[^.][.!?])\s+(?=[A-Z`(\"'-])")
 
 
 def wants_short(args: Sequence[str], *, stream: Any = None) -> bool:
@@ -76,11 +76,11 @@ def _plain(text: str) -> str:
 
 
 def first_sentence(text: str | None) -> str:
-    """The first sentence of ``text`` on one line, without its final period."""
+    """The first sentence of ``text``'s first paragraph on one line, without its final period."""
     if not text:
         return ""
-    flat = " ".join(_plain(text).split())
-    head = _SENTENCE_END.split(flat, maxsplit=1)[0]
+    paragraph = re.split(r"\n\s*\n", _plain(text).strip(), maxsplit=1)[0]
+    head = _SENTENCE_END.split(" ".join(paragraph.split()), maxsplit=1)[0]
     return head[:-1] if head.endswith(".") and not head.endswith("..") else head
 
 

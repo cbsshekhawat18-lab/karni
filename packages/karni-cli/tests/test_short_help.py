@@ -113,3 +113,5 @@ def test_first_sentence() -> None:
         "Pages ... (`karni make --list`)"
     )
     assert helptext.first_sentence(None) == ""
+    assert helptext.first_sentence("Lists them.\n\nblank shows it") == "Lists them"
+    assert helptext.first_sentence("Copies it. --no-copy leaves it") == "Copies it"

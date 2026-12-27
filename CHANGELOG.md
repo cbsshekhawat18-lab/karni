@@ -28,7 +28,12 @@ apply codemods and list the manual steps. This file is the human summary.
   list --match` ends with the same command for the best match. `karni recipes show
   booking` went from 4,061 to 1,093 characters, and `karni recipes list` from 1,033 to 986.
 - **`karni modules list`** prints one line per module and feature (5,060 to 1,752
-  characters). `--details` adds the questions.
+  characters). `--details` adds the questions. `karni modules show <name>` prints what
+  it adds, how to add it and each setting a question decides, one line each, with
+  `--details` for the full entry (commerce 2,231 to 623 characters, payments 1,584 to
+  630, site 3,597 to 440).
+- **`karni recipes match "<request>"`** is `karni recipes list --match "<request>"`, the
+  name coding agents try first.
 - **The new-app procedure** starts from a recipe and `karni new --recipe`, changes the
   recipe's karni.yaml instead of writing one, checks the work with `karni build` and
   `karni test` instead of servers and screenshots, and answers questions about Karni's
