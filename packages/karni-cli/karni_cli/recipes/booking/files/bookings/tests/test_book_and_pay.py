@@ -43,6 +43,9 @@ def test_a_slot_is_named_by_its_resource_and_start() -> None:
 
 
 def test_the_screens_offer_the_form_and_the_actions() -> None:
+    pages = settings.BASE_DIR / "frontend" / "src" / "pages" / "karni"
+    if pages.is_dir():  # karni build writes them (pages: Booking form)
+        assert (pages / "booking-form.tsx").is_file()
     schema = generate_schema()
     assert "post" in schema["paths"]["/api/bookings/"]  # the booking form posts here
     actions = schema["paths"]["/api/bookings/"]["get"]["x-karni-actions"]
