@@ -1410,7 +1410,8 @@ class BaseViewSet(ObjectPermissionsMixin, ModelViewSet):
         if not self.may_assign():
             return users.filter(pk=getattr(self.request.user, "pk", None))
         declaration = self.get_access()
-        assert isinstance(declaration, Access)  # _assignable() said so
+        if not isinstance(declaration, Access):  # may_assign() said it is one
+            return users.none()
         narrowed = owner_candidates(declaration.create.bind(self, "create"))
         return users if narrowed is None else users.filter(narrowed).distinct()
 
