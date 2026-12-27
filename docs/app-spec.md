@@ -1067,7 +1067,7 @@ The `files` line names the first few of the project's files (`--verbose` and
 `--json` name them all). On the host, the build also installs a new module into
 the project's `.venv` and the frontend's packages when they are missing or
 older than the lock, and prints an `installed:` line for each
-([experimental](quickstart.md#without-postgresql-what-karni-new-and-karni-build-do-experimental)).
+([what it installs](quickstart.md#without-postgresql-what-karni-new-and-karni-build-do-experimental)).
 
 ### What Karni owns, and what the project owns
 
