@@ -33,7 +33,8 @@ def _import(client: Any, resource: str, rows: str) -> dict[str, Any]:
 
 
 def test_the_three_roles() -> None:
-    assert set(django_settings.KARNI_ROLES) == {"admin", "crm-manager", "crm-rep"}
+    roles = {"admin", "crm-manager", "crm-rep"}  # other parts may add their own
+    assert roles <= set(django_settings.KARNI_ROLES)
 
 
 def test_every_list_screen_imports(settings: Any) -> None:
