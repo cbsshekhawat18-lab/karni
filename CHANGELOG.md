@@ -9,6 +9,18 @@ Breaking changes and deprecations are recorded in machine-readable form in
 `docs/migrations/<version>.md`. The TOML file is what `karni upgrade` reads to
 apply codemods and list the manual steps. This file is the human summary.
 
+## 0.8.1 (unreleased)
+
+- **A new project runs with Python and Node only (experimental).** When no PostgreSQL
+  answers on this machine, `karni new` writes a `.env` with SQLite and
+  `KARNI_SINGLE_PROCESS` and says so in one line. `--database` and
+  `KARNI_NEW_DATABASE` decide instead. Docker and production are unchanged.
+- **`karni build` installs what it needs (experimental):** a module or extra karni.yaml
+  adds, into the project's `.venv` (a recipe with a module stopped with C276 in a new
+  project before), and the frontend's packages when `node_modules` is missing or older
+  than the lock. C286 says why when it cannot. `KARNI_BUILD_INSTALL=0` turns it off.
+- **Shorter `karni new` output.** `--verbose` prints the rest.
+
 ## 0.8.0 (2026-12-23)
 
 ### Highlights

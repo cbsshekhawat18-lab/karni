@@ -52,6 +52,28 @@ server at all, SQLite: leave out the `docker compose` line and use
 `DATABASE_URL=sqlite:///data/db.sqlite3` in the `printf` line. Karni's system
 checks say which guarantees SQLite cannot give.
 
+### Without PostgreSQL: what karni new and karni build do (experimental)
+
+New in 0.8.1, and no project has used it yet. It may change in a minor release
+([stability](stability.md#experimental-names)).
+
+When no PostgreSQL answers on 127.0.0.1:5432, `karni new` writes a `.env` that
+runs with Python and Node only: a SQLite file (`data/db.sqlite3`) and
+`KARNI_SINGLE_PROCESS` (the cache in memory, Celery tasks in the process, no
+Redis, [no scheduled tasks](deploy.md#a-small-server-one-process)). It says so
+in one line. The docker compose stack and production are not touched: `cp
+.env.example .env`, as above, replaces the file. `--database sqlite` or
+`--database postgres` (or `KARNI_NEW_DATABASE`) decides instead of the probe,
+and a `DATABASE_URL` in the environment leaves `.env` unwritten.
+
+`karni build` also installs what it needs on the host: a module or extra
+karni.yaml adds, into the project's `.venv`, and the frontend's packages when
+`frontend/node_modules` is missing or older than `package-lock.json`.
+`KARNI_BUILD_INSTALL=0` leaves both to you. So `karni new "Shop" --recipe shop`
+ends in a project that `karni serve --local` and `npm run dev` run.
+
+`karni new --verbose` prints every detail of what it made.
+
 ### The project's .venv (experimental)
 
 `karni new` making the project's `.venv` (`--venv/--no-venv`, `--python`,

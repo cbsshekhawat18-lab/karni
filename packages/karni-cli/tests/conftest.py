@@ -150,6 +150,27 @@ def _no_npm(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(scaffold, "run_npm", no_npm)
 
 
+@pytest.fixture(autouse=True)
+def _a_local_postgres(monkeypatch: pytest.MonkeyPatch) -> None:
+    """`karni new` asks whether a PostgreSQL answers on this machine: the suite never
+    connects, and says yes. test_new_local_database.py fakes the other answer."""
+    from karni_cli import localdb
+
+    monkeypatch.delenv(localdb.ENV_SWITCH, raising=False)
+    monkeypatch.setattr(localdb, "postgres_reachable", lambda: True)
+
+
+@pytest.fixture(autouse=True, scope="session")
+def _no_build_install() -> Iterator[None]:
+    """`karni build` installs nothing in the suite (no network). test_build_install.py
+    turns it on with fake runners."""
+    from karni_cli import build_install
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setenv(build_install.ENV_SWITCH, "0")
+        yield
+
+
 #: Tests marked with it run the database guard's real probe (a subprocess
 #: starting Django); every other test sees a database with nothing wrong.
 DB_PROBE_MARKER = "db_probe"

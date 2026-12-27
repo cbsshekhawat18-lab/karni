@@ -276,6 +276,35 @@ def make_venv(
     )
 
 
+def sync_venv(
+    project: Path,
+    *,
+    uv: str | None,
+    checkout: Path | None,
+    runner: Runner | None = None,
+) -> str | None:
+    """Install ``project`` again into its ``.venv`` (``karni build``, after pyproject.toml grew).
+
+    ``None`` on success, else why it failed, in one line.
+    """
+    from karni_cli import pins
+
+    project = project.resolve()
+    line = pins.cli_line()
+    command = install_commands(
+        project,
+        sys.executable,
+        uv=uv,
+        checkout=checkout,
+        cli_range=line.range() if line is not None else "",
+    )[-1]
+    try:
+        result = (runner or run)(command, project)
+    except (OSError, subprocess.SubprocessError) as exc:
+        return str(exc)
+    return None if result.returncode == 0 else _reason(result)
+
+
 def _relative(command: Sequence[str], project: Path) -> list[str]:
     """``command`` with the project's own paths written relative to it, as typed in it."""
     prefix = str(project) + os.sep

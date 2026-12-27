@@ -47,6 +47,11 @@ git-ignored paths (``npm ci`` never rewrites package-lock.json), so scaffolding
 from a checkout leaves its working tree clean. A project without a staff app
 needs none of it.
 
+When no PostgreSQL answers on this machine, the project's ``.env`` names a
+SQLite file and ``KARNI_SINGLE_PROCESS`` (:mod:`karni_cli.localdb`;
+``--database`` decides instead). The output is short: ``--verbose`` adds the
+details.
+
 ``--here`` writes the project into the current folder instead of a new
 ``<slug>/`` under it. The folder must be empty, but for version control and
 editor files (:data:`HERE_ALLOWED`): a folder made for the project, or one
@@ -78,7 +83,7 @@ from typing import TYPE_CHECKING
 
 import typer
 
-from karni_cli import agent_data, kinds, output, scaffold, starters
+from karni_cli import agent_data, kinds, localdb, output, scaffold, starters
 from karni_cli import venv as venv_mod
 from karni_cli.adapters import MODULES_DIR, sync
 from karni_cli.brand import print_mark
@@ -509,7 +514,13 @@ def _setup_lines(
     here: bool = False,
     game_first: bool = False,
     venv_ready: bool = False,
+    local: bool = False,
+    built: bool = False,
+    migrates: bool = False,
+    verbose: bool = False,
 ) -> list[str]:
+    """The next steps up to the project running. ``local``: the .env karni new wrote
+    (SQLite, no Docker). ``built``: karni build ran, so the frontend's packages are in."""
     without_docker = (
         '  # Without Docker: .venv is ready, see README.md, "Using a local Karni checkout" '
         "(`karni doctor` for the database)"
@@ -517,17 +528,20 @@ def _setup_lines(
         else '  # Without Docker: README.md, "Using a local Karni checkout" (a virtualenv with '
         "`pip install -e . pytest pytest-django`, and `karni doctor` for the database)"
     )
-    lines = [
-        *([] if here else [f"  cd {slug}"]),
-        "  cp .env.example .env",
-        "  docker compose up -d",
-        *([] if output.is_quiet() else [without_docker]),
-    ]
-    if staff_app:
-        lines.append(
-            "  (cd frontend && npm install)  # editor, lint, type-check and `karni check` on "
-            "the host"
-        )
+    lines = [] if here else [f"  cd {slug}"]
+    if local:
+        if not (built or migrates):
+            lines.append("  karni migrate")
+        lines.append("  karni serve --local  # Django on http://localhost:8000")
+    else:
+        lines += ["  cp .env.example .env", "  docker compose up -d"]
+        if verbose:
+            lines.append(without_docker)
+    if staff_app and local:
+        install = "" if built else "npm install && "
+        lines.append(f"  (cd frontend && {install}npm run dev)  # the app on http://localhost:5173")
+    elif staff_app and not built:
+        lines.append("  (cd frontend && npm install)  # or karni build, which does it")
     if game_first:
         folder = f"game/{game_slug(slug)}"
         lines.append(
@@ -766,14 +780,18 @@ def build_blocker(project: Path) -> str | None:
     return f"the database{where} cannot be reached ({finding.error})"
 
 
-def _recipe_line(recipe: Recipe | None, spec: Path) -> str:
+def _recipe_line(recipe: Recipe | None, spec: Path, *, verbose: bool = False) -> str:
     if recipe is None:
         return f"Blank start: wrote {spec.name} with the version and the app's name, nothing else."
     from karni_cli.builder import layout
 
+    wrote = (
+        f"Recipe {recipe.name} ({recipe.title}): wrote {spec.name} (app.recipes: [{recipe.name}])"
+    )
+    if not verbose:
+        return f"{wrote}."
     return (
-        f"Recipe {recipe.name} ({recipe.title}): wrote {spec.name} (app.recipes: [{recipe.name}]) "
-        f"and named the recipe in {layout.RECORD}. The first karni build writes its own files "
+        f"{wrote} and named the recipe in {layout.RECORD}. The first karni build writes its own files "
         f"over its stubs: {', '.join(recipe.files) or 'none'}."
     )
 
@@ -798,7 +816,9 @@ def _run_build(project: Path) -> None:
         )
 
 
-def _recipe_next(picked: Recipe | None, blocker: str | None, setup: list[str]) -> None:
+def _recipe_next(
+    picked: Recipe | None, blocker: str | None, setup: list[str], *, verbose: bool = False
+) -> None:
     typer.echo("Next steps:")
     for line in setup:
         typer.echo(line)
@@ -818,6 +838,8 @@ def _recipe_next(picked: Recipe | None, blocker: str | None, setup: list[str]) -
         typer.echo(
             f"  # change karni.yaml ({changed}), then karni build. karni recipes show "
             f"{picked.name} says what each one is."
+            if verbose
+            else "  # change karni.yaml, then karni build"
         )
 
 
@@ -928,6 +950,21 @@ def new(
         ),
         show_default=False,
     ),
+    database: str | None = typer.Option(
+        None,
+        "--database",
+        metavar="[auto|sqlite|postgres]",
+        help=(
+            "The database of runs on this machine. auto (the default): sqlite "
+            "when no PostgreSQL answers on 127.0.0.1:5432. sqlite: .env with a SQLite file and "
+            "KARNI_SINGLE_PROCESS (no Redis, no Celery). postgres: no .env, as the docker "
+            "compose stack expects. KARNI_NEW_DATABASE sets the default."
+        ),
+        show_default=False,
+    ),
+    verbose: bool = typer.Option(
+        False, "--verbose", "-v", help="Print every detail of what was made."
+    ),
 ) -> None:
     """Create a project: a public website, an app, both, or a game.
 
@@ -988,6 +1025,8 @@ def new(
             code="C850",
         )
     require_snake(site_app, "Site app name")
+    local_db = localdb.use_sqlite(database)
+    verbose = verbose and not output.is_quiet()
     make_venv = venv_mod.enabled() if venv is None else venv
     uv = shutil.which("uv")
     interpreter = venv_mod.interpreter(python, uv=uv)
@@ -1056,13 +1095,21 @@ def new(
         f"Created {project}: kind {chosen} (recorded under [tool.karni] in pyproject.toml), "
         f"the agent instructions in AGENTS.md, and the production stack in "
         f"{deploy.COMPOSE_FILE} (docs/deploy.md)."
+        if verbose
+        else f"Created {project}: kind {chosen}, AGENTS.md, {deploy.COMPOSE_FILE}."
     )
+    local_line = localdb.write_env(project) if local_db else None
+    if local_line:
+        typer.echo(local_line)
     if git:
         typer.echo(init_repository(project))
     venv_ready = False
     if make_venv:
         outcome = venv_mod.make_venv(
-            project, python=interpreter, uv=uv, checkout=venv_mod.checkout_root()
+            project,
+            python=interpreter,
+            uv=uv,
+            checkout=venv_mod.checkout_root(),
         )
         venv_ready = outcome.ok
         typer.echo(outcome.message)
@@ -1078,27 +1125,42 @@ def new(
                 f"range ({scaffold.UI_REGISTRY_SPEC}) before the project is shared."
             )
     else:
-        output.detail(
-            f"@karni/ui: {scaffold.UI_REGISTRY_SPEC} from npm "
-            "(KARNI_UI_SRC=/path/to/Karni/packages/karni-ui uses a checkout instead)"
-        )
-    if lock_note:
+        if verbose:
+            typer.echo(
+                f"@karni/ui: {scaffold.UI_REGISTRY_SPEC} from npm "
+                "(KARNI_UI_SRC=/path/to/Karni/packages/karni-ui uses a checkout instead)"
+            )
+    if lock_note and (verbose or "not completed" in lock_note):
         typer.echo(lock_note)
+    built = False
     if recipe:
-        typer.echo(_recipe_line(picked, write_recipe_spec(project, name, chosen, picked)))
+        spec_file = write_recipe_spec(project, name, chosen, picked)
+        typer.echo(_recipe_line(picked, spec_file, verbose=verbose))
         for line in add_more_recipes(project, more):
             typer.echo(line)
         blocker = build_blocker(project) if picked is not None else None
         if picked is not None and blocker is None:
             try:
                 _run_build(project)
+                built = True
             except typer.Exit:
                 typer.echo(f"The project is in {project}: run karni build there again.")
                 raise
         _recipe_next(
             picked,
             blocker,
-            _setup_lines(slug, project, with_staff_app, site, here=here, venv_ready=venv_ready),
+            _setup_lines(
+                slug,
+                project,
+                with_staff_app,
+                site,
+                here=here,
+                venv_ready=venv_ready,
+                local=bool(local_line),
+                built=built,
+                verbose=verbose,
+            ),
+            verbose=verbose,
         )
         return
     typer.echo("Next steps:")
@@ -1110,6 +1172,9 @@ def new(
         here=here,
         game_first=chosen == "game",
         venv_ready=venv_ready,
+        local=bool(local_line),
+        migrates=source is not None or site or kinds.has_game(chosen),  # said below
+        verbose=verbose,
     )
     for line in setup:
         typer.echo(line)

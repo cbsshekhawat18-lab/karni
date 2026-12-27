@@ -461,6 +461,10 @@ Experimental now:
   `--venv/--no-venv`, `--python`, `KARNI_NEW_VENV`, the Dockerfile's
   `PYTHON_VERSION` and `karni_cli.venv`. New in 0.8.0, and no project has
   used it yet.
+- [A project without PostgreSQL](quickstart.md#without-postgresql-what-karni-new-and-karni-build-do-experimental):
+  `karni new --database`, `--verbose`, `KARNI_NEW_DATABASE`,
+  `KARNI_BUILD_INSTALL`, what `karni build` installs, `karni_cli.localdb` and
+  `karni_cli.build_install`. New in 0.8.1, and no project has used it yet.
 - [Forms that deliver](public-site.md#forms-that-deliver-experimental): the
   form captcha (`KARNI_SITE_CAPTCHA` and its keys, `karni_site.captcha`,
   `SiteForm.confirm()`), the privacy line (`KARNI_SITE_FORM_PRIVACY`,

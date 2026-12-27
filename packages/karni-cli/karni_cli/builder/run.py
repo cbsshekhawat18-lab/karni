@@ -43,6 +43,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Final
 
+from karni_cli import build_install
 from karni_cli import project as project_mod
 from karni_cli.builder import layout, output, record, render
 from karni_cli.builder.record import HandEdit, Record
@@ -95,6 +96,8 @@ class Result:
     files: list[dict[str, str]] = field(default_factory=list)
     hand_edits: list[HandEdit] = field(default_factory=list)
     adopted: list[str] = field(default_factory=list)
+    #: What the build installed (:mod:`karni_cli.build_install`): a line each, text output only.
+    installed: list[str] = field(default_factory=list)
     steps: list[Step] = field(default_factory=lambda: [Step(name) for name in output.STEPS])
     next: str | None = None
 
@@ -140,6 +143,7 @@ class Result:
         """
         lines: list[str] = []
         if self.status == "nothing to build":
+            lines += [f"installed: {line}" for line in self.installed]
             lines.append(self.message or f"Nothing to build: the project matches {self.file}.")
             lines += self._adopted_lines()
             return "\n".join(lines) + "\n"
@@ -167,6 +171,7 @@ class Result:
             lines.append(f"{step.name:<{width}}  {' '.join(p for p in (mark, summary) if p)}")
             if step.status == "failed":
                 lines += [f"    {row}" for row in step.summary.splitlines()[1:]]
+        lines += [f"installed: {line}" for line in self.installed]
         lines += self._adopted_lines()
         if self.code:
             lines.append(f"error {self.code}: {self.message}")
@@ -254,6 +259,10 @@ def build(root: Path, spec: schema.Spec, facts: dict[str, Any], file: str, opts:
         result.status = "nothing to build"
         for step in result.steps:
             step.status, step.summary = "skipped", "nothing to do"
+        try:
+            _install_frontend(root, opts, result)
+        except Stop as stop:
+            return _refused(result, stop)
         left = len(plan.not_managed)
         result.message = (
             f"Nothing to build: the project matches {file}."
@@ -859,6 +868,7 @@ def _steps(
         files.status, files.summary = "skipped", "already written by the build that stopped"
     current = "modules"
     try:
+        _install_python(root, list(state.get("extras") or []), modules, opts, result)
         _require_extras(root, list(state.get("extras") or []))
         if modules:
             _guidance(root, modules, opts)
@@ -866,6 +876,8 @@ def _steps(
             record.save_pending(root, state)
         for name in list(state.get("steps") or []):
             current = name
+            if name in ("types", "check"):
+                _install_frontend(root, opts, result)
             step = result.step(name)
             runner = STEP_RUNNERS[name]
             summary = runner(root, state, opts)
@@ -921,6 +933,36 @@ def _tail(proc: Any) -> str:
         if line.strip() and not _WARNING.match(line)
     ]
     return "\n".join(lines[-_TAIL:])
+
+
+def _install_python(
+    root: Path, extras: list[str], modules: list[str], opts: Options, result: Result
+) -> None:
+    """Put a module or extra karni.yaml added into the project's .venv, when it is not there."""
+    if opts.docker:
+        return
+    wanted = [EXTRA_IMPORTS[extra] for extra in extras if extra in EXTRA_IMPORTS]
+    wanted += [f"karni_{name.replace('-', '_')}" for name in modules]
+    if all(project_mod.project_has_module(root, module) is not False for module in wanted):
+        return
+    try:
+        line = build_install.install_python(root)
+    except CliError as exc:
+        raise Stop(exc.code or "C286", exc.message) from None
+    if line:
+        result.installed.append(line)
+
+
+def _install_frontend(root: Path, opts: Options, result: Result) -> None:
+    """``frontend/node_modules``, installed when missing or older than the lock (host runs)."""
+    if opts.docker or project_mod.venv_python(root) is None:
+        return
+    try:
+        line = build_install.install_frontend(root)
+    except CliError as exc:
+        raise Stop(exc.code or "C286", exc.message) from None
+    if line and line not in result.installed:
+        result.installed.append(line)
 
 
 def _require_extras(root: Path, extras: list[str]) -> None:

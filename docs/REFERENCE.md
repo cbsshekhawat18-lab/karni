@@ -234,6 +234,8 @@ karni new [OPTIONS] NAME
 | `--recipe` TEXT (repeatable) |  | Start the app from a recipe (karni recipes list, or blank): its karni.yaml with this name, then karni build, which also writes the recipe's own domain code, seeds and tests and runs the tests and karni check. Repeat it for several recipes in one project (--recipe booking --recipe crm): each one after the first is merged as karni recipes add does. Without the project's interpreter or database it stops after karni.yaml: run karni build next. |
 | `--venv/--no-venv` |  | Make the project's .venv and install the project, its dev group and karni-cli into it (uv when it is on PATH, else venv and pip), so karni and .venv/bin/karni work in it. On unless --no-venv or KARNI_NEW_VENV=0. |
 | `--python` TEXT |  | The interpreter of the .venv and the Dockerfile's PYTHON_VERSION: a path, or a version such as 3.14 (python3.14 on PATH, or uv finds it). Default: the Python running karni. |
+| `--database` TEXT |  | The database of runs on this machine. auto (the default): sqlite when no PostgreSQL answers on 127.0.0.1:5432. sqlite: .env with a SQLite file and KARNI_SINGLE_PROCESS (no Redis, no Celery). postgres: no .env, as the docker compose stack expects. KARNI_NEW_DATABASE sets the default. |
+| `--verbose`, `-v` |  | Print every detail of what was made. |
 
 #### `karni add`
 
@@ -3594,6 +3596,7 @@ Every code Karni, its modules, the CLI, the agent rules and the ESLint plugin ca
 | [`C283`](errors.md#c283) | cli | A project class karni build must change has code of its own |
 | [`C284`](errors.md#c284) | cli | A marker karni build writes at is missing |
 | [`C285`](errors.md#c285) | cli | The build record cannot be read |
+| [`C286`](errors.md#c286) | cli | karni build could not install what it needs |
 | [`C301`](errors.md#c301) | cli | No frontend found |
 | [`C302`](errors.md#c302) | cli | A generated file was edited, so karni ui detect does not overwrite it |
 | [`C303`](errors.md#c303) | cli | A theme source cannot be read |
