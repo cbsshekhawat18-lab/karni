@@ -39,6 +39,16 @@ marks = [
 ]
 
 [[feature]]
+name = "Choosing an owner"
+docs = ["docs/api.md#choosing-an-owner-experimental"]
+marks = [
+    "packages/karni/karni/api/access.py::owner_candidates",
+    "packages/karni/karni/api/serializers.py::OwnerChoiceSerializer",
+    "packages/karni/karni/api/viewsets.py::owners",
+    "packages/karni-ui/src/schema/types.ts::OwnerRef",
+]
+
+[[feature]]
 name = "The built-in recipes"
 docs = [
     "docs/recipes/index.md",
@@ -164,7 +174,11 @@ marks = [
 [[feature]]
 name = "Rules and row actions"
 docs = ["docs/rules.md", "docs/api.md#row-actions-experimental"]
-marks = ["packages/karni/karni/rules.py", "packages/karni/karni/api/actions.py"]
+marks = [
+    "packages/karni/karni/rules.py",
+    "packages/karni/karni/api/actions.py",
+    "packages/karni-ui/src/components/resource/detail/row-actions.tsx::ResourceDetailRowActionOptions",
+]
 
 [[feature]]
 name = "Catalogues, money and page titles"
@@ -350,6 +364,16 @@ docs = ["docs/agents.md#short-output-quiet-and-json"]
 marks = ["packages/karni-cli/karni_cli/output.py"]
 
 [[feature]]
+name = "Short help and short references"
+docs = ["docs/agents.md#short-help-and-short-references"]
+marks = [
+    "packages/karni-cli/karni_cli/helptext.py",
+    "packages/karni-cli/karni_cli/uiref.py",
+    "packages/karni-cli/karni_cli/recipes/output.py::command",
+    "packages/karni-ui/scripts/manifest-props.mjs",
+]
+
+[[feature]]
 name = "The simple admin"
 docs = ["docs/admin.md#the-simple-admin"]
 marks = [
@@ -396,6 +420,14 @@ marks = ["packages/karni/karni/checks.py::check_settings_validation"]
 name = "The project's .venv from karni new"
 docs = ["docs/quickstart.md#the-projects-venv-experimental"]
 marks = ["packages/karni-cli/karni_cli/venv.py"]
+
+[[feature]]
+name = "A project without PostgreSQL"
+docs = ["docs/quickstart.md#without-postgresql-what-karni-new-and-karni-build-do-experimental"]
+marks = [
+    "packages/karni-cli/karni_cli/localdb.py",
+    "packages/karni-cli/karni_cli/build_install.py",
+]
 
 [[feature]]
 name = "Forms that deliver"

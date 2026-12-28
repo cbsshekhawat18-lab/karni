@@ -537,7 +537,7 @@ def test_serve_without_docker_names_the_alternative(
     ],
 )
 def test_help_states_what_each_runner_wraps(runner: CliRunner, argv: list[str], wraps: str) -> None:
-    result = runner.invoke(app, [*argv, "--help"], env={"COLUMNS": "200"})
+    result = runner.invoke(app, [*argv, "--help-all"], env={"COLUMNS": "200"})
     assert result.exit_code == 0, result.output
     assert wraps in result.output
 

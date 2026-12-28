@@ -860,6 +860,13 @@ CODES: Final[tuple[CliCode, ...]] = (
         ".karni/build.json holds the fingerprints of the files karni build owns. It is missing a part, is not JSON, or comes from a newer karni-cli.",
         "Restore it from version control, or upgrade karni-cli. Deleting it makes karni build treat every Karni-owned file as new: it stops on each one that exists (C273), and --force or --adopt settles them.",
     ),
+    _c(
+        "C286",
+        "karni build could not install what it needs",
+        "karni build (karni_cli.build_install)",
+        "karni build installs a module karni.yaml adds into the project's .venv, and the frontend's packages when frontend/node_modules is missing or older than package-lock.json. npm is not on PATH, or the install failed (no network, a package index that refuses).",
+        "Read the line it shows. Install Node (it brings npm) or get the network back, then run karni build again. KARNI_BUILD_INSTALL=0 leaves the installs to you.",
+    ),
     # C3xx karni ui
     _c(
         "C301",
@@ -1168,6 +1175,25 @@ CODES: Final[tuple[CliCode, ...]] = (
         "source of docs/design-content.md's tables.",
         "Run `karni explain map` for every key by level, then `karni explain map.<key>` or "
         "`map.<level>.<key>` (map.source.key, map.value.by).",
+    ),
+    _c(
+        "C376",
+        "No such @karni/ui component or hook",
+        "karni explain ui <Component>",
+        "karni explain ui reads the components and hooks @karni/ui ships from its "
+        "dist/manifest.json, the barrel src/index.ts exports. The name is not one of them.",
+        "Run `karni explain ui` for every component and hook, then `karni explain ui <Name>` "
+        "with one of them (the case may differ).",
+    ),
+    _c(
+        "C377",
+        "No @karni/ui manifest with props here",
+        "karni explain ui",
+        "karni explain ui reads node_modules/@karni/ui/dist/manifest.json in the project's "
+        "frontend/ (or the current folder). It is not there: the frontend is not installed, or "
+        "the installed @karni/ui is older than 0.8.1 and its manifest lists no props.",
+        "Run it inside the project after `npm install` in frontend/. Upgrade @karni/ui to "
+        "0.8.1 or later for the props.",
     ),
     # C400-C419 clarifying questions: karni plan --questions, karni spec answer
     _c(

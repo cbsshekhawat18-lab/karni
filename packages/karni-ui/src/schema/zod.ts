@@ -113,7 +113,16 @@ function fileSchema(): ZodTypeAny {
   return z.union([z.instanceof(File), z.string()]);
 }
 
+/** An owner field (x-karni-owner): a user's id, or blank for the signed-in user. */
+function ownerSchema(): ZodTypeAny {
+  return z.preprocess(
+    (raw) => (raw === "" || raw === null ? undefined : raw),
+    z.union([z.string().min(1), z.number().int()]).optional(),
+  );
+}
+
 function baseSchemaFor(field: FieldDef, requireNonEmpty: boolean): ZodTypeAny {
+  if (field.owner !== undefined) return ownerSchema();
   switch (field.kind) {
     case "string":
     case "text":

@@ -384,6 +384,76 @@ describe("ResourceForm edit mode (D3/D10)", () => {
   });
 });
 
+describe("ResourceForm owner field (x-karni-owner)", () => {
+  const ownerSchema = {
+    ...eventSchema,
+    fields: [
+      ...eventSchema.fields,
+      {
+        name: "organizer",
+        label: "Organizer",
+        kind: "string",
+        format: "uuid",
+        required: false,
+        readOnly: false,
+        writeOnly: false,
+        nullable: true,
+        person: true,
+        owner: { resource: "events", field: "organizer" },
+        order: 20,
+      },
+    ],
+  } as ResourceSchema;
+
+  beforeEach(() => {
+    mockUseSchema.mockReturnValue({ data: ownerSchema, isLoading: false, error: undefined });
+  });
+
+  it("picks the owner from the resource's owners list", () => {
+    render(<ResourceForm resource="events" />);
+    expect(screen.getByTestId("resource-select-events/owners")).toBeInTheDocument();
+    const props = mockResourceSelect.mock.calls.find(
+      ([call]) => call.resource === "events/owners",
+    )?.[0];
+    expect(props?.filter).toEqual({ field: "organizer" });
+    expect(props?.idsFilter).toBe("id__in");
+    expect(props?.value).toBeNull();
+  });
+
+  it("sends the chosen user, and nothing when it is left blank", async () => {
+    const user = userEvent.setup();
+    const { create } = setupMutations();
+    render(<ResourceForm resource="events" />);
+    await user.type(screen.getByRole("textbox", { name: "Title" }), "Gala");
+    fireEvent.change(screen.getByLabelText(/Starts at/), {
+      target: { value: "2026-05-01T18:30" },
+    });
+    await user.click(screen.getByRole("button", { name: "Create" }));
+    await waitFor(() => expect(create.mutateAsync).toHaveBeenCalledTimes(1));
+    expect(create.mutateAsync.mock.calls[0]?.[0]).not.toHaveProperty("organizer");
+
+    await user.click(screen.getByRole("button", { name: "pick-events/owners" }));
+    await user.click(screen.getByRole("button", { name: "Create" }));
+    await waitFor(() => expect(create.mutateAsync).toHaveBeenCalledTimes(2));
+    expect(create.mutateAsync.mock.calls[1]?.[0]).toMatchObject({ organizer: 7 });
+  });
+
+  it("shows the row's owner on edit and never sends a cleared one", async () => {
+    const user = userEvent.setup();
+    const { update } = setupMutations();
+    mockUseResourceItem.mockReturnValue(
+      queryResult<Record<string, unknown>>({ ...eventRecord, organizer: "u-1" }),
+    );
+    render(<ResourceForm resource="events" id={1} />);
+    expect(screen.getByTestId("resource-select-events/owners-value")).toHaveTextContent("u-1");
+    await user.click(screen.getByRole("button", { name: "clear-events/owners" }));
+    await user.type(screen.getByRole("textbox", { name: "Title" }), "!");
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+    await waitFor(() => expect(update.mutateAsync).toHaveBeenCalledTimes(1));
+    expect(update.mutateAsync.mock.calls[0]?.[0].values).not.toHaveProperty("organizer");
+  });
+});
+
 describe("ResourceForm escape hatches", () => {
   it("fields: hidden hides, label renames, component replaces the whole row", () => {
     function CustomCapacity(props: KarniFieldProps): React.ReactElement {

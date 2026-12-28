@@ -51,7 +51,9 @@ may return a declaration computed at request time.
 
 from __future__ import annotations
 
+import functools
 import logging
+import operator
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Final
@@ -97,6 +99,7 @@ __all__ = [
     "granted_action",
     "missing_access_message",
     "missing_access_text",
+    "owner_candidates",
     "owner_paths_models",
     "predicate_leaves",
     "readable",
@@ -1343,6 +1346,54 @@ def owner_fields(declaration: Access | Unscoped | None, model: type[Model]) -> t
         if owner and owner not in names and _direct_user_fk(model, owner):
             names.append(owner)
     return tuple(names)
+
+
+def owner_candidates(predicate: Predicate) -> Q | None:
+    """Experimental. The users ``predicate``'s request gate admits, as a ``Q`` on the user model.
+
+    What a form offers as the owner of a new row: the users who could
+    create it themselves. ``predicate`` is the bound ``create`` predicate
+    (``access.create.bind(view, "create")``). :class:`HasRole` is its
+    holders, :class:`Can` (and so a bound :class:`Granted`) the members of a
+    role granting one of its permissions, plus superusers. ``|`` and ``&``
+    combine them. ``None`` means every signed-in user (:class:`Authenticated`,
+    :class:`Owned`, and :class:`Where`, whose function is not a user filter).
+    Per-user grants (``KARNI_USER_GRANTS``) are not read. Escape hatch:
+    ``BaseViewSet.get_owner_choices``.
+    """
+    if isinstance(predicate, HasRole):
+        return Q(groups__name__in=predicate.names)
+    if isinstance(predicate, Can):
+        from karni.accounts.models import RolePermission
+        from karni.accounts.roles import NONE_SCOPE
+
+        wanted = Q(pk__in=[])
+        for key in predicate.keys:
+            label, _, action = key.partition(":")
+            app_label, _, model_name = label.partition(".")
+            wanted |= Q(
+                permission__content_type__app_label=app_label,
+                permission__content_type__model=model_name,
+                permission__action=action,
+            )
+        groups = (
+            RolePermission.objects.filter(wanted).exclude(scope=NONE_SCOPE).values("role__group")
+        )
+        holders = Q(groups__in=groups)
+        names = {field.name for field in get_user_model()._meta.get_fields()}
+        return holders | Q(is_superuser=True) if "is_superuser" in names else holders
+    if isinstance(predicate, AnyOf):
+        found: list[Q] = []
+        for part in predicate.parts:
+            narrowed = owner_candidates(part)
+            if narrowed is None:
+                return None
+            found.append(narrowed)
+        return functools.reduce(operator.or_, found, Q(pk__in=[]))
+    if isinstance(predicate, AllOf):
+        narrowing = [q for q in map(owner_candidates, predicate.parts) if q is not None]
+        return functools.reduce(operator.and_, narrowing) if narrowing else None
+    return None
 
 
 def owner_paths_models(

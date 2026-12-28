@@ -393,9 +393,11 @@ catalog without searching:
 
 - `karni context` prints a `CATALOG:` line per module and feature, with
   whether the project has it and its purpose.
-- `karni modules list [--json]` prints every entry, added or not, with its
-  status and its questions. `karni modules show <name> [--json]` prints one
-  entry in full.
+- `karni modules list [--json]` prints every entry, added or not, one line
+  each: its kind, its status when it is not stable, its state and its
+  purpose. `--details` adds each entry's questions. `karni modules show
+  <name> [--json]` prints one entry: what it adds, how to add it and its
+  settings, one line each. `--details` prints it in full.
 - The app spec reads its module names, module options, feature names and
   social sign-in providers from the catalog, and `karni spec validate`
   checks what the listed modules and features require and conflict with

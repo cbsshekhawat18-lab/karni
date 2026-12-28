@@ -382,7 +382,7 @@ def test_a_checkout_found_by_walking_is_used_only_inside_it(
 def test_new_falls_back_to_the_registry(runner, tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setenv("KARNI_TEMPLATES", str(TEMPLATE))
     monkeypatch.setattr(scaffold, "resolve_ui_source", lambda: None)
-    result = runner.invoke(app, ["new", "Registry UI", "-o", str(tmp_path)])
+    result = runner.invoke(app, ["new", "Registry UI", "-o", str(tmp_path), "--verbose"])
     assert result.exit_code == 0, result.output
     project = tmp_path / "registry_ui"
     package = json.loads((project / "frontend" / "package.json").read_text())

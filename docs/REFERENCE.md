@@ -234,6 +234,8 @@ karni new [OPTIONS] NAME
 | `--recipe` TEXT (repeatable) |  | Start the app from a recipe (karni recipes list, or blank): its karni.yaml with this name, then karni build, which also writes the recipe's own domain code, seeds and tests and runs the tests and karni check. Repeat it for several recipes in one project (--recipe booking --recipe crm): each one after the first is merged as karni recipes add does. Without the project's interpreter or database it stops after karni.yaml: run karni build next. |
 | `--venv/--no-venv` |  | Make the project's .venv and install the project, its dev group and karni-cli into it (uv when it is on PATH, else venv and pip), so karni and .venv/bin/karni work in it. On unless --no-venv or KARNI_NEW_VENV=0. |
 | `--python` TEXT |  | The interpreter of the .venv and the Dockerfile's PYTHON_VERSION: a path, or a version such as 3.14 (python3.14 on PATH, or uv finds it). Default: the Python running karni. |
+| `--database` TEXT |  | The database of runs on this machine. auto (the default): sqlite when no PostgreSQL answers on 127.0.0.1:5432. sqlite: .env with a SQLite file and KARNI_SINGLE_PROCESS (no Redis, no Celery). postgres: no .env, as the docker compose stack expects. KARNI_NEW_DATABASE sets the default. |
+| `--verbose`, `-v` |  | Print every detail of what was made. |
 
 #### `karni add`
 
@@ -271,9 +273,9 @@ karni modules COMMAND [ARGS]...
 
 ##### `karni modules list`
 
-Every module and built-in feature: kind, status, state, purpose, questions.
+Every module and built-in feature, one line each: kind, state, purpose.
 
-Modules first, then features. A module is added (in the # karni:apps block), installed (the project's interpreter has it) or available. Each question names the setting its answer goes to.
+Modules first, then features. A module is added (in the # karni:apps block), installed (the project's interpreter has it) or available. The status shows when it is not stable. --details adds each question and the setting its answer goes to (karni modules show NAME: one entry).
 
 ```
 karni modules list [OPTIONS]
@@ -281,13 +283,14 @@ karni modules list [OPTIONS]
 
 | Argument / option | Default | Description |
 | --- | --- | --- |
+| `--details` |  | Also print each entry's questions and the setting each answer goes to, with its kind, status and state in columns. |
 | `--json` |  | Print the entries as JSON (every manifest key, plus state). |
 
 ##### `karni modules show`
 
-One module or feature: what it provides, the questions, the wiring.
+One module or feature: what it adds, how to add it, its settings one line each.
 
-For a module: what karni add writes (apps, middleware, context processors, the kind) and prints (the URL include, extras), which karni remove takes out again. For a feature: the setting that turns it on and the extra it needs.
+--details prints it in full. For a module: what karni add writes (apps, middleware, context processors, the kind) and prints (the URL include, extras), which karni remove takes out again. For a feature: the setting that turns it on and the extra it needs.
 
 ```
 karni modules show [OPTIONS] NAME
@@ -296,6 +299,7 @@ karni modules show [OPTIONS] NAME
 | Argument / option | Default | Description |
 | --- | --- | --- |
 | `NAME` (required) |  | A module or feature, e.g. payments or two_factor. |
+| `--details` |  | Print it in full: the questions, endpoints, pages, settings and the wiring. |
 | `--json` |  | Print the entries as JSON (every manifest key, plus state). |
 
 #### `karni upgrade`
@@ -519,12 +523,13 @@ karni suggest [OPTIONS]
 Explain an error code (E104, C101, PAY004, K106), or a pasted traceback or log line (karni explain -): class, cause, where, fix
 
 ```
-karni explain [OPTIONS] [CODE]
+karni explain [OPTIONS] [CODE] [NAME]
 ```
 
 | Argument / option | Default | Description |
 | --- | --- | --- |
-| `CODE` |  | An error code such as E104, W101, C101, PAY004 or K106, a setting such as KARNI_SITE_HIGHLIGHT, a template tag such as image, a content map key such as map.items, or a reference: access or fields. Pass - to read a traceback or log line from stdin. |
+| `CODE` |  | An error code such as E104, W101, C101, PAY004 or K106, a setting such as KARNI_SITE_HIGHLIGHT, a template tag such as image, a content map key such as map.items, a reference: access or fields, or ui for @karni/ui's components. Pass - to read a traceback or log line from stdin. |
+| `NAME` |  | After ui: a component or hook of @karni/ui, such as ResourceTable or useToast. |
 | `--json` |  | Machine-readable output. |
 | `--failure` TEXT |  | A captured failure id (.karni/failures/), a failed request's id, or `last`: print it as a brief (development, DEBUG on). |
 
@@ -1919,11 +1924,26 @@ karni recipes list [OPTIONS]
 | `--match` TEXT |  | A one-line request: the best few recipes for it, with their scores (2 for each word of the request a use_when phrase has, 1 for each one only the purpose has). |
 | `--json` |  | Print {version, request, threshold, recipes, blank, next, problems} (docs/assets/karni-recipes.schema.json). |
 
+##### `karni recipes match`
+
+The best recipes for a request and the command that builds the best one.
+
+The same as karni recipes list --match "&lt;request&gt;".
+
+```
+karni recipes match [OPTIONS] REQUEST
+```
+
+| Argument / option | Default | Description |
+| --- | --- | --- |
+| `REQUEST` (required) |  | The app in one line, in quotes. |
+| `--json` |  | Print {version, request, threshold, recipes, blank, next, problems} (docs/assets/karni-recipes.schema.json). |
+
 ##### `karni recipes show`
 
-One recipe: what it is for, what people usually change, its files and spec.
+One recipe: what it is for, its entities and roles, and the command that builds it.
 
-blank shows the blank start: karni.yaml with the version and the app's name, nothing else, where an app starts when no recipe fits. --files prints the recipe's own model methods, actions, seeders and tests, which only karni new --recipe writes into a project.
+blank shows the blank start: karni.yaml with the version and the app's name, nothing else, where an app starts when no recipe fits. --spec adds the whole karni.yaml. --files prints the recipe's own model methods, actions, seeders and tests, which karni new --recipe writes into a project.
 
 ```
 karni recipes show [OPTIONS] NAME
@@ -1933,6 +1953,7 @@ karni recipes show [OPTIONS] NAME
 | --- | --- | --- |
 | `NAME` (required) |  | A recipe, or blank for the blank start. |
 | `--files` |  | Print the recipe's own domain code instead: each file of its files/ folder, with the path it takes in a project (with --json: {recipe, files: {path: text}}). |
+| `--spec` |  | Print the recipe's whole karni.yaml too. Without it, one line per entity and role. |
 | `--json` |  | Print {version, request, threshold, recipes, blank, next, problems} (docs/assets/karni-recipes.schema.json). |
 
 ##### `karni recipes add`
@@ -2093,7 +2114,7 @@ The public names of the four packages a project builds on, from their `__all__`.
 |---|---|---|---|
 | `Access` | class | A viewset's access declaration: `access = Access(read=..., write=..., create=...)`. | `Access(*, read: Predicate, write: Predicate, create: Predicate \| None = None, delete: Predicate \| None = None, assign: Predicate \| None = None) -> None` |
 | `Authenticated` | class | Any authenticated user, on every row. | methods `allows`, `rows`, `facts`, `describe` |
-| `BaseViewSet` | viewset | Model-driven `ModelViewSet`: declare `model` and `access`, get a full API. | declare `model`, `access`, `expand_depth`, `expandable_fields`, `auto_register`, `route`, `search_fields`, `optimize`, `select_related`, `prefetch_related`, `query_budget`, `query_scaling`, `pagination`, `cache`, `throttle`, `scope_exempt`, `scope_exempt_reason`, `aggregation`, `row_actions`, `read_only_refused_actions`, `tree_actions`, `tree_max_nodes`, `tree_default_depth`, `tree_max_depth`, `taxonomy_actions`, `write_or_create_actions`, `unbudgeted_actions` and get the endpoints `list`, `create`, `retrieve`, `update`, `partial_update`, `destroy`, `aggregate`, `export`, `history`, `import`, `import/<job>`, `import/<job>/commit`, `import/<job>/preview`, `import/template` |
+| `BaseViewSet` | viewset | Model-driven `ModelViewSet`: declare `model` and `access`, get a full API. | declare `model`, `access`, `expand_depth`, `expandable_fields`, `auto_register`, `route`, `search_fields`, `optimize`, `select_related`, `prefetch_related`, `query_budget`, `query_scaling`, `pagination`, `cache`, `throttle`, `scope_exempt`, `scope_exempt_reason`, `aggregation`, `row_actions`, `read_only_refused_actions`, `tree_actions`, `tree_max_nodes`, `tree_default_depth`, `tree_max_depth`, `taxonomy_actions`, `write_or_create_actions`, `unbudgeted_actions` and get the endpoints `list`, `create`, `retrieve`, `update`, `partial_update`, `destroy`, `aggregate`, `export`, `history`, `import`, `import/<job>`, `import/<job>/commit`, `import/<job>/preview`, `import/template`, `owners` |
 | `Budget` | class | `query_budget = Budget(list=25, reason="...")`: a viewset's own query budgets. | `Budget(*, reason: str, default: Any = …, **actions: int \| None) -> None` |
 | `Cache` | class | `cache = Cache(ttl=60, depends_on=[Price])`: tune caching for one viewset. | `Cache(*, ttl: int \| None = None, depends_on: tuple[type[Model] \| str, ...] = ()) -> None` |
 | `Can` | class | The requesting user holds a grant for **any** of the named permissions (ADR 0002). | `Can(*keys: str) -> None` |
@@ -3594,6 +3615,7 @@ Every code Karni, its modules, the CLI, the agent rules and the ESLint plugin ca
 | [`C283`](errors.md#c283) | cli | A project class karni build must change has code of its own |
 | [`C284`](errors.md#c284) | cli | A marker karni build writes at is missing |
 | [`C285`](errors.md#c285) | cli | The build record cannot be read |
+| [`C286`](errors.md#c286) | cli | karni build could not install what it needs |
 | [`C301`](errors.md#c301) | cli | No frontend found |
 | [`C302`](errors.md#c302) | cli | A generated file was edited, so karni ui detect does not overwrite it |
 | [`C303`](errors.md#c303) | cli | A theme source cannot be read |
@@ -3626,6 +3648,8 @@ Every code Karni, its modules, the CLI, the agent rules and the ESLint plugin ca
 | [`C373`](errors.md#c373) | cli | No such setting |
 | [`C374`](errors.md#c374) | cli | No such template tag |
 | [`C375`](errors.md#c375) | cli | No such content map key |
+| [`C376`](errors.md#c376) | cli | No such @karni/ui component or hook |
+| [`C377`](errors.md#c377) | cli | No @karni/ui manifest with props here |
 | [`C400`](errors.md#c400) | cli | No open question has this id |
 | [`C401`](errors.md#c401) | cli | The value is not an answer the question takes |
 | [`C402`](errors.md#c402) | cli | The answer cannot be written into karni.yaml |
@@ -3711,11 +3735,11 @@ Every code Karni, its modules, the CLI, the agent rules and the ESLint plugin ca
 |---|---|---|
 | [`K001`](errors.md#k001) | rule | karni context first. Trust it. |
 | [`K002`](errors.md#k002) | rule | Rules beat other frameworks' habits. |
-| [`K003`](errors.md#k003) | rule | Model changed: make migrate, then karni types. |
-| [`K004`](errors.md#k004) | rule | karni rules --check FILE, then karni check pre-commit. |
+| [`K003`](errors.md#k003) | rule | Model changed: make migrate, karni types. |
+| [`K004`](errors.md#k004) | rule | karni rules --check FILE, karni check pre-commit. |
 | [`K005`](errors.md#k005) | rule | Opt-outs need an inline reason. |
 | [`K006`](errors.md#k006) | rule | Procedures: karni rules --procedure NAME. |
-| [`K007`](errors.md#k007) | rule | Commands: karni --help. |
+| [`K007`](errors.md#k007) | rule | Commands: karni --help. API: karni explain. |
 | [`K009`](errors.md#k009) | rule | Scaffold with karni make. |
 | [`K013`](errors.md#k013) | rule | Traceback: karni explain - first. |
 | [`K014`](errors.md#k014) | rule | N+1: karni queries URL --as USER first. |
@@ -3745,7 +3769,7 @@ Every code Karni, its modules, the CLI, the agent rules and the ESLint plugin ca
 | [`K205`](errors.md#k205) | rule | No duplicated frontend code. |
 | [`K206`](errors.md#k206) | rule | Style with token classes. No literal values. |
 | [`K301`](errors.md#k301) | rule | Domain code only. Extend Karni. |
-| [`K302`](errors.md#k302) | rule | Never write auth, admin, serializers, routers, settings, infra, or app-screen tables and forms. |
+| [`K302`](errors.md#k302) | rule | Never write auth, admin, serializers, routers, settings, infra, app tables or forms. |
 | [`K303`](errors.md#k303) | rule | Extend via props/methods, never fork. |
 | [`K304`](errors.md#k304) | rule | No extra state/form/table/HTTP/CSS library. |
 | [`K305`](errors.md#k305) | rule | Per entity: models.py and viewsets.py. |

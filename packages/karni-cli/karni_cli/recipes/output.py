@@ -12,6 +12,7 @@ and ``version`` moves only for a breaking change of the output.
 from __future__ import annotations
 
 import json
+from pathlib import Path
 from typing import Any, Final, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -23,6 +24,7 @@ __all__ = [
     "RECIPES_SCHEMA_URL",
     "RECIPES_VERSION",
     "checked",
+    "command",
     "json_schema",
     "listing",
     "matched",
@@ -154,40 +156,66 @@ def _entry(recipe: Recipe, *, spec: bool = False, found: Match | None = None) ->
     }
 
 
-#: What to do with the blank start, in every output that names it.
-_BLANK_NEXT: Final = (
-    "start karni.yaml from the blank start (karni recipes show blank) and write in it what "
-    "the request asks for"
-)
+def command(name: str, folder: Path | None = None) -> str:
+    """Experimental. The command that builds recipe ``name`` from ``folder`` (default: here).
+
+    Inside a project it is ``karni recipes add <name>``. In an empty folder
+    (version control and editor files may be there) it is ``karni new "<Name>"
+    --recipe <name> --here``, elsewhere the same without ``--here``, which
+    makes a new folder.
+    """
+    from karni_cli.commands.new import HERE_ALLOWED
+    from karni_cli.project import find_project
+
+    here = (folder or Path.cwd()).resolve()
+    if find_project(here) is not None:
+        return f"karni recipes add {name}"
+    empty = not any(entry.name not in HERE_ALLOWED for entry in here.iterdir())
+    return f'karni new "<Name>" --recipe {name}' + (" --here" if empty else "")
 
 
-def listing(loaded: Loaded, *, app_name: str) -> dict[str, Any]:
+def _blank_next(folder: Path | None) -> str:
+    """What to do with the blank start, in every output that names it."""
+    from karni_cli.project import find_project
+
+    if find_project((folder or Path.cwd()).resolve()) is not None:
+        return "write in karni.yaml what the request asks for, then karni build"
+    return f"{command(BLANK, folder)}, then write in karni.yaml what the request asks for"
+
+
+def listing(loaded: Loaded, *, app_name: str, folder: Path | None = None) -> dict[str, Any]:
     """Every recipe, then the blank start."""
     entries = [_entry(recipe) for recipe in loaded.recipes.values()]
     next_ = (
-        'karni recipes list --match "<the request>" names the closest, or '
+        'karni recipes list --match "<the request>" names the closest and the command that '
+        "builds it (the blank start when none fits)"
         if entries
-        else "no recipe is installed: "
-    ) + _BLANK_NEXT
+        else "no recipe is installed: " + _blank_next(folder)
+    )
     return _out(loaded, entries, request=None, app_name=app_name, next_=next_)
 
 
-def matched(loaded: Loaded, request: str, *, app_name: str) -> dict[str, Any]:
+def matched(
+    loaded: Loaded, request: str, *, app_name: str, folder: Path | None = None
+) -> dict[str, Any]:
     """The best few recipes for ``request``, with their scores."""
     found = recipes_mod.match(loaded.recipes.values(), request)
     entries = [_entry(item.recipe, found=item) for item in found]
     if found:
         best = found[0].recipe.name
         next_ = (
-            f"start karni.yaml from the closest recipe that fits (karni recipes show {best} "
-            "prints its spec), or, when none does, " + _BLANK_NEXT
+            f"{command(best, folder)} builds the best match (karni recipes show {best} says "
+            "what it holds). Then change its karni.yaml where the request differs and run "
+            "karni build"
         )
     else:
-        next_ = "no recipe matches: " + _BLANK_NEXT
+        next_ = "no recipe matches: " + _blank_next(folder)
     return _out(loaded, entries, request=request, app_name=app_name, next_=next_)
 
 
-def shown(loaded: Loaded, name: str, *, app_name: str) -> dict[str, Any]:
+def shown(
+    loaded: Loaded, name: str, *, app_name: str, folder: Path | None = None
+) -> dict[str, Any]:
     """One recipe with its spec (``blank``: the blank start alone).
 
     :raises CliError: ``C420`` when there is no such recipe, ``C421`` when it
@@ -195,11 +223,11 @@ def shown(loaded: Loaded, name: str, *, app_name: str) -> dict[str, Any]:
     """
     recipe = loaded.require(name)
     if recipe is None:
-        next_ = "write it to karni.yaml, add what the request asks for, then karni plan --questions"
+        next_ = _blank_next(folder)
         return _out(loaded, [], request=None, app_name=app_name, next_=next_)
     next_ = (
-        "write its spec to karni.yaml, change what the request asks for, then karni plan "
-        "--questions"
+        f"{command(recipe.name, folder)}, then change its karni.yaml where the request "
+        "differs and run karni build"
     )
     return _out(loaded, [_entry(recipe, spec=True)], request=None, app_name=app_name, next_=next_)
 

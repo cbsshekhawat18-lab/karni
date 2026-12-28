@@ -505,6 +505,12 @@ from the `x-karni-related` extension the backend publishes. Every component,
 when to use it and an example page are in
 [docs/ui.md](https://github.com/cbsshekhawat18-lab/karni/blob/main/docs/ui.md#page-blocks).
 
+An owner field that some roles may set to another user (`x-karni-owner`,
+from `Access(assign=...)` on the server) is a picker in `ResourceForm`. It lists
+the users of the resource's `owners/` endpoint, which answers with the people
+the signed-in user may assign, or only themselves. Left blank, the row is
+theirs ([choosing an owner](https://github.com/cbsshekhawat18-lab/karni/blob/main/docs/api.md#choosing-an-owner-experimental)).
+
 ### Wide models: markdown, field groups and column sets
 
 A model with a hundred fields and long markdown sections stays usable
@@ -1468,10 +1474,16 @@ story of these components.
 ## Manifest for coding agents
 
 The published package contains `dist/manifest.json`, shaped
-`{ "components": [...], "hooks": [...], "roles": {...} }`. It is generated from
-the public barrel (and a static scan of the `registerComponentRole` call sites)
-at build time. AI coding agents can read it (export path
+`{ "components": [...], "hooks": [...], "roles": {...}, "props": {...}, "signatures": {...} }`.
+It is generated from the public barrel (and a static scan of the
+`registerComponentRole` call sites) at build time. `props` gives each
+component's own props (type, required, default) and how many it inherits from
+React's HTML and ARIA types, and `signatures` each hook's signature and the
+members of its result, both read with the TypeScript type checker
+(`scripts/manifest-props.mjs`). Coding agents read it (export path
 `@karni/ui/manifest.json`) to discover what exists instead of crawling source.
+`karni explain ui <Component>` prints one component's props from it, one line each
+([short references](https://cbsshekhawat18-lab.github.io/karni/agents/#short-help-and-short-references)).
 
 ## ESLint plugin
 

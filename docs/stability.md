@@ -216,6 +216,12 @@ Experimental now:
   the `karni-game` command. The next milestones extend the game side
   ([planned for 0.9.0](roadmap/games-and-languages.md)), and no real project
   uses it yet.
+- [Choosing an owner](api.md#choosing-an-owner-experimental): `GET
+  /<resource>/owners/`, `BaseViewSet.get_owner_choices` and
+  `assignable_owner_fields`, `karni.api.access.owner_candidates`,
+  `OwnerChoiceSerializer`, the `x-karni-owner` extension and `OwnerRef` and
+  the owner picker of `ResourceForm` in `@karni/ui`. New in 0.8.1, and no real
+  project uses it yet.
 - [The built-in recipes](recipes/index.md): `shop`, `booking`, `crm`, `lms`,
   `marketplace`, `data-portal` and `donation` (their specs, files and names), the
   `urls` key of `recipe.toml`, `karni new
@@ -322,7 +328,8 @@ Experimental now:
   `targets`, `frozen`, `delete` and `moves` (`karni.rules`),
   `Access(delete=..., assign=...)`, the written-row check, `Matching`,
   [row actions](api.md#row-actions-experimental) (`karni.api.actions`) and the karni.yaml
-  keys that write them.
+  keys that write them, and the row action buttons of `ResourceDetail` in `@karni/ui`
+  (its `rowActions` prop and `RowActions` slot, new in 0.8.1).
   It arrived with the family foundation in 0.6.0 and only Karni's own modules
   and recipes use it: the rebuilds of the recipes will prove or reshape it.
 - [Catalogues, money and page titles](https://github.com/cbsshekhawat18-lab/karni/blob/main/packages/karni-ui/README.md#catalogues-money-and-page-titles-experimental):
@@ -461,6 +468,10 @@ Experimental now:
   `--venv/--no-venv`, `--python`, `KARNI_NEW_VENV`, the Dockerfile's
   `PYTHON_VERSION` and `karni_cli.venv`. New in 0.8.0, and no project has
   used it yet.
+- [A project without PostgreSQL](quickstart.md#without-postgresql-what-karni-new-and-karni-build-do-experimental):
+  `karni new --database`, `--verbose`, `KARNI_NEW_DATABASE`,
+  `KARNI_BUILD_INSTALL`, what `karni build` installs, `karni_cli.localdb` and
+  `karni_cli.build_install`. New in 0.8.1, and no project has used it yet.
 - [Forms that deliver](public-site.md#forms-that-deliver-experimental): the
   form captcha (`KARNI_SITE_CAPTCHA` and its keys, `karni_site.captcha`,
   `SiteForm.confirm()`), the privacy line (`KARNI_SITE_FORM_PRIVACY`,
@@ -495,6 +506,15 @@ Experimental now:
   `useAIPrompt`, `useBrowserAI`, `KarniAIProvider` and the Prompt API types.
   New in 0.8.0, and Chrome's Prompt API (the browser's on-device model) is
   itself new and still changing.
+- [Short help and short references](agents.md#short-help-and-short-references):
+  the short help a program gets from `karni ... --help`, `--help-all`,
+  `KARNI_HELP` and `karni_cli.helptext`, `karni recipes match`, `karni recipes
+  show --spec` and `karni_cli.recipes.output.command`, `karni modules list
+  --details` and `karni modules show --details`,
+  `karni explain ui` and `karni_cli.uiref`, and the `props` and `signatures`
+  keys of `@karni/ui`'s `dist/manifest.json`
+  (`packages/karni-ui/scripts/manifest-props.mjs`). New in 0.8.1, no agent run
+  uses them yet.
 
 Stable since 0.8.0. These were experimental and are now used for real, so the
 promise above covers them:

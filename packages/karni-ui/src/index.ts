@@ -179,6 +179,9 @@ export type {
   ResourceDetailTransitionOptions,
   ResourceDetailTransitionTarget,
   ResourceDetailTransitionsProps,
+  ResourceDetailRowAction,
+  ResourceDetailRowActionOptions,
+  ResourceDetailRowActionsProps,
   ResourceDetailBreadcrumbOptions,
 } from "./components/resource/ResourceDetail";
 
@@ -372,6 +375,7 @@ export type {
   DashboardDef,
   DashboardCountDef,
   TreeRef,
+  OwnerRef,
   RelatedDef,
   FieldGroupDef,
   FieldGroupLayout,

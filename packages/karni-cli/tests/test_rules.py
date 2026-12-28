@@ -22,6 +22,8 @@ FIXTURES = REPO_ROOT / "packages" / "karni" / "tests" / "agent" / "fixtures"
 # naming the module catalog, K310 and K311 the new-app flow, K312 tree models, K314
 # aggregations, K109 naming karni explain access). The README quotes the figure.
 TOKEN_BUDGET = 645
+#: The listing's size in characters on Karni 0.8.0, which it may not pass.
+RULES_CHARS = 2_299
 
 
 def _rules_output(runner, monkeypatch, cwd: Path) -> str:
@@ -42,6 +44,7 @@ def test_lists_every_code(runner, tmp_path, monkeypatch) -> None:
 
 def test_token_budget(runner, tmp_path, monkeypatch) -> None:
     out = _rules_output(runner, monkeypatch, tmp_path)
+    assert len(out) <= RULES_CHARS, len(out)
     assert len(out) / 4 < TOKEN_BUDGET
     tiktoken = pytest.importorskip("tiktoken")
     for name in ("cl100k_base", "o200k_base"):
@@ -75,6 +78,9 @@ def test_explain_procedure_and_json(runner, tmp_path, monkeypatch) -> None:
 #: steps without a reference it replaced were about 480: the reference costs less than one
 #: read of Karni's source it saves.
 NEW_APP_BUDGET = 700
+#: Its size in characters on Karni 0.8.0, which it may not pass (a coding agent reads it early,
+#: and pays for it again on every later step).
+NEW_APP_CHARS = 2_535
 
 
 def test_the_new_app_procedure_carries_what_its_steps_need_within_a_budget(
@@ -86,8 +92,9 @@ def test_the_new_app_procedure_carries_what_its_steps_need_within_a_budget(
     assert result.exit_code == 0, result.output
     out = result.output
     steps = [line for line in out.splitlines() if line[:2] in {f"{n}." for n in "123456789"}]
-    assert len(steps) == 5 and steps[-1] == "5. Done when `karni check` and `karni test` pass."
-    assert "`karni explain fields`" in steps[0]  # the field types, where the fields are written
+    assert len(steps) == 5 and steps[-1].endswith("Done when both pass.")
+    assert steps[0].startswith('1. `karni recipes list --match "<the request>"`')
+    assert "`karni explain fields`" in steps[1]  # the field types, where the fields are written
     reference = out.split("\nReference:\n", 1)[1].split("\n\n", 1)[0].splitlines()
     assert len(reference) == 4 and all(line.startswith("- ") for line in reference)
     access, lists, seed, accounts = reference
@@ -100,6 +107,7 @@ def test_the_new_app_procedure_carries_what_its_steps_need_within_a_budget(
     assert "demo rows into the database the app runs on" in seed
     assert "assign_role(user" in accounts and "karni.accounts.permissions" in accounts
     assert len(out) / 4 < NEW_APP_BUDGET
+    assert len(out) <= NEW_APP_CHARS, len(out)
     tiktoken = pytest.importorskip("tiktoken")
     for name in ("cl100k_base", "o200k_base"):
         try:

@@ -74,6 +74,7 @@ __all__ = [
     "KarniManyRelatedField",
     "KarniModelSerializer",
     "KarniPrimaryKeyRelatedField",
+    "OwnerChoiceSerializer",
     "PhoneNumberField",
     "build_serializer",
     "serializer_name",
@@ -83,6 +84,29 @@ USER_FORCED_READ_ONLY = frozenset(
     {"last_login", "is_staff", "is_superuser", "is_active", "groups", "user_permissions"}
 )
 """Fields forced read-only on user-model serializers (sensitive-field policy)."""
+
+
+class OwnerChoiceSerializer(serializers.Serializer):  # type: ignore[type-arg]
+    """Experimental. One user an owner field may name: ``GET /<resource>/owners/``.
+
+    ``name`` is the person's full name, else their email (else the user's
+    text), so a picker shows people, never ids.
+    """
+
+    id = serializers.SerializerMethodField()
+    name = serializers.SerializerMethodField()
+    email = serializers.SerializerMethodField()
+
+    def get_id(self, user: Any) -> Any:
+        return user.pk
+
+    def get_name(self, user: Any) -> str:
+        full = getattr(user, "get_full_name", None)
+        named = str(full()).strip() if callable(full) else ""
+        return named or str(getattr(user, "email", "") or user)
+
+    def get_email(self, user: Any) -> str:
+        return str(getattr(user, "email", "") or "")
 
 
 class PhoneNumberField(serializers.CharField):

@@ -9,6 +9,7 @@
     karni explain map.items   a content map key (karni explain map lists every one)
     karni explain access      a reference: karni.yaml's access words and the common rules
     karni explain fields      a reference: every field type of karni.yaml and karni make model
+    karni explain ui [Name]   @karni/ui: every component and hook, or one's props (uiref)
     karni explain --failure last   a captured failure as a brief (in a project, DEBUG on)
     karni explain -           a pasted traceback, test failure or log line (stdin)
 
@@ -145,8 +146,13 @@ def explain(
         None,
         help="An error code such as E104, W101, C101, PAY004 or K106, a setting such as "
         "KARNI_SITE_HIGHLIGHT, a template tag such as image, a content map key such as "
-        "map.items, or a reference: access or fields. Pass - to read a traceback or log line "
-        "from stdin.",
+        "map.items, a reference: access or fields, or ui for @karni/ui's components. Pass - to "
+        "read a traceback or log line from stdin.",
+        show_default=False,
+    ),
+    name: str | None = typer.Argument(
+        None,
+        help="After ui: a component or hook of @karni/ui, such as ResourceTable or useToast.",
         show_default=False,
     ),
     as_json: bool = typer.Option(False, "--json", help="Machine-readable output."),
@@ -159,8 +165,10 @@ def explain(
 ) -> None:
     """Explain an error code, a setting (its default, environment variable and docs), a
     template tag, a content map key, a reference (access: karni.yaml's access rules, fields:
-    its field types), a captured failure (--failure), or the failure in a pasted traceback or
-    log line (-)."""
+    its field types), a component of @karni/ui (ui NAME: its props), a captured failure
+    (--failure), or the failure in a pasted traceback or log line (-).
+
+    Example: karni explain ui ResourceTable"""
     if failure is not None:
         _explain_failure(code, failure, as_json)
         return
@@ -168,6 +176,17 @@ def explain(
         explain_text(_stdin_text(), as_json)
         return
     written = code.strip()
+    if written.lower() == "ui":
+        from karni_cli import uiref
+
+        typer.echo(uiref.explain(name, as_json=as_json))
+        return
+    if name is not None:
+        raise CliError(
+            f"karni explain takes one name, and {name!r} follows {written!r}. Only ui takes a "
+            "second: karni explain ui ResourceTable.",
+            code="C204",
+        )
     if written.lower() == "map" or written.lower().startswith("map."):
         _explain_map(written, as_json)
         return

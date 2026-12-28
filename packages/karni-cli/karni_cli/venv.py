@@ -270,10 +270,38 @@ def make_venv(
     source = f", Karni from the checkout at {checkout}" if checkout is not None else ""
     return Outcome(
         True,
-        f"Made {VENV} ({how}{source}) with the project, its dev group and karni-cli: karni "
-        f"runs the project's commands in it, and {VENV}/bin/karni is the command itself. "
-        "--no-venv skips this step.",
+        f"Made {VENV} ({how}{source}) with the project: {VENV}/bin/karni when karni is not "
+        "on PATH.",
     )
+
+
+def sync_venv(
+    project: Path,
+    *,
+    uv: str | None,
+    checkout: Path | None,
+    runner: Runner | None = None,
+) -> str | None:
+    """Install ``project`` again into its ``.venv`` (``karni build``, after pyproject.toml grew).
+
+    ``None`` on success, else why it failed, in one line.
+    """
+    from karni_cli import pins
+
+    project = project.resolve()
+    line = pins.cli_line()
+    command = install_commands(
+        project,
+        sys.executable,
+        uv=uv,
+        checkout=checkout,
+        cli_range=line.range() if line is not None else "",
+    )[-1]
+    try:
+        result = (runner or run)(command, project)
+    except (OSError, subprocess.SubprocessError) as exc:
+        return str(exc)
+    return None if result.returncode == 0 else _reason(result)
 
 
 def _relative(command: Sequence[str], project: Path) -> list[str]:

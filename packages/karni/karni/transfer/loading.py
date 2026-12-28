@@ -287,11 +287,11 @@ class ContentImporter(Importer):
     Every row is looked up (soft-deleted ones too, live rows first) and
     every field the API lets a client write may be written. No ``access``
     gate, row scope or field role applies. A blank value in the file is
-    written as given. ``actor`` stamps owner fields on created rows.
+    written as given. ``actor`` stamps the owner fields a created row leaves blank.
 
     Override / escape hatch: pass a subclass as ``importer_class`` to
     :func:`load_content`, and override :meth:`may_create`,
-    :meth:`may_update`, :meth:`write_queryset`, :meth:`readable` or
+    :meth:`may_update`, :meth:`may_assign`, :meth:`write_queryset`, :meth:`readable` or
     :meth:`get_serializer` to put any of the checks back.
     """
 
@@ -310,6 +310,9 @@ class ContentImporter(Importer):
         return True
 
     def may_update(self) -> bool:
+        return True
+
+    def may_assign(self) -> bool:
         return True
 
     def write_queryset(self) -> Any:

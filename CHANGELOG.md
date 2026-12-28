@@ -9,6 +9,91 @@ Breaking changes and deprecations are recorded in machine-readable form in
 `docs/migrations/<version>.md`. The TOML file is what `karni upgrade` reads to
 apply codemods and list the manual steps. This file is the human summary.
 
+## 0.8.1 (unreleased)
+
+### All changes
+
+- **Short help for coding agents.** When standard output is not a terminal, `karni --help`
+  and `karni <command> --help` print plain text: no boxes and no padding, one line per
+  option and command, each cut to its first sentence. `karni --help` starts with the
+  shortest path to an app (`karni recipes list --match`, `karni new --recipe --here`,
+  `karni build`, `karni test`). A terminal keeps the full help, and `--help-all` or
+  `KARNI_HELP=full` prints it anywhere. `karni --help` went from 10,585 to 2,391
+  characters and `karni new --help` from 18,943 to 3,016.
+  [Short help](docs/agents.md#short-help-and-short-references).
+- **Recipes lead to the command.** `karni recipes show <recipe>` prints one line per
+  entity and role and what people usually change, and ends with the command that builds
+  the recipe (`karni new "<Name>" --recipe <recipe> --here` in an empty folder, `karni
+  recipes add <recipe>` in a project). `--spec` adds the whole karni.yaml. `karni recipes
+  list --match` ends with the same command for the best match. `karni recipes show
+  booking` went from 4,061 to 1,093 characters, and `karni recipes list` from 1,033 to 986.
+- **`karni modules list`** prints one line per module and feature (5,060 to 1,752
+  characters). `--details` adds the questions. `karni modules show <name>` prints what
+  it adds, how to add it and each setting a question decides, one line each, with
+  `--details` for the full entry (commerce 2,231 to 623 characters, payments 1,584 to
+  630, site 3,597 to 440).
+- **`karni recipes match "<request>"`** is `karni recipes list --match "<request>"`, the
+  name coding agents try first.
+- **The new-app procedure** starts from a recipe and `karni new --recipe`, changes the
+  recipe's karni.yaml instead of writing one, checks the work with `karni build` and
+  `karni test` instead of servers and screenshots, and answers questions about Karni's
+  API with `karni explain`, never with Karni's installed source. Rule K007 says the same.
+  `karni rules` and `karni rules --procedure new-app` stay within their 0.8.0 sizes.
+- **`karni explain ui <Component>`** prints a `@karni/ui` component's props, one line
+  each with its type and default, and a hook's signature and result. `@karni/ui`'s
+  `dist/manifest.json` now has `props` and `signatures` keys for it
+  (`scripts/manifest-props.mjs`). New codes [C376](docs/errors.md#c376) and
+  [C377](docs/errors.md#c377).
+- **A new project runs with Python and Node only (experimental).** When no PostgreSQL
+  answers on this machine, `karni new` writes a `.env` with SQLite and
+  `KARNI_SINGLE_PROCESS` and says so in one line. `--database` and
+  `KARNI_NEW_DATABASE` decide instead. Docker and production are unchanged.
+- **`karni build` installs what it needs (experimental):** a module or extra karni.yaml
+  adds, into the project's `.venv` (a recipe with a module stopped with C276 in a new
+  project before), and the frontend's packages when `node_modules` is missing or older
+  than the lock. C286 says why when it cannot. `KARNI_BUILD_INSTALL=0` turns it off.
+- **Shorter `karni new` output.** `--verbose` prints the rest.
+- **Fixed:** a build that added a module's UI package left `package-lock.json` behind, so
+  `npm ci` refused it. A recipe with image fields (shop) now gets `karni[images]` in
+  pyproject.toml.
+- `karni new` completes the frontend's lock while it makes the `.venv`, not after.
+- **Choosing an owner in a form** (experimental). An owner field whose
+  entity declares `Access(assign=...)` (the salesperson of a CRM deal, the
+  member of a booking, the instructor of a course, the user of a marketplace
+  seller) is a list of people in the generated form, with no code in the
+  project. `GET /<resource>/owners/?field=<name>` lists the active users who
+  could create the row, for a caller the `assign` gate admits, and only the
+  caller for anyone else. The field carries `x-karni-owner` in the schema,
+  and `ResourceForm` in `@karni/ui` picks from that list. Override
+  `BaseViewSet.get_owner_choices` to list other users.
+- **Row action buttons on a record's page** (experimental). `ResourceDetail` in
+  `@karni/ui` shows a button for each declared row action (`x-karni-actions`)
+  that the record's state allows and whose `by` rule does not refuse the
+  signed-in user. An answer with a `url` (a payment's checkout page) opens it.
+  The `rowActions` prop and the `RowActions` slot change them.
+
+- **Booking recipe: a member books and pays on the recipe's own pages.**
+  Bookings get a form page, so a member books a slot from Bookings, New, and
+  the booking's page offers Pay and Cancel. Pay opens the checkout page and
+  the payment brings the member back to the booking. A slot has a `title`
+  (its resource and start unless staff write one), so the form's slot list
+  names each slot. A coding agent no longer writes a book button, a return
+  page or a menu entry for it.
+- **CRM recipe: its tests cover the three roles and the import of each list.**
+  `crm/tests/test_import.py` imports companies, contacts and deals from CSV
+  files, as a manager and as a salesperson.
+
+- **Fixed: import keeps the owner a row names.** A CSV or XLSX import stamped the
+  importing user over every owner field, so a manager's import of deals made
+  the manager the salesperson of each one. An import now follows the API's
+  rule. A blank owner cell makes the importing user the owner. A cell that
+  names someone else is kept when the importing user passes the entity's
+  `assign` gate, and is otherwise reported as `E135` and skipped, on create
+  and on update (before, an update could give a row away without `assign`).
+  A blank cell in a required owner column, such as the salesperson of a
+  deal, was refused as required and now makes the importing user the owner.
+  `Importer.may_assign` is the override.
+
 ## 0.8.0 (2026-12-23)
 
 ### Highlights

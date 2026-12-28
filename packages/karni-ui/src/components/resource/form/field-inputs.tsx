@@ -5,6 +5,8 @@
  * date/datetime → native inputs, enum → Select, relation → ResourceSelect
  * (multiple for many), or TreeSelect when the relation points at a tree
  * model (`x-karni-tree`), file → FileUpload, json → Textarea with validation).
+ * An owner field some roles may assign (`x-karni-owner`) → ResourceSelect over
+ * the resource's `owners/` list, whatever its kind.
  *
  * Every control receives react-hook-form's ref (so a failed submit can move
  * focus to it), `aria-invalid`, `aria-describedby` (help text and error) and,
@@ -136,6 +138,30 @@ function renderControl({
   disabled,
   inputProps,
 }: RenderControlInput): React.ReactElement {
+  if (field.owner !== undefined) {
+    // An owner field some roles may set to someone else (x-karni-owner): pick
+    // from the users the server lists for the signed-in user. Blank is them.
+    return (
+      <ResourceSelect
+        ref={rhf.ref}
+        id={inputId}
+        resource={`${field.owner.resource}/owners`}
+        filter={{ field: field.owner.field }}
+        idsFilter="id__in"
+        searchable
+        resourceLabel={{ singular: "person", plural: "people" }}
+        placeholder="You"
+        disabled={disabled}
+        value={rhf.value === "" ? null : ((rhf.value ?? null) as string | number | null)}
+        onChange={(next) => change(next)}
+        onBlur={rhf.onBlur}
+        aria-labelledby={labelId}
+        aria-required={ariaRequired}
+        {...aria}
+        {...inputProps}
+      />
+    );
+  }
   switch (field.kind) {
     case "text":
       if (isMarkdownField(field)) {

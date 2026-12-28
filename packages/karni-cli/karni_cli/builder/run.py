@@ -43,6 +43,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Final
 
+from karni_cli import build_install
 from karni_cli import project as project_mod
 from karni_cli.builder import layout, output, record, render
 from karni_cli.builder.record import HandEdit, Record
@@ -95,6 +96,8 @@ class Result:
     files: list[dict[str, str]] = field(default_factory=list)
     hand_edits: list[HandEdit] = field(default_factory=list)
     adopted: list[str] = field(default_factory=list)
+    #: What the build installed (:mod:`karni_cli.build_install`): a line each, text output only.
+    installed: list[str] = field(default_factory=list)
     steps: list[Step] = field(default_factory=lambda: [Step(name) for name in output.STEPS])
     next: str | None = None
 
@@ -140,6 +143,7 @@ class Result:
         """
         lines: list[str] = []
         if self.status == "nothing to build":
+            lines += [f"installed: {line}" for line in self.installed]
             lines.append(self.message or f"Nothing to build: the project matches {self.file}.")
             lines += self._adopted_lines()
             return "\n".join(lines) + "\n"
@@ -164,9 +168,12 @@ class Result:
                 step.status, ""
             )
             summary = step.summary if step.status != "failed" else step.summary.splitlines()[0]
+            if step.name == "files" and not verbose:
+                summary = _short_files(summary)
             lines.append(f"{step.name:<{width}}  {' '.join(p for p in (mark, summary) if p)}")
             if step.status == "failed":
                 lines += [f"    {row}" for row in step.summary.splitlines()[1:]]
+        lines += [f"installed: {line}" for line in self.installed]
         lines += self._adopted_lines()
         if self.code:
             lines.append(f"error {self.code}: {self.message}")
@@ -180,6 +187,20 @@ class Result:
         if not self.adopted:
             return []
         return [f"adopted (the project's now, karni build leaves it): {', '.join(self.adopted)}"]
+
+
+#: The files of the ``files`` line without ``--verbose``.
+SHOWN_FILES: Final = 6
+
+
+def _short_files(summary: str) -> str:
+    """``summary`` with a long list of the project's files cut to the first few."""
+    head, found, rest = summary.partition(" the project's (")
+    names = rest.removesuffix(")").split(", ")
+    if not found or len(names) <= SHOWN_FILES:
+        return summary
+    shown = ", ".join(names[:SHOWN_FILES])
+    return f"{head}{found}{shown}, {len(names) - SHOWN_FILES} more: --verbose lists them)"
 
 
 class Stop(Exception):
@@ -254,6 +275,10 @@ def build(root: Path, spec: schema.Spec, facts: dict[str, Any], file: str, opts:
         result.status = "nothing to build"
         for step in result.steps:
             step.status, step.summary = "skipped", "nothing to do"
+        try:
+            _install_frontend(root, opts, result)
+        except Stop as stop:
+            return _refused(result, stop)
         left = len(plan.not_managed)
         result.message = (
             f"Nothing to build: the project matches {file}."
@@ -507,11 +532,16 @@ def _plan_module_extras(ws: Workspace, spec: schema.Spec) -> None:
 
 #: The import that shows a Karni extra is installed. Only features with an ``extra`` in
 #: their manifest need one.
-EXTRA_IMPORTS: dict[str, str] = {"2fa": "django_otp", "social-token": "cryptography"}
+EXTRA_IMPORTS: dict[str, str] = {
+    "2fa": "django_otp",
+    "social-token": "cryptography",
+    "images": "PIL",
+}
 
 
 def feature_extras(spec: schema.Spec) -> list[str]:
-    """The extras of ``karni`` the spec's switched-on features need (``2fa``, ``social-token``)."""
+    """The extras of ``karni`` the spec needs: its switched-on features' (``2fa``,
+    ``social-token``) and ``images`` (Pillow) for an image field."""
     from karni_cli import catalog as modules_catalog
 
     found: list[str] = []
@@ -522,6 +552,13 @@ def feature_extras(spec: schema.Spec) -> list[str]:
         name = extra.split("[", 1)[1].rstrip("]")
         if name not in found:
             found.append(name)
+    if any(
+        field_spec.kind == "image"
+        for application in spec.apps.values()
+        for entity in application.entities.values()
+        for field_spec in render._specs(entity)
+    ):
+        found.append("images")
     return sorted(found)
 
 
@@ -859,6 +896,7 @@ def _steps(
         files.status, files.summary = "skipped", "already written by the build that stopped"
     current = "modules"
     try:
+        _install_python(root, list(state.get("extras") or []), modules, opts, result)
         _require_extras(root, list(state.get("extras") or []))
         if modules:
             _guidance(root, modules, opts)
@@ -866,6 +904,8 @@ def _steps(
             record.save_pending(root, state)
         for name in list(state.get("steps") or []):
             current = name
+            if name in ("types", "check"):
+                _install_frontend(root, opts, result)
             step = result.step(name)
             runner = STEP_RUNNERS[name]
             summary = runner(root, state, opts)
@@ -923,6 +963,36 @@ def _tail(proc: Any) -> str:
     return "\n".join(lines[-_TAIL:])
 
 
+def _install_python(
+    root: Path, extras: list[str], modules: list[str], opts: Options, result: Result
+) -> None:
+    """Put a module or extra karni.yaml added into the project's .venv, when it is not there."""
+    if opts.docker:
+        return
+    wanted = [EXTRA_IMPORTS[extra] for extra in extras if extra in EXTRA_IMPORTS]
+    wanted += [f"karni_{name.replace('-', '_')}" for name in modules]
+    if all(project_mod.project_has_module(root, module) is not False for module in wanted):
+        return
+    try:
+        line = build_install.install_python(root)
+    except CliError as exc:
+        raise Stop(exc.code or "C286", exc.message) from None
+    if line:
+        result.installed.append(line)
+
+
+def _install_frontend(root: Path, opts: Options, result: Result) -> None:
+    """``frontend/node_modules``, installed when missing or older than the lock (host runs)."""
+    if opts.docker or project_mod.venv_python(root) is None:
+        return
+    try:
+        line = build_install.install_frontend(root)
+    except CliError as exc:
+        raise Stop(exc.code or "C286", exc.message) from None
+    if line and line not in result.installed:
+        result.installed.append(line)
+
+
 def _require_extras(root: Path, extras: list[str]) -> None:
     """Stop early, with the install line, when a feature's extra is not importable."""
     for extra in extras:
@@ -930,7 +1000,7 @@ def _require_extras(root: Path, extras: list[str]) -> None:
         if name is not None and project_mod.project_has_module(root, name) is False:
             raise Stop(
                 "C841",
-                f"karni[{extra}] is in pyproject.toml now (a feature in karni.yaml needs it), but "
+                f"karni[{extra}] is in pyproject.toml now (karni.yaml needs it), but "
                 f"the project's interpreter cannot import {name}.",
                 "install it: uv pip install -r pyproject.toml (or docker compose build), then "
                 "karni build again: it continues from here",

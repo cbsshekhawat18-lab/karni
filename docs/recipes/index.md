@@ -37,8 +37,12 @@ same files anyway. Each recipe also ships tests of its own rules.
 
 `karni recipes list --match "<the request>"` picks the recipe for a one-line
 request (an online shop, book a class, track sales deals, online courses, a
-marketplace for sellers, a data portal, accept donations for a charity), and `karni recipes show <name>` prints its spec,
-its files and what people usually change. Where they come from, the
+marketplace for sellers, a data portal, accept donations for a charity) and
+prints the command that builds the best match. `karni recipes show <name>`
+prints its entities, roles, files and what people usually change, one line
+each, and ends with that command: `karni new "<Name>" --recipe <name> --here`
+in an empty folder, the same without `--here` elsewhere, and `karni recipes add
+<name>` inside a project. `--spec` adds its whole karni.yaml. Where they come from, the
 `recipe.toml` format and recipes of your own are in [the app
 spec](../app-spec.md#recipes).
 
