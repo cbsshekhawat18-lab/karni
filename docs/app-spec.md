@@ -1296,7 +1296,8 @@ remove` and `karni recipes upgrade`.
 ```sh
 karni recipes list                                  # every recipe, and the blank start
 karni recipes list --match "a booking app for a yoga studio"
-karni recipes show <name>                           # its spec, what people usually change
+karni recipes show <name>                           # its entities and roles, what people usually change, the command that builds it
+karni recipes show <name> --spec                    # the same with its whole karni.yaml
 karni recipes show <name> --files                   # its own domain code, to copy from
 karni recipes show blank                            # the blank start
 karni recipes list --json                           # also --match and show
@@ -1492,7 +1493,7 @@ What `recipes(match=...)` returns when no recipe fits:
     "name": "blank",
     "spec": "# yaml-language-server: $schema=...\nversion: 1\napp:\n  name: Reading Log\n"
   },
-  "next": "no recipe matches: start karni.yaml from the blank start (karni recipes show blank) and write in it what the request asks for",
+  "next": "no recipe matches: karni new \"<Name>\" --recipe blank --here, then write in karni.yaml what the request asks for",
   "problems": []
 }
 ```

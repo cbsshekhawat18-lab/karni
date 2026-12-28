@@ -271,9 +271,9 @@ karni modules COMMAND [ARGS]...
 
 ##### `karni modules list`
 
-Every module and built-in feature: kind, status, state, purpose, questions.
+Every module and built-in feature, one line each: kind, state, purpose.
 
-Modules first, then features. A module is added (in the # karni:apps block), installed (the project's interpreter has it) or available. Each question names the setting its answer goes to.
+Modules first, then features. A module is added (in the # karni:apps block), installed (the project's interpreter has it) or available. The status shows when it is not stable. --details adds each question and the setting its answer goes to (karni modules show NAME: one entry).
 
 ```
 karni modules list [OPTIONS]
@@ -281,13 +281,14 @@ karni modules list [OPTIONS]
 
 | Argument / option | Default | Description |
 | --- | --- | --- |
+| `--details` |  | Also print each entry's questions and the setting each answer goes to, with its kind, status and state in columns. |
 | `--json` |  | Print the entries as JSON (every manifest key, plus state). |
 
 ##### `karni modules show`
 
-One module or feature: what it provides, the questions, the wiring.
+One module or feature: what it adds, how to add it, its settings one line each.
 
-For a module: what karni add writes (apps, middleware, context processors, the kind) and prints (the URL include, extras), which karni remove takes out again. For a feature: the setting that turns it on and the extra it needs.
+--details prints it in full. For a module: what karni add writes (apps, middleware, context processors, the kind) and prints (the URL include, extras), which karni remove takes out again. For a feature: the setting that turns it on and the extra it needs.
 
 ```
 karni modules show [OPTIONS] NAME
@@ -296,6 +297,7 @@ karni modules show [OPTIONS] NAME
 | Argument / option | Default | Description |
 | --- | --- | --- |
 | `NAME` (required) |  | A module or feature, e.g. payments or two_factor. |
+| `--details` |  | Print it in full: the questions, endpoints, pages, settings and the wiring. |
 | `--json` |  | Print the entries as JSON (every manifest key, plus state). |
 
 #### `karni upgrade`
@@ -519,12 +521,13 @@ karni suggest [OPTIONS]
 Explain an error code (E104, C101, PAY004, K106), or a pasted traceback or log line (karni explain -): class, cause, where, fix
 
 ```
-karni explain [OPTIONS] [CODE]
+karni explain [OPTIONS] [CODE] [NAME]
 ```
 
 | Argument / option | Default | Description |
 | --- | --- | --- |
-| `CODE` |  | An error code such as E104, W101, C101, PAY004 or K106, a setting such as KARNI_SITE_HIGHLIGHT, a template tag such as image, a content map key such as map.items, or a reference: access or fields. Pass - to read a traceback or log line from stdin. |
+| `CODE` |  | An error code such as E104, W101, C101, PAY004 or K106, a setting such as KARNI_SITE_HIGHLIGHT, a template tag such as image, a content map key such as map.items, a reference: access or fields, or ui for @karni/ui's components. Pass - to read a traceback or log line from stdin. |
+| `NAME` |  | After ui: a component or hook of @karni/ui, such as ResourceTable or useToast. |
 | `--json` |  | Machine-readable output. |
 | `--failure` TEXT |  | A captured failure id (.karni/failures/), a failed request's id, or `last`: print it as a brief (development, DEBUG on). |
 
@@ -1919,11 +1922,26 @@ karni recipes list [OPTIONS]
 | `--match` TEXT |  | A one-line request: the best few recipes for it, with their scores (2 for each word of the request a use_when phrase has, 1 for each one only the purpose has). |
 | `--json` |  | Print {version, request, threshold, recipes, blank, next, problems} (docs/assets/karni-recipes.schema.json). |
 
+##### `karni recipes match`
+
+The best recipes for a request and the command that builds the best one.
+
+The same as karni recipes list --match "&lt;request&gt;".
+
+```
+karni recipes match [OPTIONS] REQUEST
+```
+
+| Argument / option | Default | Description |
+| --- | --- | --- |
+| `REQUEST` (required) |  | The app in one line, in quotes. |
+| `--json` |  | Print {version, request, threshold, recipes, blank, next, problems} (docs/assets/karni-recipes.schema.json). |
+
 ##### `karni recipes show`
 
-One recipe: what it is for, what people usually change, its files and spec.
+One recipe: what it is for, its entities and roles, and the command that builds it.
 
-blank shows the blank start: karni.yaml with the version and the app's name, nothing else, where an app starts when no recipe fits. --files prints the recipe's own model methods, actions, seeders and tests, which only karni new --recipe writes into a project.
+blank shows the blank start: karni.yaml with the version and the app's name, nothing else, where an app starts when no recipe fits. --spec adds the whole karni.yaml. --files prints the recipe's own model methods, actions, seeders and tests, which karni new --recipe writes into a project.
 
 ```
 karni recipes show [OPTIONS] NAME
@@ -1933,6 +1951,7 @@ karni recipes show [OPTIONS] NAME
 | --- | --- | --- |
 | `NAME` (required) |  | A recipe, or blank for the blank start. |
 | `--files` |  | Print the recipe's own domain code instead: each file of its files/ folder, with the path it takes in a project (with --json: {recipe, files: {path: text}}). |
+| `--spec` |  | Print the recipe's whole karni.yaml too. Without it, one line per entity and role. |
 | `--json` |  | Print {version, request, threshold, recipes, blank, next, problems} (docs/assets/karni-recipes.schema.json). |
 
 ##### `karni recipes add`
@@ -3626,6 +3645,8 @@ Every code Karni, its modules, the CLI, the agent rules and the ESLint plugin ca
 | [`C373`](errors.md#c373) | cli | No such setting |
 | [`C374`](errors.md#c374) | cli | No such template tag |
 | [`C375`](errors.md#c375) | cli | No such content map key |
+| [`C376`](errors.md#c376) | cli | No such @karni/ui component or hook |
+| [`C377`](errors.md#c377) | cli | No @karni/ui manifest with props here |
 | [`C400`](errors.md#c400) | cli | No open question has this id |
 | [`C401`](errors.md#c401) | cli | The value is not an answer the question takes |
 | [`C402`](errors.md#c402) | cli | The answer cannot be written into karni.yaml |
@@ -3711,11 +3732,11 @@ Every code Karni, its modules, the CLI, the agent rules and the ESLint plugin ca
 |---|---|---|
 | [`K001`](errors.md#k001) | rule | karni context first. Trust it. |
 | [`K002`](errors.md#k002) | rule | Rules beat other frameworks' habits. |
-| [`K003`](errors.md#k003) | rule | Model changed: make migrate, then karni types. |
-| [`K004`](errors.md#k004) | rule | karni rules --check FILE, then karni check pre-commit. |
+| [`K003`](errors.md#k003) | rule | Model changed: make migrate, karni types. |
+| [`K004`](errors.md#k004) | rule | karni rules --check FILE, karni check pre-commit. |
 | [`K005`](errors.md#k005) | rule | Opt-outs need an inline reason. |
 | [`K006`](errors.md#k006) | rule | Procedures: karni rules --procedure NAME. |
-| [`K007`](errors.md#k007) | rule | Commands: karni --help. |
+| [`K007`](errors.md#k007) | rule | Commands: karni --help. API: karni explain. |
 | [`K009`](errors.md#k009) | rule | Scaffold with karni make. |
 | [`K013`](errors.md#k013) | rule | Traceback: karni explain - first. |
 | [`K014`](errors.md#k014) | rule | N+1: karni queries URL --as USER first. |
@@ -3745,7 +3766,7 @@ Every code Karni, its modules, the CLI, the agent rules and the ESLint plugin ca
 | [`K205`](errors.md#k205) | rule | No duplicated frontend code. |
 | [`K206`](errors.md#k206) | rule | Style with token classes. No literal values. |
 | [`K301`](errors.md#k301) | rule | Domain code only. Extend Karni. |
-| [`K302`](errors.md#k302) | rule | Never write auth, admin, serializers, routers, settings, infra, or app-screen tables and forms. |
+| [`K302`](errors.md#k302) | rule | Never write auth, admin, serializers, routers, settings, infra, app tables or forms. |
 | [`K303`](errors.md#k303) | rule | Extend via props/methods, never fork. |
 | [`K304`](errors.md#k304) | rule | No extra state/form/table/HTTP/CSS library. |
 | [`K305`](errors.md#k305) | rule | Per entity: models.py and viewsets.py. |

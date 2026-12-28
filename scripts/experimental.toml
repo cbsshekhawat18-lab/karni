@@ -350,6 +350,16 @@ docs = ["docs/agents.md#short-output-quiet-and-json"]
 marks = ["packages/karni-cli/karni_cli/output.py"]
 
 [[feature]]
+name = "Short help and short references"
+docs = ["docs/agents.md#short-help-and-short-references"]
+marks = [
+    "packages/karni-cli/karni_cli/helptext.py",
+    "packages/karni-cli/karni_cli/uiref.py",
+    "packages/karni-cli/karni_cli/recipes/output.py::command",
+    "packages/karni-ui/scripts/manifest-props.mjs",
+]
+
+[[feature]]
 name = "The simple admin"
 docs = ["docs/admin.md#the-simple-admin"]
 marks = [

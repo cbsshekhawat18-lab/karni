@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 /**
- * Emits dist/manifest.json — { components, hooks, roles } — parsed from the
- * explicit re-exports in src/index.ts (contract D7) plus a static scan of the
- * registerComponentRole call sites under src/ (enforcement contract F11). AI
- * coding agents read this file to discover what @karni/ui ships without
- * crawling source.
+ * Emits dist/manifest.json — { components, hooks, roles, props, signatures } — from
+ * the explicit re-exports in src/index.ts (contract D7) plus a static scan of
+ * the registerComponentRole call sites under src/ (enforcement contract F11),
+ * and each component's props and each hook's signature from the type checker
+ * (scripts/manifest-props.mjs, read by `karni explain ui`). Coding agents read this file to discover what
+ * @karni/ui ships without crawling source.
  *
  * Classification rules (documented so they stay deterministic):
  * - Only VALUE exports are considered (`export type { ... }` lines and
@@ -25,6 +26,7 @@
 import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { describeExports } from "./manifest-props.mjs";
 
 const rootArgIndex = process.argv.indexOf("--root");
 const root =
@@ -192,10 +194,13 @@ if (errors.length > 0) {
   process.exit(1);
 }
 
+const { props, signatures } = describeExports(root, barrelPath, components, hooks);
 const manifest = {
   components: [...components].sort(),
   hooks: [...hooks].sort(),
   roles: Object.fromEntries(Object.entries(roles).sort(([a], [b]) => a.localeCompare(b))),
+  props: Object.fromEntries(Object.entries(props).sort(([a], [b]) => a.localeCompare(b))),
+  signatures: Object.fromEntries(Object.entries(signatures).sort(([a], [b]) => a.localeCompare(b))),
 };
 
 mkdirSync(dirname(outPath), { recursive: true });

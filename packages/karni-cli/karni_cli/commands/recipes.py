@@ -2,8 +2,11 @@
 
     karni recipes list [--json]                   every recipe, and the blank start
     karni recipes list --match "<request>"        the best few for a one-line request
-    karni recipes show NAME [--json]              one recipe and its karni.yaml (blank: the
-                                                  blank start)
+    karni recipes match "<request>"               the same
+    karni recipes show NAME [--json]              one recipe: entities, roles, what is usually
+                                                  changed, the command that builds it
+    karni recipes show NAME --spec                the same with its whole karni.yaml (blank:
+                                                  the blank start)
     karni recipes show NAME --files               the recipe's own domain code, to copy from
     karni recipes add NAME [--no-build]           merge a recipe into this project, then build
     karni recipes remove NAME [--allow-destructive]   take a part out of this project
@@ -128,6 +131,18 @@ def list_(
     typer.echo(f"next: {data['next']}")
 
 
+@recipes_app.command("match")
+def match(
+    request: str = typer.Argument(..., help="The app in one line, in quotes."),
+    as_json: bool = typer.Option(False, "--json", help=_JSON_HELP),
+) -> None:
+    """The best recipes for a request and the command that builds the best one.
+
+    The same as karni recipes list --match "<request>".
+    """
+    list_(match=request, as_json=as_json)
+
+
 def _show_files(loaded: Loaded, name: str, as_json: bool) -> None:
     """``--files``: each of the recipe's own files, its path and its text."""
     from karni_cli.recipes import apply
@@ -158,14 +173,19 @@ def show(
         help="Print the recipe's own domain code instead: each file of its files/ folder, with "
         "the path it takes in a project (with --json: {recipe, files: {path: text}}).",
     ),
+    spec: bool = typer.Option(
+        False,
+        "--spec",
+        help="Print the recipe's whole karni.yaml too. Without it, one line per entity and role.",
+    ),
     as_json: bool = typer.Option(False, "--json", help=_JSON_HELP),
 ) -> None:
-    """One recipe: what it is for, what people usually change, its files and spec.
+    """One recipe: what it is for, its entities and roles, and the command that builds it.
 
     blank shows the blank start: karni.yaml with the version and the app's
-    name, nothing else, where an app starts when no recipe fits. --files prints
-    the recipe's own model methods, actions, seeders and tests, which only karni
-    new --recipe writes into a project.
+    name, nothing else, where an app starts when no recipe fits. --spec adds
+    the whole karni.yaml. --files prints the recipe's own model methods,
+    actions, seeders and tests, which karni new --recipe writes into a project.
     """
     from karni_cli.recipes import output
 
@@ -188,19 +208,41 @@ def show(
         f"{entry['name']}: {entry['title']} ({entry['source']})",
         entry["purpose"],
         "Use when: " + "; ".join(entry["use_when"]),
+        *summary(str(entry["spec"])),
     ]
-    if entry["usually_changed"]:
-        lines.append("Usually changed: " + "; ".join(entry["usually_changed"]))
+    lines += [f"Usually changed: {item}" for item in entry["usually_changed"]]
     if entry["files"]:
         lines.append(
-            "Files (karni recipes show "
-            + entry["name"]
-            + " --files prints them): "
-            + ", ".join(entry["files"])
+            f"Files: {len(entry['files'])} of its own (karni recipes show {entry['name']} --files)"
         )
-    lines += ["karni.yaml:", *str(entry["spec"]).rstrip("\n").splitlines()]
+    if spec:
+        lines += ["karni.yaml:", *str(entry["spec"]).rstrip("\n").splitlines()]
+    else:
+        lines.append(f"karni.yaml: karni recipes show {entry['name']} --spec")
     lines.append(f"next: {data['next']}")
     typer.echo("\n".join(lines))
+
+
+def summary(spec_text: str) -> list[str]:
+    """A recipe's karni.yaml in a few lines: its modules, one line per entity and per role."""
+    import yaml
+
+    data = yaml.safe_load(spec_text) or {}
+    lines: list[str] = []
+    modules = [*(data.get("modules") or {}), *(data.get("features") or {})]
+    if modules:
+        lines.append("Modules and features: " + ", ".join(modules))
+    for app_label, app in (data.get("apps") or {}).items():
+        for entity, body in ((app or {}).get("entities") or {}).items():
+            fields = ", ".join((body or {}).get("fields") or {})
+            lines.append(f"Entity {app_label}.{entity}: {fields}")
+    for key, role in (data.get("roles") or {}).items():
+        role = role or {}
+        name = role.get("name", key)
+        default = ", default" if role.get("default") else ""
+        about = role.get("description", "")
+        lines.append(f"Role {key} ({name}{default}): {about}".rstrip(": "))
+    return lines
 
 
 # the parts of a project ----------------------------------------------------------

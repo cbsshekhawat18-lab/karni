@@ -156,9 +156,9 @@ karni modules COMMAND [ARGS]...
 
 #### `karni modules list`
 
-Every module and built-in feature: kind, status, state, purpose, questions.
+Every module and built-in feature, one line each: kind, state, purpose.
 
-Modules first, then features. A module is added (in the # karni:apps block), installed (the project's interpreter has it) or available. Each question names the setting its answer goes to.
+Modules first, then features. A module is added (in the # karni:apps block), installed (the project's interpreter has it) or available. The status shows when it is not stable. --details adds each question and the setting its answer goes to (karni modules show NAME: one entry).
 
 ```
 karni modules list [OPTIONS]
@@ -166,13 +166,14 @@ karni modules list [OPTIONS]
 
 | Argument / option | Default | Description |
 | --- | --- | --- |
+| `--details` |  | Also print each entry's questions and the setting each answer goes to, with its kind, status and state in columns. |
 | `--json` |  | Print the entries as JSON (every manifest key, plus state). |
 
 #### `karni modules show`
 
-One module or feature: what it provides, the questions, the wiring.
+One module or feature: what it adds, how to add it, its settings one line each.
 
-For a module: what karni add writes (apps, middleware, context processors, the kind) and prints (the URL include, extras), which karni remove takes out again. For a feature: the setting that turns it on and the extra it needs.
+--details prints it in full. For a module: what karni add writes (apps, middleware, context processors, the kind) and prints (the URL include, extras), which karni remove takes out again. For a feature: the setting that turns it on and the extra it needs.
 
 ```
 karni modules show [OPTIONS] NAME
@@ -181,6 +182,7 @@ karni modules show [OPTIONS] NAME
 | Argument / option | Default | Description |
 | --- | --- | --- |
 | `NAME` (required) |  | A module or feature, e.g. payments or two_factor. |
+| `--details` |  | Print it in full: the questions, endpoints, pages, settings and the wiring. |
 | `--json` |  | Print the entries as JSON (every manifest key, plus state). |
 
 ### `karni upgrade`
@@ -404,12 +406,13 @@ karni suggest [OPTIONS]
 Explain an error code (E104, C101, PAY004, K106), or a pasted traceback or log line (karni explain -): class, cause, where, fix
 
 ```
-karni explain [OPTIONS] [CODE]
+karni explain [OPTIONS] [CODE] [NAME]
 ```
 
 | Argument / option | Default | Description |
 | --- | --- | --- |
-| `CODE` |  | An error code such as E104, W101, C101, PAY004 or K106, a setting such as KARNI_SITE_HIGHLIGHT, a template tag such as image, a content map key such as map.items, or a reference: access or fields. Pass - to read a traceback or log line from stdin. |
+| `CODE` |  | An error code such as E104, W101, C101, PAY004 or K106, a setting such as KARNI_SITE_HIGHLIGHT, a template tag such as image, a content map key such as map.items, a reference: access or fields, or ui for @karni/ui's components. Pass - to read a traceback or log line from stdin. |
+| `NAME` |  | After ui: a component or hook of @karni/ui, such as ResourceTable or useToast. |
 | `--json` |  | Machine-readable output. |
 | `--failure` TEXT |  | A captured failure id (.karni/failures/), a failed request's id, or `last`: print it as a brief (development, DEBUG on). |
 
@@ -1804,11 +1807,26 @@ karni recipes list [OPTIONS]
 | `--match` TEXT |  | A one-line request: the best few recipes for it, with their scores (2 for each word of the request a use_when phrase has, 1 for each one only the purpose has). |
 | `--json` |  | Print {version, request, threshold, recipes, blank, next, problems} (docs/assets/karni-recipes.schema.json). |
 
+#### `karni recipes match`
+
+The best recipes for a request and the command that builds the best one.
+
+The same as karni recipes list --match "&lt;request&gt;".
+
+```
+karni recipes match [OPTIONS] REQUEST
+```
+
+| Argument / option | Default | Description |
+| --- | --- | --- |
+| `REQUEST` (required) |  | The app in one line, in quotes. |
+| `--json` |  | Print {version, request, threshold, recipes, blank, next, problems} (docs/assets/karni-recipes.schema.json). |
+
 #### `karni recipes show`
 
-One recipe: what it is for, what people usually change, its files and spec.
+One recipe: what it is for, its entities and roles, and the command that builds it.
 
-blank shows the blank start: karni.yaml with the version and the app's name, nothing else, where an app starts when no recipe fits. --files prints the recipe's own model methods, actions, seeders and tests, which only karni new --recipe writes into a project.
+blank shows the blank start: karni.yaml with the version and the app's name, nothing else, where an app starts when no recipe fits. --spec adds the whole karni.yaml. --files prints the recipe's own model methods, actions, seeders and tests, which karni new --recipe writes into a project.
 
 ```
 karni recipes show [OPTIONS] NAME
@@ -1818,6 +1836,7 @@ karni recipes show [OPTIONS] NAME
 | --- | --- | --- |
 | `NAME` (required) |  | A recipe, or blank for the blank start. |
 | `--files` |  | Print the recipe's own domain code instead: each file of its files/ folder, with the path it takes in a project (with --json: {recipe, files: {path: text}}). |
+| `--spec` |  | Print the recipe's whole karni.yaml too. Without it, one line per entity and role. |
 | `--json` |  | Print {version, request, threshold, recipes, blank, next, problems} (docs/assets/karni-recipes.schema.json). |
 
 #### `karni recipes add`

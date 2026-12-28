@@ -195,15 +195,22 @@ def test_an_installed_recipe_comes_from_its_entry_point(installed: Path, runner:
     assert recipe.spec() == HELPDESK_SPEC
     shown = runner.invoke(app, ["recipes", "show", "helpdesk"])
     assert shown.exit_code == 0, shown.output
-    assert shown.output.startswith(
-        "helpdesk: Helpdesk (entry point helpdesk (acme-recipes 1.0))\n"
-        "Tickets that customers open and staff answer and close.\n"
-        "Use when: helpdesk; support tickets; customer support; ticketing\n"
-        "Usually changed: the ticket fields; who may see which tickets\n"
-        "Files (karni recipes show helpdesk --files prints them): desk/models.py, "
-        "desk/tests/test_desk.py\n"
-        "karni.yaml:\nversion: 1\n"
-    )
+    lines = shown.output.splitlines()
+    assert lines[:3] == [
+        "helpdesk: Helpdesk (entry point helpdesk (acme-recipes 1.0))",
+        "Tickets that customers open and staff answer and close.",
+        "Use when: helpdesk; support tickets; customer support; ticketing",
+    ]
+    assert lines[-5:-1] == [
+        "Usually changed: the ticket fields",
+        "Usually changed: who may see which tickets",
+        "Files: 2 of its own (karni recipes show helpdesk --files)",
+        "karni.yaml: karni recipes show helpdesk --spec",
+    ]
+    assert lines[-1].startswith('next: karni new "<Name>" --recipe helpdesk')
+    assert "karni.yaml:\nversion: 1\n" not in shown.output
+    whole = runner.invoke(app, ["recipes", "show", "helpdesk", "--spec"])
+    assert "karni.yaml:\n" + HELPDESK_SPEC.rstrip("\n") + "\nnext: " in whole.output
     own = runner.invoke(app, ["recipes", "show", "helpdesk", "--files"])
     assert own.exit_code == 0, own.output
     from karni_cli.recipes import apply as recipe_apply
@@ -303,7 +310,8 @@ def test_list_and_match_through_the_cli(builtin: Path, runner: Any) -> None:
             "(matched: studio, class)"
         ),
     ]
-    assert "karni recipes show studio prints its spec" in matched.output
+    assert "karni recipes show studio says what it holds" in matched.output
+    assert matched.output.splitlines()[-1].startswith('next: karni new "<Name>" --recipe studio')
     data = _json(runner, "list", "--match", "a studio for yoga classes")
     assert [(r["name"], r["score"], r["matched"]) for r in data["recipes"]] == [
         ("studio", 8, ["studio", "class"])
@@ -332,7 +340,7 @@ def test_no_match_names_the_blank_start(
     shown = runner.invoke(app, ["recipes", "show", "blank"])
     assert shown.output.splitlines()[-2:] == [
         "  name: Acme Board",
-        "next: write it to karni.yaml, add what the request asks for, then karni plan --questions",
+        "next: write in karni.yaml what the request asks for, then karni build",
     ]
 
 
@@ -347,8 +355,8 @@ def test_without_any_recipe_the_list_is_the_blank_start(
         "No recipe is installed.\n"
         "blank: the blank start, karni.yaml with the version and the app's name (karni "
         "recipes show blank).\n"
-        "next: no recipe is installed: start karni.yaml from the blank start (karni recipes "
-        "show blank) and write in it what the request asks for\n"
+        'next: no recipe is installed: karni new "<Name>" --recipe blank --here, then write in '
+        "karni.yaml what the request asks for\n"
     )
 
 
@@ -404,3 +412,39 @@ def test_the_apps_own_noun_outweighs_a_feature_it_uses(request_text: str, expect
     """The documentation's own requests pick the recipe they name (not shop for payments)."""
     found = recipes_mod.match(recipes_mod.load().recipes.values(), request_text)
     assert found[0].recipe.name == expected, [(m.recipe.name, m.score) for m in found]
+
+
+# the command that builds a recipe ----------------------------------------------------
+
+
+def test_the_command_fits_the_folder(tmp_path: Path, generated_project: Path) -> None:
+    from karni_cli.recipes.output import command
+
+    folder = tmp_path / "fresh"
+    (folder / ".git").mkdir(parents=True)
+    assert command("crm", folder) == 'karni new "<Name>" --recipe crm --here'
+    (folder / "notes.txt").write_text("x")
+    assert command("crm", folder) == 'karni new "<Name>" --recipe crm'
+    assert command("crm", generated_project) == "karni recipes add crm"
+
+
+def test_show_is_short_and_ends_with_the_command(
+    runner: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    for name in recipes_mod.load(installed=False).recipes:
+        shown = runner.invoke(app, ["recipes", "show", name])
+        assert shown.exit_code == 0, shown.output
+        whole = runner.invoke(app, ["recipes", "show", name, "--spec"]).output
+        assert len(shown.output) < min(2_500, len(whole) / 2), (name, len(shown.output))
+        assert shown.output.splitlines()[-1].startswith(
+            f'next: karni new "<Name>" --recipe {name} --here, then'
+        )
+        assert "\nRole " in shown.output and "\nEntity " in shown.output
+
+
+def test_match_is_list_match(builtin: Path, runner: Any) -> None:
+    request = "a studio for yoga classes"
+    matched = runner.invoke(app, ["recipes", "match", request])
+    assert matched.exit_code == 0, matched.output
+    assert matched.output == runner.invoke(app, ["recipes", "list", "--match", request]).output

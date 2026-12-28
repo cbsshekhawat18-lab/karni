@@ -174,7 +174,7 @@ def test_cap_constant_and_help_match_the_enforcing_module(runner) -> None:
     from karni.agent.history import HISTORY_TOKEN_CAP
 
     assert context_cmd.HISTORY_TOKEN_CAP == HISTORY_TOKEN_CAP
-    result = runner.invoke(app, ["context", "--help"], env={"COLUMNS": "200"})
+    result = runner.invoke(app, ["context", "--help-all"], env={"COLUMNS": "200"})
     assert "--with-history" in result.output and "~300 tokens" in result.output
 
 

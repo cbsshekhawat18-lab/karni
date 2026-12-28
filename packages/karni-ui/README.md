@@ -1468,10 +1468,16 @@ story of these components.
 ## Manifest for coding agents
 
 The published package contains `dist/manifest.json`, shaped
-`{ "components": [...], "hooks": [...], "roles": {...} }`. It is generated from
-the public barrel (and a static scan of the `registerComponentRole` call sites)
-at build time. AI coding agents can read it (export path
+`{ "components": [...], "hooks": [...], "roles": {...}, "props": {...}, "signatures": {...} }`.
+It is generated from the public barrel (and a static scan of the
+`registerComponentRole` call sites) at build time. `props` gives each
+component's own props (type, required, default) and how many it inherits from
+React's HTML and ARIA types, and `signatures` each hook's signature and the
+members of its result, both read with the TypeScript type checker
+(`scripts/manifest-props.mjs`). Coding agents read it (export path
 `@karni/ui/manifest.json`) to discover what exists instead of crawling source.
+`karni explain ui <Component>` prints one component's props from it, one line each
+([short references](https://cbsshekhawat18-lab.github.io/karni/agents/#short-help-and-short-references)).
 
 ## ESLint plugin
 

@@ -1169,6 +1169,25 @@ CODES: Final[tuple[CliCode, ...]] = (
         "Run `karni explain map` for every key by level, then `karni explain map.<key>` or "
         "`map.<level>.<key>` (map.source.key, map.value.by).",
     ),
+    _c(
+        "C376",
+        "No such @karni/ui component or hook",
+        "karni explain ui <Component>",
+        "karni explain ui reads the components and hooks @karni/ui ships from its "
+        "dist/manifest.json, the barrel src/index.ts exports. The name is not one of them.",
+        "Run `karni explain ui` for every component and hook, then `karni explain ui <Name>` "
+        "with one of them (the case may differ).",
+    ),
+    _c(
+        "C377",
+        "No @karni/ui manifest with props here",
+        "karni explain ui",
+        "karni explain ui reads node_modules/@karni/ui/dist/manifest.json in the project's "
+        "frontend/ (or the current folder). It is not there: the frontend is not installed, or "
+        "the installed @karni/ui is older than 0.8.1 and its manifest lists no props.",
+        "Run it inside the project after `npm install` in frontend/. Upgrade @karni/ui to "
+        "0.8.1 or later for the props.",
+    ),
     # C400-C419 clarifying questions: karni plan --questions, karni spec answer
     _c(
         "C400",

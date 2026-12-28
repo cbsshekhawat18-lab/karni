@@ -1,7 +1,9 @@
 """``karni modules``: the module catalog, every module and built-in feature.
 
-    karni modules list [--json]           every entry, added or not, with its questions
-    karni modules show NAME [--json]      one entry: what it provides, asks and wires
+    karni modules list [--json]           every entry, added or not, one line each
+    karni modules list --details          the same with each entry's questions
+    karni modules show NAME [--json]      one entry: what it adds, its settings, how to add it
+    karni modules show NAME --details     the same in full: questions, endpoints, wiring
 
 The entries come from :mod:`karni_cli.catalog`: Karni's own modules and
 features (bundled with the CLI, so a module that is not installed shows
@@ -69,18 +71,35 @@ def _entry(loaded: Catalog, manifest: Manifest) -> dict[str, Any]:
 
 
 @modules_app.command("list")
-def list_(as_json: bool = typer.Option(False, "--json", help=_JSON_HELP)) -> None:
-    """Every module and built-in feature: kind, status, state, purpose, questions.
+def list_(
+    details: bool = typer.Option(
+        False,
+        "--details",
+        help="Also print each entry's questions and the setting each answer goes to, with its "
+        "kind, status and state in columns.",
+    ),
+    as_json: bool = typer.Option(False, "--json", help=_JSON_HELP),
+) -> None:
+    """Every module and built-in feature, one line each: kind, state, purpose.
 
     Modules first, then features. A module is added (in the # karni:apps
-    block), installed (the project's interpreter has it) or available. Each
-    question names the setting its answer goes to.
+    block), installed (the project's interpreter has it) or available. The
+    status shows when it is not stable. --details adds each question and the
+    setting its answer goes to (karni modules show NAME: one entry).
     """
     loaded = _load()
     entries = [*loaded.modules, *loaded.features]
     if as_json:
         payload = {"entries": [_entry(loaded, m) for m in entries], "problems": loaded.problems}
         typer.echo(json.dumps(payload, indent=2))
+        return
+    if not details:
+        typer.echo(
+            "Modules (karni add NAME) and built-in features (features: in karni.yaml). "
+            "One entry: karni modules show NAME. Questions: --details."
+        )
+        for manifest in entries:
+            typer.echo(short_line(loaded, manifest))
         return
     typer.echo(
         "Modules (karni add NAME, karni remove NAME) and built-in features (a setting, or "
@@ -95,6 +114,14 @@ def list_(as_json: bool = typer.Option(False, "--json", help=_JSON_HELP)) -> Non
         )
         for ask in manifest.asks:
             typer.echo(f"  ? {ask_line(ask)}")
+
+
+def short_line(loaded: Catalog, manifest: Manifest) -> str:
+    """One entry in one line: name, kind, status when not stable, state, purpose."""
+    status = "" if manifest.status == "stable" else f", {manifest.status}"
+    return (
+        f"{manifest.name} ({manifest.kind}{status}, {loaded.state(manifest)}): {manifest.purpose}"
+    )
 
 
 def _show_lines(loaded: Catalog, manifest: Manifest) -> list[str]:
@@ -159,17 +186,69 @@ def _show_lines(loaded: Catalog, manifest: Manifest) -> list[str]:
     return lines
 
 
+def setting_line(ask: Ask) -> str:
+    """One setting a question decides, in one line: the setting, its options and default."""
+    parts = [ask.setting]
+    if ask.options:
+        parts.append(("any of " if ask.multiple else "") + " | ".join(map(_value, ask.options)))
+    if ask.has_default:
+        parts.append(f"default {_value(ask.default)}")
+    return ", ".join(parts)
+
+
+def short_show_lines(loaded: Catalog, manifest: Manifest) -> list[str]:
+    """One entry in a few lines: what it adds, how to add it, its settings one line each."""
+    provides = manifest.provides
+    lines = [
+        (
+            f"{manifest.name}: {manifest.title} ({manifest.kind}, {loaded.state(manifest)}). "
+            f"{manifest.purpose}"
+        ),
+    ]
+    if manifest.kind == "module":
+        lines.append(f"Add: karni add {manifest.name}. Remove: karni remove {manifest.name}.")
+    else:
+        spec = f", or features: {manifest.name} in karni.yaml" if manifest.in_spec else ""
+        extra = f" Needs {manifest.extra}." if manifest.extra else ""
+        lines.append(f"Turn on: {manifest.switch}{spec}.{extra}")
+    for label, values in (
+        ("Requires", manifest.requires),
+        ("Conflicts", manifest.conflicts),
+        ("Needs", manifest.services),
+        ("Models", provides.models),
+    ):
+        if values:
+            lines.append(f"{label}: " + "; ".join(values))
+    if provides.endpoints:
+        lines.append(f"Endpoints: {len(provides.endpoints)} (--details lists them)")
+    lines += [f"Setting: {setting_line(ask)}" for ask in manifest.asks]
+    asked = {ask.setting for ask in manifest.asks}
+    others = [name for name in provides.settings if name not in asked]
+    if others:
+        lines.append(
+            f"Other settings: {len(others)} (--details names them, karni explain <SETTING> "
+            "gives one)"
+        )
+    lines.append(f"Questions, wiring and docs: karni modules show {manifest.name} --details")
+    return lines
+
+
 @modules_app.command("show")
 def show(
     name: str = typer.Argument(..., help="A module or feature, e.g. payments or two_factor."),
+    details: bool = typer.Option(
+        False,
+        "--details",
+        help="Print it in full: the questions, endpoints, pages, settings and the wiring.",
+    ),
     as_json: bool = typer.Option(False, "--json", help=_JSON_HELP),
 ) -> None:
-    """One module or feature: what it provides, the questions, the wiring.
+    """One module or feature: what it adds, how to add it, its settings one line each.
 
-    For a module: what karni add writes (apps, middleware, context
-    processors, the kind) and prints (the URL include, extras), which karni
-    remove takes out again. For a feature: the setting that turns it on and
-    the extra it needs.
+    --details prints it in full. For a module: what karni add writes (apps,
+    middleware, context processors, the kind) and prints (the URL include,
+    extras), which karni remove takes out again. For a feature: the setting
+    that turns it on and the extra it needs.
     """
     loaded = _load()
     manifest = loaded.get(name)
@@ -179,4 +258,5 @@ def show(
     if as_json:
         typer.echo(json.dumps(_entry(loaded, manifest), indent=2))
         return
-    typer.echo("\n".join(_show_lines(loaded, manifest)))
+    lines = _show_lines(loaded, manifest) if details else short_show_lines(loaded, manifest)
+    typer.echo("\n".join(lines))

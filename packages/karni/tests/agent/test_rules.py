@@ -230,18 +230,22 @@ def test_the_new_app_procedure_follows_the_flow_in_order() -> None:
     steps = procedure.steps
     order = [
         'karni recipes list --match "<the request>"',
+        'karni new "<Name>" --recipe <name> --here',
+        "Change that karni.yaml where the request differs",
+        "Never write a karni.yaml, or code it can express, by hand",
         "`karni plan --questions` lists what only the user decides",
         "`karni spec answer <id> <value>`",
-        "`karni build` makes the project match karni.yaml",
-        "Write the domain logic that is left",
-        "Done when `karni check` and `karni test` pass.",
+        "`karni build` after each change makes the project match karni.yaml",
+        "Write the domain logic left",
+        "Check with `karni build` and `karni test`, not by starting servers or taking screenshots",
     ]
     found = [next(i for i, step in enumerate(steps) if phrase in step) for phrase in order]
-    assert found == [0, 1, 1, 2, 3, 4], found
-    assert "`blank` when none fits" in steps[0] and "only those" in steps[1]
+    assert found == [0, 0, 1, 1, 1, 1, 2, 3, 4], found
+    assert "`--recipe blank` when none fits" in steps[0] and "ask those only" in steps[1]
     assert "C273" in steps[2] and "Ask the user before `--allow-destructive`" in steps[2]
     assert "`<app>/models.py`" in steps[3] and "Never edit `<app>/karni/`" in steps[3]
-    assert "Never hand-write what karni.yaml can express" in procedure.outro
+    assert "`karni explain <topic>`" in procedure.outro
+    assert "never by reading Karni's installed source or node_modules" in procedure.outro
     assert procedure.rules[0] == "K311" and "K310" in procedure.rules
     assert procedure.reference[0].startswith("Access, per entity: `access: {read: WHO")
     assert procedure.to_dict()["reference"] == list(procedure.reference)
