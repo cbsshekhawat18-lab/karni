@@ -19,7 +19,7 @@ apply codemods and list the manual steps. This file is the human summary.
   shortest path to an app (`karni recipes list --match`, `karni new --recipe --here`,
   `karni build`, `karni test`). A terminal keeps the full help, and `--help-all` or
   `KARNI_HELP=full` prints it anywhere. `karni --help` went from 10,585 to 2,391
-  characters and `karni new --help` from 18,943 to 2,772.
+  characters and `karni new --help` from 18,943 to 3,016.
   [Short help](docs/agents.md#short-help-and-short-references).
 - **Recipes lead to the command.** `karni recipes show <recipe>` prints one line per
   entity and role and what people usually change, and ends with the command that builds
@@ -57,8 +57,6 @@ apply codemods and list the manual steps. This file is the human summary.
   `npm ci` refused it. A recipe with image fields (shop) now gets `karni[images]` in
   pyproject.toml.
 - `karni new` completes the frontend's lock while it makes the `.venv`, not after.
-### Added
-
 - **Choosing an owner in a form** (experimental). An owner field whose
   entity declares `Access(assign=...)` (the salesperson of a CRM deal, the
   member of a booking, the instructor of a course, the user of a marketplace
@@ -74,8 +72,6 @@ apply codemods and list the manual steps. This file is the human summary.
   signed-in user. An answer with a `url` (a payment's checkout page) opens it.
   The `rowActions` prop and the `RowActions` slot change them.
 
-### Changed
-
 - **Booking recipe: a member books and pays on the recipe's own pages.**
   Bookings get a form page, so a member books a slot from Bookings, New, and
   the booking's page offers Pay and Cancel. Pay opens the checkout page and
@@ -87,9 +83,7 @@ apply codemods and list the manual steps. This file is the human summary.
   `crm/tests/test_import.py` imports companies, contacts and deals from CSV
   files, as a manager and as a salesperson.
 
-### Fixed
-
-- **Import keeps the owner a row names.** A CSV or XLSX import stamped the
+- **Fixed: import keeps the owner a row names.** A CSV or XLSX import stamped the
   importing user over every owner field, so a manager's import of deals made
   the manager the salesperson of each one. An import now follows the API's
   rule. A blank owner cell makes the importing user the owner. A cell that
