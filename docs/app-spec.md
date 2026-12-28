@@ -1063,6 +1063,12 @@ Built: the project matches karni.yaml.
 Run again, it prints one line: `Nothing to build: the project matches
 karni.yaml.`
 
+The `files` line names the first few of the project's files (`--verbose` and
+`--json` name them all). On the host, the build also installs a new module into
+the project's `.venv` and the frontend's packages when they are missing or
+older than the lock, and prints an `installed:` line for each
+([what it installs](quickstart.md#without-postgresql-what-karni-new-and-karni-build-do-experimental)).
+
 ### What Karni owns, and what the project owns
 
 Karni's code and the project's code live in separate files. Karni rewrites

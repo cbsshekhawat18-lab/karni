@@ -107,6 +107,7 @@ def _in_process(root: Path) -> Iterator[None]:
             "DATABASE_URL": f"sqlite:///{root / 'db.sqlite3'}",
             "KARNI_CACHE": "locmem",
             "KARNI_TEMPLATES": str(TEMPLATE),
+            "KARNI_BUILD_INSTALL": "0",  # no npm and no pip: the build's own time
             "PYTHONDONTWRITEBYTECODE": "1",
         }
     )

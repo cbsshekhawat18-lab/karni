@@ -860,6 +860,13 @@ CODES: Final[tuple[CliCode, ...]] = (
         ".karni/build.json holds the fingerprints of the files karni build owns. It is missing a part, is not JSON, or comes from a newer karni-cli.",
         "Restore it from version control, or upgrade karni-cli. Deleting it makes karni build treat every Karni-owned file as new: it stops on each one that exists (C273), and --force or --adopt settles them.",
     ),
+    _c(
+        "C286",
+        "karni build could not install what it needs",
+        "karni build (karni_cli.build_install)",
+        "karni build installs a module karni.yaml adds into the project's .venv, and the frontend's packages when frontend/node_modules is missing or older than package-lock.json. npm is not on PATH, or the install failed (no network, a package index that refuses).",
+        "Read the line it shows. Install Node (it brings npm) or get the network back, then run karni build again. KARNI_BUILD_INSTALL=0 leaves the installs to you.",
+    ),
     # C3xx karni ui
     _c(
         "C301",

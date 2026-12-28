@@ -408,6 +408,14 @@ docs = ["docs/quickstart.md#the-projects-venv-experimental"]
 marks = ["packages/karni-cli/karni_cli/venv.py"]
 
 [[feature]]
+name = "A project without PostgreSQL"
+docs = ["docs/quickstart.md#without-postgresql-what-karni-new-and-karni-build-do-experimental"]
+marks = [
+    "packages/karni-cli/karni_cli/localdb.py",
+    "packages/karni-cli/karni_cli/build_install.py",
+]
+
+[[feature]]
 name = "Forms that deliver"
 docs = ["docs/public-site.md#forms-that-deliver-experimental"]
 marks = [
