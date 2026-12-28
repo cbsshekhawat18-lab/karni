@@ -497,7 +497,7 @@ tokens, an invalid 2FA code, a declined payment, a 404 for a row outside your
 
 *exception* · from `karni.api.viewsets.BaseViewSet.perform_create / perform_update (Access(assign=...))`
 
-**Why Karni objects.** The owner field of a row (the member of a booking) is the caller. Access(assign=...) names who may set it to someone else (staff booking for a member, a manager reassigning a deal). Anyone else who sends another user is refused with a 403.
+**Why Karni objects.** The owner field of a row (the member of a booking) is the caller. Access(assign=...) names who may set it to someone else (staff booking for a member, a manager reassigning a deal). Anyone else who sends another user is refused with a 403. An import applies the same rule to each row: a row that names someone else is reported and skipped.
 
 **Fix.** Leave the owner field out (it becomes you), or ask someone the assign rule admits.
 

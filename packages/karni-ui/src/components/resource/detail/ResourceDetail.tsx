@@ -6,10 +6,12 @@ import { AuthContext } from "../../../auth/provider";
 import { karniKeys } from "../../../hooks/keys";
 import type { ResourceItemParams } from "../../../hooks/types";
 import { useResourceItem } from "../../../hooks/useResourceItem";
+import { detailPath } from "../../../hooks/params";
 import { useResourceMutations } from "../../../hooks/useResourceMutations";
 import { cn } from "../../../lib/cn";
 import { registerComponentRole } from "../../../lib/roles";
 import type { FieldDef, FieldGroupDef, FieldGroupLayout } from "../../../schema/types";
+import { useOptionalKarniClient } from "../../../schema/provider";
 import { useSchema } from "../../../schema/useSchema";
 import { describeError } from "../../../states/describe-error";
 import { ErrorState, type ErrorSlotProps } from "../../../states/ErrorState";
@@ -51,11 +53,24 @@ import {
   type ResourceDetailTransitionTarget,
   type ResourceDetailTransitionsProps,
 } from "./transitions";
+import {
+  DefaultRowActions,
+  answerUrl,
+  openRowActions,
+  rowActionAsks,
+  rowActionError,
+  type ResourceDetailRowAction,
+  type ResourceDetailRowActionOptions,
+  type ResourceDetailRowActionsProps,
+} from "./row-actions";
 
 export type {
   ResourceDetailRelated,
   ResourceDetailRelatedProps,
   ResourceDetailRelatedTab,
+  ResourceDetailRowAction,
+  ResourceDetailRowActionOptions,
+  ResourceDetailRowActionsProps,
   ResourceDetailTransitionOptions,
   ResourceDetailTransitionTarget,
   ResourceDetailTransitionsProps,
@@ -141,6 +156,8 @@ export interface ResourceDetailSlots {
   Deleted: React.ComponentType<ResourceDetailDeletedProps>;
   /** The lifecycle buttons of one StateField (see the `transitions` prop). */
   Transitions: React.ComponentType<ResourceDetailTransitionsProps>;
+  /** The declared row actions open for the record (see the `rowActions` prop). */
+  RowActions: React.ComponentType<ResourceDetailRowActionsProps>;
   /** The path above a node of a tree resource (see the `breadcrumb` prop). */
   Breadcrumb: React.ComponentType<TreeBreadcrumbProps>;
   /** The related tabs (see the `related` prop): one ResourceTable per tab. */
@@ -199,6 +216,15 @@ export interface ResourceDetailProps {
   transitions?: boolean | ResourceDetailTransitionOptions;
   /** Called after a lifecycle move succeeded, with the record as the server returned it. */
   onTransition?: (item: Item, field: string, target: string) => void;
+  /**
+   * Buttons for the declared row actions (`x-karni-actions`, karni.yaml
+   * `actions:`): one per action the record's state allows and its `by` rule
+   * does not refuse this user. A click posts `<resource>/<id>/<name>/`. An
+   * answer with a `url` (a payment's checkout page) opens it, and the record
+   * reloads otherwise. Default true. `false` hides them, and an object tunes
+   * them (names, labels, which ask first, what happens after).
+   */
+  rowActions?: boolean | ResourceDetailRowActionOptions;
   /**
    * On a tree resource (`x-karni-tree`), the path from the root
    * to this record above it, from `ancestors/`. Default true. `false` hides
@@ -537,6 +563,7 @@ export const defaultResourceDetailSlots: ResourceDetailSlots = {
   Related: DefaultRelated,
   Deleted: DefaultDeleted,
   Transitions: DefaultTransitions,
+  RowActions: DefaultRowActions,
   Breadcrumb: TreeBreadcrumb,
 };
 
@@ -671,6 +698,7 @@ export function ResourceDetail(props: ResourceDetailProps): React.ReactElement {
     onDeleted,
     transitions = true,
     onTransition,
+    rowActions = true,
     breadcrumb = true,
     slots,
     fieldGroups,
@@ -703,6 +731,15 @@ export function ResourceDetail(props: ResourceDetailProps): React.ReactElement {
     error: unknown;
   } | null>(null);
   const [moved, setMoved] = React.useState("");
+  // row actions: the one asking for confirmation, the one running, the last failure.
+  // Without a KarniProvider (a page rendered from its own data) there are none.
+  const client = useOptionalKarniClient();
+  const [askingAction, setAskingAction] = React.useState<string | null>(null);
+  const [running, setRunning] = React.useState<string | null>(null);
+  const [actionFailure, setActionFailure] = React.useState<{
+    label: string;
+    error: unknown;
+  } | null>(null);
   // The people the record points at are expanded too, so they show by name.
   const people = React.useMemo<readonly string[]>(() => {
     const schema = schemaResult.data;
@@ -832,9 +869,49 @@ export function ResourceDetail(props: ResourceDetailProps): React.ReactElement {
             : evaluateAccess(schema.operations.update.access, identity, item) !== false,
         )
       : [];
-  const hasLifecycle = lifecycle.length > 0;
+  const actionOptions: ResourceDetailRowActionOptions | null =
+    rowActions === false ? null : rowActions === true ? {} : rowActions;
+  const openActions =
+    actionOptions !== null &&
+    client !== null &&
+    schema !== undefined &&
+    item !== undefined &&
+    !deleting
+      ? openRowActions(schema, item, identity, actionOptions)
+      : [];
+  const hasLifecycle = lifecycle.length > 0 || openActions.length > 0;
   const hasHeader =
     title !== undefined || actions !== undefined || mayEdit || mayDelete || hasLifecycle;
+
+  const runAction = (action: ResourceDetailRowAction): void => {
+    if (item === undefined || client === null) return;
+    setAskingAction(null);
+    setActionFailure(null);
+    setMoved("");
+    setRunning(action.name);
+    client
+      .request<unknown>(`${detailPath(resource, id)}${action.name}/`, { method: "POST", body: {} })
+      .then((answer) => {
+        setRunning(null);
+        if (actionOptions?.onDone?.(item, action.name, answer) === true) return;
+        const url = answerUrl(answer);
+        if (url !== null) {
+          window.location.assign(url);
+          return;
+        }
+        setMoved(`${action.label}: done.`);
+        void queryClient.invalidateQueries({ queryKey: karniKeys.resource(resource) });
+      })
+      .catch((failure: unknown) => {
+        setRunning(null);
+        setActionFailure({ label: action.label, error: failure });
+      });
+  };
+  const askedAction = openActions.find((action) => action.name === askingAction);
+  const askedActionField =
+    askedAction === undefined || schema === undefined
+      ? undefined
+      : schema.fields.find((field) => field.name === schema.rowActions?.[askedAction.name]?.field);
 
   const move = (field: FieldDef, target: string): void => {
     if (item === undefined) return;
@@ -916,6 +993,27 @@ export function ResourceDetail(props: ResourceDetailProps): React.ReactElement {
                   }}
                 />
               ))}
+              {openActions.length > 0 ? (
+                <Slots.RowActions
+                  item={item}
+                  actions={openActions}
+                  pending={running}
+                  onRun={(name) => {
+                    const chosen = openActions.find((candidate) => candidate.name === name);
+                    if (chosen === undefined) return;
+                    // The question names the state it moves to: an action without one runs at once.
+                    const field = schema?.rowActions?.[name]?.field;
+                    const askable =
+                      chosen.to !== null &&
+                      schema?.fields.some((candidate) => candidate.name === field) === true;
+                    if (askable && rowActionAsks(actionOptions?.confirm, chosen)) {
+                      setAskingAction(name);
+                    } else {
+                      runAction(chosen);
+                    }
+                  }}
+                />
+              ) : null}
               {typeof actions === "function" ? actions(item) : actions}
               {onEdit !== undefined && mayEdit && allowed(canEdit, item) ? (
                 <Button variant="outline" onClick={() => onEdit(item)}>
@@ -1015,6 +1113,12 @@ export function ResourceDetail(props: ResourceDetailProps): React.ReactElement {
       <span role="status" className="sr-only">
         {moved}
       </span>
+      {actionFailure !== null ? (
+        <TransitionFailure
+          title={`Couldn't ${actionFailure.label.toLowerCase()} this ${label}`}
+          message={rowActionError(actionFailure.error)}
+        />
+      ) : null}
       {moveFailure !== null ? (
         <TransitionFailure
           title={`Couldn't mark this ${label} as ${stateLabel(moveFailure.field, moveFailure.target)}`}
@@ -1085,6 +1189,25 @@ export function ResourceDetail(props: ResourceDetailProps): React.ReactElement {
           target={askedTarget}
           pending={moving !== null}
           onConfirm={() => move(askedFor.field, askedTarget.value)}
+        />
+      ) : null}
+      {askedAction !== undefined && askedActionField !== undefined && askedAction.to !== null ? (
+        <TransitionConfirm
+          open
+          onOpenChange={(open) => {
+            if (!open && running === null) setAskingAction(null);
+          }}
+          resourceLabel={label}
+          field={askedActionField}
+          currentLabel={stateLabel(askedActionField, String(item[askedActionField.name] ?? ""))}
+          target={{
+            value: askedAction.to,
+            label: stateLabel(askedActionField, askedAction.to),
+            action: askedAction.label,
+            terminal: askedAction.terminal,
+          }}
+          pending={running !== null}
+          onConfirm={() => runAction(askedAction)}
         />
       ) : null}
       {mayDelete ? (

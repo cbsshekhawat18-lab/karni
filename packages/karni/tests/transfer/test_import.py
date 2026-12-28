@@ -314,6 +314,68 @@ class TestPermissions:
         assert "name" in names and "phone" not in names and "salary" not in names
 
 
+class TestOwnerFields:
+    """A row may name the owner when the importing user may assign, as the API allows."""
+
+    @pytest.fixture(autouse=True)
+    def _assignable(self, monkeypatch: Any) -> None:
+        from karni.api import Access, Granted, HasRole
+        from tests.transfer.conftest import EventViewSet
+
+        access = Access(read=Granted(), write=Granted(), assign=HasRole("staff"))
+        monkeypatch.setattr(EventViewSet, "access", access)
+
+    def _commit(self, user: Any, rows: list[list[Any]], **kwargs: Any) -> ImportJob:
+        return run_stage(_preview(user, rows, **kwargs), COMMIT, user)
+
+    def test_a_user_who_may_assign_keeps_the_owner_the_row_names(self, make_user: Any) -> None:
+        staff = make_user("staff@example.com", "staff")
+        alice = make_user("alice@example.com", "organizer")
+        done = self._commit(
+            staff,
+            [
+                ["title", "starts_at", "organizer"],
+                ["Hers", "2026-02-01T10:00:00Z", "alice@example.com"],
+                ["Mine", "2026-02-01T10:00:00Z", ""],
+            ],
+        )
+        assert done.result["created"] == 2, done.problems
+        assert Event.objects.get(title="Hers").organizer == alice
+        assert Event.objects.get(title="Mine").organizer == staff  # blank: the importer
+
+    def test_a_user_who_may_not_assign_is_refused_e135(self, make_user: Any) -> None:
+        make_user("bob@example.com", "organizer")
+        alice = make_user("alice@example.com", "organizer")
+        done = self._commit(
+            alice,
+            [
+                ["title", "starts_at", "organizer"],
+                ["Bob's", "2026-02-01T10:00:00Z", "bob@example.com"],
+                ["Own", "2026-02-01T10:00:00Z", "alice@example.com"],
+            ],
+        )
+        assert done.result["created"] == 1 and done.result["errors"] == 1
+        problem = done.problems[0]
+        assert problem["row"] == 2 and problem["field"] == "organizer"
+        assert problem["message"].startswith("E135")
+        assert not Event.objects.filter(title="Bob's").exists()
+        assert Event.objects.get(title="Own").organizer == alice
+
+    def test_an_update_may_not_give_the_row_away_without_assign(self, make_user: Any) -> None:
+        make_user("bob@example.com", "organizer")
+        alice = make_user("alice@example.com", "organizer")
+        with current_user(alice):
+            event = Event.objects.create(title="Hers", starts_at=timezone.now(), organizer=alice)
+        done = self._commit(
+            alice,
+            [["id", "title", "organizer"], [str(event.pk), "Moved", "bob@example.com"]],
+            match_ids=True,
+        )
+        assert done.result["errors"] == 1 and done.problems[0]["message"].startswith("E135")
+        event.refresh_from_db()
+        assert event.organizer == alice and event.title == "Hers"
+
+
 class TestHooksAndState:
     def test_transform_and_after_import_hooks(self, make_user: Any, monkeypatch: Any) -> None:
         staff = make_user("staff@example.com", "staff")

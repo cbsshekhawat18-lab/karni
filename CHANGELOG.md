@@ -57,6 +57,48 @@ apply codemods and list the manual steps. This file is the human summary.
   `npm ci` refused it. A recipe with image fields (shop) now gets `karni[images]` in
   pyproject.toml.
 - `karni new` completes the frontend's lock while it makes the `.venv`, not after.
+### Added
+
+- **Choosing an owner in a form** (experimental). An owner field whose
+  entity declares `Access(assign=...)` (the salesperson of a CRM deal, the
+  member of a booking, the instructor of a course, the user of a marketplace
+  seller) is a list of people in the generated form, with no code in the
+  project. `GET /<resource>/owners/?field=<name>` lists the active users who
+  could create the row, for a caller the `assign` gate admits, and only the
+  caller for anyone else. The field carries `x-karni-owner` in the schema,
+  and `ResourceForm` in `@karni/ui` picks from that list. Override
+  `BaseViewSet.get_owner_choices` to list other users.
+- **Row action buttons on a record's page** (experimental). `ResourceDetail` in
+  `@karni/ui` shows a button for each declared row action (`x-karni-actions`)
+  that the record's state allows and whose `by` rule does not refuse the
+  signed-in user. An answer with a `url` (a payment's checkout page) opens it.
+  The `rowActions` prop and the `RowActions` slot change them.
+
+### Changed
+
+- **Booking recipe: a member books and pays on the recipe's own pages.**
+  Bookings get a form page, so a member books a slot from Bookings, New, and
+  the booking's page offers Pay and Cancel. Pay opens the checkout page and
+  the payment brings the member back to the booking. A slot has a `title`
+  (its resource and start unless staff write one), so the form's slot list
+  names each slot. A coding agent no longer writes a book button, a return
+  page or a menu entry for it.
+- **CRM recipe: its tests cover the three roles and the import of each list.**
+  `crm/tests/test_import.py` imports companies, contacts and deals from CSV
+  files, as a manager and as a salesperson.
+
+### Fixed
+
+- **Import keeps the owner a row names.** A CSV or XLSX import stamped the
+  importing user over every owner field, so a manager's import of deals made
+  the manager the salesperson of each one. An import now follows the API's
+  rule. A blank owner cell makes the importing user the owner. A cell that
+  names someone else is kept when the importing user passes the entity's
+  `assign` gate, and is otherwise reported as `E135` and skipped, on create
+  and on update (before, an update could give a row away without `assign`).
+  A blank cell in a required owner column, such as the salesperson of a
+  deal, was refused as required and now makes the importing user the owner.
+  `Importer.may_assign` is the override.
 
 ## 0.8.0 (2026-12-23)
 

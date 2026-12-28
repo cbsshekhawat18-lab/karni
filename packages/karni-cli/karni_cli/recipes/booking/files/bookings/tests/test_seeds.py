@@ -56,6 +56,7 @@ def test_slots_follow_their_resource_and_bookings_fit_the_slots() -> None:
         assert slot.capacity == offer.capacity
         assert slot.ends_at - slot.starts_at == dt.timedelta(minutes=offer.minutes)
         assert slot.starts_at.hour in offer.starts and slot.starts_at > NOW
+        assert slot.title.startswith(f"{slot.resource.name}, ")  # a member picks by it
         held = slot.booking_set.exclude(status="cancelled").count()
         assert slot.remaining == slot.capacity - held >= 0
 

@@ -39,6 +39,16 @@ marks = [
 ]
 
 [[feature]]
+name = "Choosing an owner"
+docs = ["docs/api.md#choosing-an-owner-experimental"]
+marks = [
+    "packages/karni/karni/api/access.py::owner_candidates",
+    "packages/karni/karni/api/serializers.py::OwnerChoiceSerializer",
+    "packages/karni/karni/api/viewsets.py::owners",
+    "packages/karni-ui/src/schema/types.ts::OwnerRef",
+]
+
+[[feature]]
 name = "The built-in recipes"
 docs = [
     "docs/recipes/index.md",
@@ -164,7 +174,11 @@ marks = [
 [[feature]]
 name = "Rules and row actions"
 docs = ["docs/rules.md", "docs/api.md#row-actions-experimental"]
-marks = ["packages/karni/karni/rules.py", "packages/karni/karni/api/actions.py"]
+marks = [
+    "packages/karni/karni/rules.py",
+    "packages/karni/karni/api/actions.py",
+    "packages/karni-ui/src/components/resource/detail/row-actions.tsx::ResourceDetailRowActionOptions",
+]
 
 [[feature]]
 name = "Catalogues, money and page titles"

@@ -117,6 +117,7 @@ class SlotSeeder(karni.SlotSeeder):
             start = day.replace(hour=offer.starts[turn % len(offer.starts)])
             rows += context.create(
                 1,
+                title="",  # the resource and the start: models.Slot.save
                 resource=resources[position],
                 starts_at=start,
                 ends_at=start + dt.timedelta(minutes=offer.minutes),

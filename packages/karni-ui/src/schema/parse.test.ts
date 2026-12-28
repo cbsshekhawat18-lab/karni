@@ -14,6 +14,7 @@ import {
   parseColumnSets,
   parseFieldGroups,
   parseOpenApi,
+  parseOwnerExtension,
   parseRowActions,
   rowActionOpen,
 } from "./parse";
@@ -701,5 +702,20 @@ describe("parseOpenApi — x-karni-label", () => {
     });
     expect(parsed.resources["faqs"]?.label).toBe("Questions (FAQ)");
     expect(parsed.resources["tags"]?.label).toBeUndefined();
+  });
+});
+
+describe("parseOwnerExtension (x-karni-owner)", () => {
+  it("reads the resource and the owner field", () => {
+    expect(parseOwnerExtension({ resource: "deals", field: "salesperson" })).toEqual({
+      resource: "deals",
+      field: "salesperson",
+    });
+  });
+
+  it("ignores a malformed value", () => {
+    expect(parseOwnerExtension(true)).toBeUndefined();
+    expect(parseOwnerExtension({ resource: "deals" })).toBeUndefined();
+    expect(parseOwnerExtension({ resource: "", field: "salesperson" })).toBeUndefined();
   });
 });

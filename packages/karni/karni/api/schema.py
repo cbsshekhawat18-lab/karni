@@ -17,6 +17,10 @@ vendor extensions the ``@karni/ui`` frontend consumes:
   it;
 * ``x-karni-user: true`` on a relation to the user model:
   @karni/ui expands it and shows the person's name, never the id;
+* ``x-karni-owner: {"resource": "<router prefix>", "field": "<name>"}``
+  on an owner field whose viewset declares
+  ``Access(assign=...)``: the form picks the owner from
+  ``<resource>/owners/?field=<name>`` (``BaseViewSet.owners``);
 * ``x-karni-access`` on every ``BaseViewSet`` operation: the access
   predicate governing that operation (ADR 0001 Decision 2), e.g.
   ``{"any": [{"owned": "organizer"}, {"role": ["staff"]}]}``. Keys:
@@ -141,6 +145,10 @@ class KarniAutoSchema(AutoSchema):
         if self._karni_action() == "aggregate" and self._karni_aggregation() is None:
             return None  # nothing declared to aggregate: the action answers 404
         view = self._karni_view()
+        if self._karni_action() == "owners" and not (
+            view is not None and view.assignable_owner_fields()
+        ):
+            return None  # no owner field to choose: the action answers 404
         if view is not None and view.refuses_read_only(self._karni_action()):
             return None  # a read-only external model: its writes answer 405, so none is documented
         operation = super().get_operation(path, path_regex, path_prefix, method, registry)
@@ -445,6 +453,10 @@ class KarniAutoSchema(AutoSchema):
             from karni.api.aggregate import AggregateResultSerializer
 
             return AggregateResultSerializer
+        if action == "owners":
+            from karni.api.serializers import OwnerChoiceSerializer
+
+            return OwnerChoiceSerializer
         if action in ("export", "import_template"):
             from drf_spectacular.types import OpenApiTypes
 
@@ -467,7 +479,7 @@ class KarniAutoSchema(AutoSchema):
             from karni.api.tree import tree_move_serializer
 
             return tree_move_serializer(view.get_model())
-        if action == "aggregate":
+        if action in ("aggregate", "owners"):
             return None
         if action == "import_data" and self.method == "POST":
             from karni.transfer.serializers import ImportUploadSerializer
@@ -494,6 +506,7 @@ class KarniAutoSchema(AutoSchema):
             from karni.api.aggregate import aggregate_parameters
 
             parameters += aggregate_parameters(aggregation, self.view.get_model())
+        parameters.extend(self._karni_owner_parameters())
         if self._karni_action() in ("export", "import_template"):
             parameters.append(
                 OpenApiParameter(
@@ -506,6 +519,39 @@ class KarniAutoSchema(AutoSchema):
                 )
             )
         return parameters
+
+    def _karni_owner_parameters(self) -> list[Any]:
+        """``field``, ``search`` and ``id__in`` on ``owners/``."""
+        view = self._karni_view()
+        if self._karni_action() != "owners" or view is None:
+            return []
+        names = list(view.assignable_owner_fields())
+        if not names:
+            return []
+        return [
+            OpenApiParameter(
+                name="field",
+                type=str,
+                location=OpenApiParameter.QUERY,
+                required=len(names) > 1,
+                enum=names,
+                description="The owner field (optional when the model has one).",
+            ),
+            OpenApiParameter(
+                name="search",
+                type=str,
+                location=OpenApiParameter.QUERY,
+                required=False,
+                description="Part of a name or an email.",
+            ),
+            OpenApiParameter(
+                name="id__in",
+                type=str,
+                location=OpenApiParameter.QUERY,
+                required=False,
+                description="Comma-separated user ids: label the users already chosen.",
+            ),
+        ]
 
     def _karni_tree_parameters(self) -> list[Any]:
         """The tree parameters: ``root``/``depth``, ``branch`` on DELETE, ``permission``."""
@@ -612,7 +658,7 @@ class KarniAutoSchema(AutoSchema):
         search (not its ordering), and so does ``aggregate/``.
         """
         action = self._karni_action()
-        if action in ("children", "ancestors", "access_forest", "tagged"):
+        if action in ("children", "ancestors", "access_forest", "tagged", "owners"):
             return []
         if action in ("facets", "aggregate"):
             from rest_framework.filters import OrderingFilter
@@ -633,7 +679,7 @@ class KarniAutoSchema(AutoSchema):
     def _is_list_view(self, serializer: Any = None) -> bool:
         """History, a node's children and its ancestors are lists; the rest are not."""
         action = self._karni_action()
-        if action in ("history", "children", "ancestors"):
+        if action in ("history", "children", "ancestors", "owners"):
             return True
         if action in ("tree", "move", "access_forest", "facets", "tagged"):
             return False
@@ -785,6 +831,9 @@ def _annotate_relation(schema: Any, field: Any, *, many: bool) -> Any:
     if _is_user_target(model):
         # A person: @karni/ui expands it and shows their name, never the id.
         schema["x-karni-user"] = True
+        owner = _owner_choice(field)
+        if owner is not None:
+            schema["x-karni-owner"] = owner
     resource = _route_for_model(model)
     if resource is None:
         return schema
@@ -794,6 +843,32 @@ def _annotate_relation(schema: Any, field: Any, *, many: bool) -> Any:
         relation["label"] = label
     schema["x-karni-relation"] = relation
     return schema
+
+
+def _owner_choice(field: Any) -> dict[str, str] | None:
+    """``x-karni-owner`` of an owner field whose viewset declares ``Access(assign=...)``.
+
+    ``{"resource": "<router prefix>", "field": "<name>"}``: a form lists the
+    users it may name from ``<resource>/owners/?field=<name>``.
+    """
+    from karni.api.access import Access, owner_fields
+    from karni.api.routers import viewset_for_model
+
+    parent = getattr(field, "parent", None)
+    while parent is not None and getattr(parent, "Meta", None) is None:
+        parent = getattr(parent, "parent", None)
+    model = getattr(getattr(parent, "Meta", None), "model", None)
+    name = getattr(field, "source", None) or getattr(field, "field_name", None)
+    if not isinstance(model, type) or not name:
+        return None
+    viewset = viewset_for_model(model)
+    declaration = getattr(viewset, "access", None)
+    if not isinstance(declaration, Access) or declaration.assign is None:
+        return None
+    if name not in owner_fields(declaration, model):
+        return None
+    resource = _route_for_model(model)
+    return None if resource is None else {"resource": resource, "field": str(name)}
 
 
 def _is_user_target(model: type[Model]) -> bool:
