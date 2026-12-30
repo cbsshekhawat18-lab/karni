@@ -77,6 +77,26 @@ question. A module's range on core (`karni>=0.8,<0.9` and `"@karni/ui":
    git push origin vX.Y.Z
    ```
 
+### What CI runs when
+
+`.github/workflows/ci.yml` splits each Python version's suites into shards
+that run side by side (`Python 3.12 tests (cli)` and so on).
+
+| Run | Python versions |
+|---|---|
+| A pull request | 3.12 |
+| A pull request that touches a `pyproject.toml`, the `Makefile` or `.github/` | 3.12, 3.13, 3.14 |
+| A push to main, the nightly run, "Run workflow", a release tag | 3.12, 3.13, 3.14 |
+
+Every other job runs in all of these. `.github/ci/ci_plan.py` decides, and is
+where a shard or a path is added. The integer-key suites run on 3.12.
+
+`Python 3.12 / Django 5.2.*`, `3.13` and `3.14` are the checks branch
+protection requires. Each passes when every shard of the run passed. On a pull
+request that runs 3.12 only, the 3.13 and 3.14 checks pass without testing, and
+their summary says so: a failure on those versions shows on main after the
+merge, on the nightly run and on the release tag, where it stops the release.
+
 The tag runs `.github/workflows/release.yml`:
 
 1. **mode**: decides whether this run publishes, and to which registries. It

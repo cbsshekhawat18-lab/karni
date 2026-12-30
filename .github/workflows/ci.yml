@@ -5,11 +5,16 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  # Nightly, so every Python version meets main at least once a day.
+  schedule:
+    - cron: "30 0 * * *"
   # release.yml re-runs every gate on the tagged commit before publishing.
   workflow_call:
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
+  # The nightly run has its own group: it must not cancel a push's run of main,
+  # which deploys the docs.
+  group: ci-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name == 'schedule' }}
   cancel-in-progress: true
 
 permissions:
@@ -23,20 +28,57 @@ env:
 
 jobs:
   # ---------------------------------------------------------------------------
+  # Which Python suites this run takes (.github/ci/ci_plan.py): a pull request
+  # runs one Python version, unless it touches packaging or the workflows. A
+  # push to main, the nightly run, a release tag and "Run workflow" run all.
+  # ---------------------------------------------------------------------------
+  plan:
+    name: Plan (which Python versions)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      versions: ${{ steps.plan.outputs.versions }}
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      # Two commits: a pull request's merge commit and its base, to diff them.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          changed=""
+          if [ "$EVENT" = "pull_request" ]; then
+            changed="$(git diff --name-only --no-renames HEAD^1 HEAD)"
+          fi
+          printf '%s\n' "$changed" | python3 .github/ci/ci_plan.py --event "$EVENT" | tee -a "$GITHUB_OUTPUT"
+
+  # ---------------------------------------------------------------------------
   # Python: packages/karni, packages/karni-cli, modules/karni-payments, modules/karni-approvals, modules/karni-impersonation, modules/karni-site, modules/karni-charts, modules/karni-reports, modules/karni-ai, modules/karni-storage, modules/karni-commerce, modules/karni-game.
   # Every step goes through the root Makefile, so CI and `make` never drift.
+  #
+  # One job per shard, so no job runs the suites one after another:
+  #   core-sqlite      packages/karni on sqlite
+  #   cli              packages/karni-cli on sqlite
+  #   core-postgres    packages/karni on PostgreSQL
+  #   modules          lint and typecheck of every package, the modules on
+  #                    sqlite and PostgreSQL, the agent adapters
+  #   bigint-sqlite    integer keys: packages/karni on sqlite; reports, ai and
+  #                    storage on both databases
+  #   bigint-postgres  integer keys: packages/karni on PostgreSQL
   # ---------------------------------------------------------------------------
   python:
-    name: Python ${{ matrix.python }} / Django ${{ matrix.django }}
+    name: Python ${{ matrix.python }} tests (${{ matrix.shard }})
+    needs: plan
     runs-on: ubuntu-latest
-    # A passing run takes up to ~110 minutes; a stuck test must not hold the
-    # job for the 6-hour default.
-    timeout-minutes: 150
+    # A stuck test must not hold the job for the 6-hour default
+    # (ci_plan.py sets each shard's limit).
+    timeout-minutes: ${{ matrix.timeout }}
     strategy:
       fail-fast: false
-      matrix:
-        python: ["3.12", "3.13", "3.14"]
-        django: ["5.2.*"]
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
 
     services:
       # Only the Postgres steps below talk to this; the main suites run on
@@ -86,6 +128,7 @@ jobs:
       # karni-reports draws its PDFs with WeasyPrint, which needs Pango (a
       # system library) and a font. Without them its real render test skips.
       - name: System libraries for WeasyPrint (karni-reports)
+        if: matrix.shard == 'cli' || matrix.shard == 'modules' || matrix.shard == 'bigint-sqlite'
         run: |
           sudo apt-get update -q
           sudo apt-get install -y -q --no-install-recommends \
@@ -104,13 +147,15 @@ jobs:
         with:
           node-version: 24
       - name: tailwindcss 3 for karni ui detect's Tailwind 3 test
+        if: matrix.shard == 'cli'
         run: |
           npm install --no-save --no-package-lock --prefix "$RUNNER_TEMP/tailwind3" tailwindcss@3
           echo "KARNI_TEST_TAILWIND3=$RUNNER_TEMP/tailwind3/node_modules" >> "$GITHUB_ENV"
-      # karni make form's test submits the generated forms in headless Chromium under
-      # the enforced Content-Security-Policy (KARNI_TEST_PLAYWRIGHT), and is skipped
-      # without it.
-      - name: Playwright and Chromium for karni make form's browser test
+      # karni make form's test (cli) submits the generated forms in headless Chromium
+      # under the enforced Content-Security-Policy, and karni-site's (modules) follows
+      # links there (KARNI_TEST_PLAYWRIGHT). Both are skipped without it.
+      - name: Playwright and Chromium for the browser tests
+        if: matrix.shard == 'cli' || matrix.shard == 'modules'
         run: |
           npm install --no-save --no-package-lock --prefix "$RUNNER_TEMP/playwright" playwright@1.64.1
           "$RUNNER_TEMP/playwright/node_modules/.bin/playwright" install --with-deps chromium
@@ -120,16 +165,31 @@ jobs:
         run: python -c "import sys, django; print(sys.version); print('Django', django.get_version())"
 
       - name: Lint (ruff check + ruff format --check)
+        if: matrix.shard == 'modules'
         run: make lint-py
 
       - name: Typecheck (mypy, root mypy.ini)
+        if: matrix.shard == 'modules'
         run: make typecheck-py
 
       # Every module is installed here, so a test that needs one must not skip.
-      - name: Test (pytest, sqlite)
+      - name: Test packages/karni (pytest, sqlite)
+        if: matrix.shard == 'core-sqlite'
         env:
           KARNI_REQUIRE_MODULES: "1"
-        run: make test-py
+        run: make test-py PY_PACKAGES=packages/karni:karni
+
+      - name: Test packages/karni-cli (pytest, sqlite)
+        if: matrix.shard == 'cli'
+        env:
+          KARNI_REQUIRE_MODULES: "1"
+        run: make test-py PY_PACKAGES=packages/karni-cli:karni_cli
+
+      - name: Test the modules (pytest, sqlite)
+        if: matrix.shard == 'modules'
+        env:
+          KARNI_REQUIRE_MODULES: "1"
+        run: make test-py MODULES_ONLY=1
 
       # packages/karni/tests/settings.py pins sqlite and does not read
       # DATABASE_URL, so the Postgres-only tests (skipped unless
@@ -139,14 +199,17 @@ jobs:
       # The OpenAPI snapshot runs here too: snapshots leave out the integer
       # bounds drf-spectacular derives from the backend (normalise_schema).
       - name: Enable pg_trgm for test databases
+        if: matrix.shard == 'core-postgres' || matrix.shard == 'modules' || startsWith(matrix.shard, 'bigint-')
         env:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d template1 -c "CREATE EXTENSION IF NOT EXISTS pg_trgm"
 
       - name: psycopg for the PostgreSQL runs
+        if: matrix.shard == 'core-postgres' || matrix.shard == 'modules' || startsWith(matrix.shard, 'bigint-')
         run: python -m pip install "psycopg[binary]>=3.1"
 
       - name: Test packages/karni on PostgreSQL 16
+        if: matrix.shard == 'core-postgres'
         working-directory: packages/karni
         env:
           DATABASE_URL: postgres://postgres:postgres@localhost:5432/karni
@@ -157,17 +220,25 @@ jobs:
       # with the test app's API models on integer keys (KARNI_TEST_PK=bigint),
       # on sqlite and on PostgreSQL. One Python is enough: the key type, not
       # the interpreter, is what changes.
-      - name: Test packages/karni with integer keys (sqlite, then PostgreSQL 16)
-        if: matrix.python == '3.12'
+      - name: Test packages/karni with integer keys (sqlite)
+        if: matrix.shard == 'bigint-sqlite'
         working-directory: packages/karni
         env:
           KARNI_TEST_PK: bigint
           KARNI_REQUIRE_MODULES: "1"
           DATABASE_URL: postgres://postgres:postgres@localhost:5432/karni
           PYTHONPATH: ${{ github.workspace }}/.github/ci
-        run: |
-          python -m pytest -q -ra
-          python -m pytest -q -ra --ds=karni_postgres_settings --no-migrations
+        run: python -m pytest -q -ra
+
+      - name: Test packages/karni with integer keys (PostgreSQL 16)
+        if: matrix.shard == 'bigint-postgres'
+        working-directory: packages/karni
+        env:
+          KARNI_TEST_PK: bigint
+          KARNI_REQUIRE_MODULES: "1"
+          DATABASE_URL: postgres://postgres:postgres@localhost:5432/karni
+          PYTHONPATH: ${{ github.workspace }}/.github/ci
+        run: python -m pytest -q -ra --ds=karni_postgres_settings --no-migrations
 
       # The modules' suites pin sqlite the same way, and the same overlay
       # serves them: it imports the working directory's tests.settings.
@@ -176,6 +247,7 @@ jobs:
       # run on PostgreSQL in the EventHub job). Like `make test-py`, every
       # module runs and the step fails at the end if any failed.
       - name: Test the modules on PostgreSQL 16
+        if: matrix.shard == 'modules'
         env:
           DATABASE_URL: postgres://postgres:postgres@localhost:5432/karni
           PYTHONPATH: ${{ github.workspace }}/.github/ci
@@ -191,7 +263,7 @@ jobs:
       # either key type: its suite once more with the test app's catalog on
       # integer keys, on sqlite and on PostgreSQL.
       - name: Test karni-reports with integer keys (sqlite, then PostgreSQL 16)
-        if: matrix.python == '3.12'
+        if: matrix.shard == 'bigint-sqlite'
         working-directory: modules/karni-reports
         env:
           KARNI_TEST_PK: bigint
@@ -204,7 +276,7 @@ jobs:
       # karni-ai's suite with its test app on integer keys too (KARNI_TEST_PK=bigint),
       # on sqlite and on PostgreSQL: an extraction names rows by natural key, never id.
       - name: Test modules/karni-ai with integer keys (sqlite, then PostgreSQL 16)
-        if: matrix.python == '3.12'
+        if: matrix.shard == 'bigint-sqlite'
         working-directory: modules/karni-ai
         env:
           KARNI_TEST_PK: bigint
@@ -217,7 +289,7 @@ jobs:
       # karni-storage's test app on integer keys (KARNI_TEST_PK=bigint): its
       # download paths carry the row's key, so both key types run.
       - name: Test modules/karni-storage with integer keys (sqlite, then PostgreSQL 16)
-        if: matrix.python == '3.12'
+        if: matrix.shard == 'bigint-sqlite'
         working-directory: modules/karni-storage
         env:
           KARNI_TEST_PK: bigint
@@ -235,6 +307,7 @@ jobs:
       # `karni rules sync --check` in their own CI (`make check`).
       # -----------------------------------------------------------------------
       - name: Agent adapters are up to date (karni rules sync --check)
+        if: matrix.shard == 'modules'
         run: |
           set -euo pipefail
           work="$(mktemp -d)"
@@ -247,6 +320,41 @@ jobs:
           if block not in docs:
               sys.exit("docs/agents.md procedures block is stale: paste `karni rules --prompts-doc`")
           PY
+
+  # ---------------------------------------------------------------------------
+  # One check per Python version, under the names branch protection requires.
+  # It passes when every shard passed. On a pull request that runs one version,
+  # the other versions' checks pass without testing and say so.
+  # ---------------------------------------------------------------------------
+  python-gate:
+    name: Python ${{ matrix.python }} / Django 5.2.*
+    needs: [plan, python]
+    # always(): a skipped required check counts as passed.
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.12", "3.13", "3.14"]
+    steps:
+      - name: Every shard passed
+        env:
+          VERSION: ${{ matrix.python }}
+          VERSIONS: ${{ needs.plan.outputs.versions }}
+          PLAN: ${{ needs.plan.result }}
+          SHARDS: ${{ needs.python.result }}
+        run: |
+          set -euo pipefail
+          if [ "$PLAN" != "success" ]; then echo "The plan job did not pass: $PLAN"; exit 1; fi
+          if [[ "$VERSIONS" != *"\"$VERSION\""* ]]; then
+            echo "Python $VERSION did not run on this pull request. It runs on main, nightly and on release tags." \
+              | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if [ "$SHARDS" != "success" ]; then
+            echo "A shard did not pass ($SHARDS): see the 'tests' jobs of this run."; exit 1
+          fi
 
   # ---------------------------------------------------------------------------
   # A clone that installs packages/ and never modules/: what a contributor gets
@@ -565,6 +673,8 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
+          cache: npm
+          cache-dependency-path: packages/karni-ui/package-lock.json
       - name: Install the packages (editable) and @karni/ui's dependencies
         run: |
           make install-py
@@ -580,6 +690,8 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
+          cache: pip
+          cache-dependency-path: mkdocs.yml
       - run: python -m pip install mkdocs-material
       # docs/seo/description.txt, verbatim on the README, docs homepage,
       # llms.txt, Open Graph, every package's metadata and the GitHub About.
@@ -1062,6 +1174,11 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            packages/karni/pyproject.toml
+            packages/karni-cli/pyproject.toml
+            modules/karni-site/pyproject.toml
 
       - uses: actions/setup-node@v7
         with:
@@ -1307,7 +1424,7 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Accessibility (axe over every story, both themes)
         working-directory: packages/karni-ui
-        run: node scripts/a11y-stories.mjs storybook-static
+        run: node scripts/a11y-stories.mjs storybook-static --jobs 4
 
       # Block Hopper, the example game, built and played in headless Chromium:
       # scripted keys and a tap, no console error, a boot with corrupt storage,
