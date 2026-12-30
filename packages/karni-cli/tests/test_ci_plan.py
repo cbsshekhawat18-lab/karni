@@ -98,7 +98,7 @@ def test_every_shard_runs_tests_and_every_package_is_tested() -> None:
     named = set(re.findall(r"matrix\.shard == '([a-z-]+)'", conditions))
     assert named == shards
     makefile = (REPO_ROOT / "Makefile").read_text(encoding="utf-8")
-    packages = set(re.findall(r"^\t((?:packages|modules)/[a-z-]+):\w+", makefile, re.M))
+    packages = set(re.findall(r"^\t((?:packages|modules)/[a-z-]+):\w+", makefile, re.MULTILINE))
     sqlite = [step["run"] for step in tests if step.get("run", "").startswith("make test-py")]
     assert sorted(sqlite) == [
         "make test-py MODULES_ONLY=1",
@@ -162,6 +162,7 @@ def test_the_required_checks(
         },
         capture_output=True,
         text=True,
+        check=False,
     )
     assert (run.returncode == 0) is passes, run.stdout + run.stderr
 
