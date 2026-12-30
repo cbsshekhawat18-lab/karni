@@ -1378,6 +1378,9 @@ jobs:
   ui:
     name: UI (Node 24)
     runs-on: ubuntu-latest
+    # A passing run takes up to ~40 minutes on a slow runner. A story that never
+    # settles must not hold the job for the 6-hour default.
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
 
