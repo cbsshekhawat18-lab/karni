@@ -93,6 +93,14 @@ apply codemods and list the manual steps. This file is the human summary.
   A blank cell in a required owner column, such as the salesperson of a
   deal, was refused as required and now makes the importing user the owner.
   `Importer.may_assign` is the override.
+- **Changed: CI answers a pull request sooner.** The Python suites run as shards side by
+  side instead of one job of up to two hours, a pull request runs Python 3.12 unless it
+  touches packaging or the workflows, and main, a nightly run and release tags run every
+  version. The accessibility run checks four stories at a time. [What CI runs
+  when](docs/releasing.md#what-ci-runs-when).
+- **Fixed: GitHub's dependency graph job no longer fails on the scaffold's
+  `pyproject.toml`.** The file as it sits in the repository is now valid requirements. A new
+  project's file is byte for byte the same.
 
 ## 0.8.0 (2026-12-23)
 
@@ -899,9 +907,9 @@ apply codemods and list the manual steps. This file is the human summary.
   `npm update vite dompurify cross-spawn minimatch glob`.
 - **Changed: CI stops a Python job after 150 minutes** (45 for the core-only job)
   instead of GitHub's 6-hour default, and a test still running after 10 minutes prints
-  every thread's stack, so a hang names its test. The production-stack job tries
-  starting the stack up to three times when port 80 or 443 is still held on the
-  runner, and logs what holds it.
+  every thread's stack, so a hang names its test. The production-stack job publishes
+  Caddy on 127.0.0.1 only, because some runners hold port 443 on another loopback
+  address, and logs what holds port 80 or 443 when the stack fails to start.
 
 ## 0.7.0 (2026-11-26)
 
