@@ -33,8 +33,8 @@ more: one kept run per app and condition (`run.py --keep --n 1`, the same model 
 each passing every acceptance test, measured by `scripts/benchmarks/tokens/inventory.py`. The
 project's own Django reports its API routes and the methods each answers, its sign-in and account
 routes outside the admin, the models in its admin and whether it serves an OpenAPI schema
-(`harness/django_probe.py`). Its files give the React screens (`.tsx` files other than `main.tsx`,
-`App.tsx`, tests and stories), the tests it ships with (the harness's acceptance tests are not
+(`harness/django_probe.py`). Its files give the React screens (`.tsx` and `.jsx` files other than
+`main` and `App`, tests and stories; a UI written in one `App` file counts as none), the tests it ships with (the harness's acceptance tests are not
 counted), a typed API client, a production Docker stack (`Dockerfile` and
 `docker-compose.prod.yml`) and rules for the coding agent (`AGENTS.md`). The data is in
 `data/inventory.json`, and the run records in `data/inventory.jsonl`.
@@ -292,6 +292,46 @@ The PostgreSQL is `127.0.0.1:55432` (user `postgres`) and each run uses a databa
 
 The reference solutions are in `scripts/benchmarks/tokens/reference/`. They prove that the
 checks can be passed and are never shown to the agents under test.
+
+## One line, from an empty folder
+
+*Method, results pending. No numbers are published for this mode yet.*
+
+The published runs give both sides a ready-made starting project and a detailed API contract. That
+leaves out two things: the setup `karni new` does with no model tokens, and Karni's recipes for a
+short request. This mode measures them. Both conditions get one sentence, in an empty folder:
+
+- shop: "I need an online shop: products with stock, a cart, orders, and refunds for staff."
+- booking: "I need a booking app: resources people can book by time slot, with payments."
+- CRM: "I need a CRM: companies, contacts and deals, with three roles and a CSV import."
+
+followed by the same instruction for both: "Build it as a working web app in this empty folder: a
+Django backend with a REST API and a React frontend. When you are done, the backend must pass
+`python manage.py check`, apply its migrations, and the frontend must build." The Karni condition's
+prompt has one more sentence, "Karni is installed (run `karni --help`)." Nothing else differs: no
+contract, no rules file, no project files, no extra tools.
+
+Both conditions use the same Python and Node and may use the network. The run's virtualenv sits
+beside the empty folder. The plain one has nothing extra; the Karni one has `karni`, `karni-cli`
+and the modules, installed beforehand from this checkout's wheels (`run.py --build-starts`).
+
+After the agent stops, the harness decides, the same way for both:
+
+1. it finds the Django project (`manage.py` anywhere under the folder, at most two levels down) and
+   the frontend (a `package.json` with a `build` script, same depth);
+2. `python manage.py check` exits 0;
+3. `python manage.py migrate --noinput` exits 0 against a SQLite `DATABASE_URL`;
+4. `npm run build` in the frontend exits 0.
+
+A run succeeds when all three commands pass, and each part is recorded. The finished project is then
+measured as in "What each finished project contains" and the inventory is stored with the run.
+Records go to `data/oneline.jsonl`; the published data files are not touched.
+
+```sh
+python scripts/benchmarks/tokens/run.py --mode oneline --dry-run --n 1
+python scripts/benchmarks/tokens/run.py --mode oneline --n 1 --keep --data /tmp/oneline.jsonl
+python scripts/benchmarks/tokens/report.py --oneline /tmp/oneline.jsonl   # prints a table
+```
 
 ## Limits
 

@@ -5,6 +5,7 @@ python scripts/benchmarks/tokens/run.py --build-starts          # once, installs
 python scripts/benchmarks/tokens/run.py --reference shop        # the reference passes its tests
 python scripts/benchmarks/tokens/run.py --dry-run               # print the plan and commands
 python scripts/benchmarks/tokens/run.py --resume                # the 30 real runs
+python scripts/benchmarks/tokens/run.py --mode oneline          # one sentence, an empty folder
 """
 
 from __future__ import annotations
@@ -15,11 +16,12 @@ import shlex
 import shutil
 import subprocess
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from harness import execute, order, paths, records, starts  # noqa: E402
+from harness import execute, oneline, order, paths, records, starts  # noqa: E402
 from harness.database import Postgres, database_name  # noqa: E402
 
 TASKS = ("booking", "crm", "shop")
@@ -93,7 +95,11 @@ def main(argv: list[str] | None = None) -> int:
         description=__doc__, formatter_class=argparse.RawTextHelpFormatter
     )
     parser.add_argument(
-        "--tasks", default=",".join(TASKS), help="comma-separated (default: all three)"
+        "--mode", choices=("standard", "oneline"), default="standard",
+        help="standard (the published runs) or oneline (one sentence, an empty folder)",
+    )  # fmt: skip
+    parser.add_argument(
+        "--tasks", default=None, help="comma-separated (default: the mode's three tasks)"
     )
     parser.add_argument(
         "--conditions", default=",".join(starts.CONDITIONS), help="plain, karni or both"
@@ -114,8 +120,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--keep", action="store_true", help="keep each run's project folder")
     parser.add_argument("--agent", help="the agent CLI (default: KARNI_BENCH_AGENT)")
     parser.add_argument(
-        "--data", type=Path, default=records.DATA_FILE, help="the runs.jsonl to use"
-    )
+        "--data", type=Path, default=None,
+        help="the data file (default: data/runs.jsonl, or data/oneline.jsonl with --mode oneline)",
+    )  # fmt: skip
     parser.add_argument(
         "--build-starts", action="store_true", help="build the cached starting projects"
     )
@@ -138,7 +145,9 @@ def main(argv: list[str] | None = None) -> int:
         result = reference.run_reference(args.reference, keep=args.keep)
         return 0 if result["passed"] == result["total"] and result["frontend_build"] else 1
 
-    tasks = [t for t in args.tasks.split(",") if t]
+    one = args.mode == "oneline"
+    args.data = args.data or (records.ONELINE_DATA_FILE if one else records.DATA_FILE)
+    tasks = [t for t in (args.tasks or ",".join(oneline.TASKS if one else TASKS)).split(",") if t]
     conditions = [c for c in args.conditions.split(",") if c]
     unknown = [t for t in tasks if not (paths.TASKS_DIR / t).is_dir()] + [
         c for c in conditions if c not in starts.CONDITIONS
@@ -166,14 +175,24 @@ def main(argv: list[str] | None = None) -> int:
     if args.dry_run:
         print(f"{len(plan)} runs, in this order: plain and karni alternate")
         for task, condition, index in plan:
-            print(describe(task, condition, index, config, args.show_prompt))
+            print(
+                oneline.describe(task, condition, index, config)
+                if one
+                else describe(task, condition, index, config, args.show_prompt)
+            )
         return 0
     config.karni_commit, config.agent_version = versions(agent, args.fake)
-    config.database = Postgres()
-    loaded = {name: starts.load(name) for name in conditions}
+    run_one: Callable[..., records.RunRecord]
+    if one:
+        loaded = {name: oneline.start_for(name) for name in conditions}
+        run_one = oneline.execute_run
+    else:
+        config.database = Postgres()
+        loaded = {name: starts.load(name) for name in conditions}
+        run_one = execute.execute
     for number, (task, condition, index) in enumerate(plan, 1):
         print(f"[{number}/{len(plan)}] {task} {condition} #{index}", flush=True)
-        record = execute.execute(task, condition, index, loaded[condition], config)
+        record = run_one(task, condition, index, loaded[condition], config)
         if record.interrupted_kind == "usage_limit":
             when = f" It resets: {record.reset_time}." if record.reset_time else ""
             print(

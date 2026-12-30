@@ -37,6 +37,8 @@ starts = _load("harness.starts")
 report = _load("report")
 run_module = _load("run")
 inventory = _load("inventory")
+oneline = _load("harness.oneline")
+acceptance = _load("harness.acceptance")
 
 
 def lines(*events: dict[str, Any]) -> list[str]:
@@ -700,6 +702,268 @@ def test_the_inventory_ranges_read_as_words() -> None:
     assert inventory._range([True, True]) == "yes"
     assert inventory._range([False, False]) == "no"
     assert inventory._range([True, False, True]) == "2 of 3"
+
+
+# --- the one-line mode ---------------------------------------------------------------------------
+
+ONELINE_TASKS = TOKENS / "tasks"
+OK_MANAGE = "import sys\nsys.exit(0)\n"
+BAD_MANAGE = "import sys\nsys.exit(1 if sys.argv[1] == 'check' else 0)\n"
+OK_PACKAGE = '{"scripts": {"build": "node -e 0"}}\n'
+
+
+def _tiny_project(root: Path, manage: str = OK_MANAGE, package: str = OK_PACKAGE) -> Path:
+    (root / "backend").mkdir(parents=True)
+    (root / "backend" / "manage.py").write_text(manage)
+    (root / "web").mkdir()
+    (root / "web" / "package.json").write_text(package)
+    return root
+
+
+def test_the_one_line_plan_covers_three_tasks_and_both_conditions(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv("KARNI_BENCH_HOME", str(tmp_path))
+    code = run_module.main(
+        ["--mode", "oneline", "--dry-run", "--n", "1", "--data", str(tmp_path / "d")]
+    )
+    out = capsys.readouterr().out
+    assert code == 0 and "6 runs" in out
+    for task in ("oneline-shop", "oneline-booking", "oneline-crm"):
+        assert f"{task}-plain-1" in out and f"{task}-karni-1" in out
+    assert "empty folder" in out and "bm_" not in out  # no PostgreSQL in this mode
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_the_one_line_default_data_file_is_its_own() -> None:
+    assert records.ONELINE_DATA_FILE.name == "oneline.jsonl"
+    assert records.ONELINE_DATA_FILE != records.DATA_FILE
+
+
+def test_the_one_line_prompts_differ_only_by_the_karni_sentence() -> None:
+    sentence = "Karni is installed (run `karni --help`)."
+    for task, request in (
+        ("oneline-shop", "I need an online shop: products with stock, a cart, orders, and refunds for staff."),
+        ("oneline-booking", "I need a booking app: resources people can book by time slot, with payments."),
+        ("oneline-crm", "I need a CRM: companies, contacts and deals, with three roles and a CSV import."),
+    ):  # fmt: skip
+        plain = oneline.prompt(ONELINE_TASKS, task, "plain")
+        karni = oneline.prompt(ONELINE_TASKS, task, "karni")
+        assert plain.startswith(request + "\n\n") and sentence not in plain
+        assert karni == plain + " " + sentence
+        assert "empty folder" in plain and "`python manage.py check`" in plain
+        assert "API contract" not in plain and "AGENTS" not in plain
+    # the same words in the shared instruction, so nothing else can differ
+    assert (
+        oneline.prompt(ONELINE_TASKS, "oneline-crm", "plain").split("\n\n")[1]
+        == (oneline.prompt(ONELINE_TASKS, "oneline-shop", "plain").split("\n\n")[1])
+    )
+
+
+def test_the_one_line_command_is_the_methods_with_no_extra_tools() -> None:
+    config = execute.Config(model="m", agent=["agent-cli"], tasks_dir=ONELINE_TASKS)
+    text = oneline.describe("oneline-shop", "karni", 1, config)
+    assert "--strict-mcp-config" in text and "mcp-empty.json" in text
+    assert "karni, karni-cli and the modules" in text
+    assert "nothing extra" in oneline.describe("oneline-shop", "plain", 1, config)
+
+
+def test_the_finders_look_two_levels_down_and_skip_dependencies(tmp_path: Path) -> None:
+    project = _tiny_project(tmp_path / "p")
+    assert acceptance.find_django(project) == project / "backend"
+    assert acceptance.find_frontend(project) == project / "web"
+    # a package.json with no build script, and anything under node_modules, is not the frontend
+    (project / "web" / "package.json").write_text('{"scripts": {"dev": "x"}}')
+    (project / "node_modules" / "x").mkdir(parents=True)
+    (project / "node_modules" / "x" / "package.json").write_text(OK_PACKAGE)
+    assert acceptance.find_frontend(project) is None
+    # three levels down is too deep; the root is level zero and wins over a subfolder
+    deep = tmp_path / "deep"
+    (deep / "a" / "b" / "c").mkdir(parents=True)
+    (deep / "a" / "b" / "c" / "manage.py").write_text(OK_MANAGE)
+    assert acceptance.find_django(deep) is None
+    (deep / "manage.py").write_text(OK_MANAGE)
+    assert acceptance.find_django(deep) == deep
+
+
+def _check(project: Path) -> Any:
+    record = records.OnelineRecord("r", "oneline-shop", "plain", 1, "m", "t")
+    env = execute.project_env(project, "sqlite:///x.db", venv=False)
+    oneline.check(record, project, Path(sys.executable), env)
+    return record
+
+
+def test_acceptance_passes_a_project_whose_three_checks_pass(tmp_path: Path) -> None:
+    record = _check(_tiny_project(tmp_path / "p"))
+    assert (record.check_ok, record.migrate_ok, record.build_ok) == (True, True, True)
+    assert (record.acceptance_passed, record.acceptance_total) == (3, 3)
+    assert (record.django_dir, record.frontend_dir) == ("backend", "web")
+    assert record.error == ""
+    record.exit_status = 0
+    record.finish()
+    assert record.success
+    # the stand-in manage.py is not Django: the failed probe is recorded, the run is kept
+    assert record.inventory == {} and record.inventory_error
+
+
+def test_the_inventory_measures_a_project_in_a_subfolder_with_the_run_python(
+    tmp_path: Path,
+) -> None:
+    pytest.importorskip("django")
+    app = tmp_path / "p" / "server"
+    (app / "mysite").mkdir(parents=True)
+    (app / "manage.py").write_text(
+        "import os\nos.environ.setdefault('DJANGO_SETTINGS_MODULE', 'mysite.settings')\n"
+    )
+    (app / "mysite" / "__init__.py").write_text("")
+    (app / "mysite" / "settings.py").write_text(
+        "SECRET_KEY = 'x'\nROOT_URLCONF = 'mysite.urls'\n"
+        "INSTALLED_APPS = ['django.contrib.admin', 'django.contrib.auth',"
+        " 'django.contrib.contenttypes', 'django.contrib.sessions', 'django.contrib.messages']\n"
+    )
+    (app / "mysite" / "urls.py").write_text(
+        "from django.http import HttpResponse\nfrom django.urls import path\n"
+        "urlpatterns = [path('api/ping/', lambda r: HttpResponse('ok'))]\n"
+    )
+    measured = inventory.measure_project(tmp_path / "p", Path(sys.executable), app, None)
+    assert measured["api_routes"] == 1 and measured["frontend_screens"] == 0
+    assert measured["agent_rules"] is False
+
+
+def test_acceptance_records_each_failed_part(tmp_path: Path) -> None:
+    record = _check(_tiny_project(tmp_path / "p", manage=BAD_MANAGE))
+    assert (record.check_ok, record.migrate_ok, record.build_ok) == (False, True, True)
+    assert record.acceptance_passed == 2 and "check failed" in record.error
+    record.exit_status = 0
+    record.finish()
+    assert not record.success
+
+    record = _check(
+        _tiny_project(
+            tmp_path / "q", package='{"scripts": {"build": "node -e \\"process.exit(2)\\""}}'
+        )
+    )
+    assert (record.check_ok, record.migrate_ok, record.build_ok) == (True, True, False)
+
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    record = _check(empty)
+    assert record.acceptance_passed == 0 and record.acceptance_total == 3
+    assert "no manage.py" in record.error and "no package.json" in record.error
+
+
+def test_a_fake_one_line_run_starts_empty_and_records_the_parts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("KARNI_BENCH_HOME", str(tmp_path / "home"))
+    agent = tmp_path / "agent.py"
+    agent.write_text(
+        "import os, runpy, sys\n"
+        "assert os.listdir('.') == [], os.listdir('.')\n"  # the folder is empty when it starts
+        "os.makedirs('web')\n"
+        f"open('manage.py', 'w').write({OK_MANAGE!r})\n"
+        f"open('web/package.json', 'w').write({OK_PACKAGE!r})\n"
+        f"sys.argv = ['fake']\nrunpy.run_path({str(execute.FAKE_AGENT)!r}, run_name='__main__')\n"
+    )
+    config = execute.Config(
+        model="fake", agent=[sys.executable, str(agent)], tasks_dir=ONELINE_TASKS,
+        data_file=tmp_path / "oneline.jsonl", keep=True, log=lambda _m: None,
+    )  # fmt: skip
+    record = oneline.execute_run(
+        "oneline-shop", "plain", 1, starts.Start("plain", Path()), config, stamp="T1"
+    )
+    assert record.success, record.error
+    assert (record.check_ok, record.migrate_ok, record.build_ok) == (True, True, True)
+    assert record.cost_usd == 0.0123 and record.tool_calls_total == 3
+    saved = records.load(config.data_file)
+    assert len(saved) == 1
+    for field in (
+        "input_tokens", "output_tokens", "cost_usd", "wall_seconds", "tool_calls",
+        "agent_lines_written", "interrupted", "success", "check_ok", "migrate_ok", "build_ok",
+        "acceptance_passed", "acceptance_total", "inventory", "django_dir", "frontend_dir",
+    ):  # fmt: skip
+        assert field in saved[0]
+    # the venv is beside the project folder, not inside it
+    run_dir = tmp_path / "home" / "runs" / record.run_id
+    assert (run_dir / ".venv").is_dir() and not (run_dir / "project" / ".venv").exists()
+    assert records.done(saved) == {("oneline-shop", "plain", 1)}
+
+
+def test_a_fake_one_line_run_that_builds_nothing_is_a_failed_record(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("KARNI_BENCH_HOME", str(tmp_path / "home"))
+    config = execute.Config(
+        model="fake", agent=[sys.executable, str(execute.FAKE_AGENT)], tasks_dir=ONELINE_TASKS,
+        data_file=tmp_path / "oneline.jsonl", log=lambda _m: None,
+    )  # fmt: skip
+    record = oneline.execute_run(
+        "oneline-crm", "karni", 1, starts.Start("karni", Path()), config, stamp="T2"
+    )
+    assert not record.success and record.acceptance_passed == 0 and "no manage.py" in record.error
+    assert not (tmp_path / "home" / "runs" / record.run_id).exists()  # not kept
+    # the agent's stream outlives the folder: it shows where the run's tokens went
+    assert (tmp_path / "home" / "streams" / f"{record.run_id}.jsonl").is_file()
+
+
+def test_the_one_line_table_gives_median_cost_time_passes_and_inventory_ranges() -> None:
+    def row(condition: str, cost: float, wall: float, ok: bool, routes: int) -> dict[str, Any]:
+        return {
+            "task": "oneline-shop", "condition": condition, "index": 1, "cost_usd": cost,
+            "wall_seconds": wall, "success": ok, "interrupted": False,
+            "inventory": {"api_operations": routes, "openapi_schema": ok},
+        }  # fmt: skip
+
+    rows = [
+        row("plain", 1.0, 100, True, 10), row("plain", 3.0, 300, False, 20),
+        row("karni", 2.0, 50, True, 40), {**row("karni", 9.0, 9, True, 1), "interrupted": True},
+    ]  # fmt: skip
+    text = report.render_oneline(rows)
+    assert "| oneline-shop | plain | 2 | 1 | 2 | 200 |" in text
+    assert "| oneline-shop | karni | 1 | 1 | 2 | 50 |" in text
+    assert "10 to 20" in text and "| 40 |" in text and "1 of 2" in text
+    assert report.render_oneline([]).startswith("No one-line runs yet")
+
+
+def test_the_one_line_files_name_no_ai_tool() -> None:
+    result = subprocess.run(
+        [sys.executable, str(REPO_ROOT / "scripts" / "check_tool_names.py")],
+        capture_output=True, text=True, check=False,
+    )  # fmt: skip
+    assert result.returncode == 0, result.stdout
+
+
+def test_the_oneline_checks_use_the_projects_own_venv(tmp_path: Path) -> None:
+    """An agent that installs Django into backend/.venv passes with that interpreter, not ours."""
+    oneline = _load("harness.oneline")
+    project = tmp_path / "project"
+    manage = project / "backend"
+    for venv in (manage / ".venv", project / "tools" / "venv"):
+        (venv / "bin").mkdir(parents=True)
+        (venv / "pyvenv.cfg").write_text("home = /usr/bin\n")
+        (venv / "bin" / "python").write_text("")
+    (project / "frontend" / "node_modules" / "x" / "bin").mkdir(parents=True)
+    (project / "frontend" / "node_modules" / "x" / "pyvenv.cfg").write_text("")
+    default = tmp_path / "run" / ".venv" / "bin" / "python"
+    assert oneline.project_python(project, manage, default) == manage / ".venv" / "bin" / "python"
+    assert oneline.project_python(tmp_path / "empty", manage, default) == default
+
+
+def test_the_inventory_counts_jsx_screens_as_well_as_tsx(tmp_path: Path) -> None:
+    """A JavaScript frontend's components count; its entry files (main, App) do not."""
+    src = tmp_path / "frontend" / "src"
+    (src / "components").mkdir(parents=True)
+    for name in (
+        "main.jsx",
+        "App.jsx",
+        "components/Cart.jsx",
+        "components/Orders.tsx",
+        "x.test.jsx",
+    ):
+        (src / name).write_text("export default function X() { return null }\n")
+    screens = inventory.screen_files(tmp_path / "frontend")
+    assert sorted(path.name for path in screens) == ["Cart.jsx", "Orders.tsx"]
+    assert inventory.screen_files(tmp_path / "missing") == []
 
 
 def test_the_quiet_output_section_matches_its_data_and_counts_tokens_as_karni_does() -> None:

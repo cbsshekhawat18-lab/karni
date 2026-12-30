@@ -116,6 +116,26 @@ def run_agent(
     return status, timed_out, round(time.monotonic() - started, 2)
 
 
+def apply_stream(record: records.RunRecord, stream: Path) -> bool:
+    """Copy the agent's stream into the record. True when the run was cut short (interrupted)."""
+    stats = streamjson.parse(stream.read_text(errors="replace").splitlines())
+    record.input_tokens = stats.input_tokens
+    record.output_tokens = stats.output_tokens
+    record.cache_read_tokens = stats.cache_read_tokens
+    record.cache_creation_tokens = stats.cache_creation_tokens
+    record.cost_usd = stats.cost_usd
+    record.tool_calls = stats.tool_calls
+    record.tool_calls_total = stats.tool_calls_total
+    record.agent_lines_written = stats.lines_written
+    record.result_seen = stats.result_seen
+    kind, reason = streamjson.interruption(stats, record.exit_status, record.timed_out)
+    if kind:
+        record.interrupted, record.interrupted_kind = True, kind
+        record.interrupted_reason = reason
+        record.reset_time = stats.reset_time
+    return bool(kind)
+
+
 def prepare_run(
     run_dir: Path, start: starts.Start, task_dir: Path
 ) -> tuple[Path, Path | None, str]:
@@ -168,24 +188,7 @@ def execute(
             command, project, env, run_dir / "stream.jsonl", run_dir / "stderr.log",
             config.limit_seconds,
         )  # fmt: skip
-        stats = streamjson.parse(
-            (run_dir / "stream.jsonl").read_text(errors="replace").splitlines()
-        )
-        record.input_tokens = stats.input_tokens
-        record.output_tokens = stats.output_tokens
-        record.cache_read_tokens = stats.cache_read_tokens
-        record.cache_creation_tokens = stats.cache_creation_tokens
-        record.cost_usd = stats.cost_usd
-        record.tool_calls = stats.tool_calls
-        record.tool_calls_total = stats.tool_calls_total
-        record.agent_lines_written = stats.lines_written
-        record.result_seen = stats.result_seen
-        kind, reason = streamjson.interruption(stats, record.exit_status, record.timed_out)
-        if kind:  # cut short: nothing to measure or check, the run is run again later
-            record.interrupted, record.interrupted_kind = True, kind
-            record.interrupted_reason = reason
-            record.reset_time = stats.reset_time
-        else:
+        if not apply_stream(record, run_dir / "stream.jsonl"):  # else: cut short, run again
             size = diffsize.measure(project, start_commit)
             record.diff_lines_all, record.diff_lines_code = size.lines_all, size.lines_code
             record.diff_files_all, record.diff_files_code = size.files_all, size.files_code

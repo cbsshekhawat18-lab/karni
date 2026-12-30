@@ -65,6 +65,37 @@ class RunRecord:
         return json.dumps(asdict(self), sort_keys=True)
 
 
+#: Where the one-line mode keeps its runs.
+ONELINE_DATA_FILE = DATA_FILE.with_name("oneline.jsonl")
+
+
+@dataclass
+class OnelineRecord(RunRecord):
+    """A one-line run: the usual fields, the three acceptance parts and the measured project.
+
+    ``acceptance_passed`` counts the parts that passed, of ``acceptance_total`` (3).
+    """
+
+    django_dir: str = ""  # where manage.py was found, relative to the project ("" = the root)
+    frontend_dir: str = ""
+    check_ok: bool = False
+    migrate_ok: bool = False
+    inventory: dict[str, Any] = field(default_factory=dict)
+    inventory_error: str = ""
+    python_used: str = ""  # "the run's venv", or the project's own venv (e.g. backend/.venv)
+
+    def finish(self) -> None:
+        """Set ``success``: the run ended by itself and all three acceptance parts passed."""
+        self.success = (
+            not self.interrupted
+            and not self.timed_out
+            and self.exit_status == 0
+            and self.check_ok
+            and self.migrate_ok
+            and self.build_ok
+        )
+
+
 def append(record: RunRecord, path: Path = DATA_FILE) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("a", encoding="utf-8") as handle:

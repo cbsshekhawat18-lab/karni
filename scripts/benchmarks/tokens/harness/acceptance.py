@@ -6,13 +6,14 @@ The harness's own run is what counts, never the agent's claim.
 from __future__ import annotations
 
 import contextlib
+import json
 import os
 import signal
 import socket
 import subprocess
 import time
 import xml.etree.ElementTree as ET
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -164,3 +165,54 @@ def build_frontend(project: Path, env: dict[str, str], timeout: float = 900) -> 
     except subprocess.TimeoutExpired:
         return False, "npm run build timed out"
     return done.returncode == 0, "" if done.returncode == 0 else done.stdout[-400:]
+
+
+# --- the one-line mode: the project is wherever the agent put it -----------------------------
+
+FIND_SKIP = frozenset({".venv", "venv", "node_modules", ".git", "__pycache__", "dist"})
+FIND_DEPTH = 2  # subfolders below the project folder
+
+
+def _find(project: Path, name: str, wanted: Callable[[Path], bool]) -> Path | None:
+    """The folder holding ``name``, at most FIND_DEPTH levels down; the shallowest, then A to Z."""
+    found: list[tuple[int, str, Path]] = []
+    for level in range(FIND_DEPTH + 1):
+        pattern = "/".join(["*"] * level + [name])
+        for path in sorted(project.glob(pattern)):
+            relative = path.relative_to(project)
+            if path.is_file() and not FIND_SKIP & set(relative.parts) and wanted(path):
+                found.append((level, relative.as_posix(), path.parent))
+    return min(found, key=lambda item: item[:2])[2] if found else None
+
+
+def find_django(project: Path) -> Path | None:
+    """The folder with ``manage.py``, or None."""
+    return _find(project, "manage.py", lambda _path: True)
+
+
+def _has_build_script(package: Path) -> bool:
+    try:
+        scripts = json.loads(package.read_text()).get("scripts", {})
+    except (OSError, ValueError, AttributeError):
+        return False
+    return isinstance(scripts, dict) and "build" in scripts
+
+
+def find_frontend(project: Path) -> Path | None:
+    """The folder with a ``package.json`` that has a build script, or None."""
+    return _find(project, "package.json", _has_build_script)
+
+
+def run_step(
+    argv: list[str], cwd: Path, env: dict[str, str], timeout: float = 900
+) -> tuple[bool, str]:
+    """Run one command. (True, "") when it exits 0, else (False, what went wrong)."""
+    try:
+        done = subprocess.run(
+            argv, cwd=cwd, env=env, capture_output=True, text=True, timeout=timeout, check=False
+        )
+    except (subprocess.TimeoutExpired, OSError) as exc:
+        return False, f"{' '.join(argv[:3])}: {type(exc).__name__}"
+    if done.returncode == 0:
+        return True, ""
+    return False, f"{' '.join(argv[:3])} failed: {(done.stderr or done.stdout).strip()[-400:]}"

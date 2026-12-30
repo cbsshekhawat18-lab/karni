@@ -64,20 +64,36 @@ def _files(root: Path, suffixes: tuple[str, ...]) -> list[Path]:
     return found
 
 
-def probe(project: Path) -> dict[str, Any]:
-    """Run harness/django_probe.py with the project's own interpreter and settings."""
+def settings_module(manage: Path) -> str:
+    """The settings module a project's manage.py names (``config.settings`` when it names none)."""
+    found = re.search(
+        r"""setdefault\(\s*["']DJANGO_SETTINGS_MODULE["']\s*,\s*["']([\w.]+)["']""",
+        manage.read_text(errors="ignore"),
+    )
+    return found.group(1) if found else "config.settings"
+
+
+def probe(
+    project: Path, python: Path | None = None, django_dir: Path | None = None,
+    settings: str = "config.settings",
+) -> dict[str, Any]:  # fmt: skip
+    """Run harness/django_probe.py with the project's own interpreter and settings.
+
+    The interpreter defaults to ``project/.venv``, the Django project to ``project`` itself.
+    """
+    django_dir = django_dir or project
     database = Path(tempfile.mkdtemp()) / "probe.sqlite3"
     env = {
         k: v for k, v in os.environ.items() if k not in ("VIRTUAL_ENV", "DJANGO_SETTINGS_MODULE")
     }
     env.update(
-        DJANGO_SETTINGS_MODULE="config.settings", DATABASE_URL=f"sqlite:///{database}",
+        DJANGO_SETTINGS_MODULE=settings, DATABASE_URL=f"sqlite:///{database}",
         KARNI_CACHE="locmem", DEBUG="True", SECRET_KEY="inventory-only-not-secret",
-        ALLOWED_HOSTS="*", PYTHONPATH=str(project),
+        ALLOWED_HOSTS="*", PYTHONPATH=str(django_dir),
     )  # fmt: skip
     result = subprocess.run(
-        [str(project / ".venv" / "bin" / "python"), str(PROBE)],
-        cwd=project, env=env, capture_output=True, text=True, check=False,
+        [str(python or project / ".venv" / "bin" / "python"), str(PROBE)],
+        cwd=django_dir, env=env, capture_output=True, text=True, check=False,
     )  # fmt: skip
     if result.returncode != 0:
         raise SystemExit(f"the probe failed in {project}:\n{result.stderr[-2000:]}")
@@ -85,35 +101,64 @@ def probe(project: Path) -> dict[str, Any]:
     return measured
 
 
-def measure_project(project: Path) -> dict[str, Any]:
+ENTRY_FILES = ("main.tsx", "App.tsx", "main.jsx", "App.jsx")
+
+
+def screen_files(frontend: Path) -> list[Path]:
+    """The frontend's React component files: .tsx and .jsx under src/, without the entry
+    files (main, App), tests and stories. A UI written in one App file counts as none."""
+    source = frontend / "src"
+    if not source.is_dir():
+        return []
+    return [
+        path
+        for path in _files(source, (".tsx", ".jsx"))
+        if ".test." not in path.name and ".stories." not in path.name
+        and path.name not in ENTRY_FILES
+    ]  # fmt: skip
+
+
+def measure_project(
+    project: Path, python: Path | None = None, django_dir: Path | None = None,
+    frontend: Path | None = None,
+) -> dict[str, Any]:  # fmt: skip
+    """Count what a finished project contains. The defaults suit the scaffolded layout:
+    ``project/.venv``, manage.py in ``project``, the frontend in ``project/frontend``."""
+    frontend = frontend or project / "frontend"
+    django_dir = django_dir or project
     tests = sum(
         len(re.findall(r"^\s*def test_", path.read_text(errors="ignore"), re.MULTILINE))
         for path in _files(project, (".py",))
     )
-    source = project / "frontend" / "src"
-    screens = (
-        [
-            path
-            for path in _files(source, (".tsx",))
-            if ".test." not in path.name and ".stories." not in path.name
-            and path.name not in ("main.tsx", "App.tsx")
-        ]
-        if source.is_dir()
-        else []
-    )  # fmt: skip
+    source = frontend / "src"
+    screens = screen_files(frontend)
     typed = source.is_dir() and any(
         "export interface paths" in path.read_text(errors="ignore")
         or "export type paths" in path.read_text(errors="ignore")
         for path in _files(source, (".ts",))
     )
     return {
-        **probe(project),
+        **probe(project, python, django_dir, settings_module(django_dir / "manage.py")),
         "frontend_screens": len(screens),
         "project_tests": tests,
         "typed_api_client": typed,
-        "production_stack": (project / "docker-compose.prod.yml").is_file()
-        and (project / "Dockerfile").is_file(),
-        "agent_rules": (project / "AGENTS.md").is_file(),
+        **root_files(project, django_dir),
+    }
+
+
+def root_files(project: Path, django_dir: Path) -> dict[str, bool]:
+    """The production stack and the agent rules, in the folder or beside ``manage.py``.
+
+    An agent may make the project in a subfolder (``shop/manage.py``): its Dockerfile and
+    AGENTS.md are then in that subfolder, on either side.
+    """
+    roots = {project, django_dir}
+    return {
+        "production_stack": any(
+            (root / "docker-compose.prod.yml").is_file() and (root / "Dockerfile").is_file()
+            for root in roots
+        ),
+        "agent_rules": any((root / "AGENTS.md").is_file() for root in roots),
     }
 
 
