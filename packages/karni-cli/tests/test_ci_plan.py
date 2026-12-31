@@ -119,9 +119,22 @@ def test_every_shard_runs_tests_and_every_package_is_tested() -> None:
 
 @pytest.mark.skipif(shutil.which("make") is None, reason="needs make on PATH")
 def test_modules_only_tests_the_modules() -> None:
+    # CI runs this test inside `make test-py PY_PACKAGES=...` or `CORE_ONLY=1`: the outer make passes its
+    # command-line variables down through MAKEFLAGS: a clean environment keeps them out.
+    hidden = {
+        "MAKEFLAGS",
+        "MFLAGS",
+        "MAKEOVERRIDES",
+        "MAKELEVEL",
+        "PY_PACKAGES",
+        "CORE_ONLY",
+        "MODULES_ONLY",
+    }
+    env = {key: value for key, value in os.environ.items() if key not in hidden}
     run = subprocess.run(
         ["make", "-n", "test-py", "MODULES_ONLY=1"],
         cwd=REPO_ROOT,
+        env=env,
         capture_output=True,
         text=True,
         check=True,
