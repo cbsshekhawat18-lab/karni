@@ -5,8 +5,13 @@ description = "{{ cookiecutter.project_name }}, a Karni project."
 requires-python = ">=3.12"
 dependencies = [
     # Held at the Karni line the project was created with (karni new writes the range).
-    # Moving to a newer line is `karni upgrade`, which writes the new range.
-    "karni{{ cookiecutter.karni_range }}",
+    # Moving to a newer line is `karni upgrade`, which writes the new range.{#
+    # The next four lines render as one requirement, "karni" and the range. Unrendered they
+    # are TOML with the requirement "karni": GitHub's dependency graph parses this file as
+    # it is, and fails on braces inside a requirement.
+    #}{% if false %}
+    "karni",
+    # {% endif %}{{ '\n    "karni%s",' % cookiecutter.karni_range }}
     "gunicorn",
     "uvicorn-worker",
     "psycopg[binary]",

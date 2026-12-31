@@ -98,7 +98,8 @@ make format    PYTHON=.venv/bin/python   # fix formatting
 `packages/karni-cli` check the modules' error codes and their documentation.
 With only the core packages installed (`pip install -e packages/karni -e
 packages/karni-cli`, or `make install-py test-py CORE_ONLY=1`), those tests
-skip and name the module to install. CI runs both ways. Its full run sets
+skip and name the module to install. CI runs both ways, and splits its full run
+into shards ([what CI runs when](docs/releasing.md#what-ci-runs-when)). The shards set
 `KARNI_REQUIRE_MODULES=1`, so there a missing module fails instead of skipping.
 
 CI also runs `packages/karni` and the four modules on PostgreSQL 16. Each
